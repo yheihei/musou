@@ -80,9 +80,6 @@ local SUMI = Color3.fromRGB(13, 10, 7)
 local KIN = HudIsho.Color.Kin
 local USU_KIN = HudIsho.Color.UsuKin
 local AOMIDORI = Color3.fromRGB(63, 193, 168)
-local SHU = Color3.fromRGB(200, 50, 30)
-local SHU_FUCHI = Color3.fromRGB(224, 65, 46)
-local IN_MOJI = Color3.fromRGB(255, 246, 236)
 local FUDA_MOJI = Color3.fromRGB(159, 232, 218)
 local SETSUMEI_MOJI = Color3.fromRGB(243, 238, 228)
 
@@ -119,7 +116,7 @@ local SHIBUKI: { { x: number, y: number, size: number, usuKin: boolean } } = {
 local SHIBUKI_ZURE = 3
 -- 大見出しと秘計の名前の影（見本の drop-shadow の下 3px）と縁取りの太さ
 local KAGE_Y = 3
-local RINKAKU = 2
+local RINKAKU = Sumiobi.MEI_FUCHI
 -- 秘計の帯の地の不透明度 0.88。見本の帯は左端 12%・右端 0% の台形（約 0.8 度）だが、傾けた細い線が画面で途切れて見えるので、
 -- 傾けない長方形にする
 local HIKEI_TRANSPARENCY = 0.12
@@ -162,7 +159,6 @@ type HikeiGui = {
 	kao: Frame,
 	kaoImage: ImageLabel,
 	meiClip: Frame,
-	inFrame: Frame,
 	mei: TextLabel,
 	meiKage: TextLabel,
 	fuda: TextLabel,
@@ -430,34 +426,7 @@ local function buildHikei(): HikeiGui
 		Active = false,
 	}, { obi, aoSen, kinSen }) :: Frame
 
-	-- 朱の「秘計」の印・名前・系統の札（左から現れる）
-	local inMoji = Ui.text({
-		Name = "Moji",
-		MojiBun = Sumiobi.inMoji,
-		Font = Ui.Font.Heavy,
-		TextSize = H.InSize,
-		TextColor3 = IN_MOJI,
-		LineHeight = 1.05,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.fromScale(1, 1),
-		Active = false,
-	})
-	local inFuchi = Ui.create("UIStroke", {
-		Color = SHU_FUCHI,
-		Thickness = Sumiobi.IN_FUCHI,
-		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	}) :: UIStroke
-	local inFrame = Ui.create("Frame", {
-		Name = "In",
-		BackgroundColor3 = SHU,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, (H.MeiTakasa - H.InTakasa) / 2),
-		Size = UDim2.fromOffset(H.InHaba, H.InTakasa),
-		Active = false,
-	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0, 3) }), inFuchi, inMoji }) :: Frame
-	remember(fades, inFrame, "BackgroundTransparency")
-	remember(fades, inFuchi, "Transparency")
-	remember(fades, inMoji, "TextTransparency")
+	-- 名前・札（左から現れる）
 	local mei, meiKage, meiRinkaku = ookiiMoji("Mei", H.MeiSize)
 	mei.TextXAlignment = Enum.TextXAlignment.Left
 	meiKage.TextXAlignment = Enum.TextXAlignment.Left
@@ -489,7 +458,7 @@ local function buildHikei(): HikeiGui
 		Size = UDim2.fromOffset(0, H.MeiTakasa),
 		ZIndex = 3,
 		Active = false,
-	}, { inFrame, meiKage, mei, fuda }) :: Frame
+	}, { meiKage, mei, fuda }) :: Frame
 	local setsumei = Ui.text({
 		Name = "Setsumei",
 		Font = Ui.Font.Bold,
@@ -559,7 +528,6 @@ local function buildHikei(): HikeiGui
 		kao = kao,
 		kaoImage = kaoImage,
 		meiClip = meiClip,
-		inFrame = inFrame,
 		mei = mei,
 		meiKage = meiKage,
 		fuda = fuda,
@@ -674,14 +642,11 @@ local function layoutHikei(g: HikeiGui, okiba: Sumiobi.Okiba, moji: Sumiobi.Hike
 	g.kinSen.Size = UDim2.fromOffset(nagasa, math.max(KIN_SEN_THICKNESS2, hitoPx))
 	g.mei.Text = moji.mei
 	g.meiKage.Text = moji.mei
-	-- 印・名前・札の並びと、印と札の縁を切らない切り抜き（Sumiobi.meiDanOf）
+	-- 名前・札の並びと、名前の縁取りと札の縁を切らない切り抜き（Sumiobi.meiDanOf）。名前の字の左端は説明と同じ MeiX
 	local meiHaba = measure(moji.mei, H.MeiSize, Ui.Font.Heavy) + RINKAKU * 2
 	local fuda = moji.fuda
 	local fudaHaba = if fuda then measure(fuda, H.FudaSize, Ui.Font.Heavy) + FUDA_YOKO * 2 else nil
 	local dan = Sumiobi.meiDanOf(meiHaba, fudaHaba, okiba.scale)
-	g.inFrame.Position = UDim2.fromOffset(dan.inX, (H.MeiTakasa - H.InTakasa) / 2)
-	-- 印の幅は今の言語の文の幅（Sumiobi.inHabaOf。#392。名前と札はその右から。dan.meiX）
-	g.inFrame.Size = UDim2.fromOffset(Sumiobi.inHabaOf(), H.InTakasa)
 	g.mei.Position = UDim2.fromOffset(dan.meiX, 0)
 	g.mei.Size = UDim2.fromOffset(meiHaba, H.MeiTakasa)
 	g.meiKage.Position = UDim2.fromOffset(dan.meiX, KAGE_Y)

@@ -39,12 +39,9 @@
 -- - 演出の軽減の間（節目だけ）は、伸ばす・寄せる・広げる・飛沫・動かすを止め、KeigenIn 秒で薄く出して Kieru 秒で薄く消す
 -- - 上の大演出か危機で打ち切ったら、その時の見え方から Uchikiri 秒で薄くして消す
 
-local BattleStatus = require("./BattleStatus")
 local Config = require("./Config")
 local Hikei = require("./Hikei")
-local Jukurendo = require("./Jukurendo")
 local KaoGraphic = require("./KaoGraphic")
-local Moji = require("./Moji")
 local TouchLayout = require("./TouchLayout")
 
 export type Shurui = "Fushime" | "Hikei"
@@ -98,19 +95,18 @@ export type HikeiJotai = {
 
 -- 秘計の帯に出す文
 export type HikeiMoji = {
-	-- 秘計の名前・系統の札（系統の無い秘計は nil）・説明
+	-- 大きい文字（秘計の名前。実発火は短文）・札（実発火の秘計の名前。自分の秘計の帯は nil）・説明
 	mei: string,
 	fuda: string?,
 	setsumei: string,
 }
 
--- 秘計の帯の名前の段（朱の印・名前・系統の札）の並べ方（見本のピクセル）
+-- 秘計の帯の名前の段（名前・札）の並べ方（見本のピクセル）
 export type MeiDan = {
 	-- 左から出す切り抜きの左端（名前の段の左端 MeiX から。左へは負）と幅
 	kiriX: number,
 	kiriHaba: number,
-	-- 切り抜きの中の、朱の印・名前・札の左端（札が無ければ fudaX は nil）
-	inX: number,
+	-- 切り抜きの中の、名前・札の左端（札が無ければ fudaX は nil）
 	meiX: number,
 	fudaX: number?,
 }
@@ -119,24 +115,8 @@ local Sumiobi = {}
 
 -- 秘計の帯の顔の表情（見本の GIF の金鬼は怒りの顔）
 Sumiobi.KAO_HYOJO = "Ikari" :: KaoGraphic.Hyojo
--- 朱の印の文（日本語は縦に2字。文字の表の Sumiobi.In。#392）
-function Sumiobi.inMoji(): string
-	return Moji.get("Sumiobi.In")
-end
-
--- 朱の印の幅（見本のピクセル）。今の言語の印の文の、いちばん長い行の幅（BattleStatus.textWidth の見積もり）に左右の余白
--- （日本語の印の InHaba から 1 字ぶんを引いた分）を足した幅で、InHaba より狭くはしない（#392。日本語の印は今までと同じ
--- 幅。英語の「Stratagem」は 1 字ぶんの幅に入らない）。言語では分けず、文の幅だけを今の言語で測る
-function Sumiobi.inHabaOf(): number
-	local h = Config.Sumiobi.Hikei
-	local haba = 0
-	for _, gyo in string.split(Sumiobi.inMoji(), "\n") do
-		haba = math.max(haba, BattleStatus.textWidth(gyo, h.InSize))
-	end
-	return math.max(h.InHaba, haba + (h.InHaba - h.InSize))
-end
--- 朱の印と系統の札の縁（UIStroke の Border。枠の外へ太さの分を描く）の太さ（見本のピクセル）
-Sumiobi.IN_FUCHI = 2
+-- 名前の縁取り（UIStroke。字の外へ太さの分を描く）と系統・秘計の名前の札の縁の太さ（見本のピクセル）
+Sumiobi.MEI_FUCHI = 2
 Sumiobi.FUDA_FUCHI = 1
 -- 名前の段の切り抜きで、縁の外に足す余裕（画面のピクセル）。部品の左端と大きさを画面のピクセルへ丸めると、端が 1 ずつずれる
 local KIRI_YOYU = 2
@@ -665,7 +645,7 @@ function Sumiobi.uchikiriOf(dt: number): number
 	return 1 - clamp01(dt / Config.Sumiobi.Uchikiri)
 end
 
--- 秘計 id の帯に出す文。名前、系統の札（熟練度の系統の名前。見本の兵糧庫の「堅牢」）、説明。説明は選択画面の全文
+-- 秘計 id の帯に出す文。名前と説明（系統の札は出さない。本人の指示 2026-12-17）。説明は選択画面の全文
 -- （Hikei.describe）でなく、効果と対象が分かる短い一文（Hikei.tanbunOf。#182 の PM判断 2026-10-22 17:45）。発動のほかの
 -- 場面で別の短い文を出すときは setsumei に渡す。定義に無い秘計は nil
 function Sumiobi.hikeiMojiOf(id: string, setsumei: string?): HikeiMoji?
@@ -673,10 +653,8 @@ function Sumiobi.hikeiMojiOf(id: string, setsumei: string?): HikeiMoji?
 	if not definition then
 		return nil
 	end
-	local keito = Jukurendo.keitoOf(id)
 	return {
 		mei = Hikei.nameOf(id),
-		fuda = if keito then Jukurendo.names[keito] else nil,
 		setsumei = setsumei or Hikei.tanbunOf(id),
 	}
 end
@@ -695,16 +673,15 @@ local function kiriYoyuOf(fuchi: number, scale: number): number
 	return (math.ceil(fuchi * math.max(scale, 1)) + KIRI_YOYU) / scale
 end
 
--- 秘計の帯の名前の段を並べる。meiHaba は名前の欄の幅（文の幅と縁取りの分）、fudaHaba は系統の札の幅（文の幅と内側の余白。
--- 縁を含まない。札が無ければ nil）、scale は倍率。印・名前・札は MeiX から Kan ずつあけて詰める。左から出す切り抜きは、
--- 印の左の縁と札の右の縁（札が無ければ名前の右端）の外に余白をとり、画面のピクセルへ丸めても縁を切らない（#182。前は印の左に
--- 余白が無く、札の右は見本の 1 ピクセルで、縁の外側が切れた）。切り抜きを左へ広げた分だけ中の部品を右へずらし、画面での
--- 位置は変えない
+-- 秘計の帯の名前の段を並べる。meiHaba は名前の欄の幅（文の幅と縁取りの分）、fudaHaba は札の幅（文の幅と内側の余白。
+-- 縁を含まない。札が無ければ nil）、scale は倍率。名前は MeiX から（説明と同じ左端。本人の指示 2026-12-17 で朱の印を
+-- 外した）、札はその右に Kan あけて置く。左から出す切り抜きは、名前の縁取りの左と札の右の縁（札が無ければ名前の右端）の
+-- 外に余白をとり、画面のピクセルへ丸めても縁を切らない（#182）。切り抜きを左へ広げた分だけ中の部品を右へずらし、
+-- 画面での位置は変えない
 function Sumiobi.meiDanOf(meiHaba: number, fudaHaba: number?, scale: number): MeiDan
 	local h = Config.Sumiobi.Hikei
-	local hidari = kiriYoyuOf(Sumiobi.IN_FUCHI, scale)
-	local meiX = hidari + Sumiobi.inHabaOf() + h.Kan
-	local migi = meiX + meiHaba
+	local hidari = kiriYoyuOf(Sumiobi.MEI_FUCHI, scale)
+	local migi = hidari + meiHaba
 	local fudaX: number? = nil
 	if fudaHaba then
 		local x = migi + h.Kan
@@ -714,8 +691,7 @@ function Sumiobi.meiDanOf(meiHaba: number, fudaHaba: number?, scale: number): Me
 	return {
 		kiriX = -hidari,
 		kiriHaba = migi + kiriYoyuOf(Sumiobi.FUDA_FUCHI, scale),
-		inX = hidari,
-		meiX = meiX,
+		meiX = hidari,
 		fudaX = fudaX,
 	}
 end

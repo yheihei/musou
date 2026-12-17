@@ -116,10 +116,10 @@
 この節の幅は見本のピクセルで、画面の大きさに合わせた倍率を掛ける前の値である。
 
 節目の帯は、節目の文（上の「撃破の表示」の `Hud.Gekiha.Fushime`・`Hud.Gekiha.FushimeSen`）を大見出しに出すだけで、新しい文は無い。
-秘計の帯は、左から操作キャラクターの顔、朱の縦長の印「秘計」（下の表の `Sumiobi.In`）、秘計の名前（hikei-tokugi.md の `Hikei.*.Name`。76px の太字）、系統の札（hikei-tokugi.md の `Keito.*.Name`。13px の太字）を並べ、その下に説明を出す。
+秘計の帯は、左から操作キャラクターの顔、秘計の名前（hikei-tokugi.md の `Hikei.*.Name`。76px の太字）を並べ、その下に名前と左端をそろえて説明を出す（2026-12-17 の本人の指示で、朱の印「秘計」と系統の札を外し、説明を 17px から 24px にした。文字の表の `Sumiobi.In` も消した。札は実発火の帯の秘計の名前だけに残る）。
 説明は、`8688a48` から `4b32085` の前までは出撃前の秘計の欄と同じ文（hikei-tokugi.md の `Hikei.*.Description`）で、#182 の `4b32085`（PM判断 2026-10-22 17:45 の次作業の1つ目）からは、効果と対象が分かる演出専用の短い一文（hikei-tokugi.md の `Hikei.*.Tanbun`。`Hikei.tanbunOf` が効果時間と割合を入れる）である。
 名前と札は測った幅で並べ、縮めず、末尾も切らない（兵糧庫の札は見本と同じ堅牢）。
-説明は1行で、帯の長さの 93% から名前の段の左端（336px）を除いた欄（1280×720 で約641px）に 17px の太字で出し、入らなければ画面で読める下限の 12px（`Config.luau` の SmallScreen 節の MinTextSize）まで縮め、それでも入らなければ末尾を切る（`Sumiobi.setsumeiSizeOf`）。
+説明は1行で、帯の長さの 93% から名前の段の左端（336px）を除いた欄（1280×720 で約641px）に 24px の太字で出し、入らなければ画面で読める下限の 12px（`Config.luau` の SmallScreen 節の MinTextSize）まで縮め、それでも入らなければ末尾を切る（`Sumiobi.setsumeiSizeOf`）。
 帯を縮めて出す画面では、画面の 12px は見本のピクセルで大きくなるので、説明をあまり縮められない（667×375 は倍率約0.44 で、下限は見本のピクセルで約27px、欄は約641px）。
 演出の軽減の間は、秘計の帯は出さない（節目の帯は動かさずに薄く出し入れする）。
 確認用の Attribute（`Kaisu`・`SaigoMoji`・`SaigoFuda`・`SaigoSetsumei` など）は画面に出ない（README の「対象外にしたもの」）。
@@ -171,7 +171,6 @@
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Sumiobi.In` | 秘計の帯の朱の印（秘計の名前の左。縦に2字） | 秘\n計 | Stratagem | なし | `src/shared/Sumiobi.luau:93`（出すのは `src/client/SumiobiHyoji.luau:390`。`4fa0f02` の時点で、`8688a48` の時点は400行） | 訳案 | 用語 秘計、`8688a48` で足した、日本語は改行で1字ずつ縦に積む、英語は字を1字ずつ積むと読みにくいので縦にせず、横書きの Stratagem にした（`Hud.GekihasuTate` と同じ扱い）、推定超過（印は 40×56px・17px の太字で縮めない、英語は横書きで約84px で幅を超え、90度回しても高さ 56px を超える。日本語は1字 17px で幅に、2字で約36px で高さに収まる） |
 | `HikeiHakka.Mei.Kishu` | 実発火の帯の大きい文字（伏兵の実際の奇襲。秘計の名前の位置） | 奇襲開始 | Surprise Attack | なし | `src/shared/HikeiHakka.luau:40`（出すのは `src/client/SumiobiHyoji.luau:587`） | 訳案 | `f842cd1` で足した、奇襲は伏兵の説明の ambush と同じ意味だが、右の札に秘計の名前の Ambush が並ぶので語を分けた、見出しなので語の頭を大文字にした、推定超過（名前の段は 76px の太字で縮めず、末尾も切らない。札の Ambush と合わせて段は約747px で、1280×720 でも帯の右端（1050px）を約33px 越え、PC の窓の 2374 通り・タッチの配置の 2223 通りで越える。日本語は奇襲開始と伏兵の札で約421px で、どの画面にも入る）、短い訳は Ambush!（タッチの配置の8通りだけで越えるが、札の Ambush と同じ語になる） |
 | `HikeiHakka.Mei.Bakuhatsu` | 実発火の帯の大きい文字（爆破罠の実際の爆発） | 罠が炸裂 | Trap Detonated | なし | `src/shared/HikeiHakka.luau:40`（出すのは `src/client/SumiobiHyoji.luau:587`） | 訳案 | `f842cd1` で足した、推定超過（札の Blast Trap と合わせて段は約766px で、1280×720 でも帯の右端を約52px 越え、PC の窓の 2440 通り・タッチの配置の 2304 通りで越える。日本語は罠が炸裂と爆破罠の札で約434px）、短い訳は Trap Sprung（タッチの配置の 47 通りで越える。炸裂の強さは弱まる） |
 | `HikeiHakka.Setsumei.Kishu` | 実発火の帯の説明（伏兵の実際の奇襲。1行） | 潜ませた部隊が敵に襲いかかった | Your hidden unit ambushed the enemy | なし | `src/shared/HikeiHakka.luau:77`（出すのは `src/client/SumiobiHyoji.luau:614`） | 訳案 | `f842cd1` で足した、襲いかかるは伏兵の奇襲なので説明の英訳案と同じ ambush、推定超過（墨帯の説明と同じく 17px の太字から画面で 12px まで縮め、入らなければ末尾を切る。英語はタッチの配置の4通りで切れる見込み。日本語はどの画面にも入る）、短い訳は Hidden unit ambushed the enemy（どの画面にも入る見込み） |

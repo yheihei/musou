@@ -3175,9 +3175,6 @@ export type SumiobiHikei = {
 	MeiX: number,
 	MeiY: number,
 	MeiTakasa: number,
-	InHaba: number,
-	InTakasa: number,
-	InSize: number,
 	MeiSize: number,
 	Kan: number,
 	FudaSize: number,
@@ -15407,18 +15404,15 @@ local Config: Config = {
 			KaoX = 110, -- 顔の左端と大きさ、下を切る高さ
 			KaoSize = 200,
 			KaoKiri = 8,
-			MeiX = 336, -- 名前の段（朱の印・名前・系統の札）の左端と上端と高さ
+			MeiX = 336, -- 名前の段（名前・札）の左端と上端と高さ。名前と説明の字の左端をここにそろえる
 			MeiY = 74,
 			MeiTakasa = 76,
-			InHaba = 40, -- 朱の「秘計」の印の幅と高さと文字
-			InTakasa = 56,
-			InSize = 17,
 			MeiSize = 76, -- 秘計の名前の文字
-			Kan = 16, -- 印・名前・札の間
+			Kan = 16, -- 名前と札の間
 			FudaSize = 13, -- 系統の札の文字と、名前の段の下端からの高さ
 			FudaShita = 10,
 			SetsumeiY = 154, -- 説明の上端と文字
-			SetsumeiSize = 17,
+			SetsumeiSize = 24,
 			SetsumeiHaba = 0.93, -- 説明を入れる右端（帯の長さに対する割合）
 			-- 説明が読める下限の大きさでも1行に入らない狭い画面（タッチの配置で、帯の右に操作ボタンが来て帯が短くなる画面。#144 の
 			-- PM判断 2026-11-12）は、説明を折り返し、帯を下へ伸ばす。折り返した説明の下端から帯の下端までにあける高さ（下の金の線に

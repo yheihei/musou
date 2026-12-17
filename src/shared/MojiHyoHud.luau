@@ -55,7 +55,6 @@ local gyo: { { string } } = {
 	{ "Ketchaku.Title.NakamaFallback", "仲間が倒れた！", "An Ally Went Down!" },
 	{ "Ketchaku.Title.Defeat", "敗北", "Defeat" },
 	-- 墨帯（秘計の印・実発火）
-	{ "Sumiobi.In", "秘\n計", "Stratagem" },
 	{ "HikeiHakka.Mei.Kishu", "奇襲開始", "Surprise Attack" },
 	{ "HikeiHakka.Mei.Bakuhatsu", "罠が炸裂", "Trap Detonated" },
 	{
