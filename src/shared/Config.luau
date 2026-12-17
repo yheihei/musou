@@ -4073,7 +4073,8 @@ local Config: Config = {
 			KariGanziGen1 = "KariGanzi",
 			KariGanziGen2 = "KariGanzi",
 			KariGanziGen3 = "KariGanzi",
-			KariGanziJo = "KariGanzi",
+			-- 伊賀3 の首領の岩爺（KariGanziJo）は段に入れず、首領と既定の組の速さのまま（本人 2026-12-17「伊賀3だけ今のままに
+			-- しといて。強い感じに」）
 			KariGanziRen = "KariGanzi",
 		},
 		-- キャラクターごとの、項目ごとの倍率（NpcBairitsu の後に、書いた項目にだけ掛ける。攻撃・移動・攻撃の速さは変えない）。
