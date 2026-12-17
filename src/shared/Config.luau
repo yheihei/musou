@@ -14775,14 +14775,15 @@ local Config: Config = {
 		-- 青い月明かりで道・門・敵味方が読める明るさを残し（OutdoorAmbient を高めに）、城の火（部品の PointLight と炎）の赤が
 		-- 映えるよう Bloom のしきい値を下げる。時間では進めず、脱出で勝つと夜明け前の薄明かりへ進む。値は見た目の仮
 		Iga2Shin = {
-			-- 夜。月は高く、空は煙で濁った紺。地平は城の火で赤い
+			-- 夜。月は高く、空は煙で濁った紺。地平は城の火で赤い。暗すぎたので露出と環境光を上げた（本人 2026-12-17
+			-- 「もう少し明るく」。始めも終わりも同じだけ）
 			Hajime = {
 				ClockTime = 0.4,
 				GeographicLatitude = 20,
 				Brightness = 2,
-				ExposureCompensation = 0.6,
-				Ambient = { 74, 82, 120 },
-				OutdoorAmbient = { 118, 132, 182 },
+				ExposureCompensation = 0.9,
+				Ambient = { 96, 104, 146 },
+				OutdoorAmbient = { 146, 160, 212 },
 				EnvironmentDiffuseScale = 0.6,
 				EnvironmentSpecularScale = 0.4,
 				Kiri = {
@@ -14793,7 +14794,7 @@ local Config: Config = {
 					Glare = 0.1,
 					Haze = 1.6,
 				},
-				Iro = { Brightness = 0.02, Contrast = 0.16, Saturation = 0.08, TintColor = { 214, 224, 255 } },
+				Iro = { Brightness = 0.06, Contrast = 0.16, Saturation = 0.08, TintColor = { 214, 224, 255 } },
 				-- しきいを上げて、月明かりの当たる漆喰や石垣がにじまず、炎と窓の灯りだけがにじむようにする
 				Bloom = { Intensity = 0.7, Size = 20, Threshold = 1.1 },
 				SunRays = { Intensity = 0, Spread = 0.5 },
@@ -14804,9 +14805,9 @@ local Config: Config = {
 				ClockTime = 5.3,
 				GeographicLatitude = 20,
 				Brightness = 2.2,
-				ExposureCompensation = 0.6,
-				Ambient = { 76, 78, 104 },
-				OutdoorAmbient = { 128, 134, 170 },
+				ExposureCompensation = 0.9,
+				Ambient = { 98, 100, 130 },
+				OutdoorAmbient = { 158, 164, 202 },
 				EnvironmentDiffuseScale = 0.7,
 				EnvironmentSpecularScale = 0.45,
 				Kiri = {
@@ -14817,7 +14818,7 @@ local Config: Config = {
 					Glare = 0.2,
 					Haze = 1.5,
 				},
-				Iro = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.06, TintColor = { 230, 232, 255 } },
+				Iro = { Brightness = 0.06, Contrast = 0.12, Saturation = 0.06, TintColor = { 230, 232, 255 } },
 				Bloom = { Intensity = 0.9, Size = 30, Threshold = 1 },
 				SunRays = { Intensity = 0.02, Spread = 0.5 },
 				Kumo = { Cover = 0.55, Density = 0.55, Color = { 120, 104, 124 } },
