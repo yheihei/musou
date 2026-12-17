@@ -77,11 +77,11 @@ type Story = {
 	stroke: UIStroke,
 }
 
--- 前へ・次へ。yama は山形の印、glyph はゲームパッドのボタンの絵（L1・R1）
+-- 前へ・次へ。yama は山形の印、glyph はゲームパッドの L1・R1 の札（白い丸に L・R の文字）
 type Okuri = {
 	button: TextButton,
 	yama: Frame,
-	glyph: ImageLabel,
+	glyph: TextLabel,
 	keyCode: Enum.KeyCode,
 }
 
@@ -159,15 +159,20 @@ local function buildOkuri(name: string, muki: number, keyCode: Enum.KeyCode, onP
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 	}, { sen(-4, -45 * muki), sen(4, 45 * muki) })
-	local glyph: ImageLabel = Ui.create("ImageLabel", {
+	-- ボタンの絵（LB・RB）ではなく L・R の文字で見せる（本人の指示 2026-12-17）
+	local glyph: TextLabel = Ui.create("TextLabel", {
 		Name = "Glyph",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(32, 32),
-		BackgroundTransparency = 1,
-		ScaleType = Enum.ScaleType.Fit,
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		Text = if muki < 0 then "L" else "R",
+		TextColor3 = Color3.new(0, 0, 0),
+		TextSize = 18,
+		Font = Ui.Font.Bold,
 		Visible = false,
-	})
+	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 	local button = Ui.button({
 		Name = name,
 		BackgroundColor3 = Color3.new(0, 0, 0),
@@ -188,12 +193,11 @@ local function buildOkuri(name: string, muki: number, keyCode: Enum.KeyCode, onP
 	return { button = button, yama = yama, glyph = glyph, keyCode = keyCode }
 end
 
--- ゲームパッドの間は、前へ・次へにボタンの絵（L1・R1）を出す。絵が取れなければ山形のまま
+-- ゲームパッドの間は、前へ・次へに L・R の札を出す。ほかは山形
 local function okuriHyoji(okuri: Okuri)
-	local image = if Ui.inputKind() == "Gamepad" then Ui.glyph(okuri.keyCode) else nil
-	okuri.glyph.Image = image or ""
-	okuri.glyph.Visible = image ~= nil
-	okuri.yama.Visible = image == nil
+	local pad = Ui.inputKind() == "Gamepad"
+	okuri.glyph.Visible = pad
+	okuri.yama.Visible = not pad
 end
 
 -- 送って見せる札。stages は絵を持たせるステージ（全部のストーリーの、送って見せるステージ）、kazu は点の数の上限
