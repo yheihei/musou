@@ -25,6 +25,8 @@ export type StatsSection = {
 	Jonin: StatValues,
 	Shuryo: StatValues,
 	NpcBairitsu: { [string]: number },
+	-- 人物ごとの標準の歩く速さ（スタッド/秒）。役目の WalkSpeed の代わり（Stats.hitoWalkSpeedOf）
+	HitoWalkSpeed: { [string]: number },
 	NpcKomoku: { [string]: { [string]: number } },
 	-- 強さの組ごとの倍率。項目は能力値の名前（Stats.names）と、型の間隔の倍率 KataKankaku（#331。省くと 1）
 	TsuyosaKumi: { [string]: { [string]: number } },
@@ -4015,6 +4017,18 @@ local Config: Config = {
 		-- キャラクターごとの基本の能力値の倍率。役目の値の 5 項目すべてに掛ける（軍の補正・人数・支配エリア・秘計の前）。
 		-- カルマは本人の「全てのステータスを上忍の1.2倍」（#108 の PM判断 2026-11-03 15:03）
 		NpcBairitsu = { Karma = 1.2 },
+		-- 人物ごとの標準の歩く速さ（スタッド/秒。Stats.hitoWalkSpeedOf）。ステージや立場（付いてくる人物・味方軍の上忍・
+		-- 敵軍の上忍）によらず、その人物の速さはこの値から始まる。上忍・首領では役目（Jonin・Shuryo）の WalkSpeed の代わりに
+		-- 使い、NpcBairitsu・NpcKomoku・TsuyosaKumi の倍率と補正はこの後に掛かる。付いてくる人物（Tsuiju）では体と部隊の速さ。
+		-- 結・餡音・令・紫苑は伊賀2 の値が正（本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は同程度、令・紫苑は
+		-- 少し遅く」。刃は Characters の Jin の WalkSpeed 24。2026-12-17 に本人「伊賀2のスピードが正として、伊賀3,4 に反映」
+		-- 「以降これがこの四人の共通のスピード」）
+		HitoWalkSpeed = {
+			KariYui = 24,
+			KariAnne = 24,
+			KariRei = 22,
+			KariShion = 22,
+		},
 		-- キャラクターごとの、項目ごとの倍率（NpcBairitsu の後に、書いた項目にだけ掛ける。攻撃・移動・攻撃の速さは変えない）。
 		-- 伊賀2 の十一の砦の罠の岩爺 3 人（#202 の本人の依頼 2026-11-27「ガンジー自体もやたら強い（無双乱舞を結構撃ってくるとか、
 		-- 硬くてなかなか倒されない）くらいに」）。体力 600 → 900、防御 12 → 24（受けるダメージ 0.89 倍 → 0.81 倍）。3 人とも倒す
@@ -15804,14 +15818,10 @@ local Config: Config = {
 			Ban = 5,
 			Hani = 120,
 		},
-		-- 人物ごとの歩く速さ（スタッド/秒。本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は同程度、令・紫苑は少し
-		-- 遅く」）。刃は Stats 節の Characters の Jin の WalkSpeed 24。人物の部隊の進む速さも同じ値にする（部隊と一緒に歩く）。
-		-- ここに無い人物は上の WalkSpeed と Butai の Speed のまま
+		-- 付いてくる人物の歩く速さ（スタッド/秒）。人物の部隊の進む速さも同じ値にする（部隊と一緒に歩く）。標準の速さ
+		-- （Stats 節の HitoWalkSpeed。結・餡音・令・紫苑）を持つ人物はそちらが先。どちらにも無い人物は上の WalkSpeed と
+		-- Butai の Speed のまま
 		HitoSpeed = {
-			KariYui = 24,
-			KariAnne = 24,
-			KariRei = 22,
-			KariShion = 22,
 			-- アトザ（終盤の延長。2026-11-27）。棍棒の大柄な人物なので、令・紫苑と同じ遅い側に置いた仮の値
 			Atoza = 22,
 		},

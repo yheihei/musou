@@ -30,6 +30,7 @@ local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Engun = require("./Engun")
 local Kata = require("./Kata")
+local Stats = require("./Stats")
 
 local Tsuiju = {}
 
@@ -601,13 +602,18 @@ function Tsuiju.hitoSakiOf(
 end
 
 -- 人物 hitoId の歩く速さと、その部隊の進む速さ（スタッド/秒。本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は
--- 同程度、令・紫苑は少し遅く」）。Tsuiju 節の HitoSpeed にある人物は、体も部隊もその値。無い人物は今までの値
+-- 同程度、令・紫苑は少し遅く」）。人物の標準の速さ（Stats 節の HitoWalkSpeed。どのステージでも同じ）か、Tsuiju 節の
+-- HitoSpeed にある人物は、体も部隊もその値。無い人物は今までの値
+local function hitoSpeedOf(hitoId: string): number?
+	return Stats.hitoWalkSpeedOf(hitoId) or Config.Tsuiju.HitoSpeed[hitoId]
+end
+
 function Tsuiju.speedOf(hitoId: string): number
-	return Config.Tsuiju.HitoSpeed[hitoId] or Config.Tsuiju.WalkSpeed
+	return hitoSpeedOf(hitoId) or Config.Tsuiju.WalkSpeed
 end
 
 function Tsuiju.butaiSpeedOf(hitoId: string): number
-	return Config.Tsuiju.HitoSpeed[hitoId] or Config.Tsuiju.Butai.Speed
+	return hitoSpeedOf(hitoId) or Config.Tsuiju.Butai.Speed
 end
 
 -- 独立した軍団の進路（本人の依頼 2026-11-24「脱出につながる敵拠点を順に狙う。途中で交戦可能な敵将がいれば足を止めて戦い、

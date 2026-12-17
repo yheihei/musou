@@ -44,12 +44,23 @@ function Stats.tsuyosaOf(tsuyosa: string?): { [string]: number }?
 	return if tsuyosa then Config.Stats.TsuyosaKumi[tsuyosa] else nil
 end
 
--- 上忍か首領（NPC）の基本の能力値。役目（首領か）の値に、キャラクター characterId の倍率（NpcBairitsu）を 5 項目すべてへ掛け、
+-- 人物 characterId の標準の歩く速さ（Stats 節の HitoWalkSpeed）。無ければ nil。ステージや立場によらず同じ値
+function Stats.hitoWalkSpeedOf(characterId: string): number?
+	return Config.Stats.HitoWalkSpeed[characterId]
+end
+
+-- 上忍か首領（NPC）の基本の能力値。役目（首領か）の値（標準の歩く速さ HitoWalkSpeed を持つ人物は、歩く速さをその値に）に、キャラクター characterId の倍率（NpcBairitsu）を 5 項目すべてへ掛け、
 -- その後に項目ごとの倍率（NpcKomoku。#202。書いた項目だけ）と、強さの組 tsuyosa の項目ごとの倍率（TsuyosaKumi。#232。
 -- 人物でなく、率いる部隊と出方で決まる組。省くと 1 倍）を掛ける。
 -- 補正はこの値に足す（Stats.compute）ので、能力値を求め直しても倍率は重ならない
 function Stats.npcBaseOf(shuryo: boolean, characterId: string, tsuyosa: string?): Values
 	local yakume = if shuryo then Config.Stats.Shuryo else Config.Stats.Jonin
+	local hitoWalk = Stats.hitoWalkSpeedOf(characterId)
+	if hitoWalk then
+		local copy = table.clone(yakume)
+		copy.WalkSpeed = hitoWalk
+		yakume = copy
+	end
 	local bairitsu = Config.Stats.NpcBairitsu[characterId]
 	local komoku = Config.Stats.NpcKomoku[characterId]
 	local kumi = Stats.tsuyosaOf(tsuyosa)
