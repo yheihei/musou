@@ -102,11 +102,10 @@ end
 -- リーダーに出すボタン（次の行動）。左から並べる順
 export type Button = "Retry" | "ReturnToLobby"
 
--- 勝敗ごとのボタン。勝利は「もう一度挑む」と「ロビーへ戻る」、敗北は「ロビーへ戻る」だけ。
--- サーバーの Retry は選んだステージを残してロビーへ戻るだけ（#62）で、敗北の画面で「もう一度挑む」を選んでもロビーに
--- 着くので、表示が約束する行動と行き先がそろうよう、敗北では出さない（#127 の PM判断 2026-10-21。勝利の画面は変えない）
-function ResultMessage.buttonsOf(victory: boolean): { Button }
-	return if victory then { "Retry", "ReturnToLobby" } else { "ReturnToLobby" }
+-- ボタンは勝敗どちらも「ロビーへ戻る」だけ。勝利の「もう一度挑む」は本人の指示で外した（2026-12-17）。
+-- サーバーの Retry は選んだステージを残してロビーへ戻るだけ（#62）で、行き先がロビーへ戻ると同じだった
+function ResultMessage.buttonsOf(_victory: boolean): { Button }
+	return { "ReturnToLobby" }
 end
 
 -- リーダー以外に出す待ちの文。リーダーの名前が分からなければ名前を省く
