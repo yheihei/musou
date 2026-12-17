@@ -14684,14 +14684,15 @@ local Config: Config = {
 			Tadayoi = {},
 		},
 		Iga1 = {
-			-- 夜明け前。北東（峠の向こう）の空だけが白み、谷は青く沈む。篝火と灯籠の火が映える明るさ
+			-- 夜明け前。北東（峠の向こう）の空だけが白み、谷は青く沈む。篝火と灯籠の火が映える明るさ。暗すぎたので露出と
+			-- 環境光を上げた（本人 2026-12-17「もう少し明るく」。始めも終わりも同じだけ）
 			Hajime = {
 				ClockTime = 5.98,
 				GeographicLatitude = -25,
 				Brightness = 2.6,
-				ExposureCompensation = 0.4,
-				Ambient = { 74, 72, 92 },
-				OutdoorAmbient = { 132, 132, 156 },
+				ExposureCompensation = 0.7,
+				Ambient = { 98, 96, 118 },
+				OutdoorAmbient = { 162, 162, 186 },
 				EnvironmentDiffuseScale = 0.8,
 				EnvironmentSpecularScale = 0.5,
 				Kiri = {
@@ -14702,7 +14703,7 @@ local Config: Config = {
 					Glare = 0.4,
 					Haze = 1.7,
 				},
-				Iro = { Brightness = 0, Contrast = 0.1, Saturation = 0.05, TintColor = { 242, 240, 255 } },
+				Iro = { Brightness = 0.04, Contrast = 0.1, Saturation = 0.05, TintColor = { 242, 240, 255 } },
 				Bloom = { Intensity = 0.8, Size = 28, Threshold = 1.1 },
 				SunRays = { Intensity = 0.04, Spread = 0.5 },
 				Kumo = { Cover = 0.58, Density = 0.55, Color = { 128, 116, 146 } },
@@ -14712,9 +14713,9 @@ local Config: Config = {
 				ClockTime = 6.55,
 				GeographicLatitude = -25,
 				Brightness = 3,
-				ExposureCompensation = 0.25,
-				Ambient = { 96, 84, 84 },
-				OutdoorAmbient = { 168, 148, 140 },
+				ExposureCompensation = 0.5,
+				Ambient = { 120, 108, 106 },
+				OutdoorAmbient = { 194, 174, 164 },
 				EnvironmentDiffuseScale = 0.9,
 				EnvironmentSpecularScale = 0.6,
 				Kiri = {
@@ -14725,7 +14726,7 @@ local Config: Config = {
 					Glare = 1,
 					Haze = 1.3,
 				},
-				Iro = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.12, TintColor = { 255, 240, 226 } },
+				Iro = { Brightness = 0.06, Contrast = 0.1, Saturation = 0.12, TintColor = { 255, 240, 226 } },
 				Bloom = { Intensity = 0.9, Size = 30, Threshold = 1 },
 				SunRays = { Intensity = 0.1, Spread = 0.6 },
 				Kumo = { Cover = 0.5, Density = 0.5, Color = { 255, 200, 170 } },
