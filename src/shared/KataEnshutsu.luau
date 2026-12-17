@@ -17,6 +17,10 @@ local Config = require("./Config")
 
 local KataEnshutsu = {}
 
+-- 型の見た目を描く体の入れ物（workspace の子の名前）。上忍・首領の個体（JoninKotai）と、付いてくる人物（Tsuiju。Tsuiju.FOLDER。#575）。
+-- どちらの体も、型を出す間は Kusari.KATA・BAI・AT を書き、描き手は入れ物で分けずに同じ口で描く
+KataEnshutsu.KOTAI_FOLDERS = { "JoninKotai", "Tsuiju" }
+
 export type Def = Config.KataEnshutsuDef
 
 -- 弧と手裏剣の向きを、当たりごとにずらす角度（黄金角。同じ向きがくり返さない）

@@ -3,7 +3,7 @@
 -- 幻術だと分かる派手な表現。通常カメラで攻撃予兆・当たりを見失わないこと、判定・ダメージは維持、既存素材優先。新規アップロード
 -- 禁止」）。型の定義の Enshutsu（Config.luau の KataEnshutsuDef）のある型だけ。計算は ReplicatedStorage.Shared.KataEnshutsu。
 --
--- - サーバーは、Enshutsu のある型を出し始めたときに、個体（workspace.JoninKotai の子）へ型 ID・攻撃の速さ・出し始めた時刻を
+-- - サーバーは、Enshutsu のある型を出し始めたときに、個体（workspace.JoninKotai の子）と付いてくる人物（workspace.Tsuiju の子。#575。KataEnshutsu.KOTAI_FOLDERS）へ型 ID・攻撃の速さ・出し始めた時刻を
 --   書く（Kusari.luau の KATA・BAI・AT。分銅の型と同じ Attribute）。ここはそれを読んで、サーバーの時間軸で見た目を出す。
 --   型をやめたら AT が消えるので、続いている見た目（刀の軌跡・闇・陣）を片付ける
 -- - 型の速さ（#426。将の強さの組で型を速く出す時の個体の Attribute。KataHayasa.luau）があれば、サーバーの判定と同じ写しで
@@ -56,7 +56,6 @@ local MojiSho = require(script.Parent.Parent.MojiSho)
 
 local KataEnshutsuController = {}
 
-local KOTAI_FOLDER = "JoninKotai"
 local FOLDER_NAME = "KataEnshutsu"
 local KEMURI = "rbxasset://textures/particles/smoke_main.dds"
 local KIRAMEKI = "rbxasset://textures/particles/sparkles_main.dds"
@@ -898,19 +897,29 @@ local function step()
 	-- 前のフレームが途中で止まっても、型の外から作った部品を数えない（#317）
 	imaKata = nil
 	local serverNow = workspace:GetServerTimeNow()
-	local kotaiFolder = workspace:FindFirstChild(KOTAI_FOLDER)
+	local kotaiFolders: { Instance } = {}
+	local kotaiList: { Instance } = {}
+	for _, name in KataEnshutsu.KOTAI_FOLDERS do
+		local ire = workspace:FindFirstChild(name)
+		if ire then
+			table.insert(kotaiFolders, ire)
+			for _, child in ire:GetChildren() do
+				table.insert(kotaiList, child)
+			end
+		end
+	end
 	-- 型をやめた（Kusari.AT が消えた）・倒れて消えた・個体のフォルダから外れた個体の見た目は片付ける（予備動作の間に先に
 	-- 作って隠した部品も、片付ける関数 jotai.kesu が消す。#317）
 	for model, _ in jotaiOf do
 		if
-			model.Parent ~= kotaiFolder
+			not table.find(kotaiFolders, model.Parent :: any)
 			or not model:IsDescendantOf(workspace)
 			or type(model:GetAttribute(Kusari.AT)) ~= "number"
 		then
 			katazukeru(model)
 		end
 	end
-	for _, child in if kotaiFolder then kotaiFolder:GetChildren() else {} do
+	for _, child in kotaiList do
 		local at = child:GetAttribute(Kusari.AT)
 		local kataId = child:GetAttribute(Kusari.KATA)
 		if not child:IsA("Model") or type(at) ~= "number" or type(kataId) ~= "string" then

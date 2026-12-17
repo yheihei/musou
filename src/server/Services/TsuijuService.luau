@@ -127,6 +127,7 @@ local Motions = require(ReplicatedStorage.Shared.Motions)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Kata = require(ReplicatedStorage.Shared.Kata)
+local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local TekiGuard = require(ReplicatedStorage.Shared.TekiGuard)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
@@ -964,6 +965,7 @@ function kataGakari.owaru(kiroku: Kiroku, karada: Karada, run: KataRun)
 		return
 	end
 	kiroku.kata = nil
+	karada.model:SetAttribute(Kusari.AT, nil)
 	local dosa = run.dosa
 	if dosa then
 		kataGakari.fumikomiSaigo = dosa.moved
@@ -1010,7 +1012,8 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 	end
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local origin = HitShape.rotate({ position = karada.root.Position, look = run.look }, hit.Yaw or 0)
-	if not (hit.Mitame and Vfx.mitame(hit.Mitame, shape, origin)) then
+	-- 人物の型の見た目のある型は、クライアントが描くので仮の光の箱を出さない（上忍の個体の ateru と同じ。#575）
+	if not (hit.Mitame and Vfx.mitame(hit.Mitame, shape, origin)) and not run.entry.def.Enshutsu then
 		Vfx.shape(shape, origin, Colors.Gun[GUN], 0.82)
 	end
 	local power = hit.Power * Tsuiju.kataKogekiOf(id)
@@ -1086,6 +1089,15 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 	}
 	local stamp = kai
 	kiroku.kata = run
+	-- 人物の型の見た目（Enshutsu）か派手さの層（KataHade）のある型は、上忍の個体と同じ Attribute を体に書き、クライアントの
+	-- KataEnshutsuController が同じ描き手で描く（#575。攻撃の速さは付いてくる人物の型の速さ）
+	if def.Enshutsu or require(ReplicatedStorage.Shared.KataHade).jinbutsuOf(entry.id) ~= nil then
+		karada.model:SetAttribute(Kusari.KATA, entry.id)
+		karada.model:SetAttribute(Kusari.BAI, Tsuiju.kataHayasaOf(id))
+		karada.model:SetAttribute(Kusari.AT, workspace:GetServerTimeNow())
+	else
+		karada.model:SetAttribute(Kusari.AT, nil)
+	end
 	kiroku.kataKazu += 1
 	kiroku.kataSaigo = entry.id
 	kiroku.kogekiAt = now
