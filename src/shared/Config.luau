@@ -25,8 +25,8 @@ export type StatsSection = {
 	Jonin: StatValues,
 	Shuryo: StatValues,
 	NpcBairitsu: { [string]: number },
-	-- 人物ごとの標準の歩く速さ（スタッド/秒）。役目の WalkSpeed の代わり（Stats.hitoWalkSpeedOf）
-	HitoWalkSpeed: { [string]: number },
+	-- 人物ごとの標準の速さ。WalkSpeed・AttackSpeed は役目の値の代わり、KataHayasa は強さの組の型の速さの代わり（Stats.hitoHayasaOf）
+	HitoHayasa: { [string]: { WalkSpeed: number, AttackSpeed: number, KataHayasa: number } },
 	NpcKomoku: { [string]: { [string]: number } },
 	-- 強さの組ごとの倍率。項目は能力値の名前（Stats.names）と、型の間隔の倍率 KataKankaku（#331。省くと 1）
 	TsuyosaKumi: { [string]: { [string]: number } },
@@ -4017,24 +4017,28 @@ local Config: Config = {
 		-- キャラクターごとの基本の能力値の倍率。役目の値の 5 項目すべてに掛ける（軍の補正・人数・支配エリア・秘計の前）。
 		-- カルマは本人の「全てのステータスを上忍の1.2倍」（#108 の PM判断 2026-11-03 15:03）
 		NpcBairitsu = { Karma = 1.2 },
-		-- 人物ごとの標準の歩く速さ（スタッド/秒。Stats.hitoWalkSpeedOf）。ステージや立場（付いてくる人物・味方軍・敵軍の上忍・
-		-- 首領）によらず、その人物の歩く速さはこの値。上忍・首領では、役目（Jonin・Shuryo）の WalkSpeed と NpcBairitsu・
-		-- NpcKomoku・TsuyosaKumi の倍率に代えてこの値を使う（兵站切断・秘計などの補正はこの後に掛かる）。付いてくる人物
-		-- （Tsuiju）では体と部隊の速さ。新しいステージに出すときも、ここに書いた人物は書き足さずにこの速さで出る。
+		-- 人物ごとの標準の速さ（Stats.hitoHayasaOf）。ステージや立場（付いてくる人物・味方軍・敵軍の上忍・首領）によらず、
+		-- その人物の速さはこの値。新しいステージに出すときも、ここに書いた人物は書き足さずにこの速さで出る。
+		-- - WalkSpeed は歩く速さ（スタッド/秒）。AttackSpeed は攻撃の速さ（型の秒を割る）。上忍・首領では、役目（Jonin・Shuryo）の
+		--   値と NpcBairitsu・NpcKomoku・TsuyosaKumi の倍率に代えてこの値を使う（兵站切断・秘計などの補正はこの後に掛かる）
+		-- - KataHayasa は型の速さ（KataHayasa.luau。Kata.hitoHayasaOf）。強さの組の KataHayasa に代えて使う。型の間隔（組の
+		--   KataKankaku）は人物で決めず、組のまま
+		-- - 付いてくる人物（Tsuiju）では、体と部隊の歩く速さ・型の攻撃の速さ・型の速さ
 		-- 結・餡音・令・紫苑は伊賀2 の値が正（本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は同程度、令・紫苑は
 		-- 少し遅く」。刃は Characters の Jin の WalkSpeed 24。2026-12-17 に本人「伊賀2のスピードが正として、伊賀3,4 に反映」
-		-- 「以降これがこの四人の共通のスピード」）。
+		-- 「以降これがこの四人の共通のスピード」。攻撃と型の速さは伊賀2 で等倍）。
 		-- アウン・カルマ・アトザは伊賀1 の値が正（2026-12-17 の本人の依頼「伊賀1を正として、他のステージで出てくる際にスピードを
-		-- あわせて」）。伊賀1 の敵軍の将の既定の組 Binsoku（移動 1.2 倍）まで掛けた値。アウンは上忍 14 × 1.2、カルマは
-		-- 14 × NpcBairitsu 1.2 × 1.2、アトザは首領 20.16 × 1.2
-		HitoWalkSpeed = {
-			KariYui = 24,
-			KariAnne = 24,
-			KariRei = 22,
-			KariShion = 22,
-			Aun = 16.8,
-			Karma = 20.16,
-			Atoza = 24.192,
+		-- あわせて」「型の速さも合わせて」）。伊賀1 の敵軍の将の既定の組 Binsoku（移動 1.2 倍・型の速さ 1.2）まで掛けた値。
+		-- 歩く速さはアウンが上忍 14 × 1.2、カルマが 14 × NpcBairitsu 1.2 × 1.2、アトザが首領 20.16 × 1.2。攻撃の速さは
+		-- アウンが上忍の 1、カルマが 1 × 1.2、アトザが首領の 1.44
+		HitoHayasa = {
+			KariYui = { WalkSpeed = 24, AttackSpeed = 1, KataHayasa = 1 },
+			KariAnne = { WalkSpeed = 24, AttackSpeed = 1, KataHayasa = 1 },
+			KariRei = { WalkSpeed = 22, AttackSpeed = 1, KataHayasa = 1 },
+			KariShion = { WalkSpeed = 22, AttackSpeed = 1, KataHayasa = 1 },
+			Aun = { WalkSpeed = 16.8, AttackSpeed = 1, KataHayasa = 1.2 },
+			Karma = { WalkSpeed = 20.16, AttackSpeed = 1.2, KataHayasa = 1.2 },
+			Atoza = { WalkSpeed = 24.192, AttackSpeed = 1.44, KataHayasa = 1.2 },
 		},
 		-- キャラクターごとの、項目ごとの倍率（NpcBairitsu の後に、書いた項目にだけ掛ける。攻撃・移動・攻撃の速さは変えない）。
 		-- 伊賀2 の十一の砦の罠の岩爺 3 人（#202 の本人の依頼 2026-11-27「ガンジー自体もやたら強い（無双乱舞を結構撃ってくるとか、
@@ -15762,8 +15766,9 @@ local Config: Config = {
 			-- （Stats 節の Shuryo の Attack）。ほかの人物は単発の攻撃の Damage と同じ 10（威力 1 の当たりで下忍は 3 回）
 			KogekiKitei = 10,
 			Kogeki = { Atoza = 20.16 },
-			-- 型の秒を割る攻撃の速さ（アトザは伊賀1 の首領の AttackSpeed。型の秒とモーションは伊賀1 と同じ長さになる）。書かない人物は 1
-			Hayasa = { Atoza = 1.44 },
+			-- 型の秒を割る攻撃の速さ。Stats 節の HitoHayasa の AttackSpeed を持つ人物はそちらが先（アトザは 2026-12-17 から
+			-- そちら。値は前と同じ伊賀1 の首領の 1.44）。どちらにも書かない人物は 1
+			Hayasa = {},
 			-- 型を選ぶ相手を探す距離（スタッド。体の縁まで。この中で一番近い相手との距離で型を選ぶ）
 			Nerau = 30,
 			-- 陣からこの距離（体の縁まで）の敵軍の下忍へ自分から近づく（Butai の SemeHani 16 の代わり。上忍の AggroRange 50 に
@@ -15826,9 +15831,9 @@ local Config: Config = {
 			Hani = 120,
 		},
 		-- 付いてくる人物の歩く速さ（スタッド/秒）。人物の部隊の進む速さも同じ値にする（部隊と一緒に歩く）。標準の速さ
-		-- （Stats 節の HitoWalkSpeed）を持つ人物はそちらが先。どちらにも無い人物は上の WalkSpeed と
+		-- （Stats 節の HitoHayasa）を持つ人物はそちらが先。どちらにも無い人物は上の WalkSpeed と
 		-- Butai の Speed のまま
-		-- （アトザは 2026-11-27 に仮の 22 を置いていたが、2026-12-17 から Stats 節の HitoWalkSpeed の伊賀1 の値）
+		-- （アトザは 2026-11-27 に仮の 22 を置いていたが、2026-12-17 から Stats 節の HitoHayasa の伊賀1 の値）
 		HitoSpeed = {},
 		-- 独立した軍団（Dankai.luau の gunMokuhyo のステージの、助けた後の人物と、同行する首領）の進路（本人の依頼 2026-11-24
 		-- 「脱出につながる敵拠点を順に狙う。途中で交戦可能な敵将がいれば足を止めて戦い、撃破または撤退後には再進軍。閉門なら

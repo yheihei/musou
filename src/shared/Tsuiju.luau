@@ -308,14 +308,16 @@ function Tsuiju.kataMotsuka(id: string, kata: Config.KataSection?, params: Confi
 	return #Tsuiju.kataListOf(id, kata, params) > 0
 end
 
--- 人物 id の、型の威力に掛ける攻撃力と、型の秒を割る攻撃の速さ（Tsuiju 節の Kata。書いていない人物は KogekiKitei と 1）
+-- 人物 id の、型の威力に掛ける攻撃力と、型の秒を割る攻撃の速さ（Tsuiju 節の Kata。書いていない人物は KogekiKitei と 1。
+-- 攻撃の速さは、人物の標準の速さ（Stats 節の HitoHayasa の AttackSpeed）を持つ人物はその値）
 function Tsuiju.kataKogekiOf(id: string, params: Config.TsuijuSection?): number
 	local p = (params or Config.Tsuiju).Kata
 	return p.Kogeki[id] or p.KogekiKitei
 end
 
 function Tsuiju.kataHayasaOf(id: string, params: Config.TsuijuSection?): number
-	return (params or Config.Tsuiju).Kata.Hayasa[id] or 1
+	local hito = Stats.hitoHayasaOf(id)
+	return if hito then hito.AttackSpeed else (params or Config.Tsuiju).Kata.Hayasa[id] or 1
 end
 
 -- 型を選ぶ相手。(hx, hz) から体の縁までの水平の距離が Nerau 以内で一番近い相手の、mato の中の番号とその距離
@@ -602,7 +604,7 @@ function Tsuiju.hitoSakiOf(
 end
 
 -- 人物 hitoId の歩く速さと、その部隊の進む速さ（スタッド/秒。本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は
--- 同程度、令・紫苑は少し遅く」）。人物の標準の速さ（Stats 節の HitoWalkSpeed。どのステージでも同じ）か、Tsuiju 節の
+-- 同程度、令・紫苑は少し遅く」）。人物の標準の速さ（Stats 節の HitoHayasa。どのステージでも同じ）か、Tsuiju 節の
 -- HitoSpeed にある人物は、体も部隊もその値。無い人物は今までの値
 local function hitoSpeedOf(hitoId: string): number?
 	return Stats.hitoWalkSpeedOf(hitoId) or Config.Tsuiju.HitoSpeed[hitoId]

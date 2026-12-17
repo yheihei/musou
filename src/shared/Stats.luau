@@ -44,23 +44,30 @@ function Stats.tsuyosaOf(tsuyosa: string?): { [string]: number }?
 	return if tsuyosa then Config.Stats.TsuyosaKumi[tsuyosa] else nil
 end
 
--- 人物 characterId の標準の歩く速さ（Stats 節の HitoWalkSpeed）。無ければ nil。ステージや立場によらず同じ値
+-- 人物 characterId の標準の速さ（Stats 節の HitoHayasa。歩く速さ・攻撃の速さ・型の速さ）。無ければ nil。ステージや立場によらず
+-- 同じ値
+function Stats.hitoHayasaOf(characterId: string): { WalkSpeed: number, AttackSpeed: number, KataHayasa: number }?
+	return Config.Stats.HitoHayasa[characterId]
+end
+
+-- 人物 characterId の標準の歩く速さ（HitoHayasa の WalkSpeed）。無ければ nil
 function Stats.hitoWalkSpeedOf(characterId: string): number?
-	return Config.Stats.HitoWalkSpeed[characterId]
+	local hito = Stats.hitoHayasaOf(characterId)
+	return if hito then hito.WalkSpeed else nil
 end
 
 -- 上忍か首領（NPC）の基本の能力値。役目（首領か）の値に、キャラクター characterId の倍率（NpcBairitsu）を 5 項目すべてへ掛け、
 -- その後に項目ごとの倍率（NpcKomoku。#202。書いた項目だけ）と、強さの組 tsuyosa の項目ごとの倍率（TsuyosaKumi。#232。
 -- 人物でなく、率いる部隊と出方で決まる組。省くと 1 倍）を掛ける。
--- 標準の歩く速さ（HitoWalkSpeed）を持つ人物は、歩く速さだけ倍率を掛けずにその値にする（役目・軍・組によらず同じ速さ）。
+-- 標準の速さ（HitoHayasa）を持つ人物は、歩く速さと攻撃の速さを倍率を掛けずにその値にする（役目・軍・組によらず同じ速さ）。
 -- 補正はこの値に足す（Stats.compute）ので、能力値を求め直しても倍率は重ならない
 function Stats.npcBaseOf(shuryo: boolean, characterId: string, tsuyosa: string?): Values
 	local yakume = if shuryo then Config.Stats.Shuryo else Config.Stats.Jonin
 	local bairitsu = Config.Stats.NpcBairitsu[characterId]
 	local komoku = Config.Stats.NpcKomoku[characterId]
 	local kumi = Stats.tsuyosaOf(tsuyosa)
-	local hitoWalk = Stats.hitoWalkSpeedOf(characterId)
-	if not bairitsu and not komoku and not kumi and not hitoWalk then
+	local hito = Stats.hitoHayasaOf(characterId)
+	if not bairitsu and not komoku and not kumi and not hito then
 		return yakume
 	end
 	local source: { [string]: number } = yakume :: any
@@ -70,8 +77,9 @@ function Stats.npcBaseOf(shuryo: boolean, characterId: string, tsuyosa: string?)
 		local kumiBai = if kumi then kumi[name] or 1 else 1
 		result[name] = source[name] * (bairitsu or 1) * komokuBai * kumiBai
 	end
-	if hitoWalk then
-		result.WalkSpeed = hitoWalk
+	if hito then
+		result.WalkSpeed = hito.WalkSpeed
+		result.AttackSpeed = hito.AttackSpeed
 	end
 	return result :: any
 end

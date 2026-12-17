@@ -561,9 +561,15 @@ function Kata.hanteiOwariOf(def: Def, timeline: ActionState.Timeline, attackSpee
 end
 
 -- 強さの組 tsuyosa（部隊の tsuyosa → 将の今の組。Jonin.luau）の型の速さ（#426。Stats 節の TsuyosaKumi の組の欄 KataHayasa）。
--- 組の無い将・表に無い組・欄の無い組は 1（今までどおり）。人物では分けない
+-- 組の無い将・表に無い組・欄の無い組は 1（今までどおり）
 function Kata.hayasaOf(tsuyosa: string?, hyo: { [string]: { [string]: number } }?): number
 	return KataHayasa.bairitsuOf(tsuyosa, hyo)
+end
+
+-- 人物 hitoId の型の速さ。人物の標準の速さ（Stats 節の HitoHayasa の KataHayasa）を持つ人物はその値で、ステージや強さの組
+-- tsuyosa によらない。持たない人物は組の値（hayasaOf）。上忍・首領の個体と付いてくる人物の型はこれを使う
+function Kata.hitoHayasaOf(hitoId: string, tsuyosa: string?): number
+	return KataHayasa.hitoBairitsuOf(hitoId, tsuyosa)
 end
 
 -- 型 def を攻撃の速さ attackSpeed・型の速さ hayasa で出すときの、実時間から表の時間への写し（timelineOf が使ったものと同じ。

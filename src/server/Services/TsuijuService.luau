@@ -1066,7 +1066,13 @@ end
 function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look: Vector3, now: number, aite: Instance?)
 	local id = kiroku.hito.id
 	local def = entry.def
-	local timeline = Kata.timelineOf(def, Tsuiju.kataHayasaOf(id))
+	-- 型の速さ（人物の標準の速さ。Kata.hitoHayasaOf）は上忍の個体と同じく写しを体に書き、骨の動きと型の見た目が同じ秒で引く
+	local hayasa = Kata.hitoHayasaOf(id, nil)
+	local timeline = Kata.timelineOf(def, Tsuiju.kataHayasaOf(id), hayasa)
+	require(ReplicatedStorage.Shared.KataHayasa).kaku(
+		karada.model,
+		Kata.utsushiOf(def, Tsuiju.kataHayasaOf(id), hayasa)
+	)
 	local duration = ActionState.duration(timeline)
 	local run: KataRun = {
 		entry = entry,
@@ -1346,7 +1352,7 @@ local function onTekiKata(shoId: string, kataId: string)
 		return
 	end
 	-- 将の型の速さ（強さの組の欄 KataHayasa。#426）も、将の個体が出す秒と同じに掛ける
-	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed, Kata.hayasaOf(jonin.tsuyosa))
+	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed, Kata.hitoHayasaOf(jonin.id, jonin.tsuyosa))
 	local aite = shoRoot.Position
 	local muki = shoRoot.CFrame.LookVector
 	local mitooshi = JoninKotaiService.mitooshiOf(GUN)

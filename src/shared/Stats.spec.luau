@@ -1,6 +1,7 @@
 --!strict
 local Characters = require("./Characters")
 local Config = require("./Config")
+local KataHayasa = require("./KataHayasa")
 local Stats = require("./Stats")
 local testkit = require("@testkit")
 
@@ -90,16 +91,22 @@ test("攻撃が高いほど与ダメージは大きい", function()
 end)
 
 test(
-	"標準の歩く速さを持つ人物は、役目・強さの組によらずその値で、役目の表は書き換えない",
+	"標準の速さを持つ人物は、役目・強さの組によらず歩く・攻撃・型の速さがその値で、役目の表は書き換えない",
 	function()
 		local jonin = Config.Stats.Jonin.WalkSpeed
-		for id, hayasa in Config.Stats.HitoWalkSpeed do
-			expect(Stats.hitoWalkSpeedOf(id)).toBe(hayasa)
-			expect(Stats.npcBaseOf(false, id, nil).WalkSpeed).toBe(hayasa)
-			expect(Stats.npcBaseOf(true, id, nil).WalkSpeed).toBe(hayasa)
-			expect(Stats.npcBaseOf(false, id, Config.Stats.TsuyosaKihon).WalkSpeed).toBe(hayasa)
+		local kumi = Config.Stats.TsuyosaKihon
+		for id, hito in Config.Stats.HitoHayasa do
+			expect(Stats.hitoWalkSpeedOf(id)).toBe(hito.WalkSpeed)
+			for _, shuryo in { false, true } do
+				local base = Stats.npcBaseOf(shuryo, id, kumi)
+				expect(base.WalkSpeed).toBe(hito.WalkSpeed)
+				expect(base.AttackSpeed).toBe(hito.AttackSpeed)
+			end
+			expect(KataHayasa.hitoBairitsuOf(id, nil)).toBe(hito.KataHayasa)
+			expect(KataHayasa.hitoBairitsuOf(id, kumi)).toBe(hito.KataHayasa)
 		end
 		expect(Config.Stats.Jonin.WalkSpeed).toBe(jonin)
-		expect(Stats.hitoWalkSpeedOf("Jin")).toBe(nil)
+		expect(Stats.hitoHayasaOf("Jin")).toBe(nil)
+		expect(KataHayasa.hitoBairitsuOf("Jin", kumi)).toBe(KataHayasa.bairitsuOf(kumi))
 	end
 )

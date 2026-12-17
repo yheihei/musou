@@ -1082,7 +1082,7 @@ JoninKotaiService.yochoRireki = require(ReplicatedStorage.Shared.YochoRireki).ne
 JoninKotaiService.kataKazoe = require(ReplicatedStorage.Shared.KataKazoe).new(os.clock())
 
 -- 個体 kotai（将 jonin）が型 entry を今から出すときのタイムラインと、型の速さの写し（#426。KataHayasa.luau）。型の速さは将の
--- 今の強さの組の欄（Kata.hayasaOf。Stats 節の TsuyosaKumi の KataHayasa。組の無い将は 1 で今までどおり）で、人物では分けない。
+-- 人物の標準の速さ（Kata.hitoHayasaOf。Stats 節の HitoHayasa）か、今の強さの組の欄（TsuyosaKumi の KataHayasa。組の無い将は 1）。
 -- 写しを個体の Attribute に書く（等倍なら消す。前の型の写しを残さない）。骨の動きと型の見た目を描く側（UgokiController・
 -- KataEnshutsuController ほか）がこれを読んで、サーバーの判定と同じ写しで秒を引くので、型の見た目と骨の動きの始めの
 -- Attribute（kusariWo・ugokiWo）より先に呼ぶ。確認用に、出し始めた型の秒を kotai.kataByo に残す（DumpJoninKotai）
@@ -1091,7 +1091,7 @@ function JoninKotaiService.kataTimelineOf(
 	jonin: Jonin.Jonin,
 	entry: Kata.Entry
 ): (ActionState.Timeline, Kata.Utsushi?)
-	local hayasa = Kata.hayasaOf(jonin.tsuyosa)
+	local hayasa = Kata.hitoHayasaOf(jonin.id, jonin.tsuyosa)
 	local utsushi = Kata.utsushiOf(entry.def, jonin.stats.AttackSpeed, hayasa)
 	local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed, hayasa)
 	require(ReplicatedStorage.Shared.KataHayasa).kaku(kotai.model, utsushi)
@@ -4992,7 +4992,7 @@ local function registerDebugCommands()
 			end
 			startRun(kotai, jonin, entry, saki, aite, now, sakiRef)
 			-- 型の速さ（将の強さの組の欄 KataHayasa。#426）が 1 でない将は、速さと、写した後の全体の秒も返す
-			local hayasa = Kata.hayasaOf(jonin.tsuyosa)
+			local hayasa = Kata.hitoHayasaOf(jonin.id, jonin.tsuyosa)
 			local timeline = Kata.timelineOf(entry.def, jonin.stats.AttackSpeed, hayasa)
 			local yobiDosa = round(timeline.Startup)
 			local away = round(best)
