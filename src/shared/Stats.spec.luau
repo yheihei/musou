@@ -90,14 +90,14 @@ test("攻撃が高いほど与ダメージは大きい", function()
 end)
 
 test(
-	"標準の歩く速さを持つ人物は、上忍でも首領でも歩く速さがその値になり、役目の表は書き換えない",
+	"標準の歩く速さを持つ人物は、役目・強さの組によらずその値で、役目の表は書き換えない",
 	function()
 		local jonin = Config.Stats.Jonin.WalkSpeed
 		for id, hayasa in Config.Stats.HitoWalkSpeed do
 			expect(Stats.hitoWalkSpeedOf(id)).toBe(hayasa)
 			expect(Stats.npcBaseOf(false, id, nil).WalkSpeed).toBe(hayasa)
 			expect(Stats.npcBaseOf(true, id, nil).WalkSpeed).toBe(hayasa)
-			expect(Stats.npcBaseOf(false, id, nil).MaxHealth).toBe(Config.Stats.Jonin.MaxHealth)
+			expect(Stats.npcBaseOf(false, id, Config.Stats.TsuyosaKihon).WalkSpeed).toBe(hayasa)
 		end
 		expect(Config.Stats.Jonin.WalkSpeed).toBe(jonin)
 		expect(Stats.hitoWalkSpeedOf("Jin")).toBe(nil)
