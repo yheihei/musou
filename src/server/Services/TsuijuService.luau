@@ -208,6 +208,8 @@ type KataRun = {
 	areas: { BasePart },
 	shoAteta: { [string]: boolean },
 	timeline: ActionState.Timeline,
+	-- 型の速さの写し（Kata.utsushiOf。等倍なら nil）。踏み込みの区間と向き直りの速さに使う
+	utsushi: Kata.Utsushi?,
 	startedAt: number,
 	groundY: number,
 	plan: any,
@@ -910,7 +912,8 @@ end
 -- 踏み込みか追従のある型なら、相手 aite の体の方へ踏み込みを始める（上忍の個体の startRun と同じ決まり）
 function kataGakari.fumikomu(kiroku: Kiroku, karada: Karada, run: KataRun, aite: Instance?, stamp: number)
 	local def = run.entry.def
-	local plan, lockAt = Kata.fumikomiOf(def, run.timeline)
+	-- 型の速さの写しがあれば、踏み込む距離は同じで区間だけが縮み、向き直りはその分だけ速くなる（上忍の個体の startRun と同じ）
+	local plan, lockAt, tsuibiBai = Kata.fumikomiOf(def, run.timeline, nil, run.utsushi)
 	local tsuibi = def.Tsuibi or 0
 	run.plan = plan
 	if #plan == 0 and not (tsuibi > 0 and lockAt > 0) then
@@ -931,7 +934,7 @@ function kataGakari.fumikomu(kiroku: Kiroku, karada: Karada, run: KataRun, aite:
 		plan = plan,
 		aite = target,
 		tsuibi = tsuibi,
-		tsuibiSokudo = Config.Kata.TsuibiSokudo,
+		tsuibiSokudo = Config.Kata.TsuibiSokudo * tsuibiBai,
 		lockAt = lockAt,
 		passable = if MichiShohekiService.isActive()
 			then function(x: number, z: number): boolean
@@ -1069,10 +1072,8 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 	-- 型の速さ（人物の標準の速さ。Kata.hitoHayasaOf）は上忍の個体と同じく写しを体に書き、骨の動きと型の見た目が同じ秒で引く
 	local hayasa = Kata.hitoHayasaOf(id, nil)
 	local timeline = Kata.timelineOf(def, Tsuiju.kataHayasaOf(id), hayasa)
-	require(ReplicatedStorage.Shared.KataHayasa).kaku(
-		karada.model,
-		Kata.utsushiOf(def, Tsuiju.kataHayasaOf(id), hayasa)
-	)
+	local utsushi = Kata.utsushiOf(def, Tsuiju.kataHayasaOf(id), hayasa)
+	require(ReplicatedStorage.Shared.KataHayasa).kaku(karada.model, utsushi)
 	local duration = ActionState.duration(timeline)
 	local run: KataRun = {
 		entry = entry,
@@ -1080,6 +1081,7 @@ function kataGakari.dasu(kiroku: Kiroku, karada: Karada, entry: Kata.Entry, look
 		areas = {},
 		shoAteta = {},
 		timeline = timeline,
+		utsushi = utsushi,
 		startedAt = os.clock(),
 		groundY = 0,
 		plan = {},
