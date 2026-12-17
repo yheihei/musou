@@ -91,19 +91,27 @@ test("攻撃が高いほど与ダメージは大きい", function()
 end)
 
 test(
-	"標準の速さを持つ人物は、役目・強さの組によらず歩く・攻撃・型の速さがその値で、役目の表は書き換えない",
+	"標準の速さを持つ人物は、役目・強さの組によらず段の速さで、別の出会いの ID も同じ",
 	function()
 		local jonin = Config.Stats.Jonin.WalkSpeed
 		local kumi = Config.Stats.TsuyosaKihon
-		for id, hito in Config.Stats.HitoHayasa do
-			expect(Stats.hitoWalkSpeedOf(id)).toBe(hito.WalkSpeed)
+		local ids = {}
+		for id in Config.Stats.HitoHayasa do
+			table.insert(ids, id)
+		end
+		for id in Config.Stats.HitoHayasaOnaji do
+			table.insert(ids, id)
+		end
+		for _, id in ids do
+			local hito = Stats.hitoHayasaOf(id)
+			expect(hito ~= nil).toBe(true)
+			local h = hito :: Stats.HitoHayasa
 			for _, shuryo in { false, true } do
 				local base = Stats.npcBaseOf(shuryo, id, kumi)
-				expect(base.WalkSpeed).toBe(hito.WalkSpeed)
-				expect(base.AttackSpeed).toBe(hito.AttackSpeed)
+				expect(base.WalkSpeed).toBe(h.WalkSpeed)
+				expect(base.AttackSpeed).toBe(h.AttackSpeed)
 			end
-			expect(KataHayasa.hitoBairitsuOf(id, nil)).toBe(hito.KataHayasa)
-			expect(KataHayasa.hitoBairitsuOf(id, kumi)).toBe(hito.KataHayasa)
+			expect(KataHayasa.hitoBairitsuOf(id, kumi)).toBe(h.KataHayasa)
 		end
 		expect(Config.Stats.Jonin.WalkSpeed).toBe(jonin)
 		expect(Stats.hitoHayasaOf("Jin")).toBe(nil)

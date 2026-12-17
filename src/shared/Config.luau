@@ -25,8 +25,12 @@ export type StatsSection = {
 	Jonin: StatValues,
 	Shuryo: StatValues,
 	NpcBairitsu: { [string]: number },
-	-- 人物ごとの標準の速さ。WalkSpeed・AttackSpeed は役目の値の代わり、KataHayasa は強さの組の型の速さの代わり（Stats.hitoHayasaOf）
-	HitoHayasa: { [string]: { WalkSpeed: number, AttackSpeed: number, KataHayasa: number } },
+	-- 速さの段。WalkSpeed・AttackSpeed は役目の値の代わり、KataHayasa は強さの組の型の速さの代わり
+	HayasaDan: { [string]: { WalkSpeed: number, AttackSpeed: number, KataHayasa: number } },
+	-- 人物ごとの標準の速さ（段の名前。AttackSpeed・KataHayasa を書けばその値が段より先。Stats.hitoHayasaOf）
+	HitoHayasa: { [string]: { Dan: string, AttackSpeed: number?, KataHayasa: number? } },
+	-- 同じ人物の別の出会いの ID → 標準の速さを書いた ID
+	HitoHayasaOnaji: { [string]: string },
 	NpcKomoku: { [string]: { [string]: number } },
 	-- 強さの組ごとの倍率。項目は能力値の名前（Stats.names）と、型の間隔の倍率 KataKankaku（#331。省くと 1）
 	TsuyosaKumi: { [string]: { [string]: number } },
@@ -4019,26 +4023,51 @@ local Config: Config = {
 		NpcBairitsu = { Karma = 1.2 },
 		-- 人物ごとの標準の速さ（Stats.hitoHayasaOf）。ステージや立場（付いてくる人物・味方軍・敵軍の上忍・首領）によらず、
 		-- その人物の速さはこの値。新しいステージに出すときも、ここに書いた人物は書き足さずにこの速さで出る。
-		-- - WalkSpeed は歩く速さ（スタッド/秒）。AttackSpeed は攻撃の速さ（型の秒を割る）。上忍・首領では、役目（Jonin・Shuryo）の
-		--   値と NpcBairitsu・NpcKomoku・TsuyosaKumi の倍率に代えてこの値を使う（兵站切断・秘計などの補正はこの後に掛かる）
+		-- - 速さは段（HayasaDan）で決める。WalkSpeed は歩く速さ（スタッド/秒）。AttackSpeed は攻撃の速さ（型の秒を割る）。
+		--   上忍・首領では、役目（Jonin・Shuryo）の値と NpcBairitsu・NpcKomoku・TsuyosaKumi の倍率に代えてこの値を使う
+		--   （兵站切断・秘計・弱体などの補正はこの後に掛かる）
 		-- - KataHayasa は型の速さ（KataHayasa.luau。Kata.hitoHayasaOf）。強さの組の KataHayasa に代えて使う。型の間隔（組の
 		--   KataKankaku）は人物で決めず、組のまま
 		-- - 付いてくる人物（Tsuiju）では、体と部隊の歩く速さ・型の攻撃の速さ・型の速さ
-		-- 結・餡音・令・紫苑は伊賀2 の値が正（本人の依頼 2026-11-24「実際の移動速度は刃が基準、結・餡音は同程度、令・紫苑は
-		-- 少し遅く」。刃は Characters の Jin の WalkSpeed 24。2026-12-17 に本人「伊賀2のスピードが正として、伊賀3,4 に反映」
-		-- 「以降これがこの四人の共通のスピード」。攻撃と型の速さは伊賀2 で等倍）。
-		-- アウン・カルマ・アトザは伊賀1 の値が正（2026-12-17 の本人の依頼「伊賀1を正として、他のステージで出てくる際にスピードを
-		-- あわせて」「型の速さも合わせて」）。伊賀1 の敵軍の将の既定の組 Binsoku（移動 1.2 倍・型の速さ 1.2）まで掛けた値。
-		-- 歩く速さはアウンが上忍 14 × 1.2、カルマが 14 × NpcBairitsu 1.2 × 1.2、アトザが首領 20.16 × 1.2。攻撃の速さは
-		-- アウンが上忍の 1、カルマが 1 × 1.2、アトザが首領の 1.44
+		-- 段の基準は伊賀1 の 3 人（2026-12-17 の本人の依頼「伊賀1を正として」「型の速さも合わせて」。伊賀1 の敵軍の将の既定の組
+		-- Binsoku（移動 1.2 倍・型の速さ 1.2）まで掛けた値）。超速い（Chosoku）＝アトザ（首領 20.16 × 1.2、攻撃は首領の 1.44）、
+		-- 速い（Hayai）＝カルマ（上忍 14 × NpcBairitsu 1.2 × 1.2、攻撃 1 × 1.2）、遅い（Osoi）＝アウン（上忍 14 × 1.2、攻撃 1）。
+		-- 普通（Futsu）は速いと遅いの間（PM判断 2026-12-17）
+		HayasaDan = {
+			Chosoku = { WalkSpeed = 24.192, AttackSpeed = 1.44, KataHayasa = 1.2 },
+			Hayai = { WalkSpeed = 20.16, AttackSpeed = 1.2, KataHayasa = 1.2 },
+			Futsu = { WalkSpeed = 18.48, AttackSpeed = 1.1, KataHayasa = 1.2 },
+			Osoi = { WalkSpeed = 16.8, AttackSpeed = 1, KataHayasa = 1.2 },
+		},
+		-- 人物ごとの段（2026-12-17 の本人の依頼）。狐白は人物の段を持たず、出方の強さの組（伊賀3 の強敵 Kyoteki ほか）のまま。
+		-- 結・餡音・令・紫苑は「早すぎるので若干弱体化」（伊賀2 の 24・22 から下げた）で、歩く速さだけを段にし、攻撃と型の速さは
+		-- 前の伊賀2 と同じ等倍（本人の選択）
 		HitoHayasa = {
-			KariYui = { WalkSpeed = 24, AttackSpeed = 1, KataHayasa = 1 },
-			KariAnne = { WalkSpeed = 24, AttackSpeed = 1, KataHayasa = 1 },
-			KariRei = { WalkSpeed = 22, AttackSpeed = 1, KataHayasa = 1 },
-			KariShion = { WalkSpeed = 22, AttackSpeed = 1, KataHayasa = 1 },
-			Aun = { WalkSpeed = 16.8, AttackSpeed = 1, KataHayasa = 1.2 },
-			Karma = { WalkSpeed = 20.16, AttackSpeed = 1.2, KataHayasa = 1.2 },
-			Atoza = { WalkSpeed = 24.192, AttackSpeed = 1.44, KataHayasa = 1.2 },
+			Atoza = { Dan = "Chosoku" },
+			Karma = { Dan = "Hayai" },
+			Aun = { Dan = "Osoi" },
+			KariYui = { Dan = "Hayai", AttackSpeed = 1, KataHayasa = 1 },
+			KariAnne = { Dan = "Hayai", AttackSpeed = 1, KataHayasa = 1 },
+			KariRei = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
+			KariShion = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
+			KariSakuya = { Dan = "Hayai" }, -- 咲耶
+			KariOto = { Dan = "Chosoku" }, -- 於兎
+			KariUka = { Dan = "Futsu" }, -- 宇迦
+			KariOen = { Dan = "Osoi" }, -- おえん
+			KariKogaBan2 = { Dan = "Hayai" }, -- コンガ
+			KariKogaBan4 = { Dan = "Chosoku" }, -- イズナ
+			KariBenten = { Dan = "Hayai" }, -- 弁天
+			KariNagisa = { Dan = "Chosoku" }, -- 凪紗
+			KariIchiya = { Dan = "Futsu" }, -- イチヤ
+			KariKuon = { Dan = "Futsu" }, -- 久遠
+			KariSeori = { Dan = "Futsu" }, -- 瀬織
+		},
+		-- 同じ人物の別の出会いの ID。元の ID の段を使う（新しい出会いの ID を作ったらここに足す）
+		HitoHayasaOnaji = {
+			KariSakuyaAto = "KariSakuya",
+			KariSakuyaJo = "KariSakuya",
+			KariSakuyaRen = "KariSakuya",
+			KariIchiyaInori = "KariIchiya",
 		},
 		-- キャラクターごとの、項目ごとの倍率（NpcBairitsu の後に、書いた項目にだけ掛ける。攻撃・移動・攻撃の速さは変えない）。
 		-- 伊賀2 の十一の砦の罠の岩爺 3 人（#202 の本人の依頼 2026-11-27「ガンジー自体もやたら強い（無双乱舞を結構撃ってくるとか、

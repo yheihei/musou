@@ -44,10 +44,22 @@ function Stats.tsuyosaOf(tsuyosa: string?): { [string]: number }?
 	return if tsuyosa then Config.Stats.TsuyosaKumi[tsuyosa] else nil
 end
 
--- 人物 characterId の標準の速さ（Stats 節の HitoHayasa。歩く速さ・攻撃の速さ・型の速さ）。無ければ nil。ステージや立場によらず
--- 同じ値
-function Stats.hitoHayasaOf(characterId: string): { WalkSpeed: number, AttackSpeed: number, KataHayasa: number }?
-	return Config.Stats.HitoHayasa[characterId]
+export type HitoHayasa = { WalkSpeed: number, AttackSpeed: number, KataHayasa: number }
+
+-- 人物 characterId の標準の速さ（Stats 節の HitoHayasa の段 HayasaDan。歩く速さ・攻撃の速さ・型の速さ）。同じ人物の別の出会いの
+-- ID（HitoHayasaOnaji）は元の ID の値。無ければ nil。ステージや立場によらず同じ値
+function Stats.hitoHayasaOf(characterId: string): HitoHayasa?
+	local p = Config.Stats
+	local hito = p.HitoHayasa[p.HitoHayasaOnaji[characterId] or characterId]
+	local dan = if hito then p.HayasaDan[hito.Dan] else nil
+	if not hito or not dan then
+		return nil
+	end
+	return {
+		WalkSpeed = dan.WalkSpeed,
+		AttackSpeed = hito.AttackSpeed or dan.AttackSpeed,
+		KataHayasa = hito.KataHayasa or dan.KataHayasa,
+	}
 end
 
 -- 人物 characterId の標準の歩く速さ（HitoHayasa の WalkSpeed）。無ければ nil

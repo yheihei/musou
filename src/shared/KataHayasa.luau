@@ -18,6 +18,7 @@
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
+local Stats = require("./Stats")
 
 local KataHayasa = {}
 
@@ -37,7 +38,7 @@ KataHayasa.TOBAI = "KataTobai"
 -- 人物 hitoId の型の速さ。人物の標準の速さ（Stats 節の HitoHayasa の KataHayasa）があればそれ、無ければ強さの組 tsuyosa の値
 -- （bairitsuOf）。標準の速さを持つ人物は、ステージや立場（組）によらず同じ型の速さ
 function KataHayasa.hitoBairitsuOf(hitoId: string, tsuyosa: string?): number
-	local hito = Config.Stats.HitoHayasa[hitoId]
+	local hito = Stats.hitoHayasaOf(hitoId)
 	if hito and hito.KataHayasa > 0 then
 		return hito.KataHayasa
 	end
