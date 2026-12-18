@@ -592,9 +592,13 @@ Serifu.monogatariIds = monogatariIds
 -- 表の台詞のうち、「先に出す」台詞（#365。起きた瞬間に本人が状況を言う台詞で、後ろへ回ると続く知らせより遅れて意味が
 -- 無くなる行）。戦闘中の台詞の順番待ちで、待っている一般の台詞・物語の行・目標の指示より前へ入り、出ている一般の台詞を
 -- 切り上げて出す（決まりは TaihiSerifu.luau の ichi・kiriageOf・fudaDake、動かすのはクライアントの SerifuController）。
--- 発する側（サーバー）は印を送らず、台詞 ID で決まる。今は窮地の不覚の台詞（Kyuchi.luau の FUKAKU。全部ここに持つ。
--- Kyuchi.spec.luau）。足すときはこの表に ID を書くだけ
+-- 発する側（サーバー）は印を送らず、台詞 ID で決まる。窮地の不覚の台詞（Kyuchi.luau の FUKAKU。全部ここに持つ。
+-- Kyuchi.spec.luau）と、総攻撃の前の首領の一言（#577）。足すときはこの表に ID を書くだけ
 local sakidashiIds: { [string]: true } = {
+	-- 総攻撃の前の首領の一言（#577。本人 2026-12-19「総攻撃する前に、各ステージの首領から一言欲しい」。後ろへ回ると
+	-- 「敵軍が総攻撃を開始！」の札より後になるので、待っている台詞を追い越して出す）
+	Iga3Sokogeki = true,
+	Iga4Sokogeki = true,
 	KyuchiFukakuFukuheiRei = true,
 	KyuchiFukakuKitsunebiShion = true,
 	KyuchiFukakuItoRei = true,
