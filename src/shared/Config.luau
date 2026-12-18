@@ -34,6 +34,8 @@ export type StatsSection = {
 	NpcKomoku: { [string]: { [string]: number } },
 	-- 強さの組ごとの倍率。項目は能力値の名前（Stats.names）と、型の間隔の倍率 KataKankaku（#331。省くと 1）
 	TsuyosaKumi: { [string]: { [string]: number } },
+	-- 組の中で、人物ごとに倍率を上書きする（組 → キャラクター ID → 項目。書いた項目だけ組の倍率に代える。Stats.npcBaseOf）
+	TsuyosaKumiHito: { [string]: { [string]: { [string]: number } } },
 	-- 敵軍の名前のある将と首領の既定の組（TsuyosaKumi の組の名前。#483）
 	TsuyosaKihon: string,
 	KataOmomi: { [string]: { [string]: number } },
@@ -4085,10 +4087,11 @@ local Config: Config = {
 		-- （2026-11-28）ので、3 人合わせた硬さは前の 1 人撃破の約 5 倍。操作ループの後半のみの 2 走は戦い 88 秒・125 秒で敗北したが、
 		-- 本人が 2026-11-28 に「強い値で」と決めた（操作ループは予兆を避けないので、難しさの根拠にしない）。弱める候補は
 		-- 体力 1・防御 1.5・MachiBairitsu 0.5。本人の試遊で決める。大技の間隔は Kata 節の MachiBairitsu、士気は Dankai 節の ShikiAge
+		-- 体力は 2026-12-18 の本人の依頼「HP 700にしよっか」で 900 → 700（600 × 7/6）。防御は 24 のまま
 		NpcKomoku = {
-			KariGanziGen1 = { MaxHealth = 1.5, Defense = 2 },
-			KariGanziGen2 = { MaxHealth = 1.5, Defense = 2 },
-			KariGanziGen3 = { MaxHealth = 1.5, Defense = 2 },
+			KariGanziGen1 = { MaxHealth = 7 / 6, Defense = 2 },
+			KariGanziGen2 = { MaxHealth = 7 / 6, Defense = 2 },
+			KariGanziGen3 = { MaxHealth = 7 / 6, Defense = 2 },
 		},
 		-- 強さの組ごとの、項目ごとの倍率（NpcKomoku と同じ所で、書いた項目にだけ掛ける。Stats.npcBaseOf）。組は人物でなく部隊に
 		-- 書く（Haichi.luau の部隊の tsuyosa と、Dankai.luau の oiteMugen の tsuyosa。首領はステージに書く。Stages.luau の
@@ -4120,6 +4123,15 @@ local Config: Config = {
 			-- 伊賀1 の首領のアトザ（Stages.luau の shuryoTsuyosa）。体力 1500 → 1200（2026-12-18 の本人の依頼「アトザのHPを1200に」
 			-- 「伊賀1だけ」）。組は 1 将に 1 つなので、ほかの欄は既定の Binsoku と同じ
 			Iga1Shuryo = { MaxHealth = 0.8, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
+		},
+		-- 組の中で人物ごとに上書きする倍率（書いた項目だけ）。伊賀2 の無限の追手で出し直した咲耶と狐白（Oite の組で出るのは
+		-- この回だけ）は、体力 900 → 700（2026-12-18 の本人の依頼「HP 700にしよっか」。600 × 7/6）。攻撃は組の 1.5 倍のまま。
+		-- 一の砦の追手と無限の追手の名の無い将は組のまま 900
+		TsuyosaKumiHito = {
+			Oite = {
+				KariSakuya = { MaxHealth = 7 / 6 },
+				KariKohaku = { MaxHealth = 7 / 6 },
+			},
 		},
 		-- 敵軍の上忍と首領で、部隊（Haichi.luau の tsuyosa）にもステージ（Stages.luau の shuryoTsuyosa）にも組が書かれていない時の
 		-- 組（#483。Jonin.kihonTsuyosaOf）。名前の無い役（Characters.luau の yaku）と味方軍の将には掛けない。違う組を書いた部隊・

@@ -622,7 +622,8 @@ local definitions: { [string]: Teigi } = {
 			mumei = { "TekiMugen1", "TekiMugen2" },
 			namae = { "TekiSakuya", "TekiKohaku" },
 			serifu = { speaker = "KariKohaku", hyojo = "Tsujo", id = "Iga2ShinOiteMugen" },
-			-- 追手として出た回の将は、攻撃と体力が 1.5 倍（#232 の本人の依頼 2026-12-01。最初の出会いの咲耶・狐白は変えない）
+			-- 追手として出た回の将は、攻撃と体力が 1.5 倍（#232 の本人の依頼 2026-12-01。最初の出会いの咲耶・狐白は変えない）。
+			-- 咲耶と狐白の体力だけは 700（Config.luau の Stats 節の TsuyosaKumiHito。2026-12-18）
 			tsuyosa = "Oite",
 		},
 		tsuiju = {
