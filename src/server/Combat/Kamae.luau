@@ -108,6 +108,8 @@ Kamae.kazu = {} :: { [string]: Kazu }
 -- 窓口 SetTekiGuard で上書きした開始率（キャラクター ID ごとと、全員の all）と、SetTekiGuardByo で上書きした構えの秒と間隔
 -- （テストプレイを止めれば消える）
 Kamae.ritsu = {} :: { [string]: number }
+-- 出撃したステージの階級ごとの率の上書き（Config の TekiGuard 節の StageRitsu。出撃ごとに JoninKotaiService が入れ替える）
+Kamae.stageRitsu = nil :: { [string]: number }?
 Kamae.byo = {} :: {
 	keizoku: number?,
 	kankaku: number?,
@@ -147,7 +149,12 @@ function Kamae.ritsuOf(id: string, shuryo: boolean, mikata: boolean?): number
 	if kaita then
 		return kaita
 	end
-	return if mikata then params.Ritsu.Mikata else params.Ritsu[TekiGuard.kaikyuOf(params, id, shuryo)]
+	if mikata then
+		return params.Ritsu.Mikata
+	end
+	local kaikyu = TekiGuard.kaikyuOf(params, id, shuryo)
+	local stage = Kamae.stageRitsu
+	return if stage and stage[kaikyu] then stage[kaikyu] else params.Ritsu[kaikyu]
 end
 
 -- 体 mi が今、構えられない理由。構えられるなら nil（型・反応・飛んでいる間をキャンセルしない）。kataChu は型を出している最中か、

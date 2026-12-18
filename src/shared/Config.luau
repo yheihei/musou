@@ -1163,6 +1163,8 @@ export type TekiGuardSection = {
 	-- 目視できる攻撃の機会ごとの開始率（階級ごと）
 	-- Namae は名前のある将（Characters.namaeAriKa）、Ippan は名前の無い役と試験用の NPC。Mikata は味方軍の名前のある将と付いてくる人物
 	Ritsu: { Ippan: number, Namae: number, Shuryo: number, Mikata: number },
+	-- ステージ ID ごとに、敵軍の階級の率を上書きする（書いた階級だけ。Kamae.ritsuOf）
+	StageRitsu: { [string]: { [string]: number } },
 	-- 当たってから構えるまでの反応の猶予（秒）、当たりが来ないまま解くまでの秒、解いてから次に引けるまでの間隔（秒）
 	Hanno: number,
 	Keizoku: number,
@@ -4115,6 +4117,9 @@ local Config: Config = {
 			Doko = { MaxHealth = 0.56 },
 			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 },
 			Binsoku = { WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
+			-- 伊賀1 の首領のアトザ（Stages.luau の shuryoTsuyosa）。体力 1500 → 1200（2026-12-18 の本人の依頼「アトザのHPを1200に」
+			-- 「伊賀1だけ」）。組は 1 将に 1 つなので、ほかの欄は既定の Binsoku と同じ
+			Iga1Shuryo = { MaxHealth = 0.8, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
 		},
 		-- 敵軍の上忍と首領で、部隊（Haichi.luau の tsuyosa）にもステージ（Stages.luau の shuryoTsuyosa）にも組が書かれていない時の
 		-- 組（#483。Jonin.kihonTsuyosaOf）。名前の無い役（Characters.luau の yaku）と味方軍の将には掛けない。違う組を書いた部隊・
@@ -7607,6 +7612,10 @@ local Config: Config = {
 		-- Ippan は名前の無い役（護衛・追手・頭など）と試験用の NPC。
 		-- Mikata は味方軍の名前のある将と付いてくる人物の率で、敵軍の将が型を出し始めたときに引く（2026-12-15 の本人「味方の将はガード率50%」）
 		Ritsu = { Ippan = 0.15, Namae = 0.65, Shuryo = 0.65, Mikata = 0.5 },
+		-- 伊賀1 だけ、アトザ・カルマ・アウンを 0.6 に（2026-12-18 の本人の依頼「全員のガード率を0.6に」「伊賀1だけ」）
+		StageRitsu = {
+			Iga1 = { Namae = 0.6, Shuryo = 0.6 },
+		},
 		Hanno = 0.1,
 		Keizoku = 1.2,
 		Kankaku = 0.6,

@@ -5097,6 +5097,8 @@ function JoninKotaiService.start()
 		-- 仮の役の試験用の型は、ステージの既定に合わせる（#194 の PM追記 2026-11-23。Kata 節の Kari の Stage。出撃ごとに
 		-- 決め直すので、窓口の SetKariKata はその出撃の間だけ）
 		kariKata = Kata.kariKiteiOf(info.stageId)
+		-- 敵軍の将のガードの率は、ステージの上書きがあればそれ（Config の TekiGuard 節の StageRitsu）
+		Kamae.stageRitsu = Config.TekiGuard.StageRitsu[info.stageId]
 		task.spawn(function()
 			local list: { { id: string, gun: Gun.Gun } } = {}
 			for _, jonin in JoninService.list() do
