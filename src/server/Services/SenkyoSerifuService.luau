@@ -1057,6 +1057,11 @@ function SenkyoSerifuService.start()
 		end
 		task.defer(handle, { kikkake = "Heiki", heiki = heikiId, dekigoto = dekigoto })
 	end)
+	-- 総攻撃の前の首領の一言（本人 2026-12-19。SokogekiService は HoshinService を読むので、同じくここで読む）
+	local SokogekiService = require(script.Parent.SokogekiService) :: any
+	SokogekiService.maebure:Connect(function(gun: Gun.Gun)
+		task.defer(handle, { kikkake = "Sokogeki", gun = gun })
+	end)
 	-- 付いてくる人物の状態。TsuijuService は DankaiService を読むので、同じくここで読む（循環を避ける）
 	local TsuijuService = require(script.Parent.TsuijuService) :: any
 	tsuijuJotaiOf = TsuijuService.jotaiOf

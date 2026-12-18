@@ -563,6 +563,11 @@ local gyo: { { string } } = {
 		"So we're the ones who got played. But if I back down now, the Saika name's done for.",
 	},
 	{
+		"Serifu.Iga4Sokogeki",
+		"もう虫の息じゃねえか。野郎ども、総攻撃だ！ 本陣ごとブッ潰せ！",
+		"They're on their last legs. All-out attack, boys! Crush their main camp!",
+	},
+	{
 		"Serifu.Iga4Dan10Atoza",
 		"ならば受けて立つ。雑賀の総大将、孫市！",
 		"Then I accept. Face me, Magoichi, commander of Saika!",
@@ -972,6 +977,11 @@ local gyo: { { string } } = {
 		"Serifu.Iga3GanziDeru2",
 		"目が虚ろなままだ。倒して止めるしかない！",
 		"His eyes are still hollow. Only defeat will stop him!",
+	},
+	{
+		"Serifu.Iga3Sokogeki",
+		"…門を開けよ。全軍、打って出て…本陣を、落とせ",
+		"...Open the gates. All forces, sally forth... and take their main camp.",
 	},
 	-- 倒せない強敵（Dankai.luau の kyoteki の deru・saru）
 	{ "Serifu.Iga3KyotekiDeruKohaku", "…また伊賀。邪魔。どいて。", "...Iga again. In my way. Move." },

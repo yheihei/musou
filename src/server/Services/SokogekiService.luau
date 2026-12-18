@@ -6,6 +6,8 @@
 -- - 対象のステージと軍は Config の Sokogeki 節の Taisho から引く（表に無いステージは何もしない）
 -- - 戦闘のフェーズの間、CheckInterval ごとに相手の軍の総兵力（画面上部の帯と同じ数。GundanService の Attribute）と軍全体の
 --   士気（ShikiService）を読んで判定する
+-- - 始めると決まったら、先に首領の一言を出す（maebure の合図。行は SenkyoSerifu.luau の Sokogeki のきっかけ）。その
+--   SerifuMachi 秒後に始める（本人 2026-12-19「総攻撃する前に、各ステージの首領から一言欲しい」）
 -- - 始まったら HoshinService.setSokogeki で方針の入力を読み替えさせ、workspace の Attribute（Sokogeki.ATTRIBUTE）に総攻撃を
 --   かけている軍を書く（クライアントが足元の帯の札を出す）。部隊を直接は動かさない。本陣の耐久は、着いた部隊がふだんの
 --   決まりで減らす（秒で減らす式は足さない）
@@ -29,6 +31,11 @@ local StageService = require(script.Parent.StageService)
 
 local SokogekiService = {}
 
+-- 総攻撃を始めると決まった（gun は総攻撃をかける軍。攻め上がりと知らせの札は SerifuMachi 秒後）。SenkyoSerifuService が
+-- 首領の一言を出す
+local maebureEvent = Instance.new("BindableEvent")
+SokogekiService.maebure = maebureEvent.Event :: RBXScriptSignal
+
 -- 判定をするか（窓口の SetSokogeki で切り替える。サーバーを止めるまで続く）
 local dasu = Config.Sokogeki.Dasu
 -- この出撃で総攻撃をかける軍（対象のステージでなければ nil）
@@ -37,6 +44,10 @@ local state = Sokogeki.shoki()
 -- 始まった理由（確認用。Joken か Madoguchi）
 local riyu: string? = nil
 local maeAt = os.clock()
+-- 首領の一言を出してから始めるまでの間か
+local maebureChu = false
+-- 出撃・止めるたびに進む番号（一言の後の待ちが、前の出撃や止めた後に始めないように）
+local kai = 0
 
 -- 相手の軍（総攻撃を受ける側）の今の様子
 local function inputOf(gun: Gun.Gun): Sokogeki.Input
@@ -50,6 +61,7 @@ end
 
 local function hajimeru(gun: Gun.Gun, naze: string)
 	state.hatsudo = true
+	maebureChu = false
 	riyu = naze
 	HoshinService.setSokogeki(gun, true)
 	workspace:SetAttribute(Sokogeki.ATTRIBUTE, gun)
@@ -61,7 +73,27 @@ local function hajimeru(gun: Gun.Gun, naze: string)
 	)
 end
 
+-- 首領の一言を先に出し、SerifuMachi 秒後に始める。待つ間に戦闘が終わったら始めない
+local function maebure(gun: Gun.Gun, naze: string)
+	state.hatsudo = true
+	maebureChu = true
+	kai += 1
+	local ban = kai
+	maebureEvent:Fire(gun)
+	task.delay(Config.Sokogeki.SerifuMachi, function()
+		if ban ~= kai or not maebureChu then
+			return
+		end
+		maebureChu = false
+		if StageService.getPhase() == "Battle" then
+			hajimeru(gun, naze)
+		end
+	end)
+end
+
 local function tomeru()
+	kai += 1
+	maebureChu = false
 	local gun = taisho
 	if gun then
 		HoshinService.setSokogeki(gun, false)
@@ -82,7 +114,7 @@ local function miru()
 		return
 	end
 	if Sokogeki.susumeru(state, inputOf(gun), dt) then
-		hajimeru(gun, "Joken")
+		maebure(gun, "Joken")
 	end
 end
 
@@ -90,6 +122,8 @@ local function onStarted(info: StageService.StartInfo)
 	taisho = Sokogeki.taishoOf(info.stageId)
 	state = Sokogeki.shoki()
 	riyu = nil
+	kai += 1
+	maebureChu = false
 	maeAt = os.clock()
 	workspace:SetAttribute(Sokogeki.ATTRIBUTE, nil)
 end
@@ -105,7 +139,8 @@ function SokogekiService.start()
 	DebugCommand.register(
 		"StartSokogeki",
 		"",
-		"総攻撃（Sokogeki）を、条件を待たずに始める。対象のステージ（Config の Sokogeki 節の Taisho）の戦闘の間だけ",
+		"総攻撃（Sokogeki）を、条件を待たずに始める（首領の一言の後、Config の Sokogeki 節の SerifuMachi 秒で攻め上がる）。"
+			.. "対象のステージ（Sokogeki 節の Taisho）の戦闘の間だけ",
 		function()
 			local gun = taisho
 			if not gun or StageService.getPhase() ~= "Battle" then
@@ -114,7 +149,7 @@ function SokogekiService.start()
 			if state.hatsudo then
 				return "もう始まっている"
 			end
-			hajimeru(gun, "Madoguchi")
+			maebure(gun, "Madoguchi")
 			return `{gun} の総攻撃を始めた`
 		end
 	)
@@ -136,7 +171,7 @@ function SokogekiService.start()
 		"DumpSokogeki",
 		"",
 		"総攻撃の様子を JSON で返す。dasu は判定をするか、gun は総攻撃をかける軍（対象のステージでなければ無し）、hatsudo は"
-			.. "始まったか、riyu は始まった理由（Joken・Madoguchi）、heiryoku・saidai・rate は相手の軍の総兵力と見たいちばん多い値と"
+			.. "始めると決まったか、mae は首領の一言から攻め上がりまでの待ちの間か、riyu は始まった理由（Joken・Madoguchi）、heiryoku・saidai・rate は相手の軍の総兵力と見たいちばん多い値と"
 			.. "その割合、shiki は相手の軍の士気、warui は今の形勢が悪いか、tsuzuki は悪いままの秒",
 		function()
 			local gun = taisho
@@ -145,6 +180,7 @@ function SokogekiService.start()
 				dasu = dasu,
 				gun = gun,
 				hatsudo = state.hatsudo,
+				mae = maebureChu,
 				riyu = riyu,
 				heiryoku = if input then input.heiryoku else nil,
 				saidai = state.saidai,

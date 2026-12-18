@@ -210,6 +210,8 @@ local definitions: { [string]: string } = {
 	Iga4Dan9Ubau = "…雑賀の絵巻、もらった。",
 	Iga4TsuigekiSakuya = "…狐白？",
 	Iga4Dan10Kessen = "ハメられたのはこっちかよ。だがな、ここで引いたら雑賀の名がすたるんだよ",
+	-- 総攻撃の前の首領の一言（Sokogeki。開発の仮の文）
+	Iga4Sokogeki = "もう虫の息じゃねえか。野郎ども、総攻撃だ！ 本陣ごとブッ潰せ！",
 	Iga4Dan10Atoza = "ならば受けて立つ。雑賀の総大将、孫市！",
 	-- 伊賀3 の 4 段の倒せない強敵「狐白でない者」（#249）が現れた時と去る時の台詞の並び（#369。Dankai.luau の kyoteki の
 	-- deru・saru）。出た時は狐白 → アトザ（倒せないことを伝える。#252 の案）、去る時は狐白 → アトザ → ハヤテ。狐白の 2 行は
@@ -248,6 +250,8 @@ local definitions: { [string]: string } = {
 	Iga3IzunaDeru = "ここで止めろと言われたの。…行くよ、管狐たち",
 	Iga3GanziDeru1 = "お父様！ 目を覚まして！",
 	Iga3GanziDeru2 = "目が虚ろなままだ。倒して止めるしかない！",
+	-- 総攻撃の前の首領の一言（Sokogeki。開発の仮の文。心を奪われたままの岩爺）
+	Iga3Sokogeki = "…門を開けよ。全軍、打って出て…本陣を、落とせ",
 	Iga3GanziTaoreru = "…ここは…。令、結…わしは...何をしておった...？", -- 本人の文（2026-12-06 #385）。1 字も変えない
 	Iga3Shori1 = "お父様…！ よかった…",
 	Iga3Shori2 = "すまぬ…。何者かに、心を奪われておった",
@@ -505,6 +509,7 @@ local monogatariIds: { [string]: true } = {
 	Iga3IzunaDeru = true,
 	Iga3GanziDeru1 = true,
 	Iga3GanziDeru2 = true,
+	Iga3Sokogeki = true,
 	-- 倒せない強敵が出た時と去る時の並び（#369。1 出撃 1 回。秒どおりに送る並びなので、待ちが重なっても短くしない）
 	Iga3KyotekiDeruKohaku = true,
 	Iga3KyotekiDeru = true,
@@ -578,6 +583,7 @@ local monogatariIds: { [string]: true } = {
 	Iga4Dan9Ubau = true,
 	Iga4TsuigekiSakuya = true,
 	Iga4Dan10Kessen = true,
+	Iga4Sokogeki = true,
 	Iga4Dan10Atoza = true,
 }
 

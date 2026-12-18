@@ -2832,6 +2832,7 @@ export type SokogekiSection = {
 	HeiryokuRate: number,
 	Shiki: number,
 	Tsuzuku: number,
+	SerifuMachi: number,
 	ShubiMoDeru: boolean,
 	Taisho: { [string]: string },
 }
@@ -14526,6 +14527,9 @@ local Config: Config = {
 		HeiryokuRate = 0.3,
 		Shiki = 100,
 		Tsuzuku = 60, -- 条件がこの秒数続いたら始める。切れたら 0 から数え直す
+		-- 始める前に首領が一言言ってから、攻め上がりと知らせの札までの秒（本人 2026-12-19「総攻撃する前に、各ステージの
+		-- 首領から一言欲しい」。行は SenkyoSerifu.luau の Sokogeki のきっかけ。行の無いステージでも同じだけ待つ）
+		SerifuMachi = 4,
 		-- 将のいない守備の部隊も攻め上がるか（既定は将のいる部隊だけ。守備の部隊が出ると拠点が空く）
 		ShubiMoDeru = false,
 		-- ステージ ID から引く、総攻撃をかける軍。表に無いステージは判定しない

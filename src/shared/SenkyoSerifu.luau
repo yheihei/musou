@@ -35,6 +35,7 @@
 -- | Heiryoku | 兵力が value まで減った | value |
 -- | Dankai | 段階の目標（Dankai.luau）の段 dan が済んだ（効果を起こした後。最後の段は、すぐ決着に入って戦闘中の台詞が捨てられるので置かない。締めは Ketchaku.luau の stageShime） | dan |
 -- | Heiki | 攻城兵器（Heiki.luau）に出来事 dekigoto（Deta 出た・Hataraita 守り切って働いた・Kowasareta 壊された）が起きた。heiki を置くとその兵器だけ（省くとどの兵器でも）。出し直しの Deta でも合うが、行は 1 出撃 1 回（#252） | dekigoto |
+-- | Sokogeki | 軍 gun が総攻撃（Sokogeki.luau）を始めると決まった（攻め上がりと知らせの札の Config の Sokogeki 節の SerifuMachi 秒前。首領の一言） | gun |
 --
 -- - 拠点は、honjin を true にすると軍 gun の本陣、shubi に上忍のキャラクター ID を置くと、配置でその上忍の部隊が始まる拠点
 --   （担当の拠点。令の守る拠点など）、kyoten に拠点 ID を置くとその拠点を指す
@@ -92,6 +93,7 @@ export type Kikkake =
 	| "Heiryoku"
 	| "Dankai"
 	| "Heiki"
+	| "Sokogeki"
 
 -- 発火の表の1行
 export type Entry = {
@@ -220,6 +222,7 @@ SenkyoSerifu.kikkakeList = {
 	"Heiryoku",
 	"Dankai",
 	"Heiki",
+	"Sokogeki",
 } :: { Kikkake }
 
 local definitions: { [string]: { Entry } } = {
@@ -526,6 +529,15 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Iga4Kaishi1", kikkake = "Kaishi", speaker = "Atoza", hyojo = "Tsujo" },
 		{ id = "Iga4Kaishi2", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
 		{ id = "Iga4Kaishi3", kikkake = "Kaishi", speaker = "KariMagoichi", hyojo = "Ikari" },
+		-- 総攻撃の前の首領の一言（本人 2026-12-19「総攻撃する前に、各ステージの首領から一言欲しい」。開発の仮の文）
+		{
+			id = "Iga4Sokogeki",
+			kikkake = "Sokogeki",
+			gun = "Tekigun",
+			speaker = "KariMagoichi",
+			hyojo = "Ikari",
+			kari = true,
+		},
 		{ id = "Iga4Kuon", kikkake = "Dankai", dan = "Monomi", speaker = "KariKuon", hyojo = "Tsujo" },
 		{ id = "Iga4BentenKohaku", kikkake = "Dankai", dan = "Inori", speaker = "KariBenten", hyojo = "Kumon" },
 		{
@@ -745,6 +757,16 @@ local definitions: { [string]: { Entry } } = {
 			jonin = "KariGanziJo",
 			speaker = "Hayate",
 			hyojo = "Ikari",
+			kari = true,
+		},
+		-- 総攻撃の前の首領の一言（本人 2026-12-19「総攻撃する前に、各ステージの首領から一言欲しい」。開発の仮の文。
+		-- 岩爺は心を奪われたまま命じる）
+		{
+			id = "Iga3Sokogeki",
+			kikkake = "Sokogeki",
+			gun = "Tekigun",
+			speaker = "KariGanziJo",
+			hyojo = "Tsujo",
 			kari = true,
 		},
 	},
@@ -1031,6 +1053,8 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 		return entry.dekigoto ~= nil
 			and entry.dekigoto == henka.dekigoto
 			and (entry.heiki == nil or entry.heiki == henka.heiki)
+	elseif kikkake == "Sokogeki" then
+		return entry.gun ~= nil and entry.gun == henka.gun
 	end
 	return false
 end
@@ -1127,6 +1151,7 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	Heiryoku = { "value" },
 	Dankai = { "dan" },
 	Heiki = { "dekigoto" },
+	Sokogeki = { "gun" },
 }
 
 -- ステージの、段階の目標の付いてくる人物（Dankai.luau の tsuiju）のキャラクター ID。戦場に仮の姿で出て、台詞の話者になれる
