@@ -4145,6 +4145,18 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 		onFell(jonin.id)
 		kotai = nil
 	end
+	-- 出した時に骨の体を組み終えていなくて R15 の仮の見た目で出た個体は、組み終えたら、型も反応も無い間にその場で骨の体に
+	-- 出し直す（新しいサーバーですぐ出撃すると、近くで戦い続ける将が仮の見た目のままだった。体力と位置はデータのまま）
+	if kotai and not kotai.dying and not kotai.hone and not kotai.run and not Hanno.busy(kotai.body, now) then
+		local kari = JoninKarada.kariKaradaOf(jonin.id, jonin.gun)
+		if KaradaService.readyBodyOf(jonin.id) or (kari and KaradaService.readyBodyOf(kari)) then
+			despawn(jonin.id)
+			kotai = spawn(jonin, now)
+			if kotai then
+				preloadKata(kotai, jonin)
+			end
+		end
+	end
 	local present = kotai ~= nil and not kotai.dying
 	local distance = Jittaikaken.nearestDistance(jonin.position, points)
 	local appear = Jittaikaken.shouldAppear(present, distance)
