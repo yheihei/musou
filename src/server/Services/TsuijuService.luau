@@ -293,6 +293,8 @@ type Kiroku = {
 	mokuhyoIchi: Tsuiju.Point?,
 	-- 体が最後にいた位置（体を出し直すときに、持ち場ではなくここへ置く。門を越えて置かない）
 	saigoIchi: Tsuiju.Point?,
+	-- R15 の仮の見た目を骨の体へ替えるときの、仮の体がいた位置（出し直す体をここへ置く。置いたら消す）
+	irekaeIchi: Vector3?,
 	-- 敵軍の将の個体に当てた回数と、与えたダメージの合計
 	shoAtari: number,
 	shoDamage: number,
@@ -455,9 +457,14 @@ end
 
 -- 体のモデルを作る。骨の体（組んだ体の写し。2 つ目の値は着せた体の型紙の ID）か、組めていなければ R15 の仮の見た目（nil）。
 -- R15 の作成は待つことがあり、失敗することもある（呼び出し側が pcall で包む）
-local function tsukuru(id: string): (Model, string?)
+-- 人物 id に着せる、組み終えた骨の体（ステージの本番の体・自分の型紙・仮の体の順）。組めていなければ nil
+local function honeKaradaOf(id: string): Model?
 	local kari = JoninKarada.kariKaradaOf(id, GUN)
-	local body = KaradaService.readyBodyOf(id) or (if kari then KaradaService.readyBodyOf(kari) else nil)
+	return KaradaService.readyBodyOf(id) or (if kari then KaradaService.readyBodyOf(kari) else nil)
+end
+
+local function tsukuru(id: string): (Model, string?)
+	local body = honeKaradaOf(id)
 	if not body then
 		-- R15 の仮の見た目にも、名札があれば体力バーを付ける
 		local r15 = Appearance.createModel(id)
@@ -598,6 +605,22 @@ end
 -- 独立した軍団として動く人物（mokuhyoOf）は、リーダーの近くへは置かない。落ちて出し直すときも、自分の部隊の位置（部隊が
 -- いなければ体が最後にいた位置。それも無ければ持ち場）へ置く。持ち場へは歩いて向かう（閉じた門の向こうへ置かない）
 local function oku(kiroku: Kiroku, model: Model, aite: BasePart?): boolean
+	-- 仮の見た目を骨の体へ替えるときは、仮の体がいた所へ置く
+	local irekae = kiroku.irekaeIchi
+	kiroku.irekaeIchi = nil
+	if
+		irekae
+		and Ground.placeCharacterNear(
+			model,
+			irekae.X,
+			irekae.Z,
+			irekae.Y,
+			Config.Stage.SaishutsugekiAshibaStep,
+			Config.Tsuiju.UtsusuTakasa
+		)
+	then
+		return true
+	end
 	local mokuhyo = mokuhyoOf(kiroku)
 	if mokuhyo then
 		local butai = if kiroku.butai then ButaiService.get(kiroku.butai) else nil
@@ -2118,6 +2141,13 @@ local function minaosu(now: number)
 			kiroku.dashinaoshi += 1
 			karada = nil
 		end
+		-- 出した時に骨の体を組み終えていなくて R15 の仮の見た目で出た人物は、組み終えたらその場で骨の体に出し直す
+		-- （新しいサーバーですぐ出撃すると、伊賀2 のアトザ・令・結・餡音が仮の見た目のままだった。体力は記録のまま）
+		if karada and not karada.hone and not kiroku.taoreta and honeKaradaOf(kiroku.hito.id) then
+			kiroku.irekaeIchi = karada.root.Position
+			kesu(kiroku)
+			karada = nil
+		end
 		if not karada then
 			dasu(kiroku, aite, now)
 			karada = kiroku.karada
@@ -2320,6 +2350,7 @@ local function onStarted(info: StageService.StartInfo)
 			shinroSho = nil,
 			mokuhyoIchi = nil,
 			saigoIchi = nil,
+			irekaeIchi = nil,
 			shoAtari = 0,
 			shoDamage = 0,
 			kata = nil,
