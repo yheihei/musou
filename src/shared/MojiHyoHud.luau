@@ -140,6 +140,8 @@ local gyo: { { string } } = {
 	{ "GundanNotice.Tettai.Detail", "再出撃不可（兵が尽きた）", "Can't respawn (out of troops)" },
 	-- 来襲・士気・拠点の制圧・拠点の危機の知らせ
 	{ "RaishuNotice.Title", "{name}から増援が来襲！", "Reinforcements incoming from {name}!" },
+	-- 総攻撃の知らせ（Sokogeki.luau。敵軍が総攻撃を始めた時に足元の帯へ出す）
+	{ "Sokogeki.Title", "敵軍が総攻撃を開始！", "Enemy all-out attack!" },
 	{ "ShikiNotice.Josho.Title.Teki", "敵の士気が上昇！", "Enemy morale rose!" },
 	{ "ShikiNotice.Josho.Title.Mikata", "味方の士気が上昇！", "Allied morale rose!" },
 	{ "ShikiNotice.Saikocho.Title.Teki", "敵の士気は最高潮！", "Enemy morale at its peak!" },

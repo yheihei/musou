@@ -336,6 +336,8 @@ kaisu.raishuKaisu = 0
 kaisu.sogekiShiraseKaisu = 0
 -- 出した策の成否の札（#472）の数（確認用。List の Attribute の SakuFudaKaisu）
 kaisu.sakuFudaKaisu = 0
+-- 出した総攻撃の知らせの数（確認用。List の Attribute の SokogekiKaisu）
+kaisu.sokogekiKaisu = 0
 -- 並びにある目標の指示の枠（#184。ほかの知らせで押し出さない。戦闘の外に出たらまとめて消す）と、出した回数（確認用の Attribute に書く）
 local mokuhyoOf: { [Frame]: boolean } = {}
 -- 残して出している目標の枠の記録（下の nokoshi。型の別名はローカルを増やさない）
@@ -3626,6 +3628,17 @@ function naibu.showSogeki(text: string)
 	list:SetAttribute("SaigoSogekiShirase", text)
 end
 
+-- 相手の軍が総攻撃を始めた知らせ（Sokogeki.luau。「敵軍が総攻撃を開始！」）。帯は自分の軍の色。拠点の危機の案内と同じ
+-- 危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札が見えたコマで、悪報の太鼓を鳴らす（#381）
+function naibu.showSokogeki(text: string)
+	local _, title, detailLabel =
+		showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, HokokuOto.otoOf("Kiki"))
+	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+	detailLabel.Visible = false
+	kaisu.sokogekiKaisu += 1
+	list:SetAttribute("SokogekiKaisu", kaisu.sokogekiKaisu)
+end
+
 -- 策の成否の札（#472。ReplicatedStorage.Shared.SakuFuda）。見出し「{策の名} 成功／失敗」と、変わったことを 1 行。成功は自分の
 -- 軍の色、失敗は秘計の失敗と同じ灰色の帯。文は出す時の言語で組む。札が見えたコマで、成功は歓声・失敗は太鼓（#381。
 -- HokokuOto の Saku）。札の欄の無い段は出さない
@@ -4579,6 +4592,26 @@ function HikeiNoticeController.start()
 				ObiKanri.shirase("Kiki", nil, function()
 					naibu.showSogeki(text)
 				end, "Sogeki", true)
+			end
+		end)
+	end)
+	-- 総攻撃の知らせ。サーバーの SokogekiService が、総攻撃をかけている軍を workspace の Attribute（Sokogeki.ATTRIBUTE）に
+	-- 書く。相手の軍の値に変わった時だけ出す（最初に見た値は覚えるだけ）。本陣へ戻る時間が要るので、台詞の順番を待たずに出す
+	task.spawn(function()
+		local Moji = require(ReplicatedStorage.Shared.Moji)
+		local Sokogeki = require(ReplicatedStorage.Shared.Sokogeki)
+		local shitteiru = workspace:GetAttribute(Sokogeki.ATTRIBUTE)
+		workspace:GetAttributeChangedSignal(Sokogeki.ATTRIBUTE):Connect(function()
+			local ima = workspace:GetAttribute(Sokogeki.ATTRIBUTE)
+			if ima == shitteiru then
+				return
+			end
+			shitteiru = ima
+			if ima == Gun.opponentOf(PLAYER_GUN) and GekihaHyoji.isActive() then
+				local text = Moji.get("Sokogeki.Title")
+				ObiKanri.shirase("Kiki", nil, function()
+					naibu.showSokogeki(text)
+				end, "Sokogeki", true)
 			end
 		end)
 	end)

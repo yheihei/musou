@@ -44,6 +44,7 @@ local TojiKidoService = require(Services:WaitForChild("TojiKidoService"))
 local KyotekiService = require(Services:WaitForChild("KyotekiService"))
 local WanaService = require(Services:WaitForChild("WanaService"))
 local KyuchiService = require(Services:WaitForChild("KyuchiService"))
+local SokogekiService = require(Services:WaitForChild("SokogekiService"))
 local ShihaiAreaService = require(Services:WaitForChild("ShihaiAreaService"))
 local HeitanSetsudanService = require(Services:WaitForChild("HeitanSetsudanService"))
 local HoshinService = require(Services:WaitForChild("HoshinService"))
@@ -138,6 +139,8 @@ KyotekiService.start()
 WanaService.start()
 -- 窮地（#339。味方の将を伏兵が囲む罠）。段・部隊・上忍・士気・軍団の後
 KyuchiService.start()
+-- 総攻撃（形勢が悪いままの相手の本陣へ、首領を除く将の部隊を攻め上がらせる）。方針・士気・軍団の後
+SokogekiService.start()
 -- 地域で使う秘計（#275。罠の落石・爆破罠）
 ChiikiHikeiService.start()
 -- 武器の見た目のメッシュ（#210）。武器を写す前に作り始める（作り終わる前に写した武器は部品のまま）

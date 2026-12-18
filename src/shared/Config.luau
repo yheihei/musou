@@ -2826,6 +2826,16 @@ export type RaishuSection = {
 	SerifuMachiMax: number,
 }
 
+export type SokogekiSection = {
+	Dasu: boolean,
+	CheckInterval: number,
+	HeiryokuRate: number,
+	Shiki: number,
+	Tsuzuku: number,
+	ShubiMoDeru: boolean,
+	Taisho: { [string]: string },
+}
+
 export type KyotenKikiSection = {
 	Dasu: boolean,
 	CheckInterval: number,
@@ -3871,6 +3881,7 @@ export type Config = {
 	Jakutai: JakutaiSection,
 	OiteMugen: OiteMugenSection,
 	Raishu: RaishuSection,
+	Sokogeki: SokogekiSection,
 	KyotenKiki: KyotenKikiSection,
 	SenkyoSerifu: SenkyoSerifuSection,
 	TaihiSerifu: TaihiSerifuSection,
@@ -14499,6 +14510,27 @@ local Config: Config = {
 		-- 超えたら台詞を待たずに出す（出撃の知らせを古くしすぎない）。戦闘中の台詞 1 本は 4〜6 秒なので、前に 3 本ほど
 		-- 並んでいても台詞の後に出る長さ。出撃の間隔（OiteMugen 節の Kankaku 60）より短く。仮の値
 		SerifuMachiMax = 20,
+	},
+
+	-- 総攻撃（本人の依頼 2026-12-19「形勢が完全に悪くなったら向こうが総攻撃してくるようにしたい」「狙いは負けの後押し」）。
+	-- 相手の軍の形勢が悪いままの時間が続いたら、その軍の首領を除く将の部隊が、防衛・救援の方針をやめて相手の本陣へ
+	-- 拠点を落としながら攻め上がる。一度始まったら、その出撃の間は終わらない。判定は Sokogeki.luau、見回りと知らせは
+	-- SokogekiService、方針の読み替えは HoshinService。数はどれも仮（本人が遊んで決める）
+	Sokogeki = {
+		Dasu = true, -- 判定をするか（窓口の SetSokogeki で切り替える。切っている間は条件を数えない）
+		CheckInterval = 1, -- 形勢を見る間隔（秒）
+		-- 形勢が悪いとみなす条件。相手の軍の総兵力が、この出撃で見たいちばん多い時のこの割合以下で、かつ相手の軍全体の
+		-- 士気がこの値以下（総兵力は画面上部の帯と同じ数。GundanService の Attribute）
+		HeiryokuRate = 0.3,
+		Shiki = 25,
+		Tsuzuku = 60, -- 条件がこの秒数続いたら始める。切れたら 0 から数え直す
+		-- 将のいない守備の部隊も攻め上がるか（既定は将のいる部隊だけ。守備の部隊が出ると拠点が空く）
+		ShubiMoDeru = false,
+		-- ステージ ID から引く、総攻撃をかける軍。表に無いステージは判定しない
+		Taisho = {
+			Iga3 = "Tekigun",
+			Iga4 = "Tekigun",
+		},
 	},
 
 	-- 門（#159 の PM判断 2026-11-20。伊賀2 の新しい配置の区画を仕切る壁と扉。位置は Haichi.luau の mon、計算は Mon.luau、
