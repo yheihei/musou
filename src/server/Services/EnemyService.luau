@@ -3917,7 +3917,8 @@ end
 
 -- 出撃したステージの両軍の下忍の個体の体を、先読みの数（Prewarm。ステージの個体の上限に合わせた数）まで作ってプールに置く。
 -- まとめて作って負荷の山を作らないよう、1フレームに PrewarmPerFrame 体ずつ作る。ひな形は起動時に作ってあるので、
--- 複製するだけで待たない。出し入れの判断が先に体を使っても、作ってまだ壊していない体を数えて足りない分だけ作る。
+-- 複製するだけで待たない（軍のクランの骨の体を組んでいる途中の時だけ、組み終わりを待ってから始める）。
+-- 出し入れの判断が先に体を使っても、作ってまだ壊していない体を数えて足りない分だけ作る。
 -- そのステージで使わないひな形（味方軍のほかのクランの色や窓口で出した上忍）のプールの体は壊す。窓口で出した下忍は
 -- 敵軍の部隊の下忍の個体と同じ軍の色のひな形なので、同じプールを使う。軍のクランの型紙の骨の体を組めていれば（代役も数える）、
 -- 骨の体のひな形を先読みする（#142。窓口で出した下忍も、出撃しているステージの敵軍のクランの骨の体で同じプールを使う）。
@@ -3931,30 +3932,44 @@ local function prewarm(stageId: string, touchAri: boolean)
 	prewarmRun += 1
 	local run = prewarmRun
 	prewarmStage = stageId
-	local targets: { [Template]: number } = {}
-	for _, gun in Gun.list do
-		local clan = Stages.clanOf(stage, gun)
-		local template = templateFor("Genin", gun, Colors.Clan[clan], clan)
-		-- 先読みの数と置ける数の上限は、そのステージの個体の上限に合わせる（GeninKotai.poolOf。#203。既定の上限のステージは
-		-- Config.luau の KotaiPool 節のまま）。前のステージの上限で多く置いてあった体は壊す
-		-- 出撃メンバーにタッチの端末がいれば、端末の倍率を掛けた上限に合わせる（#204）
-		local target, limit = GeninKotai.poolOf(stageId, gun, nil, nil, touchAri)
-		targets[template] = target
-		for _, model in KotaiPool.setLimit(template.pool, limit) do
-			destroyBody(model)
-		end
-	end
-	prewarmTargets = targets
-	for _, template in templates do
-		if not targets[template] then
-			for _, model in KotaiPool.drain(template.pool) do
-				destroyBody(model)
-			end
-		end
-	end
 	prewarming = true
 	task.spawn(function()
 		local ok, err = pcall(function()
+			-- 軍のクランの型紙の骨の体を組んでいる途中なら、組み終わるまで待ってからひな形を決める（新しいサーバーに着いて
+			-- すぐ出撃すると、R15 の体のひな形を先読みし、後から出る骨の体が先読みなしになる）。組み終えていれば待たず、
+			-- 下の上限と壊す処理まで出撃と同じコマで済む。待つ上限は出現の待ちと同じ（KaradaService.bodyOf）。
+			-- 待っている間に出る体は、今までどおりその時のひな形から作る
+			for _, gun in Gun.list do
+				local karada = Karada.geninKaradaOf("Genin", Stages.clanOf(stage, gun))
+				if karada then
+					KaradaService.bodyOf(karada)
+				end
+			end
+			-- 待っている間に出撃し直したら、新しい先読みに任せる
+			if run ~= prewarmRun then
+				return
+			end
+			local targets: { [Template]: number } = {}
+			for _, gun in Gun.list do
+				local clan = Stages.clanOf(stage, gun)
+				local template = templateFor("Genin", gun, Colors.Clan[clan], clan)
+				-- 先読みの数と置ける数の上限は、そのステージの個体の上限に合わせる（GeninKotai.poolOf。#203。既定の上限の
+				-- ステージは Config.luau の KotaiPool 節のまま）。前のステージの上限で多く置いてあった体は壊す
+				-- 出撃メンバーにタッチの端末がいれば、端末の倍率を掛けた上限に合わせる（#204）
+				local target, limit = GeninKotai.poolOf(stageId, gun, nil, nil, touchAri)
+				targets[template] = target
+				for _, model in KotaiPool.setLimit(template.pool, limit) do
+					destroyBody(model)
+				end
+			end
+			prewarmTargets = targets
+			for _, template in templates do
+				if not targets[template] then
+					for _, model in KotaiPool.drain(template.pool) do
+						destroyBody(model)
+					end
+				end
+			end
 			-- 出撃し直したら（run が変わったら）、前のステージの先読みはやめる
 			while run == prewarmRun do
 				local made = 0
