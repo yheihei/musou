@@ -46,6 +46,8 @@
 - RemoteEvent は `default.project.json` の ReplicatedStorage.Remotes に宣言する
 - Studio で直接編集した内容は Git に残らない。必ず `src/` を編集する
 - マップ（ロビー・区画・地形・建物・目印）はプレースで管理し、Git に残らない。`default.project.json` の Workspace に足さない。目印の形式は ADR 0006
+- 実装の決まり（どのサービスが何を持つか・計算の場所・確認の窓口）は `docs/sekkei-memo/` の話題のファイルに書く。README には書かない。README に足すのは遊び方・開発環境・テスト用のサーバーコマンド・ディレクトリ構成・クレジットだけ
+- `docs/sekkei-memo/` に合う話題のファイルが無ければ新しく作り、README の「設計メモ」の目次に 1 行足す
 
 ## テスト
 
