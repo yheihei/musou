@@ -24,16 +24,16 @@ KosatsuE.GUI = "E"
 KosatsuE.SHIRUSHI = "OkuHan"
 
 -- 言語ごとの絵。絵の名前（ImageLabel の名前）→ 言語 → 絵の ID。ja の行は持たない（プレースの絵）
--- 2026-12-07 に assets/kosatsu/out の kosatsu2_1_en.png〜kosatsu2_4_en.png を、2026-12-18 に kosatsu_pad_hidari_en.png・
--- kosatsu_pad_migi_en.png・kosatsu_kb_en.png を上げた
+-- 2026-12-18 に assets/kosatsu/out の kosatsu_pad_hidari_en.png・kosatsu_pad_migi_en.png・kosatsu_kb_en.png と、ボタンの名前を
+-- 操作の名前の札（攻撃・チャージ）にした kosatsu2_1_en.png〜kosatsu2_4_en.png を上げた
 KosatsuE.HYO = {
 	Pad1 = { en = "rbxassetid://108108377070393" },
 	Pad2 = { en = "rbxassetid://131392005892412" },
 	Kb = { en = "rbxassetid://134114889093180" },
-	E1 = { en = "rbxassetid://115878345250293" },
-	E2 = { en = "rbxassetid://101972650972186" },
-	E3 = { en = "rbxassetid://90096229840898" },
-	E4 = { en = "rbxassetid://99909708703699" },
+	E1 = { en = "rbxassetid://100155968478236" },
+	E2 = { en = "rbxassetid://123404001672518" },
+	E3 = { en = "rbxassetid://71083079358131" },
+	E4 = { en = "rbxassetid://89435832581199" },
 } :: { [string]: { [string]: string } }
 
 -- 絵 mai（ImageLabel の名前）に、言語 gengo の人へ出す絵の ID。moto はプレースに入っている絵（日本語の札）。

@@ -13,7 +13,7 @@
 1〜3 枚目がチャージ攻撃（C1・C4 / C2・C5 / C3・C6）、4 枚目が守り。どの札も 1024 の継ぎ目にかからない。
 載せる中身は下の「表」。元はコード（InputMap.luau、Combo.luau の chargeIndex、Config.luau の Bukishu 節と GuardCounter 節、
 GuardCounter.luau、Damage.luau、JoninKotaiService の予備動作の色）。そこが変わったら表を直して、ja と en の両方を作り直す。
-書き方:  (X) = 丸い印（コントローラーのボタン）  [Shift] = 角の印（キー）  ほかはそのまま文字
+書き方:  (攻撃) = 丸い札（操作の名前。表の botan の字）  [Shift] = 角の印（キー）  <L> = 肩のボタンの印  ほかはそのまま文字
 英語の文: 用語は docs/i18n/glossary.md の訳（Attack・Charge Attack・Guard。タッチのボタンは Attack・Charge）。
          英字は日本語より横に長いので、入らない所は 訳を短くする → 字を横に詰める（下限 TSUME_GENDO）の順で直す。
          配置の決め方は ja と同じで、違うのは下の表だけ。kumu を通る文（下の帯・守りの行・押し方）には ( ) [ ] を文字として書けない。
@@ -58,14 +58,17 @@ from buhin import (
     kumu,
     narabe,
 )
+from kosatsu_pad import Hishi, kumu_ichi
 
 # ───────────────────────── 表（ここだけ直せば作り直せる） ─────────────────────────
-TSUJO = "X"  # 通常攻撃のボタン（InputMap.Attack の Gamepad）
-CHARGE = "Y"  # チャージ攻撃のボタン（InputMap.ChargeKogeki の Gamepad）
+# ボタンは機種で名前が違う（X・Y、□・△ など）ので、ボタンの名前でなく、タッチのボタンと同じ操作の名前の札で書く
+# （本人 2026-12-18。src/shared/MojiHyoHud.luau の TouchControls.Attack・ChargeKogeki）。表の botan が（通常攻撃, チャージ攻撃）の札の字、
+# 表の文の (攻撃)・(チャージ) などはその札になる
 # 言語ごとに同じ形の表を持つ（中身を変えたら両方を直す）。
 #   dai        題（1 枚目）
-#   shiki      式の文字（(X) の後, (Y) の後）。「(X) を n 回 ▶ (Y) で C(n+1)」
-#   yomikae    読み替え（見出し, 通常攻撃, チャージ攻撃）。キーボードの X キーはチャージなので載せない
+#   botan      札の字（通常攻撃, チャージ攻撃）
+#   shiki      式の文字（攻撃の札の後, チャージの札の後）。「[攻撃] × n ▶ [チャージ] で C(n+1)」
+#   yomikae    読み替え（見出し, 通常攻撃, チャージ攻撃）。コントローラーは位置の印（<hidari> = 左の丸、<ue> = 上の丸）
 #   dake       C1 の (Y) の後に書く「だけ」
 #   waza       C1〜C6（Combo.chargeIndex = 通常攻撃の段数 + 1）。効き方の名前は 2 行まで。絵は gen_waza/c<n>.png
 #   fuda       金の小札を付ける C
@@ -76,10 +79,11 @@ CHARGE = "Y"  # チャージ攻撃のボタン（InputMap.ChargeKogeki の Gamep
 HYO_GENGO = {
     "ja": dict(
         dai="チャージ攻撃",
-        shiki=("を n 回", "で"),
+        botan=("攻撃", "チャージ"),
+        shiki=("× n", "で"),
         yomikae=[
             ("キーボード・マウス", "左クリック", "右クリック"),
-            ("スマホ", "攻撃", "チャージ"),
+            ("コントローラー", "<hidari>", "<ue>"),
         ],
         dake="だけ",
         waza=[
@@ -91,12 +95,12 @@ HYO_GENGO = {
             ("締めの大技", "前も周りも"),
         ],
         fuda={4: "囲まれたら"},
-        shita=["(X) は手早く続けて押す", "間が空くと {C1} にもどる", "{C6} の後も {C1} から"],
+        shita=["(攻撃) は手早く続けて押す", "間が空くと {C1} にもどる", "{C6} の後も {C1} から"],
         mamori_dai="守り",
-        mamori_oshikata="(L1)・[Shift] を長押し",
+        mamori_oshikata="<L>・[Shift] を長押し",
         mamori=[
             ("g1", "sumi", "ガード", ["前からの攻撃を防ぐ"]),
-            ("g2", "sumi", "ガードカウンター", ["受けた瞬間に (Y)", "前を吹き飛ばす"]),
+            ("g2", "sumi", "ガードカウンター", ["受けた瞬間 (チャージ)", "前を吹き飛ばす"]),
             ("g3", "shu", "大技の合図", ["体が光り、足もとが赤い", "→ 敵を向いてガード"]),
         ],
         takasa=("押ジ左", "吹ガ前", "技ガ合", "回"),
@@ -104,10 +108,11 @@ HYO_GENGO = {
     # 英語版（#394）
     "en": dict(
         dai="Charge Attack",
-        shiki=("× n", "="),
+        botan=("Attack", "Charge"),
+        shiki=("× n", ""),  # 英字の札は長く、C(n+1) まで入らない（札 C1〜C6 の並びで読める）
         yomikae=[
             ("Mouse", "Left Click", "Right Click"),
-            ("Mobile", "Attack", "Charge"),
+            ("Controller", "<hidari>", "<ue>"),
         ],
         dake="only",
         waza=[
@@ -119,12 +124,12 @@ HYO_GENGO = {
             ("Big Finisher", "All Around"),
         ],
         fuda={4: "vs Crowds"},
-        shita=["Press (X) quickly in a row", "Too slow? Back to {C1}", "After {C6}, back to {C1}"],
+        shita=["Tap (Attack) fast in a row", "Too slow? Back to {C1}", "After {C6}, back to {C1}"],
         mamori_dai="Guard",
-        mamori_oshikata="Hold (L1)/[Shift]",
+        mamori_oshikata="Hold <L>/[Shift]",
         mamori=[
             ("g1", "sumi", "Guard", ["Blocks front hits"]),
-            ("g2", "sumi", "Guard Counter", ["(Y) as you block", "Blasts foes ahead"]),
+            ("g2", "sumi", "Guard Counter", ["(Charge) on hit", "Blasts foes ahead"]),
             ("g3", "shu", "Big Attack Cue", ["Glow, red ground", "→ Face it & guard"]),
         ],
         takasa=("", "", "", ""),  # 英字は下で大文字・数字を全部確かめる
@@ -164,8 +169,9 @@ SHIKI_MOJI = 60  # 式の文字
 SHIKI_C = 70  # 式の C(n+1)
 C_MOJI = 76  # 札の C1〜C6
 DAI_MOJI = 88
-SHIRUSHI_MOJI = 54  # 印の中の英数字
-X_H, Y_H = 70, 80  # 札の中の X・Y の丸の高さ
+SHIRUSHI_MOJI = 54  # 印の中の英数字（[Shift] など）
+BOTAN_MOJI = {"ja": 50, "en": 54}  # 攻撃・チャージの札の字（英字は大文字の高さを 44px 以上に）
+X_H, Y_H = 70, 80  # 攻撃・チャージの札の高さ
 TSUME_GENDO = 0.86  # 横に詰める下限
 
 FUDA_NURI = (243, 227, 189)  # 札の紙（和紙より少し濃い）
@@ -176,8 +182,8 @@ CHA = (104, 66, 34)  # 読み替えの見出しの色
 SHIRO = (255, 248, 228)
 SHU_KOI = (120, 26, 18)
 
-# チャージ攻撃のボタンだけ金の丸に墨の字（「最後に押すボタン」）
-Y_IRO = dict(nuri=KIN, ji=SUMI, wa=None, soto=SUMI, en=True)
+# チャージ攻撃の札だけ金の地に墨の字（「最後に押すボタン」）
+Y_IRO = dict(nuri=KIN, ji=SUMI, wa=None, soto=SUMI)
 
 KOKO = os.path.dirname(os.path.abspath(__file__))
 BG = os.path.join(KOKO, "gen_bg2", "bg.png")
@@ -277,25 +283,26 @@ def fuda_shu(d: ImageDraw.ImageDraw, x0: float, y0: float, x1: float, y1: float)
     d.rounded_rectangle(((x0 + 5) * SS, (y0 + 5) * SS, (x1 - 5) * SS, (y1 - 5) * SS), radius=10 * SS, outline=KIN, width=3 * SS)
 
 
-def oshikata(n: int, f_moji, f_shirushi, dake: str) -> list:
-    """C<n> のボタンの並び。C4 なら (X)(X)(X) ▶ (Y)、C1 は (Y) だけ（dake = 「だけ」の文字）。"""
+def oshikata(n: int, f_moji, f_botan, dake: str, botan: tuple[str, str]) -> list:
+    """C<n> の押し方。C4 なら [攻撃] ×3 ▶ [チャージ]、C2 は [攻撃] ▶ [チャージ]、C1 は [チャージ] だけ（dake = 「だけ」の文字）。"""
     out: list = []
-    for _ in range(n - 1):
-        out += [Shirushi(TSUJO, f_shirushi, True, h=X_H, en=True), Aki(8)]
     if n > 1:
-        out += [Aki(6), Sankaku(26, 34), Aki(12)]
-    out.append(Shirushi(CHARGE, f_shirushi, True, h=Y_H, **Y_IRO))
+        out.append(Shirushi(botan[0], f_botan, True, h=X_H))
+        if n > 2:
+            out += [Aki(10), Moji(f"×{n - 1}", f_moji)]
+        out += [Aki(14), Sankaku(26, 34), Aki(12)]
+    out.append(Shirushi(botan[1], f_botan, True, h=Y_H, **Y_IRO))
     if n == 1:
         out += [Aki(14), Moji(dake, f_moji)]
     return out
 
 
-def shu_iri(s: str, f_moji, f_futoi, f_shirushi) -> list:
+def shu_iri(s: str, f_moji, f_futoi, f_shirushi, shirushi_iro: dict | None = None) -> list:
     """「間が空くと {C1} にもどる」の {…} を朱の太字にして、部品の並びにする。"""
     out: list = []
     for i, t in enumerate(s.replace("}", "{").split("{")):
         if t:
-            out += [Moji(t, f_futoi, SHU)] if i % 2 else kumu(t, f_moji, f_shirushi)
+            out += [Moji(t, f_futoi, SHU)] if i % 2 else kumu(t, f_moji, f_shirushi, shirushi_iro=shirushi_iro)
     return out
 
 
@@ -341,6 +348,9 @@ def main() -> None:
     f_c = font(FONT_W9, C_MOJI)
     f_dai = font(FONT_W9, DAI_MOJI)
     f_shirushi = font(FONT_W9, SHIRUSHI_MOJI)
+    f_botan = font(FONT_W9, BOTAN_MOJI[gengo])
+    botan = hyo_["botan"]
+    botan_iro = {botan[1]: Y_IRO}
 
     # 字の高さの確かめ（操作の高札と同じ基準。漢字・カタカナ・英数字で 44px 以上）
     def eisu(f):  # 文字の中の英数字を描くフォント（Moji と同じ倍率）
@@ -355,7 +365,8 @@ def main() -> None:
         ("式", f_shiki, t_shiki),
         ("式の C", eisu(f_shiki_c), "C1"),
         ("札の C", f_c, "C16"),
-        ("印", f_shirushi, "XYL1"),
+        ("印", f_shirushi, "L1"),
+        ("札の字", f_botan, "".join(c for c in "".join(botan) if c.isupper() or (not c.isascii() and c not in "ャュョッァィゥェォー"))),
     ):
         for c in ji:
             t = ji_takasa(f, c)
@@ -394,25 +405,26 @@ def main() -> None:
 
     # ── 上の帯: 式（2 枚目の真ん中）
     shiki = [
-        Shirushi(TSUJO, f_shirushi, True, h=X_H, en=True),
+        Shirushi(botan[0], f_botan, True, h=X_H),
         Aki(12),
         Moji(hyo_["shiki"][0], f_shiki),
         Aki(22),
         Sankaku(30, 40),
         Aki(22),
-        Shirushi(CHARGE, f_shirushi, True, h=Y_H, **Y_IRO),
-        Aki(12),
-        Moji(hyo_["shiki"][1], f_shiki),
-        Aki(16),
-        Moji("C(n+1)", f_shiki_c, SHU),
+        Shirushi(botan[1], f_botan, True, h=Y_H, **Y_IRO),
     ]
+    if hyo_["shiki"][1]:
+        shiki += [Aki(12), Moji(hyo_["shiki"][1], f_shiki), Aki(16), Moji("C(n+1)", f_shiki_c, SHU)]
     sx0, sx1 = FUDA_X[1]
     oku(shiki, sx0 + (sx1 - sx0 - haba(shiki) / SS) / 2, ATAMA_CY, "式")
 
     # ── 上の帯: 読み替え（3 枚目。2 行）
     yx0, yx1 = FUDA_X[2]
     for (midashi, tsujo, charge), cy in zip(YOMIKAE, YOMIKAE_CY):
-        gyo = [Moji(midashi, f_moji, CHA), Aki(22), Moji(tsujo, f_moji), Aki(12), Sankaku(20, 28), Aki(12), Moji(charge, f_moji)]
+        def hen(t: str):  # 位置の印（<hidari> など）か文字
+            return Hishi(t[1:-1], h=60) if t.startswith("<") else Moji(t, f_moji)
+
+        gyo = [Moji(midashi, f_moji, CHA), Aki(22), hen(tsujo), Aki(12), Sankaku(20, 28), Aki(12), hen(charge)]
         tsumeru(gyo, yx1 - yx0, f"読み替え {midashi}")
         oku(gyo, yx0, cy, f"読み替え {midashi}")
 
@@ -427,16 +439,7 @@ def main() -> None:
         fuda_shu(d, x0 + 16, y0 + 14, x0 + 152, y0 + 106)
         d.text(((x0 + 84) * SS, (y0 + 60) * SS), f"C{n}", font=f_c, fill=SHIRO, anchor="mm")
         # ボタンの並び
-        bx1 = oku(oshikata(n, f_moji, f_shirushi, hyo_["dake"]), x0 + 174, y0 + 61, f"C{n} の並び")
-        # 金の小札
-        if n in FUDA:
-            m = Moji(FUDA[n], f_moji)
-            tsumeru([m], x1 - 16 - 32 - 24 - bx1, f"小札 C{n}")
-            fw = m.w / SS + 32
-            fx0 = x1 - 16 - fw
-            assert fx0 - bx1 >= 24, f"小札が並びに掛かる: C{n}"
-            d.rounded_rectangle((fx0 * SS, (y0 + 27) * SS, (x1 - 16) * SS, (y0 + 95) * SS), radius=12 * SS, fill=KIN, outline=SUMI, width=4 * SS)
-            m.kaku(d, (fx0 + 16) * SS, (y0 + 61) * SS)
+        bx1 = oku(oshikata(n, f_moji, f_botan, hyo_["dake"], botan), x0 + 174, y0 + 61, f"C{n} の並び")
         assert bx1 <= x1 - 16, f"並びが札からはみ出す: C{n}"
         # 絵と名前
         ey = y0 + 118
@@ -444,8 +447,19 @@ def main() -> None:
         haru.append((f"c{n}", x0 + 16, ey, E_W, E_H))
         nx = x0 + 16 + E_W + 24
         okuri = NA_MOJI + 12
+        na_cy = ey + E_H / 2
+        # 金の小札（押し方の行が長いので、名前の上に置き、名前を下へ寄せる）
+        if n in FUDA:
+            m = Moji(FUDA[n], f_moji)
+            tsumeru([m], x1 - 16 - nx - 32, f"小札 C{n}")
+            fy0, fy1 = ey - 8, ey + 40
+            d.rounded_rectangle((nx * SS, fy0 * SS, (nx + m.w / SS + 32) * SS, fy1 * SS), radius=12 * SS, fill=KIN, outline=SUMI, width=4 * SS)
+            m.kaku(d, (nx + 16) * SS, (fy0 + fy1) / 2 * SS)
+            okuri = NA_MOJI
+            na_cy = fy1 + 8 + NA_MOJI / 2 + okuri * (len(na) - 1) / 2
+            assert na_cy + okuri * (len(na) - 1) / 2 + NA_MOJI / 2 <= y0 + FUDA_H - 8, f"小札と名前が札に入らない: C{n}"
         for i, gyo in enumerate(na):
-            cy = ey + E_H / 2 + (i - (len(na) - 1) / 2) * okuri
+            cy = na_cy + (i - (len(na) - 1) / 2) * okuri
             m = Moji(gyo, f_na)
             tsumeru([m], x1 - 16 - nx, f"名前 C{n} {gyo}")
             assert nx + m.w / SS <= x1 - 16 + 0.01, f"名前が札からはみ出す: C{n} {gyo}"
@@ -457,7 +471,7 @@ def main() -> None:
         d.rounded_rectangle((x0 * SS, SHITA_Y0 * SS, x1 * SS, SHITA_Y1 * SS), radius=16 * SS, fill=(120, 84, 40, 44))
         hanni.append((f"下の帯 {s}", x0, x1))
         d.ellipse(((x0 + 24) * SS, (shita_cy - 9) * SS, (x0 + 42) * SS, (shita_cy + 9) * SS), fill=SHU)
-        gyo = shu_iri(s, f_moji, f_futoi, f_shirushi)
+        gyo = shu_iri(s, f_moji, f_futoi, f_botan, botan_iro)
         tsumeru(gyo, x1 - 16 - (x0 + 58), f"下の帯 {s}")
         assert x0 + 58 + haba(gyo) / SS <= x1 - 16 + 0.01, f"下の帯に入らない: {s}"
         oku(gyo, x0 + 58, shita_cy, f"下の帯の文字 {s}")
@@ -467,7 +481,7 @@ def main() -> None:
         (SHIKIRI_X * SS, (ky0 + 10) * SS, (SHIKIRI_X + SHIKIRI_W) * SS, (ky1 - 10) * SS), radius=SHIKIRI_W * SS // 2, fill=SHU
     )
     mdai = Moji(MAMORI_DAI, f_dai, fuchi=6)
-    osu = kumu(MAMORI_OSHIKATA, f_moji, f_shirushi)
+    osu = kumu_ichi(MAMORI_OSHIKATA, f_moji, f_shirushi)
     for b in osu:
         if isinstance(b, Moji):
             b.fuchi = 6  # 右上の隅の朱の筆に掛かる
@@ -486,7 +500,7 @@ def main() -> None:
         for s in gyo_:
             # 行の頭の「→ 」は朱の三角で描く（字の矢印は細い）
             atama = [Sankaku(22, 30), Aki(14)] if s.startswith("→ ") else []
-            gyo.append(atama + kumu(s.removeprefix("→ "), f_moji, f_shirushi, shirushi_iro={CHARGE: Y_IRO}))
+            gyo.append(atama + kumu(s.removeprefix("→ "), f_moji, f_botan, shirushi_iro=botan_iro))
         okuri = 66
         for i, b in enumerate(gyo):
             tsumeru(b, x1 - 14 - tx, f"守り {midashi} {i + 1} 行目")
