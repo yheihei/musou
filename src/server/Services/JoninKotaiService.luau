@@ -4145,11 +4145,14 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 		onFell(jonin.id)
 		kotai = nil
 	end
-	-- 出した時に骨の体を組み終えていなくて R15 の仮の見た目で出た個体は、組み終えたら、型も反応も無い間にその場で骨の体に
-	-- 出し直す（新しいサーバーですぐ出撃すると、近くで戦い続ける将が仮の見た目のままだった。体力と位置はデータのまま）
-	if kotai and not kotai.dying and not kotai.hone and not kotai.run and not Hanno.busy(kotai.body, now) then
+	-- 出した時に着せたい骨の体を組み終えていなくて、R15 の仮の見た目か、先に組み終えた借りる下忍の体で出た個体は、
+	-- 組み終えたら、型も反応も無い間にその場でその体に出し直す（新しいサーバーですぐ出撃すると、近くで戦い続ける将が
+	-- 仮の見た目や下忍の体のままだった。体力と位置はデータのまま）。今着せる体の型紙（templateOf と同じ順）が、着ている体の
+	-- 型紙と違う時だけ
+	if kotai and not kotai.dying and not kotai.run and not Hanno.busy(kotai.body, now) then
 		local kari = JoninKarada.kariKaradaOf(jonin.id, jonin.gun)
-		if KaradaService.readyBodyOf(jonin.id) or (kari and KaradaService.readyBodyOf(kari)) then
+		local imaKarada = KaradaService.readyBodyOf(jonin.id) or (if kari then KaradaService.readyBodyOf(kari) else nil)
+		if imaKarada and imaKarada.Name ~= kotai.hone then
 			despawn(jonin.id)
 			kotai = spawn(jonin, now)
 			if kotai then

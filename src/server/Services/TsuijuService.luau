@@ -188,6 +188,8 @@ type Karada = {
 	hangekiSho: string?,
 	-- 骨の体か（待機と走りを流し、歩きを寄せる）
 	hone: boolean,
+	-- 着ている骨の体の型紙の ID（R15 の仮の見た目は nil）。もっと先の順の体を組み終えたら、その体へ出し直すのに照らす
+	honeKarada: string?,
 	-- 攻撃を受けた反応の入れ物（のけぞり・吹き飛び・ダウン・起き上がり。将の体の共通の作り Combat/ShoUke）と、骨の体が
 	-- 流している被弾の反応のモーション
 	body: Hanno.Body,
@@ -703,6 +705,7 @@ local function dasu(kiroku: Kiroku, aite: BasePart?, now: number)
 		hangeki = nil,
 		hangekiSho = nil,
 		hone = hone ~= nil,
+		honeKarada = hone,
 		-- 攻撃を受けた反応は、上忍の個体と同じ入れ物（のけぞりの窓・吹き飛び・ダウン・起き上がり。Combat/ShoUke）。
 		-- 首領の格か（のけぞりの窓が首領の窓か上忍の窓か）は、人物の欄（キャラクターの定義表の shuryoKaku）から決める（Tsuiju.shuryoKakuKa。#215）
 		body = ShoUke.newBody(model, humanoid, root, {
@@ -2141,9 +2144,11 @@ local function minaosu(now: number)
 			kiroku.dashinaoshi += 1
 			karada = nil
 		end
-		-- 出した時に骨の体を組み終えていなくて R15 の仮の見た目で出た人物は、組み終えたらその場で骨の体に出し直す
-		-- （新しいサーバーですぐ出撃すると、伊賀2 のアトザ・令・結・餡音が仮の見た目のままだった。体力は記録のまま）
-		if karada and not karada.hone and not kiroku.taoreta and honeKaradaOf(kiroku.hito.id) then
+		-- 出した時に着せたい骨の体を組み終えていなくて、R15 の仮の見た目か、先に組み終えた借りる下忍の体で出た人物は、
+		-- 組み終えたらその場でその体に出し直す（新しいサーバーですぐ出撃すると、伊賀2 のアトザ・令・結・餡音が仮の見た目や
+		-- 下忍の体のままだった。体力は記録のまま）。今着せる体の型紙が、着ている体の型紙と違う時だけ
+		local imaKarada = if karada and not kiroku.taoreta then honeKaradaOf(kiroku.hito.id) else nil
+		if karada and imaKarada and imaKarada.Name ~= karada.honeKarada then
 			kiroku.irekaeIchi = karada.root.Position
 			kesu(kiroku)
 			karada = nil
