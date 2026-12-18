@@ -980,8 +980,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga3Sokogeki",
-		"…門を開けよ。全軍、打って出て…本陣を、落とせ",
-		"...Open the gates. All forces, sally forth... and take their main camp.",
+		"…門を開けよ。全軍、打って出よ…本陣を、落とせ",
+		"...Open the gates. All forces, sally forth... Take their main camp.",
 	},
 	-- 倒せない強敵（Dankai.luau の kyoteki の deru・saru）
 	{ "Serifu.Iga3KyotekiDeruKohaku", "…また伊賀。邪魔。どいて。", "...Iga again. In my way. Move." },

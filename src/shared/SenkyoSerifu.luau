@@ -759,8 +759,8 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Ikari",
 			kari = true,
 		},
-		-- 総攻撃の前の首領の一言（本人 2026-12-19「総攻撃する前に、各ステージの首領から一言欲しい」。開発の仮の文。
-		-- 岩爺は心を奪われたまま命じる）
+		-- 総攻撃の前の首領の一言（本人 2026-12-19「総攻撃する前に、各ステージの首領から一言欲しい」。文は本人
+		-- （Serifu.luau）。岩爺は心を奪われたまま命じる。台本 docs/story にはまだ無いので kari のまま）
 		{
 			id = "Iga3Sokogeki",
 			kikkake = "Sokogeki",
