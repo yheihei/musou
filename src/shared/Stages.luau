@@ -187,7 +187,7 @@ local definitions: { [string]: Stage } = {
 			mikatagun = "Hayate",
 			tekigun = "Atoza",
 		},
-		-- アトザの体力を 1200 に（Config の Stats 節の TsuyosaKumi の Iga1Shuryo。2026-12-18 の本人の依頼）
+		-- アトザの体力を 1000 に（Config の Stats 節の TsuyosaKumi の Iga1Shuryo。2026-12-18 の本人の依頼）
 		shuryoTsuyosa = { tekigun = "Iga1Shuryo" },
 		-- カルマを遊べる1体にしてからアウンへ（#108 の PM判断 2026-11-02 23:00）。ほかの上忍は人選の確定（#14）まで試験の上忍のまま
 		npcs = { "Aun", "Karma", "ShikenJonin3", "ShikenJonin4", "ShikenJonin6" },

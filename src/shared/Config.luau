@@ -4120,9 +4120,9 @@ local Config: Config = {
 			Doko = { MaxHealth = 0.56 },
 			Kyoteki = { WalkSpeed = 1.6, AttackSpeed = 1.4, KataKankaku = 0.7 },
 			Binsoku = { WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
-			-- 伊賀1 の首領のアトザ（Stages.luau の shuryoTsuyosa）。体力 1500 → 1200（2026-12-18 の本人の依頼「アトザのHPを1200に」
+			-- 伊賀1 の首領のアトザ（Stages.luau の shuryoTsuyosa）。体力 1500 → 1000（2026-12-18 の本人の依頼「アトザのHPを1000に」
 			-- 「伊賀1だけ」）。組は 1 将に 1 つなので、ほかの欄は既定の Binsoku と同じ
-			Iga1Shuryo = { MaxHealth = 0.8, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
+			Iga1Shuryo = { MaxHealth = 1000 / 1500, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
 		},
 		-- 組の中で人物ごとに上書きする倍率（書いた項目だけ）。伊賀2 の無限の追手で出し直した咲耶と狐白（Oite の組で出るのは
 		-- この回だけ）は、体力 900 → 700（2026-12-18 の本人の依頼「HP 700にしよっか」。600 × 7/6）。攻撃は組の 1.5 倍のまま。
