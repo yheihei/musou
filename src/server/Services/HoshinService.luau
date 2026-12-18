@@ -45,7 +45,7 @@
 --   将の部隊は、判断に渡す入力だけを読み替える（butaiInputOf。配置の方針 entries は書き換えない）。防衛・救援の部隊は攻略として、
 --   相手の本陣を優先の攻略目標にして、道のりが一番近い相手の拠点から落としていく。持ち場で待つ部隊は待たずに動く。
 --   もとから攻略の部隊（兵器・罠・戦線・突っ込み）の判断は変えない。孤立・撤退は攻略の部隊と同じ決まりで判断する。
---   総攻撃の軍は、閉じた門をくぐるつながりを道のりに使わない（tsunagariInputs）
+--   攻め上がる部隊が次の拠点へくぐる門が閉じていれば、その門を開ける（decideButai。本人 2026-12-19「門も開けて出す」）
 -- - 持ち場で待つ部隊（配置の mochiba。#367）は、段の効果 Ugokidasu（ugokidasu。DankaiService）で動き出すまで、判断に持ち場の
 --   場所（配置の拠点の中心 + deruZure）を渡す。判断は、配置の方針・兵器・戦線より先に、持ち場にとどまって近づいた相手だけ
 --   迎え撃つ（Hoshin.mochibaOf）。部隊を失った上忍の単騎の判断にも渡す。待つ間は壊しに行く兵器を持たない（heikiOf が nil）。
@@ -623,16 +623,13 @@ end
 -- 通れない軍は、兵站線で通れない軍（落石なら相手の軍だけ）に、落石の岩のある区間の両軍を足す（RakusekiService.tsukoFukaOf。
 -- #114 の PM判断 2026-10-24。見えている岩は両軍の移動を止めるので、岩を横切る道をどちらの軍の経路にも選ばない）。
 -- 兵站線で通れない軍（HeitansenService.blockedOf）も heitansen に渡し、孤立・撤退の判断はそれで測る（#114 の PM判断
--- 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける。自軍の落石だけでは孤立・撤退にしない）。
--- 総攻撃をかけている軍（setSokogeki）は、閉じた門をくぐるつながりも通れない（門が開くまで、門の内側の部隊は外へ攻め上がらない。
--- 兵站線の heitansen には足さない）
+-- 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける。自軍の落石だけでは孤立・撤退にしない）
 local function tsunagariInputs(): { Hoshin.Tsunagari }
 	local result = {}
 	local loaded = KyotenService.getHaichi()
 	if not loaded then
 		return result
 	end
-	local tojita = if next(sokogekiGun) ~= nil then MonService.tojitaOf() else nil
 	for _, tsunagari in loaded.tsunagari do
 		local from = KyotenService.centerOf(tsunagari.kyotenA)
 		local to = KyotenService.centerOf(tsunagari.kyotenB)
@@ -649,24 +646,11 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 			table.insert(keiyuten, { x = point.X, z = point.Z })
 		end
 		length += (Vector2.new(to.x, to.z) - previous).Magnitude
-		local blocked = RakusekiService.tsukoFukaOf(tsunagari.kyotenA, tsunagari.kyotenB)
-		for _, mon in tojita or {} do
-			if
-				(mon.kyotenA == tsunagari.kyotenA and mon.kyotenB == tsunagari.kyotenB)
-				or (mon.kyotenA == tsunagari.kyotenB and mon.kyotenB == tsunagari.kyotenA)
-			then
-				blocked = table.clone(blocked)
-				for gun in sokogekiGun do
-					blocked[gun] = true
-				end
-				break
-			end
-		end
 		table.insert(result, {
 			kyotenA = tsunagari.kyotenA,
 			kyotenB = tsunagari.kyotenB,
 			length = length,
-			blocked = blocked,
+			blocked = RakusekiService.tsukoFukaOf(tsunagari.kyotenA, tsunagari.kyotenB),
 			heitansen = HeitansenService.blockedOf(tsunagari.kyotenA, tsunagari.kyotenB),
 			keiyuten = keiyuten,
 		})
@@ -1378,7 +1362,7 @@ end
 -- 部隊の軍を止める落石の岩があれば、岩を落とした区間と並び（iwa）と、まっすぐ向かう道筋が岩を横切るかを見る関数（yokogiru）も
 -- 渡す（#99 の PM判断 2026-10-23 15:45。岩を越えずに今いる側から測り、岩の向こうへまっすぐ向かわない。#114 の PM判断 2026-10-24
 -- から、岩はどちらの軍も止めるので両軍の部隊に渡す）
-local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
+local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, boolean)
 	local kyoten = butai.kyoten or entry.tanto
 	local iwa = RakusekiService.iwaListOf(butai.gun)
 	local iwaInput = if #iwa > 0 then iwa else nil
@@ -1409,11 +1393,14 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 		iwa = iwaInput,
 		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
 	}
-	-- 総攻撃の間は、首領を除く将の部隊の入力を読み替える（配置の方針は書き換えない。止めれば元の判断へ戻る）
+	-- 総攻撃の間は、首領を除く将の部隊の入力を読み替える（配置の方針は書き換えない。止めれば元の判断へ戻る）。
+	-- 2 つ目の返り値は、総攻撃で攻め上がる部隊か
+	local semeagaru = false
 	if sokogekiGun[butai.gun] then
 		local joninId = butai.jonin
 		local jonin = if joninId then JoninService.get(joninId) else nil
 		if Sokogeki.deruKa(joninId ~= nil, jonin ~= nil and jonin.shuryo) then
+			semeagaru = true
 			-- 持ち場で待たない
 			input.mochiba = nil
 			input.mochibaKyoten = nil
@@ -1440,7 +1427,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): Hoshin.Butai
 			end
 		end
 	end
-	return input
+	return input, semeagaru
 end
 
 -- 方針で動かす部隊 butai の行き先を判断し、目的地と理由を渡す（think と、岩を落としたときの rethinkIwa が使う）
@@ -1451,8 +1438,21 @@ local function decideButai(
 	tsunagariList: { Hoshin.Tsunagari },
 	tekiList: { Hoshin.Teki }
 )
-	local input = butaiInputOf(butai, entry)
+	local input, semeagaru = butaiInputOf(butai, entry)
 	local decision = Hoshin.decide(input, kyotenList, tsunagariList, tekiList)
+	-- 総攻撃で攻め上がる部隊が、次の拠点へくぐる門が閉じていれば開ける（本人 2026-12-19「門も開けて出す」。門を開いて
+	-- 打って出る。開けた門は閉じ直さない）
+	local tsugi = if semeagaru and decision.kind == "Kyoten" then decision.next else nil
+	if tsugi then
+		for _, mon in MonService.tojitaOf() do
+			if
+				(mon.kyotenA == input.kyoten and mon.kyotenB == tsugi)
+				or (mon.kyotenB == input.kyoten and mon.kyotenA == tsugi)
+			then
+				MonService.akeru(mon.id)
+			end
+		end
+	end
 	-- 行き先への道筋が、味方の軍が知っている罠の地域に入るなら、先にその置物を壊しに行く（#289。行き先は次に向かう拠点か位置）
 	local provider = wanaProvider
 	if provider then
