@@ -176,7 +176,7 @@ z  600 └───────────────────────�
 
 ## 景色（#401）
 
-空・光・霧・色は `Config.luau` の Keshiki 節の `Iga4` の行、遠景は `src/shared/Iga4Enkei.luau`。どれも見た目の仮の値で、画面で合わせる（合わせ方は README の「区画の景色」）。ステージ ID では分けない（行と、行の天気の欄だけ）。
+空・光・霧・色は `Config.luau` の Keshiki 節の `Iga4` の行、遠景は `src/shared/Iga4Enkei.luau`。どれも見た目の仮の値で、画面で合わせる（合わせ方は `docs/sekkei-memo/stage-kyoten.md` の「区画の景色」）。ステージ ID では分けない（行と、行の天気の欄だけ）。
 
 ### 流れ
 
