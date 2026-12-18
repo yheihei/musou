@@ -1,6 +1,9 @@
 #!/opt/homebrew/bin/python3.11
 """ロビーの高札「操作」の一枚絵を組む（musou #277）。
 
+2026-12-18 からロビーには出していない。コントローラーは図解の高札（kosatsu_pad.py）、キーボード・マウスは絵 1 枚の高札
+（kosatsu_kb.py。この道具の表 HYO_GENGO を読む）に分けた。割り当てはこの表で直し、kosatsu_kb.py と kosatsu_pad.py を作り直す。
+
 使い方:  /opt/homebrew/bin/python3.11 kosatsu.py [--gengo ja|en]
          既定は ja（日本語の人に出す札）。en は英語版（#394。日本語の設定でない人に出す札）
 入力:    gen_bg/bg.png（codex の背景。文字なし）、gen_kiki/kiki.png（codex の機器の絵。文字なし）

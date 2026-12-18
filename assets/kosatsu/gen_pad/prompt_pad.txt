@@ -1,0 +1,18 @@
+Use image generation to create exactly one image, then copy the generated PNG into the current working directory as pad.png (look in ~/.codex/generated_images for the newest file if needed). Reply with the path of the saved file and its pixel size. Do not write any other files.
+
+Image to generate:
+One single game-icon illustration of a generic modern game controller (gamepad), large and centered on a pure white background, landscape 3:2. The controller fills about 80% of the image width, with clear white margin on every side (nothing touches the image edges).
+
+- Seen straight from the front/top, perfectly symmetric left and right, not tilted.
+- Layout like a standard modern gamepad: a cross-shaped d-pad on the upper left, four round face buttons in a diamond on the upper right, two analog sticks lower in the middle (left stick and right stick, both clearly separate), two shoulder buttons (bumpers) clearly visible along the top edge on the left and right.
+- The four face buttons and the two bumpers are large and well separated from each other, so a label can be written on each later.
+- All buttons are blank.
+
+Style (must match an existing set of icons):
+- Bright pop anime ninja game icon style: thick confident sumi-ink black outlines, simple cel shading, flat vivid colors. Body in dark charcoal ink color, accents in vermilion red and gold. Face buttons and d-pad in gold. Bumpers in vermilion red. Analog sticks dark with red rings. Small cream highlights.
+- Simple and bold.
+
+Strictly forbidden:
+- No text of any kind: no letters, no numbers, no symbols on buttons, no logos, no brand marks.
+- No shadows on the ground, no background shapes, no frame. Pure white (#FFFFFF) background only.
+- No hands, no people, no cable.

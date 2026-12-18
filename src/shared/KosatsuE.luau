@@ -4,12 +4,12 @@
 -- - 高札はプレースの Workspace.Lobby にある（Git の外。ADR 0006）。置く道具（tools/place/lobby_kosatsu_oku.luau）が置いた高札の
 --   Model には Attribute の SHIRUSHI（置いた版）があり、板 Ita の SurfaceGui「E」に絵の ImageLabel が並ぶ。高札が何枚でも、
 --   1 枚に絵が何枚でも、同じ読み方（#422。KosatsuController は SHIRUSHI のある Model を全部読む）
--- - 絵は ImageLabel の名前で見分ける（高札をまたいで 1 つの名前）。操作（#277）は Hidari・Migi、チャージ攻撃と守り（#335）は
---   E1〜E4。どの絵をどの高札に載せるかは置く道具の表（FUDA_HYO）が決め、ここには持たない。プレースに入っている絵は日本語の札
+-- - 絵は ImageLabel の名前で見分ける（高札をまたいで 1 つの名前）。コントローラーの図解は Pad1・Pad2、キーボード・マウスは Kb
+--   （2026-12-18 に操作の高札 #277 の Hidari・Migi から分けた）、チャージ攻撃と守り（#335）は E1〜E4。どの絵をどの高札に載せるかは置く道具の表（FUDA_HYO）が決め、ここには持たない。プレースに入っている絵は日本語の札
 -- - 日本語の人には、プレースに入っている絵（moto）をそのまま出す。日本語の絵の ID はここに持たない（プレースの絵を
 --   替えたら、そのまま日本語の人に出る）
 -- - それ以外の言語の人には、下の表の絵（英語の札）を出す。表に行の無い絵はプレースの絵のまま
--- - 絵を作る道具は assets/kosatsu/kosatsu.py・kosatsu2.py の `--gengo en`。割り当てや文を変えたら作り直して upload_image で
+-- - 絵を作る道具は assets/kosatsu/kosatsu_pad.py・kosatsu_kb.py・kosatsu2.py の `--gengo en`。割り当てや文を変えたら作り直して upload_image で
 --   上げ、下の表の ID を替える（src/shared/InputMap.luau の頭の決まり）
 -- - 言語を決めるのは Moji・GengoKanri（#391）。ここでは言語を決めず、ステージや画面でも分けない
 
@@ -24,10 +24,12 @@ KosatsuE.GUI = "E"
 KosatsuE.SHIRUSHI = "OkuHan"
 
 -- 言語ごとの絵。絵の名前（ImageLabel の名前）→ 言語 → 絵の ID。ja の行は持たない（プレースの絵）
--- 2026-12-07 に assets/kosatsu/out の kosatsu_hidari_en.png・kosatsu_migi_en.png・kosatsu2_1_en.png〜kosatsu2_4_en.png を上げた
+-- 2026-12-07 に assets/kosatsu/out の kosatsu2_1_en.png〜kosatsu2_4_en.png を、2026-12-18 に kosatsu_pad_hidari_en.png・
+-- kosatsu_pad_migi_en.png・kosatsu_kb_en.png を上げた
 KosatsuE.HYO = {
-	Hidari = { en = "rbxassetid://101035631993607" },
-	Migi = { en = "rbxassetid://112339891037029" },
+	Pad1 = { en = "rbxassetid://108108377070393" },
+	Pad2 = { en = "rbxassetid://131392005892412" },
+	Kb = { en = "rbxassetid://134114889093180" },
 	E1 = { en = "rbxassetid://115878345250293" },
 	E2 = { en = "rbxassetid://101972650972186" },
 	E3 = { en = "rbxassetid://90096229840898" },

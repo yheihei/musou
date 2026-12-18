@@ -86,7 +86,7 @@ LobbyTeien.ISHIDATAMI = -9.5
 LobbyTeien.CAMERA = { ushiro = 12.1, takasa = 8.7 }
 LobbyTeien.TEMAE = 1
 -- 高札の Model の名前（プレースから読む。無い名前は飛ばす。lobby_kosatsu_oku.luau の FUDA_HYO と同じ並びで、検査が照らす）
-LobbyTeien.KOSATSU = { "Kosatsu", "Kosatsu2", "Kosatsu3" }
+LobbyTeien.KOSATSU = { "KosatsuKb", "Kosatsu", "Kosatsu2", "Kosatsu3" }
 -- 区画の目印の名前（src/shared/Mejirushi.luau と同じ。検査が照らす）と、伊賀1 の地形の範囲（iga1_keshiki.luau の CHIKEI）
 LobbyTeien.STAGES = "Stages"
 LobbyTeien.MEJIRUSHI = "Mejirushi"

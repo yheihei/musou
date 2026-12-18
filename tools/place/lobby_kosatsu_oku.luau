@@ -47,7 +47,9 @@
 --   Attribute で「置いた高札」を見分ける
 --
 -- 使い方（出る位置が回っていれば、先に lobby_deru_muki.luau の MODE "modosu"。庭を置き直すなら、この道具の後に lobby_teien.luau）
--- - MODE "check": 何も変えない。3 枚の板の中心と幅、柱の縁から字までの余り、札の枠への掛かり、画面に入る幅を返す
+-- - MODE "pad": 操作の高札（Kosatsu の Hidari・Migi）を図解（Pad1・Pad2）とキーボードの板（KosatsuKb）に分け（Kosatsu の写しを
+--   ServerStorage.LobbyKosatsuHokan.<時刻> へ控える）、続けて place と同じく 4 枚を置く。1 回だけ（KosatsuKb があれば止まる）
+-- - MODE "check": 何も変えない。板の中心と幅、柱の縁から字までの余り、札の枠への掛かり、画面に入る幅を返す
 -- - MODE "place": 分ける前（Kosatsu と絵 4 枚の Kosatsu2）なら、2 枚の写しを ServerStorage.LobbyKosatsuHokan.<時刻> へ控えてから
 --   （消さない）分けて置く。分けた後（3 枚）なら、3 枚を控えてから分けた切り口に木枠を足し、OKU の場所に置く
 -- - MODE "remove": 今の 3 枚を ServerStorage.LobbyKosatsuHokan.<時刻> へ移し（消さない）、分ける前の控え（いちばん新しい回）の
@@ -57,7 +59,7 @@
 -- - 返す文字と Attribute の値は ASCII だけ（execute_luau の返り値に日本語を入れると時間切れになることがある）
 
 -- 流す人が変える値
-local MODE: "check" | "place" | "remove" = "check"
+local MODE: "check" | "place" | "remove" | "pad" = "check"
 -- テストプレイのサーバーで保存せずに試すときだけ true にする（編集中に true のままだと止まる）
 local TAMESHI = false
 
@@ -94,15 +96,19 @@ LobbyKosatsuOku.FUDA = { haba = 8, shita = 5.6, ue = 8.6 }
 LobbyKosatsuOku.BOSHU_HEN = 14
 
 LobbyKosatsuOku.PLACE_ID = 115094692564083
-LobbyKosatsuOku.VERSION = "2026-12-12.1"
+LobbyKosatsuOku.VERSION = "2026-12-18.1"
 LobbyKosatsuOku.HOKAN = "LobbyKosatsuHokan"
 LobbyKosatsuOku.HAN = "OkuHan"
 LobbyKosatsuOku.MOTO = "tools/place/lobby_kosatsu_oku.luau (#422)"
 -- 高札の表。name は Model の名前、e は載せる絵（ImageLabel の名前。左から）、ma は置く所（1 = 左の柱と真ん中の柱の間、
 -- 2 = 真ん中の柱と右の柱の間、3 = 右の柱の外）、naka は字と絵まで・waku は札の枠や行の帯までの、絵の左右の端からの px
--- （左・右。頭の説明）。moto は、分ける時に写す元の Model（絵 4 枚の 2 枚目）
+-- （左・右。頭の説明）。moto は、分ける時に写す元の Model（絵 4 枚の 2 枚目）。ma 0 は左の柱の外（3 の鏡）
+-- 2026-12-18: 操作の高札をコントローラーの図解（Kosatsu。Pad1・Pad2。assets/kosatsu/kosatsu_pad.py）と、キーボード・マウスの
+-- 表の絵 1 枚の板（KosatsuKb。Kb。kosatsu_kb.py）に分けた（MODE "pad"）。図解は出た直後の画面に全部入る ma 1、キーボードは
+-- 幅 16 で PC とスマホ横の画面に全部入る ma 0
 LobbyKosatsuOku.FUDA_HYO = {
-	{ name = "Kosatsu", e = { "Hidari", "Migi" }, ma = 1, naka = { 80, 79 }, waku = { 80, 79 } },
+	{ name = "KosatsuKb", e = { "Kb" }, ma = 0, naka = { 70, 70 }, waku = { 64, 63 } },
+	{ name = "Kosatsu", e = { "Pad1", "Pad2" }, ma = 1, naka = { 94, 92 }, waku = { 94, 92 } },
 	{ name = "Kosatsu2", e = { "E1", "E2" }, ma = 2, kirikuchi = 1, naka = { 98, 100 }, waku = { 98, 25 } },
 	{
 		name = "Kosatsu3",
@@ -186,7 +192,10 @@ function LobbyKosatsuOku.okiOf(oku: Oku, niwa: Niwa, h: number): { Oki }
 	for _, f in LobbyKosatsuOku.FUDA_HYO do
 		local w = h * #f.e
 		local x0: number
-		if f.ma >= #hashira then
+		if f.ma == 0 then
+			-- 左の柱の外: 札の枠を、左の柱の左の縁から soto 離す（ma 3 の鏡）
+			x0 = hashira[1].x0 - oku.soto + f.waku[2] * px - w
+		elseif f.ma >= #hashira then
 			-- 柱の外: 札の枠を、右の柱の右の縁から soto 離す
 			x0 = hashira[#hashira].x1 + oku.soto - f.waku[1] * px
 		else
@@ -399,6 +408,48 @@ local function hokanTsukuru(env: Env, nani: string): any
 	return kai
 end
 
+-- 操作の高札（Kosatsu の Hidari・Migi）を、コントローラーの図解（Kosatsu の Pad1・Pad2）とキーボードの板（KosatsuKb の Kb）に
+-- 分ける（MODE "pad"。1 回だけ）。Kosatsu の写しを控えてから、写しの片方を KosatsuKb にする。置き場所は続く place が決める。
+-- 日本語の絵の ID（2026-12-18 に assets/kosatsu/out の kosatsu_pad_hidari.png・kosatsu_pad_migi.png・kosatsu_kb.png を上げた）。
+-- 英語の絵は src/shared/KosatsuE.luau
+LobbyKosatsuOku.PAD_E = {
+	Pad1 = "rbxassetid://139915600462804",
+	Pad2 = "rbxassetid://101647890075455",
+	Kb = "rbxassetid://126164370491328",
+}
+function LobbyKosatsuOku.padNiWakeru(env: Env, lobby: any): string
+	local moto = lobby:FindFirstChild("Kosatsu")
+	if lobby:FindFirstChild("KosatsuKb") then
+		return "STOP: Workspace.Lobby.KosatsuKb already exists (already split). run MODE place"
+	end
+	local ita = partOf(moto, "Ita")
+	local gui, e = nil, {}
+	if ita then
+		gui, e = eOf(ita)
+	end
+	if gui == nil or not onaji(e, { "Hidari", "Migi" }) then
+		return "STOP: Workspace.Lobby.Kosatsu.Ita.E does not have Hidari, Migi. nothing changed"
+	end
+	local kai = hokanTsukuru(env, "pad")
+	moto:Clone().Parent = kai
+	local kb = moto:Clone()
+	kb.Name = "KosatsuKb"
+	local kbGui = kb.Ita.E
+	kbGui.Migi:Destroy()
+	local label = kbGui.Hidari
+	label.Name = "Kb"
+	label.Image = LobbyKosatsuOku.PAD_E.Kb
+	label.Size = UDim2.fromScale(1, 1)
+	label.Position = UDim2.fromScale(0, 0)
+	kb.Ita.Size = Vector3.new(kb.Ita.Size.Y, kb.Ita.Size.Y, kb.Ita.Size.Z)
+	kb.Parent = lobby
+	gui.Hidari.Image = LobbyKosatsuOku.PAD_E.Pad1
+	gui.Hidari.Name = "Pad1"
+	gui.Migi.Image = LobbyKosatsuOku.PAD_E.Pad2
+	gui.Migi.Name = "Pad2"
+	return `copied Kosatsu to ServerStorage.{LobbyKosatsuOku.HOKAN}.{kai.Name}. made KosatsuKb (Kb), Kosatsu now Pad1, Pad2`
+end
+
 function LobbyKosatsuOku.run(env: Env, mode: string, tameshi: boolean, oku: Oku, niwa: Niwa): string
 	local lines =
 		{ `[LobbyKosatsuOku] version {LobbyKosatsuOku.VERSION} MODE {mode}{if tameshi then " TAMESHI" else ""}` }
@@ -406,8 +457,8 @@ function LobbyKosatsuOku.run(env: Env, mode: string, tameshi: boolean, oku: Oku,
 		table.insert(lines, `STOP: {message}`)
 		return table.concat(lines, "\n")
 	end
-	if mode ~= "place" and mode ~= "check" and mode ~= "remove" then
-		return stop(`MODE is {mode} (place / check / remove)`)
+	if mode ~= "place" and mode ~= "check" and mode ~= "remove" and mode ~= "pad" then
+		return stop(`MODE is {mode} (place / check / remove / pad)`)
 	end
 	if env.placeId ~= LobbyKosatsuOku.PLACE_ID and not tameshi then
 		return stop(`place id is {env.placeId} (expected {LobbyKosatsuOku.PLACE_ID})`)
@@ -423,6 +474,14 @@ function LobbyKosatsuOku.run(env: Env, mode: string, tameshi: boolean, oku: Oku,
 		return stop("Workspace.Lobby not found")
 	end
 	local hyo = LobbyKosatsuOku.FUDA_HYO
+	if mode == "pad" then
+		local kekka = LobbyKosatsuOku.padNiWakeru(env, lobby)
+		table.insert(lines, kekka)
+		if string.sub(kekka, 1, 5) == "STOP:" then
+			return table.concat(lines, "\n")
+		end
+		mode = "place"
+	end
 
 	-- 今ある高札を読む。分ける前（写す元の板に、分けた先の絵まで載っている）か、分けた後（表のとおり）か
 	local wakeMae = false
