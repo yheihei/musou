@@ -30,8 +30,7 @@
 - Studio を何個も立ち上げない（2026-11-04 本人の指示）。複数クライアントのテストと 2 つ目の Studio は、画面ロック中（`CGSSessionScreenIsLocked` が 1）か本人が頼んだときだけ。起こす直前に確かめ、途中でロックが解けたらすぐ終わらせる。ロックが解けている間の確認は本物 1 つのテストプレイで行い、複数クライアントでしか見られない項目は手順を issue に残す
 - 複数クライアントの確認は、Edit の `execute_luau` から `task.spawn(function() game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(3, {}) end)` で起こす（2026-11-04 確認。画面操作なし）。`list_roblox_studios` に name が null の id がサーバー 1 つとクライアント N 個増え、サーバーの id へ Server、クライアントの id へ Client で送る。プレイヤー名は Player1、Player2…。終わりはサーバーで `StudioTestService:EndTest("x")`
 - 確認用コマンドは、`execute_luau`（Server）から `ServerStorage.DebugCommand:Invoke` で呼ぶ（README「テスト用のサーバーコマンド」）
-- `Invoke` が拒否されたときは、Attribute `Request` に命令を書いて呼び、次の呼び出しで `Response` を読む
-- 窓口の `Invoke` は 2026-10-02 に Capabilities で拒否されたが、10-10・10-12・10-14 は通った
+- 窓口の `Invoke` が拒否されたときは、Attribute `Request` に命令を書いて呼び、次の呼び出しで `Response` を読む（2026-10-02 に Capabilities で拒否。10-10・10-12・10-14 は通った）
 - `execute_luau` からは、スクリプトの付け替えができない（2026-10-02 から Capabilities で拒否）
 - Remote の送信も 2026-10-02 に拒否されたが、10-14 は Client からの `FireServer` が通った
 - 編集中のプレース（Edit）にスクリプトを書き込まない（Team Create のため、クラウドに保存される）
@@ -103,7 +102,7 @@
 
 ## コンテキストの節約
 - ファイル全体を読む前に、grep で検索して必要な部分だけを読む。
-- プロジェクトを探索する際は、サブエージェントを使って要約だけを持ってきて。
+- 多くのファイルやディレクトリをまたぐ広い探索はサブエージェントに任せ、要約だけを受け取る。対象が分かっている数回の検索や読み取りは自分で行う。
 - diff を表示して、ファイル全体ではない。
 - このセッションで既に決めたことは繰り返さない。
 - タスクを変える場合、/compact を提案するか新しいセッションを。
