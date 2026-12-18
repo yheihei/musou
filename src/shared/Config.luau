@@ -1369,6 +1369,14 @@ export type JittaikakenSection = {
 	CorpseLifetime: number,
 }
 
+-- 行軍の歩調（Kogun.luau）
+export type KogunSection = {
+	Kyori: number,
+	Yose: number,
+	Shita: number,
+	UgokiByo: number,
+}
+
 -- 上忍と首領の型1つ。予備動作（YobiDosa 秒）の後に判定を出し（Active 秒）、後隙（Recovery 秒）の間は動かない。
 -- 判定は予備動作の後 Delay 秒で出る。形・威力・反応の書き方はプレイヤーの技の判定と同じで、威力は 倍率 × 上忍の攻撃
 -- 敵将の型の音 1 つ。Sound は Sounds.luau の登録表の名前で、Volume はこの型で鳴らす音量（新しい素材を足さずに流用する）
@@ -3810,6 +3818,7 @@ export type Config = {
 	EventSceneMachi: EventSceneMachiSection,
 	EventSceneYori: EventSceneYoriSection,
 	Jittaikaken: JittaikakenSection,
+	Kogun: KogunSection,
 	Enkei: EnkeiSection,
 	Kata: KataSection,
 	Kosen: KosenSection,
@@ -8011,6 +8020,15 @@ local Config: Config = {
 		HomeRadius = 6, -- 個体が戻る位置（率いる部隊の位置、首領は本陣）からこの距離（スタッド）より離れたら歩いて戻る
 		-- 将 3 秒・下忍 2 秒（EnemyAI 節の CorpseLifetime）の差は残す（PM の仮の判断 2026-12-01 #226。理由は未記録、値は変えない）
 		CorpseLifetime = 3, -- 倒れた個体を消すまでの秒数
+	},
+
+	-- 行軍の歩調（2026-12-19 本人の依頼）。将の体が、動いている部隊について歩く時の歩く速さ。将が部隊より速い時だけ効き、
+	-- 部隊と兵の速さ・戦う時の速さは変えない。計算は Kogun.luau にある
+	Kogun = {
+		Kyori = 8, -- 部隊の位置からこの距離（スタッド）の所で、将は部隊と同じ速さで歩く
+		Yose = 0.5, -- Kyori より 1 スタッド離れるごとに足す速さ（スタッド/秒。近いごとに引く。上は将の歩く速さまで）
+		Shita = 0.5, -- 近すぎる時の速さの下の限り（部隊の進む速さに掛ける）
+		UgokiByo = 1, -- 部隊の位置が最後に動いてからこの秒数の内は、動いていると見る（Butai 節の MoveInterval より長く）
 	},
 
 	-- 遠くの交戦の損害の倍率（#563。本人 2026-12-15「現状の30%ぐらいの速さで進行しても良い」）。部隊どうしの兵の減り・将どうしの

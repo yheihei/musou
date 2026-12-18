@@ -452,6 +452,12 @@ type Kotai = {
 	nokoshi: boolean?,
 	-- 兵站切断の表示のタグ（HeitanSetsudan.TAG）を付けているか（#101）
 	heitanSetsudan: boolean?,
+	-- 行軍の歩調（Kogun.luau）。この判断で決めた歩く速さ（動いている部隊について歩く間だけ。無ければ将の歩く速さ）と、
+	-- 戻る位置を最後に見た点、動いたのを見た時刻（判断の now）
+	kogunHayasa: number?,
+	homeX: number?,
+	homeZ: number?,
+	homeUgoitaAt: number?,
 	-- 体に付けている全身のオーラのタグ（#331。将の見た目の欄 JoninService.mitameOf の aura の種類のタグ。無ければ nil）
 	auraTag: string?,
 	-- プレイヤーへの当たりの音を最後に鳴らした時刻（os.clock。KataOto.luau）
@@ -3520,9 +3526,8 @@ end
 
 -- 出ている個体の位置をデータへ写し、相手と戦う。戦う相手がいなければ、戻る位置から離れていたら歩いて戻る。
 -- 体力と毒の見た目もデータに合わせる
--- 上忍と首領の能力値の兵站切断（#101 の PM判断 2026-11-04 20:49。Jonin.setHeitanSetsudan）を個体に写す。表示のタグを付け外しし、
--- 歩く速さを今の能力値に合わせる（出した時と隙の後ずさりの終わりにしか当てていないので。後ずさりの間は Fukuhei 節の速さのまま、
--- 終わりに yameAtozusari が今の能力値を当てる）。走りのモーションの再生の速さも合わせ直す。攻撃と防御と攻撃の速さは個体が
+-- 上忍と首領の能力値の兵站切断（#101 の PM判断 2026-11-04 20:49。Jonin.setHeitanSetsudan）を個体に写す。表示のタグを付け外しする
+-- （歩く速さは、判断の終わりに JoninKotaiService.hayasaWoAteru が今の能力値に合わせる）。攻撃と防御と攻撃の速さは個体が
 -- 使うときに jonin.stats から読み、出している型のタイムラインは始めた時の速さのまま（次の型から変わる）
 local function syncHeitanSetsudan(kotai: Kotai, jonin: Jonin.Jonin)
 	if (kotai.heitanSetsudan == true) ~= jonin.heitanSetsudan then
@@ -3546,17 +3551,49 @@ local function syncHeitanSetsudan(kotai: Kotai, jonin: Jonin.Jonin)
 		end
 		kotai.auraTag = auraTag
 	end
+end
+
+-- 個体の歩く速さを、この判断で決めた行軍の歩調（kotai.kogunHayasa）か、無ければ今の能力値に合わせる（出した時と隙の後ずさりの
+-- 終わりにしか当てていないので、判断の終わりに毎回呼ぶ。後ずさりの間は Fukuhei 節の速さのまま、終わりに yameAtozusari が今の
+-- 能力値を当てる）。走りのモーションの再生の速さも合わせ直す
+function JoninKotaiService.hayasaWoAteru(kotai: Kotai, jonin: Jonin.Jonin)
 	local humanoid = kotai.humanoid
+	local hayasa = kotai.kogunHayasa or jonin.stats.WalkSpeed
 	-- WalkSpeed は float で持つので差で比べる
-	if not kotai.atozusari and math.abs(humanoid.WalkSpeed - jonin.stats.WalkSpeed) > 0.01 then
-		humanoid.WalkSpeed = jonin.stats.WalkSpeed
+	if not kotai.atozusari and math.abs(humanoid.WalkSpeed - hayasa) > 0.01 then
+		humanoid.WalkSpeed = hayasa
 		local ido = kotai.ido
 		local track = if ido and ido.item == "Run" then ido.track else nil
 		if track then
 			local runSpeed = Config.Appearance.BoneKotaiIdo.RunSpeed
-			track:AdjustSpeed(Motions.geninRunPlaybackOf(jonin.stats.WalkSpeed, runSpeed))
+			track:AdjustSpeed(Motions.geninRunPlaybackOf(hayasa, runSpeed))
 		end
 	end
+end
+
+-- 戻る位置 home（水平の距離 kyori）へ歩く個体の行軍の歩調（Kogun.luau。2026-12-19 本人の依頼）。率いる部隊の位置が動いて
+-- いる間、将が部隊より速ければ、部隊の後ろで部隊と同じ速さになる歩く速さを返す。部隊を率いていない・戻る位置が動いて
+-- いない・遠くて自分の速さで追う時は nil（今までどおり将の歩く速さで歩き、HomeRadius の内で止まる）。戻る位置が動いたかも
+-- ここで覚える（戦っている間は呼ばれないので、明けた最初の判断は動いたと見ることがある。遠ければ自分の速さのまま）
+function JoninKotaiService.kogunHayasaOf(
+	kotai: Kotai,
+	jonin: Jonin.Jonin,
+	home: Kata.Point,
+	kyori: number,
+	now: number
+): number?
+	if kotai.homeX ~= nil and (kotai.homeX ~= home.x or kotai.homeZ ~= home.z) then
+		kotai.homeUgoitaAt = now
+	end
+	kotai.homeX, kotai.homeZ = home.x, home.z
+	local kogun = require(ReplicatedStorage.Shared.Kogun)
+	local butai = if jonin.butai then ButaiService.get(jonin.butai) else nil
+	if not butai or not kogun.ugoiteiruKa(kotai.homeUgoitaAt, now) then
+		return nil
+	end
+	local jibun = jonin.stats.WalkSpeed
+	local hayasa = kogun.hayasaOf(kyori, jibun, ButaiService.idoSpeedOf(butai))
+	return if hayasa < jibun then hayasa else nil
 end
 
 -- 踏み込み・横へかわす動き（FumikomiDosa）が通ってよい点か。道の障壁を置いている間は範囲の中、持ち場に留めている将（#447）は
@@ -3829,12 +3866,21 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	-- 首領も岩をよける（#226 の PM判断 2026-12-01。前は首領だけ岩を見ずに戻る位置へまっすぐ歩いた。首領が本陣から動かない頃の
 	-- 決まりの残りで、同行する首領は戦場を歩く。首領には戻る位置の替えが無いので、迂回路が無い間はとどまる）
 	local mx, mz = MichiShohekiService.nextPoint(position.X, position.Z, hx, hz, kotai.gun)
+	-- 動いている部隊について歩く間は、部隊の後ろで部隊と同じ速さになる歩調で歩き、HomeRadius の内でも止まらない（Kogun.luau。
+	-- 前は将が部隊より速く、追いついて止まり、部隊が先へ進むとまた走った。歩調は判断の終わりに hayasaWoAteru が当てる）
+	kotai.kogunHayasa = JoninKotaiService.kogunHayasaOf(
+		kotai,
+		jonin,
+		home,
+		math.sqrt((hx - position.X) ^ 2 + (hz - position.Z) ^ 2),
+		now
+	)
 	local modori, modoriAruku = Kasanari.shoModoriSaki(
 		kotai.model,
 		{ x = position.X, z = position.Z },
 		kotai.radius,
 		{ x = hx, z = hz },
-		Config.Jittaikaken.HomeRadius,
+		if kotai.kogunHayasa then 0 else Config.Jittaikaken.HomeRadius,
 		{ x = mx, z = mz }
 	)
 	if modoriAruku then
@@ -4196,7 +4242,10 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 		kotai = nil
 	end
 	if kotai and not kotai.dying then
+		-- 行軍の歩調は戻る位置へ歩く判断だけが決める。戦う・追う・止まる判断では外れ、将の歩く速さに戻る
+		kotai.kogunHayasa = nil
 		updateKotai(kotai, jonin, now)
+		JoninKotaiService.hayasaWoAteru(kotai, jonin)
 	end
 	decideHikei(jonin, kotai, now)
 end
