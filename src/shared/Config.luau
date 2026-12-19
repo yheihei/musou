@@ -5057,12 +5057,12 @@ local Config: Config = {
 			Attack = {
 				-- 1段目 右の後ろへ引き絞り、腰から回して左へ大きく払う
 				{
-					Startup = 0.4,
-					Active = 0.1,
-					Recovery = 0.34,
-					CancelFrom = 0.7,
+					Startup = 0.28,
+					Active = 0.07,
+					Recovery = 0.23,
+					CancelFrom = 0.48,
 					Advance = 3,
-					AdvanceFrom = 0.24,
+					AdvanceFrom = 0.17,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
@@ -5076,12 +5076,12 @@ local Config: Config = {
 				},
 				-- 2段目 流れた刃を引き戻し、左から右へ返す
 				{
-					Startup = 0.3,
-					Active = 0.1,
-					Recovery = 0.3,
-					CancelFrom = 0.58,
+					Startup = 0.21,
+					Active = 0.07,
+					Recovery = 0.21,
+					CancelFrom = 0.4,
 					Advance = 3,
-					AdvanceFrom = 0.16,
+					AdvanceFrom = 0.11,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
@@ -5095,12 +5095,12 @@ local Config: Config = {
 				},
 				-- 3段目 頭の上まで担ぎ上げ、地面へ叩きつける
 				{
-					Startup = 0.4,
-					Active = 0.1,
-					Recovery = 0.38,
-					CancelFrom = 0.74,
+					Startup = 0.28,
+					Active = 0.07,
+					Recovery = 0.26,
+					CancelFrom = 0.51,
 					Advance = 3.5,
-					AdvanceFrom = 0.26,
+					AdvanceFrom = 0.18,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
@@ -5114,12 +5114,12 @@ local Config: Config = {
 				},
 				-- 4段目 地面から引き抜き、左下から右上へ大きく払い上げる
 				{
-					Startup = 0.28,
-					Active = 0.12,
-					Recovery = 0.32,
-					CancelFrom = 0.6,
+					Startup = 0.19,
+					Active = 0.08,
+					Recovery = 0.22,
+					CancelFrom = 0.41,
 					Advance = 3.5,
-					AdvanceFrom = 0.16,
+					AdvanceFrom = 0.11,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 220 },
@@ -5133,12 +5133,12 @@ local Config: Config = {
 				},
 				-- 5段目 刃の勢いに乗って一周する
 				{
-					Startup = 0.3,
-					Active = 0.18,
-					Recovery = 0.32,
-					CancelFrom = 0.68,
+					Startup = 0.21,
+					Active = 0.12,
+					Recovery = 0.22,
+					CancelFrom = 0.47,
 					Advance = 3,
-					AdvanceFrom = 0.16,
+					AdvanceFrom = 0.11,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 360 },
@@ -5152,12 +5152,12 @@ local Config: Config = {
 				},
 				-- 6段目 跳んで右前へ叩き下ろし、着地の衝撃で周りを吹き飛ばす
 				{
-					Startup = 0.45,
-					Active = 0.1,
-					Recovery = 0.73,
-					CancelFrom = 1.2,
+					Startup = 0.31,
+					Active = 0.07,
+					Recovery = 0.5,
+					CancelFrom = 0.83,
 					Advance = 5,
-					AdvanceFrom = 0.25,
+					AdvanceFrom = 0.17,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 20 },
@@ -5168,7 +5168,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
-							Delay = 0.05,
+							Delay = 0.03,
 							Power = 0.7,
 							Reaction = "Knockback",
 							Knockback = 40,
