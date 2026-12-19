@@ -81,3 +81,4 @@ VLCNPの目標・発売日・2時間制限・自動化の例外承認は継承�
 - 2026-12-19 回答済み（本人）: 広告は止めずに最後まで流す（12/20 23:59 に自動で終わる）。
 - 2026-12-20 08:30 ゲームページの説明文（Claude。本人の依頼）: ソース言語は English なのに説明文が日本語だったので、本体（Game details の Description）を英語にし、Japanese の翻訳に今の日本語を入れた（前の Japanese の翻訳は 12/12 の古い文だった）。英語は用語集にそろえた（Base・Charge Attack・Ougi・Stratagem・Koga）。元の日本語の控えは `~/musou-work/store/description_ja_20261220.txt`。ほかの言語は自動翻訳がオンのままで、これからは英語から訳される。
 - 2026-12-20 08:45 ゲーム名の翻訳（Claude。本人の依頼「訳さずそのまま」）: 自動翻訳で訳されていた 18 の言語（ar・zh-hans・zh-hant・zh_cjv・nl・fr・de・hi・id・it・ko・pl・pt・ru・es・th・tr・vi）の名前を、手で `CryptoNinja 1000 Slash` に置いた。Japanese は前から `CryptoNinja: 1000 Slash`（コロンあり）のままで触っていない。翻訳の保存は連続で送ると一部がはじかれるので、1 言語ずつ間を空けて送った。
+- 2026-12-20 回答済み（本人）: 日本語の名前もそろえる。Japanese の名前を `CryptoNinja: 1000 Slash` から `CryptoNinja 1000 Slash` にした（Claude。説明文の日本語はそのまま）。
