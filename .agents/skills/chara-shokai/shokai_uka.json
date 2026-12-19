@@ -1,0 +1,20 @@
+{
+  "work": "~/Movies/Musou/x_post_uka/work",
+  "out": "~/Movies/Musou/x_uka_shokai_v1.mp4",
+  "bgm": "/Users/yhei/Downloads/Fukubukuro_Emotion/Fukubukuro_Emotion/43459_ハードスポーツ、挑戦物タイトル.wav",
+  "eyecatch": "/Users/yhei/github/musou/assets/eyecatch/iga3/iga-3-siege.png",
+  "tachie": "/Users/yhei/github/musou/assets/faces/kariuka/tachie.png",
+  "name": "宇迦",
+  "name_en": "UKA",
+  "sub": "甲賀の忍 ・ 忍術「九尾の焔」",
+  "clips": [
+    {"name": "card", "card": true, "dur": 3.4, "cap": "伊賀3の敵将「宇迦」を紹介！"},
+    {"name": "intro", "src": "u3_intro", "a": 0.4, "b": 4.6, "cap": "甲賀の護符使い。狐を使役して戦う"},
+    {"name": "kao", "src": "u3_kao", "a": 2.4, "b": 5.0, "crop": "kao", "cap": "於兎のライバルで、イズナの妹"},
+    {"name": "tsujo", "src": "u2_UkaFudaUchi", "kata": true, "a": -0.05, "b": 3.2, "tag": "通常", "cap": "札打ち → 二枚返し → 狐火の札（3段で約2.8秒）"},
+    {"name": "charge", "src": "u2_UkaHomuraOgi", "kata": true, "a": -0.05, "b": 2.7, "tag": "チャージ", "cap": "焔札・扇　燃える札を扇の形に放つ"},
+    {"name": "hayasa", "src": "u2_hashiru", "a": 0.5, "b": 3.1, "tag": "速さ", "cap": "普通　於兎より遅く、おえんより速い"},
+    {"name": "ougi", "src": "u2_UkaKyubi", "kata": true, "a": -0.05, "b": 3.4, "tag": "奥義", "cap": "九尾の焔　九本の尾から火柱を落とす"},
+    {"name": "end", "end": true, "dur": 4.5, "cap": "CryptoNinja 1000 Slash Robloxで公開中！"}
+  ]
+}
