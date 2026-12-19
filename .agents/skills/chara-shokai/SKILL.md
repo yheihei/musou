@@ -56,6 +56,18 @@ python3 -B .agents/skills/chara-shokai/scripts/rokuga_shokai.py --studio <id> --
 - 一部だけ録り直すときは `--shots intro` のように絞る。`--tag` を変えれば前の録画は残る
 - 段の多い人物は `--byo-tsujo` を延ばす（1 回ぶんの段が終わるまで待つ）
 
+操作キャラ（刃・酉花・石舟斎・金鬼）は `--player` を付ける。伊賀3 に出撃し（明るく開けている。伊賀1 は夕暮れで暗い）、`SelectCharacter` で選び、模擬キーで攻撃する。
+
+```bash
+python3 -B .agents/skills/chara-shokai/scripts/rokuga_shokai.py --studio <id> --stage Iga3 --cid Torika --player \
+  --out ~/Movies/Musou/x_post_torika/work --tag p1
+```
+
+- 通常は Z を `--hold-tsujo` 秒（既定 4.5）押し続けて 6 段。チャージは Z を `--hold-charge` 秒押してから X（段の数で C2〜C6）。奥義は `SetOugiGauge` で満たして Q。速さは D で横へ走る
+- 型のたびに周りの敵を倒し、下忍 8 人を正面（北）に並べ直す。並べた下忍だけを画面に残す
+- 書き出しは `<tag>_tsujo`・`<tag>_charge`・`<tag>_ougi`。操作キャラには左上の黄色い札が出ない（型の始まりが取れない）ので、つなぐときはコマを並べて `a`・`b` を決め、`kata` を付けない
+- 走ると建物にぶつかることがある。ぶつかる前の秒を使う
+
 録ったら、コマを並べて見る。
 
 ```bash

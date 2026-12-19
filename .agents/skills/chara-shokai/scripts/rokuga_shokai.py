@@ -26,6 +26,11 @@ P_.add_argument("--shots", default="intro,tsujo,charge,ranbu,hashiru")
 P_.add_argument("--byo-tsujo", type=float, default=4.2, help="通常の 1 回に待つ秒（段が多い人物は延ばす）")
 P_.add_argument("--byo-charge", type=float, default=4.2)
 P_.add_argument("--byo-ranbu", type=float, default=6.8)
+P_.add_argument("--player", action="store_true", help="操作キャラ（SelectCharacter で選び、模擬キーで攻撃する）")
+P_.add_argument("--hold-tsujo", type=float, default=4.5, help="操作キャラ: 通常攻撃 Z を押し続ける秒（6 段が終わるまで）")
+P_.add_argument("--hold-charge", type=float, default=1.0, help="操作キャラ: チャージの前に Z を押し続ける秒（段の数で C2〜C6 が変わる）")
+P_.add_argument("--byo-ougi", type=float, default=6.0, help="操作キャラ: 奥義 Q の後に待つ秒")
+P_.add_argument("--aite", default="", help="UseKata の相手（省くとプレイヤー。味方の将は - で一番近い敵の下忍。近くに敵の下忍が要る）")
 P_.add_argument("--junbi", default="", help="出撃の後に送る窓口の命令（; 区切り。後の段で出る将など）")
 A_ = P_.parse_args()
 TAG, SHOTS, CID = A_.tag, A_.shots.split(","), A_.cid
@@ -42,7 +47,7 @@ local lp=game.Players.LocalPlayer local pg=lp.PlayerGui
 local g=pg:FindFirstChild("qaG") or Instance.new("ScreenGui") g.Name="qaG" g.DisplayOrder=9999 g.IgnoreGuiInset=true g.Parent=pg
 local l=g:FindFirstChild("L") or Instance.new("TextLabel") l.Name="L" l.Size=UDim2.fromOffset(330,30) l.Position=UDim2.fromOffset(4,4) l.BackgroundColor3=Color3.new(0,0,0) l.TextColor3=Color3.new(1,1,0) l.TextSize=22 l.Font=Enum.Font.Code l.TextXAlignment=Enum.TextXAlignment.Left l.Parent=g
 for _,x in pg:GetChildren() do if x:IsA("ScreenGui") and x~=g then x.Enabled=false end end
-local m for _,k in workspace.JoninKotai:GetChildren() do if k:GetAttribute("CharacterId")=="@CID@" then m=k end end
+local m if _G.qaPlayer then m=lp.Character else for _,k in workspace.JoninKotai:GetChildren() do if k:GetAttribute("CharacterId")=="@CID@" then m=k end end end
 _G.qaM=m
 local n=0
 pcall(function() RS:UnbindFromRenderStep("qaCam") end)
@@ -52,8 +57,8 @@ RS:BindToRenderStep("qaCam",Enum.RenderPriority.Last.Value+5,function(dt)
   for _,b in workspace:GetDescendants() do if b:IsA("BillboardGui") then b.Enabled=false end end
   for _,x in pg:GetDescendants() do if (x:IsA("ScreenGui") or x:IsA("BillboardGui") or x:IsA("SurfaceGui")) and x~=g and x.Enabled then x.Enabled=false end end
   for _,x in pg:GetDescendants() do if x:IsA("TextLabel") and string.find(x.Text,"\232\128\144\228\185\133",1,true) then local a=x for _=1,4 do if a.Parent and a.Parent:IsA("GuiObject") then a=a.Parent end end if a.Visible then a.Visible=false _G.qaPanel=a:GetFullName() end end end
-  for _,fn in {"Enemies","KotaiPool","JoninKotai","Heiki"} do local f=workspace:FindFirstChild(fn) if f then for _,o in f:GetChildren() do if o~=m then for _,p in o:GetDescendants() do if p:IsA("BasePart") or p:IsA("Decal") then p.LocalTransparencyModifier=1 end end end end end end
-  for _,k in workspace:GetDescendants() do if k:IsA("Humanoid") then local o=k.Parent if o~=m and o~=lp.Character then for _,p in o:GetDescendants() do if p:IsA("BasePart") or p:IsA("Decal") then p.LocalTransparencyModifier=1 end end end end end
+  for _,fn in {"Enemies","KotaiPool","JoninKotai","Heiki"} do local f=workspace:FindFirstChild(fn) if f then for _,o in f:GetChildren() do if o~=m and not (_G.qaKeep or {})[o.Name] then for _,p in o:GetDescendants() do if p:IsA("BasePart") or p:IsA("Decal") then p.LocalTransparencyModifier=1 end end end end end end
+  for _,k in workspace:GetDescendants() do if k:IsA("Humanoid") then local o=k.Parent if o~=m and o~=lp.Character and not (_G.qaKeep or {})[o.Name] then for _,p in o:GetDescendants() do if p:IsA("BasePart") or p:IsA("Decal") then p.LocalTransparencyModifier=1 end end end end end
   local hide=_G.qaHideMe and 1 or 0
   if lp.Character then for _,p in lp.Character:GetDescendants() do if p:IsA("BasePart") or p:IsA("Decal") then p.LocalTransparencyModifier=hide end end end
  end
@@ -65,6 +70,9 @@ RS:BindToRenderStep("qaCam",Enum.RenderPriority.Last.Value+5,function(dt)
   q.a=(q.a or q.a0)+dt*q.w
   local c=m.PrimaryPart.Position
   cam.CFrame=CFrame.lookAt(c+Vector3.new(math.sin(q.a)*q.r,q.u,math.cos(q.a)*q.r),c+Vector3.new(0,q.lu,0)) cam.FieldOfView=q.fov
+ elseif q.mode=="fixp" then
+  local c,f,s=m.PrimaryPart.Position,q.mae,q.yoko
+  cam.CFrame=CFrame.lookAt(c+f*q.f+s*q.s+Vector3.new(0,q.u,0),c+f*q.lf+Vector3.new(0,q.lu,0)) cam.FieldOfView=q.fov
  elseif q.mode=="follow" then
   local c=m.PrimaryPart.Position
   cam.CFrame=CFrame.lookAt(c+q.off,c+Vector3.new(0,q.lu,0)) cam.FieldOfView=q.fov
@@ -129,14 +137,98 @@ def kata(name, byo, kazu=2, dist=7, **camk):
             W("v", vstart())
             time.sleep(0.8)
         slua(IKARI % "true"); time.sleep(0.6); slua(IKARI % "false")
-        W("kata", name, A(d("UseKata", CID, name, NAME), 90))
+        W("kata", name, A(d("UseKata", CID, name, A_.aite or NAME), 90))
         time.sleep(byo)
     vstop("%s_%s" % (TAG, name))
     open(SP + "/logs/%s_%s_dan.txt" % (TAG, name), "w").write(slua('return table.concat(_G.qaDan or {},"\\n")'))
 
 
+# 下忍を正面（北）の扇に並べ、プレイヤーの方を向かせる（金鬼の回の rec.py と同じ）
+ARR = r"""
+local p=Vector3.new(%s) local f=Vector3.new(0,0,-1) local r=Vector3.new(1,0,0)
+local L={} for _,nm in {%s} do local m=workspace.Enemies:FindFirstChild(nm) if m then table.insert(L,m) end end
+for i,m in L do local row=math.floor((i-1)/3) local col=(i-1)%%3
+ local q=p+f*(6+row*3)+r*((col-1)*5+(row%%2)*1.5) local y=m:GetPivot().Position.Y
+ q=Vector3.new(q.X,y,q.Z) m:PivotTo(CFrame.lookAt(q,Vector3.new(p.X,y,p.Z))) end
+return "arr "..#L"""
+
+
+def player_pos():
+    return slua('local p=game.Players.%s.Character:GetPivot().Position return string.format("%%.2f,%%.2f,%%.2f",p.X,p.Y,p.Z)' % NAME)
+
+
+def narabu(p):
+    """周りの敵を倒し、北を向いて止まり、下忍を 8 人正面に出す"""
+    d("SetEnemyAI", True)
+    d("DefeatEnemies", NAME, "60"); time.sleep(1.5)
+    slua('local c=game.Players.%s.Character c.HumanoidRootPart.Anchored=true local p=Vector3.new(%s) c:PivotTo(CFrame.lookAt(p,p+Vector3.new(0,0,-1))) return 1' % (NAME, p))
+    import re as _re
+    sp = d("SpawnEnemies", NAME, "21", "8"); time.sleep(2.5)
+    names = _re.findall(r"Genin\d+", sp)
+    d("SetEnemyAI", False); time.sleep(0.5)
+    W("arr", slua(ARR % (p, ",".join('"%s"' % x for x in names))))
+    clua('_G.qaKeep={' + ",".join('["%s"]=true' % x for x in names) + '} return 1')
+    time.sleep(1.0)
+    slua('game.Players.%s.Character.HumanoidRootPart.Anchored=false return 1' % NAME)
+
+
+def player_run():
+    W("stage", A(d("SelectStage", NAME, A_.stage), 120))
+    W("sel", A(d("SelectCharacter", NAME, CID), 120))
+    W("go", A(d("Shutsugeki", NAME, A_.stage), 120)); time.sleep(6)
+    d("SkipEventScene", NAME); time.sleep(2); W(heal_loop())
+    clua("_G.qaPlayer=true _G.qaHideMe=false return 1")
+    time.sleep(3)
+    p = player_pos(); W("pos", p)
+    d("SetEnemyAI", True); d("DefeatEnemies", NAME, "60"); time.sleep(1.5); d("SetEnemyAI", False)
+    slua('local c=game.Players.%s.Character c.HumanoidRootPart.Anchored=true local p=Vector3.new(%s) c:PivotTo(CFrame.lookAt(p,p+Vector3.new(0,0,-1))) return 1' % (NAME, p))
+    W(clua(CAM))
+    time.sleep(1)
+    if "intro" in SHOTS:
+        cam(mode="orbit", r=8, u=0.3, lu=-0.3, fov=50, a0=0.9 + 3.1416, w=-0.32)
+        time.sleep(1.2)
+        W("v", vstart()); time.sleep(7.5); vstop("%s_intro" % TAG)
+        cam(mode="orbit", r=5.5, u=0.9, lu=0.6, fov=32, a0=0.35 + 3.1416, w=-0.12)
+        time.sleep(0.8)
+        W("v", vstart()); time.sleep(5.0); vstop("%s_kao" % TAG)
+    slua('game.Players.%s.Character.HumanoidRootPart.Anchored=false return 1' % NAME)
+    # 北（-z）へ攻めるのを、前斜め横から撮る
+    fixp = dict(mode="fixp", mae="Vector3.new(0,0,-1)", yoko="Vector3.new(1,0,0)")
+    if "tsujo" in SHOTS:
+        narabu(p)
+        cam(f=4, s=9, u=3.5, lf=3, lu=0.5, fov=55, **fixp); time.sleep(0.5)
+        W("v", vstart()); time.sleep(0.8)
+        hold("Z", A_.hold_tsujo * 1000); time.sleep(1.8)
+        vstop("%s_tsujo" % TAG)
+    if "charge" in SHOTS:
+        narabu(p)
+        cam(f=5, s=11, u=4.5, lf=4, lu=0.5, fov=58, **fixp); time.sleep(0.5)
+        W("v", vstart()); time.sleep(0.8)
+        keys([{"action": "keyDown", "key_code": "Z"}, {"action": "wait", "wait_time_ms": int(A_.hold_charge * 1000)},
+              {"action": "keyUp", "key_code": "Z"}, {"action": "keyPress", "key_code": "X"}])
+        time.sleep(3.2)
+        vstop("%s_charge" % TAG)
+    if "ranbu" in SHOTS:
+        narabu(p)
+        W("gauge", A(d("SetOugiGauge", NAME, "400"), 80)); time.sleep(0.5)
+        cam(f=7, s=15, u=7, lf=5, lu=0.5, fov=62, **fixp); time.sleep(0.5)
+        W("v", vstart()); time.sleep(0.8)
+        press("Q", 200); time.sleep(A_.byo_ougi)
+        vstop("%s_ougi" % TAG)
+    if "hashiru" in SHOTS:
+        d("SetEnemyAI", True); d("DefeatEnemies", NAME, "60"); time.sleep(1.5); d("SetEnemyAI", False)
+        cam(mode="follow", off="Vector3.new(11,2.5,-4)", lu=0.2, fov=55); time.sleep(0.8)
+        W("v", vstart()); time.sleep(0.5)
+        hold("D", 3200); time.sleep(0.3)
+        vstop("%s_hashiru" % TAG)
+
+
+
 start_play()
 try:
+    if A_.player:
+        player_run()
+        raise SystemExit(0)
     W("go", A(d("Shutsugeki", NAME, A_.stage), 120)); time.sleep(5)
     d("SkipEventScene", NAME); time.sleep(1); W(heal_loop())
     d("SetEnemyAI", False)
