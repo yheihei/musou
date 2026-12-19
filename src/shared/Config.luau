@@ -4756,10 +4756,10 @@ local Config: Config = {
 			Attack = {
 				-- 1段目 正面打ち。振りかぶって真っ向を打ち、右足で踏み込む
 				{
-					Startup = 0.2,
-					Active = 0.08,
-					Recovery = 0.22,
-					CancelFrom = 0.42,
+					Startup = 0.185,
+					Active = 0.074,
+					Recovery = 0.204,
+					CancelFrom = 0.389,
 					Advance = 2.2,
 					Hits = {
 						{
@@ -4774,10 +4774,10 @@ local Config: Config = {
 				},
 				-- 2段目 袈裟斬り。右肩の上へ振りかぶり、左下へ斬り抜ける
 				{
-					Startup = 0.18,
-					Active = 0.08,
-					Recovery = 0.22,
-					CancelFrom = 0.4,
+					Startup = 0.167,
+					Active = 0.074,
+					Recovery = 0.204,
+					CancelFrom = 0.37,
 					Advance = 2.2,
 					Hits = {
 						{
@@ -4792,10 +4792,10 @@ local Config: Config = {
 				},
 				-- 3段目 胴。左の後ろへ引いた刀を右へ水平に払う
 				{
-					Startup = 0.18,
-					Active = 0.1,
-					Recovery = 0.22,
-					CancelFrom = 0.42,
+					Startup = 0.167,
+					Active = 0.093,
+					Recovery = 0.204,
+					CancelFrom = 0.389,
 					Advance = 1.65,
 					Hits = {
 						{
@@ -4810,10 +4810,10 @@ local Config: Config = {
 				},
 				-- 4段目 諸手突き。脇へ引いてから体ごと飛び込む
 				{
-					Startup = 0.22,
-					Active = 0.08,
-					Recovery = 0.24,
-					CancelFrom = 0.46,
+					Startup = 0.204,
+					Active = 0.074,
+					Recovery = 0.222,
+					CancelFrom = 0.426,
 					Advance = 3.3,
 					Hits = {
 						{
@@ -4828,10 +4828,10 @@ local Config: Config = {
 				},
 				-- 5段目 回転斬り
 				{
-					Startup = 0.18,
-					Active = 0.14,
-					Recovery = 0.24,
-					CancelFrom = 0.5,
+					Startup = 0.167,
+					Active = 0.13,
+					Recovery = 0.222,
+					CancelFrom = 0.463,
 					Advance = 1.65,
 					Hits = {
 						{
@@ -4846,10 +4846,10 @@ local Config: Config = {
 				},
 				-- 6段目 唐竹割り。締めで吹き飛ばす。縦の弧が見えるよう、箱の高さを上げた
 				{
-					Startup = 0.34,
-					Active = 0.1,
-					Recovery = 0.5,
-					CancelFrom = 0.92,
+					Startup = 0.315,
+					Active = 0.093,
+					Recovery = 0.463,
+					CancelFrom = 0.852,
 					Advance = 2.75,
 					Hits = {
 						{
