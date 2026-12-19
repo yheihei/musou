@@ -4865,10 +4865,10 @@ local Config: Config = {
 			ChargeKogeki = {
 				-- C1 脇構えに溜め、飛び込みながら一文字に斬る。判定は斬る弧に合わせた前の扇（#141 の PM判断 2026-11-02。届く距離は前の箱と同じ 13）
 				{
-					Startup = 0.38,
-					Active = 0.1,
-					Recovery = 0.45,
-					CancelFrom = 0.93,
+					Startup = 0.352,
+					Active = 0.093,
+					Recovery = 0.417,
+					CancelFrom = 0.861,
 					Advance = 4.4,
 					Hits = {
 						{
@@ -4882,10 +4882,10 @@ local Config: Config = {
 				},
 				-- C2 斬り上げて打ち上げる
 				{
-					Startup = 0.28,
-					Active = 0.1,
-					Recovery = 0.5,
-					CancelFrom = 0.88,
+					Startup = 0.259,
+					Active = 0.093,
+					Recovery = 0.463,
+					CancelFrom = 0.815,
 					Advance = 2.2,
 					Hits = {
 						{
@@ -4899,10 +4899,10 @@ local Config: Config = {
 				},
 				-- C3 斬り上げてから、右袈裟、左袈裟、面と踏み込みながら打つ（1回ずつ振りかぶるので間を空ける）
 				{
-					Startup = 0.24,
-					Active = 0.66,
-					Recovery = 0.4,
-					CancelFrom = 1.3,
+					Startup = 0.222,
+					Active = 0.611,
+					Recovery = 0.37,
+					CancelFrom = 1.204,
 					Advance = 2.2,
 					Hits = {
 						{
@@ -4914,7 +4914,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
-							Delay = 0.2,
+							Delay = 0.185,
 							Power = 0.7,
 							Reaction = "Launch",
 							Knockback = 20,
@@ -4922,7 +4922,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
-							Delay = 0.42,
+							Delay = 0.389,
 							Power = 0.7,
 							Reaction = "Launch",
 							Knockback = 20,
@@ -4930,7 +4930,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
-							Delay = 0.64,
+							Delay = 0.593,
 							Power = 0.9,
 							Reaction = "Launch",
 							Knockback = 30,
@@ -4940,10 +4940,10 @@ local Config: Config = {
 				},
 				-- C4 回転斬りで周りを吹き飛ばす。その場で溜めて回る
 				{
-					Startup = 0.32,
-					Active = 0.12,
-					Recovery = 0.5,
-					CancelFrom = 0.94,
+					Startup = 0.296,
+					Active = 0.111,
+					Recovery = 0.463,
+					CancelFrom = 0.87,
 					Advance = 0,
 					InPlace = true,
 					Hits = {
@@ -4958,10 +4958,10 @@ local Config: Config = {
 				},
 				-- C5 左手を離し、片手で右へ左へ大きく斬り交わしてから、両手に戻して横へ払う（1回ずつ体を振るので間を空ける）
 				{
-					Startup = 0.2,
-					Active = 0.8,
-					Recovery = 0.4,
-					CancelFrom = 1.4,
+					Startup = 0.185,
+					Active = 0.741,
+					Recovery = 0.37,
+					CancelFrom = 1.296,
 					Advance = 2.2,
 					Hits = {
 						{
@@ -4973,7 +4973,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
-							Delay = 0.13,
+							Delay = 0.12,
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
@@ -4981,7 +4981,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
-							Delay = 0.26,
+							Delay = 0.241,
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
@@ -4989,7 +4989,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
-							Delay = 0.39,
+							Delay = 0.361,
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
@@ -4997,7 +4997,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
-							Delay = 0.52,
+							Delay = 0.482,
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
@@ -5006,7 +5006,7 @@ local Config: Config = {
 						{
 							-- 最後の払いは斬る弧に合わせた前の扇（本人の判断 2026-11-02。届く距離は片手の斬りの箱と同じ 12）
 							Shape = { Kind = "Sector", Radius = 12, Angle = 140 },
-							Delay = 0.75,
+							Delay = 0.695,
 							Power = 1.9,
 							Reaction = "Knockback",
 							Knockback = 45,
@@ -5016,10 +5016,10 @@ local Config: Config = {
 				},
 				-- C6 大上段から斬り下ろし、衝撃波で周りも吹き飛ばす。斬り下ろしは縦の弧、衝撃波は地面の輪で見せる
 				{
-					Startup = 0.52,
-					Active = 0.2,
-					Recovery = 0.6,
-					CancelFrom = 1.32,
+					Startup = 0.482,
+					Active = 0.185,
+					Recovery = 0.556,
+					CancelFrom = 1.222,
 					Advance = 3.3,
 					Hits = {
 						{
@@ -5031,7 +5031,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
-							Delay = 0.1,
+							Delay = 0.093,
 							Power = 1.7,
 							Reaction = "Knockback",
 							Knockback = 50,
@@ -5180,12 +5180,12 @@ local Config: Config = {
 			ChargeKogeki = {
 				-- C1 深く引き絞って溜め、踏み込んで前の群れを払い飛ばす
 				{
-					Startup = 0.52,
-					Active = 0.1,
-					Recovery = 0.5,
-					CancelFrom = 1.12,
+					Startup = 0.408,
+					Active = 0.078,
+					Recovery = 0.392,
+					CancelFrom = 0.878,
 					Advance = 4,
-					AdvanceFrom = 0.34,
+					AdvanceFrom = 0.267,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
@@ -5198,12 +5198,12 @@ local Config: Config = {
 				},
 				-- C2 屈んで溜め、地面から真上へ斬り上げて打ち上げる
 				{
-					Startup = 0.4,
-					Active = 0.1,
-					Recovery = 0.55,
-					CancelFrom = 1.05,
+					Startup = 0.314,
+					Active = 0.078,
+					Recovery = 0.431,
+					CancelFrom = 0.823,
 					Advance = 2,
-					AdvanceFrom = 0.24,
+					AdvanceFrom = 0.188,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 140, Height = 20 },
@@ -5216,12 +5216,12 @@ local Config: Config = {
 				},
 				-- C3 払って打ち上げ、頭の上へ担ぎ上げて2回叩きつける
 				{
-					Startup = 0.36,
-					Active = 0.6,
-					Recovery = 0.4,
-					CancelFrom = 1.36,
+					Startup = 0.282,
+					Active = 0.47,
+					Recovery = 0.314,
+					CancelFrom = 1.066,
 					Advance = 3,
-					AdvanceFrom = 0.2,
+					AdvanceFrom = 0.157,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
@@ -5232,9 +5232,9 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Box", Range = 13, Width = 14, Height = 20 },
-							Delay = 0.24,
+							Delay = 0.188,
 							Repeat = 2,
-							Interval = 0.24,
+							Interval = 0.188,
 							Power = 0.9,
 							Reaction = "Launch",
 							Knockback = 20,
@@ -5244,10 +5244,10 @@ local Config: Config = {
 				},
 				-- C4 大きく捻って溜め、一周して周りを吹き飛ばす
 				{
-					Startup = 0.46,
-					Active = 0.12,
-					Recovery = 0.52,
-					CancelFrom = 1.1,
+					Startup = 0.361,
+					Active = 0.094,
+					Recovery = 0.408,
+					CancelFrom = 0.862,
 					Advance = 0,
 					InPlace = true,
 					Hits = {
@@ -5262,12 +5262,12 @@ local Config: Config = {
 				},
 				-- C5 左右へ重く2回払い、深く引き絞ってから払い飛ばす（1回ごとに刃を引き戻すので間を空ける）
 				{
-					Startup = 0.34,
-					Active = 0.72,
-					Recovery = 0.42,
-					CancelFrom = 1.48,
+					Startup = 0.267,
+					Active = 0.564,
+					Recovery = 0.329,
+					CancelFrom = 1.16,
 					Advance = 4,
-					AdvanceFrom = 0.2,
+					AdvanceFrom = 0.157,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
@@ -5279,7 +5279,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
-							Delay = 0.32,
+							Delay = 0.251,
 							Power = 1.1,
 							Reaction = "Flinch",
 							Oshi = 2,
@@ -5288,7 +5288,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Sector", Radius = 15, Angle = 240 },
-							Delay = 0.68,
+							Delay = 0.533,
 							Power = 2,
 							Reaction = "Knockback",
 							Knockback = 50,
@@ -5298,12 +5298,12 @@ local Config: Config = {
 				},
 				-- C6 ゆっくり担ぎ上げて溜め、渾身の力で地面へ叩きつけ、衝撃で周りも吹き飛ばす
 				{
-					Startup = 0.7,
-					Active = 0.2,
-					Recovery = 0.7,
-					CancelFrom = 1.6,
+					Startup = 0.549,
+					Active = 0.157,
+					Recovery = 0.549,
+					CancelFrom = 1.254,
 					Advance = 5,
-					AdvanceFrom = 0.5,
+					AdvanceFrom = 0.392,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 14, Height = 24 },
@@ -5314,7 +5314,7 @@ local Config: Config = {
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 15 },
-							Delay = 0.1,
+							Delay = 0.078,
 							Power = 1.8,
 							Reaction = "Knockback",
 							Knockback = 55,
