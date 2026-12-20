@@ -35,7 +35,7 @@ KataMesh.HYO = {
 	[KataMesh.IWA] = { mesh = "rbxassetid://111429792566498", texture = "rbxassetid://101659285626958" },
 	-- 本人の Meshy（2026-12-20。元の絵は Codex で描いた鍛造の包丁と牛刀）を 800 面へリメッシュし、GLB の頂点を「切っ先 +Y・刃先 +X・
 	-- 面の法線 +Z」へ回してから Model 115562860586673（包丁）・98419520059252（牛刀）として上げた。取り込みで X と Z の符号が
-	-- 逆になる（Meshy の木と同じ）ので、hosei は Y の周りに 180 度
+	-- 逆になる（Meshy の木と同じ）ので、hosei は Y の周りに 180 度（12/20 に画面で、切っ先が上・刃先が +X を確かめた）
 	[KataMesh.HOCHO] = {
 		mesh = "rbxassetid://123037769011878",
 		texture = "rbxassetid://76207440486077",
