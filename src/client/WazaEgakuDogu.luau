@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Characters = require(ReplicatedStorage.Shared.Characters)
+local ArashiDogu = require(script.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.KataEgakuDogu)
 
 export type Dogu = KataEgakuDogu.Dogu
@@ -96,17 +97,76 @@ function WazaEgakuDogu.katamukeru(muki: Vector3, kaku: number, ue: number): Vect
 	return (yoko * math.cos(ue) + UP * math.sin(ue)).Unit
 end
 
--- 粒の元 emitter（Attachment basho に付いた物）を、位置 ichi から向き muki へ kazu 個出す。kazu の端数は確率で出す
-function WazaEgakuDogu.utsu(basho: Attachment, emitter: ParticleEmitter, ichi: Vector3, muki: Vector3, kazu: number)
+-- 粒を出す所の束（ike）。同じフレームに 1 つの Attachment を置き直して Emit すると、そのフレームの粒は最後に置いた所と向きから
+-- しか出ない（宇迦の ArashiBuhin.funki も台を分けている）。そこで、粒の元の組（katachi の名前ごとに 1 つ）を載せた Attachment を
+-- kazu 個作り、1 フレームに 1 つの Attachment は 1 か所にだけ置く。出しきれない分は次のフレームへ回す（古すぎる分は捨てる）
+export type Katachi = { atai: { [string]: any }, e: any? }
+type Ana = { basho: Attachment, tsubu: { [string]: ParticleEmitter } }
+type Machi = { name: string, ichi: Vector3, muki: Vector3, kazu: number, at: number }
+export type Ike = { ana: { Ana }, machi: { Machi }, ban: number }
+-- 待たせた粒を捨てるまでの秒
+local MACHI_BYO = 0.12
+
+function WazaEgakuDogu.ike(dai: BasePart, kazu: number, katachi: { [string]: Katachi }): Ike
+	local ana: { Ana } = {}
+	for _ = 1, kazu do
+		local basho = Instance.new("Attachment")
+		basho.Parent = dai
+		local tsubu: { [string]: ParticleEmitter } = {}
+		for name, item in katachi do
+			tsubu[name] = ArashiDogu.tsubu(basho, item.atai, item.e)
+		end
+		table.insert(ana, { basho = basho, tsubu = tsubu })
+	end
+	return { ana = ana, machi = {}, ban = 0 }
+end
+
+-- 粒の元 name を、位置 ichi から向き muki へ kazu 個出す（このフレームか次のフレーム）。kazu の端数は確率で出す
+function WazaEgakuDogu.utsu(ike: Ike, name: string, ichi: Vector3, muki: Vector3, kazu: number)
 	local n = math.floor(kazu)
 	if math.random() < kazu - n then
 		n += 1
 	end
-	if n <= 0 then
-		return
+	if n > 0 then
+		table.insert(ike.machi, { name = name, ichi = ichi, muki = muki, kazu = n, at = os.clock() })
 	end
-	basho.WorldCFrame = CFrame.lookAt(ichi, ichi + muki, if math.abs(muki.Y) > 0.99 then Vector3.xAxis else UP)
-	emitter:Emit(n)
+end
+
+-- 待っている粒を、1 つの Attachment に 1 か所ずつ出す。毎フレームの終わりに呼ぶ
+function WazaEgakuDogu.susumeru(ike: Ike)
+	local ima = os.clock()
+	local deta = 0
+	local nokori: { Machi } = {}
+	for _, item in ike.machi do
+		if ima - item.at > MACHI_BYO then
+			continue
+		end
+		if deta >= #ike.ana then
+			table.insert(nokori, item)
+			continue
+		end
+		deta += 1
+		ike.ban = ike.ban % #ike.ana + 1
+		local ana = ike.ana[ike.ban]
+		local muki = item.muki
+		ana.basho.WorldCFrame =
+			CFrame.lookAt(item.ichi, item.ichi + muki, if math.abs(muki.Y) > 0.99 then Vector3.xAxis else UP)
+		local emitter = ana.tsubu[item.name]
+		if emitter then
+			emitter:Emit(item.kazu)
+		end
+	end
+	ike.machi = nokori
+end
+
+-- 束の粒の元 name の値を書き換える（締めだけ速くする火の粉など。全部の Attachment の分）
+function WazaEgakuDogu.kakikae(ike: Ike, name: string, key: string, value: any)
+	for _, ana in ike.ana do
+		local emitter = ana.tsubu[name]
+		if emitter then
+			(emitter :: any)[key] = value
+		end
+	end
 end
 
 -- 0〜1 の値の並び（数の組 {時, 値} の表）から NumberSequence

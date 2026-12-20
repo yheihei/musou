@@ -27,13 +27,15 @@ local katamukeru = WazaEgakuDogu.katamukeru
 local UP = Vector3.new(0, 1, 0)
 
 local OUGI = "Katon"
+-- 粒を出す Attachment の数（1 フレームに出せる所の数。出しきれない分は次のフレーム）
+local IKE = 14
 -- 手元の位置（体の芯から前・上）
 local TE_MAE = 1.9
 local TE_UE = 0.55
 -- 噴射の 1 秒の数（芯・主の炎・巻き上がる炎・煙・火の粉）
 local SHIN_RATE = 30
 local MAIN_RATE = 45
-local MAKI_RATE = 34
+local MAKI_RATE = 64
 local KEMURI_RATE = 7
 local HINOKO_RATE = 50
 -- 当たり 1 回の脈で足す数（主の炎は 5 方向 × MYAKU_MAIN、芯、巻き上がる炎）
@@ -74,14 +76,10 @@ local AKARI_IRO = Color3.fromRGB(255, 150, 60)
 
 type Kit = {
 	dai: Part,
-	basho: Attachment,
 	te: Attachment,
 	light: PointLight,
-	shin: ParticleEmitter,
-	main: ParticleEmitter,
-	maki: ParticleEmitter,
-	kemuri: ParticleEmitter,
-	hinoko: ParticleEmitter,
+	-- 粒の元の束（shin・main・maki・kemuri・hinoko・hinokoShime）
+	ike: WazaEgakuDogu.Ike,
 	teFuda: Fuda,
 	chiFuda: { Fuda },
 	hashira: { { hi: Fuda, ne: Fuda } },
@@ -94,8 +92,6 @@ local kaisu = 0
 local function kitWoTsukuru(): Kit
 	local dogu = WazaEgakuDogu.dogu
 	local dai = WazaEgakuDogu.dai("Katon")
-	local basho = Instance.new("Attachment")
-	basho.Parent = dai
 	local te = Instance.new("Attachment")
 	te.Parent = dai
 	local light = Instance.new("PointLight")
@@ -104,72 +100,108 @@ local function kitWoTsukuru(): Kit
 	light.Brightness = 0
 	light.Shadows = false
 	light.Parent = te
-	local shin = ArashiDogu.tsubu(basho, {
-		Color = iroNarabi({ { 0, { 255, 253, 224 } }, { 1, { 255, 232, 135 } } }),
-		Size = narabi({ { 0, 0.6 }, { 0.3, 1.8 }, { 1, 0.2 } }),
-		Transparency = narabi({ { 0, 0.3 }, { 0.2, 0.05 }, { 1, 1 } }),
-		Lifetime = NumberRange.new(0.1, 0.16),
-		Speed = NumberRange.new(65, 85),
-		Drag = 0.5,
-		Acceleration = Vector3.new(0, 3, 0),
-		SpreadAngle = Vector2.new(3, 3),
-		EmissionDirection = Enum.NormalId.Front,
-		Orientation = Enum.ParticleOrientation.VelocityParallel,
-		LightEmission = 0.85,
-	}, ArashiDogu.KATON)
-	local main = ArashiDogu.tsubu(basho, {
-		Color = iroNarabi({
-			{ 0, { 255, 253, 224 } },
-			{ 0.18, { 255, 232, 135 } },
-			{ 0.45, { 255, 155, 39 } },
-			{ 0.75, { 233, 67, 18 } },
-			{ 1, { 114, 36, 20 } },
-		}),
-		Size = narabi({ { 0, 1 }, { 0.25, 3.6 }, { 0.7, 3.2 }, { 1, 1.2 } }),
-		Transparency = narabi({ { 0, 0.25 }, { 0.15, 0.03 }, { 0.6, 0.2 }, { 0.85, 0.55 }, { 1, 1 } }),
-		Lifetime = NumberRange.new(0.26, 0.36),
-		Speed = NumberRange.new(45, 62),
-		Drag = 1.5,
-		Acceleration = Vector3.new(0, 18, 0),
-		SpreadAngle = Vector2.new(4, 4),
-		EmissionDirection = Enum.NormalId.Front,
-		Orientation = Enum.ParticleOrientation.VelocityParallel,
-		Rotation = NumberRange.new(-20, 20),
-		LightEmission = 0.35,
-	}, ArashiDogu.KATON)
-	local maki = ArashiDogu.tsubu(basho, {
-		Size = narabi({ { 0, 2 }, { 0.35, 4 }, { 1, 1 } }),
-		Transparency = narabi({ { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } }),
-		Lifetime = NumberRange.new(0.3, 0.45),
-		Speed = NumberRange.new(3, 8),
-		Acceleration = Vector3.new(0, 5, 0),
-		SpreadAngle = Vector2.new(22, 22),
-		EmissionDirection = Enum.NormalId.Front,
-		Rotation = NumberRange.new(-15, 15),
-		LightEmission = 0.2,
-	}, ArashiDogu.HONOO_AKA)
-	local kemuri = ArashiDogu.tsubu(basho, {
-		Color = iroNarabi({ { 0, { 110, 92, 82 } }, { 1, { 70, 62, 60 } } }),
-		Size = narabi({ { 0, 3 }, { 1, 7 } }),
-		Transparency = narabi({ { 0, 1 }, { 0.15, 0.7 }, { 1, 1 } }),
-		Lifetime = NumberRange.new(0.8, 1.2),
-		Speed = NumberRange.new(4, 8),
-		SpreadAngle = Vector2.new(20, 20),
-		EmissionDirection = Enum.NormalId.Front,
-		Rotation = NumberRange.new(-180, 180),
-		RotSpeed = NumberRange.new(-30, 30),
-	}, ArashiDogu.BAKUEN)
-	local hinoko = ArashiDogu.tsubu(basho, {
-		Texture = dogu.KIRAMEKI,
-		Color = iroNarabi({ { 0, { 255, 236, 160 } }, { 1, { 255, 110, 30 } } }),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16, 0.08), NumberSequenceKeypoint.new(1, 0) }),
-		Lifetime = NumberRange.new(0.5, 1),
-		Speed = NumberRange.new(10, 25),
-		Drag = 1,
-		Acceleration = Vector3.new(0, 8, 0),
-		SpreadAngle = Vector2.new(35, 35),
-		EmissionDirection = Enum.NormalId.Front,
-		LightEmission = 1,
+	local ike = WazaEgakuDogu.ike(dai, IKE, {
+		shin = {
+			atai = {
+				Color = iroNarabi({ { 0, { 255, 253, 224 } }, { 1, { 255, 232, 135 } } }),
+				Size = narabi({ { 0, 0.6 }, { 0.3, 1.8 }, { 1, 0.2 } }),
+				Transparency = narabi({ { 0, 0.3 }, { 0.2, 0.05 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.1, 0.16),
+				Speed = NumberRange.new(65, 85),
+				Drag = 0.5,
+				Acceleration = Vector3.new(0, 3, 0),
+				SpreadAngle = Vector2.new(3, 3),
+				EmissionDirection = Enum.NormalId.Front,
+				Orientation = Enum.ParticleOrientation.VelocityParallel,
+				LightEmission = 0.85,
+			},
+			e = ArashiDogu.KATON,
+		},
+		main = {
+			atai = {
+				Color = iroNarabi({
+					{ 0, { 255, 253, 224 } },
+					{ 0.18, { 255, 232, 135 } },
+					{ 0.45, { 255, 155, 39 } },
+					{ 0.75, { 233, 67, 18 } },
+					{ 1, { 114, 36, 20 } },
+				}),
+				Size = narabi({ { 0, 1 }, { 0.25, 3.6 }, { 0.7, 3.2 }, { 1, 1.2 } }),
+				Transparency = narabi({ { 0, 0.25 }, { 0.15, 0.03 }, { 0.6, 0.2 }, { 0.85, 0.55 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.26, 0.36),
+				Speed = NumberRange.new(45, 62),
+				Drag = 1.5,
+				Acceleration = Vector3.new(0, 18, 0),
+				SpreadAngle = Vector2.new(4, 4),
+				EmissionDirection = Enum.NormalId.Front,
+				Orientation = Enum.ParticleOrientation.VelocityParallel,
+				Rotation = NumberRange.new(-20, 20),
+				LightEmission = 0.35,
+			},
+			e = ArashiDogu.KATON,
+		},
+		maki = {
+			atai = {
+				Size = narabi({ { 0, 2.2 }, { 0.35, 4.6 }, { 1, 1.2 } }),
+				Transparency = narabi({ { 0, 0.15 }, { 0.6, 0.25 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.3, 0.45),
+				Speed = NumberRange.new(3, 8),
+				Acceleration = Vector3.new(0, 5, 0),
+				SpreadAngle = Vector2.new(22, 22),
+				EmissionDirection = Enum.NormalId.Front,
+				Rotation = NumberRange.new(-15, 15),
+				LightEmission = 0.2,
+			},
+			e = ArashiDogu.HONOO_AKA,
+		},
+		kemuri = {
+			atai = {
+				Color = iroNarabi({ { 0, { 110, 92, 82 } }, { 1, { 70, 62, 60 } } }),
+				Size = narabi({ { 0, 3 }, { 1, 7 } }),
+				Transparency = narabi({ { 0, 1 }, { 0.15, 0.7 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(0.8, 1.2),
+				Speed = NumberRange.new(4, 8),
+				SpreadAngle = Vector2.new(20, 20),
+				EmissionDirection = Enum.NormalId.Front,
+				Rotation = NumberRange.new(-180, 180),
+				RotSpeed = NumberRange.new(-30, 30),
+			},
+			e = ArashiDogu.BAKUEN,
+		},
+		hinoko = {
+			atai = {
+				Texture = dogu.KIRAMEKI,
+				Color = iroNarabi({ { 0, { 255, 236, 160 } }, { 1, { 255, 110, 30 } } }),
+				Size = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.16, 0.08),
+					NumberSequenceKeypoint.new(1, 0),
+				}),
+				Lifetime = NumberRange.new(0.5, 1),
+				Speed = NumberRange.new(10, 25),
+				Drag = 1,
+				Acceleration = Vector3.new(0, 8, 0),
+				SpreadAngle = Vector2.new(35, 35),
+				EmissionDirection = Enum.NormalId.Front,
+				LightEmission = 1,
+			},
+		},
+		hinokoShime = {
+			atai = {
+				Texture = dogu.KIRAMEKI,
+				Color = iroNarabi({ { 0, { 255, 236, 160 } }, { 1, { 255, 110, 30 } } }),
+				Size = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.16, 0.08),
+					NumberSequenceKeypoint.new(1, 0),
+				}),
+				Lifetime = NumberRange.new(0.5, 1),
+				Speed = NumberRange.new(25, 45),
+				Drag = 1,
+				Acceleration = Vector3.new(0, 8, 0),
+				SpreadAngle = Vector2.new(35, 35),
+				EmissionDirection = Enum.NormalId.Front,
+				LightEmission = 1,
+			},
+		},
 	})
 	local chiFuda: { Fuda } = {}
 	for index = 1, CHI_FUDA do
@@ -184,14 +216,9 @@ local function kitWoTsukuru(): Kit
 	end
 	return {
 		dai = dai,
-		basho = basho,
 		te = te,
 		light = light,
-		shin = shin,
-		main = main,
-		maki = maki,
-		kemuri = kemuri,
-		hinoko = hinoko,
+		ike = ike,
 		teFuda = ArashiDogu.fuda(dai, ArashiDogu.BAKUHATSU, 2, Color3.new(1, 1, 1)),
 		chiFuda = chiFuda,
 		hashira = hashira,
@@ -278,12 +305,20 @@ local function hajime(bamen: Bamen): Kai
 		return Vector3.new(p.X, jimen(p.X, p.Z), p.Z)
 	end
 
-	local function makiWoDasu(root: BasePart, kazu: number, r0: number, r1: number, k: number, hankeiNi: number)
+	local function makiWoDasu(
+		root: BasePart,
+		kazu: number,
+		r0: number,
+		r1: number,
+		k: number,
+		hankeiNi: number,
+		hitotsu: number?
+	)
 		for _ = 1, kazu do
 			local a = math.random() - 0.5
 			local r = hankeiNi * (r0 + (r1 - r0) * math.sqrt(math.random()))
 			local ichi = ogiTen(root, a * 0.9, r, k) + UP * 0.6
-			utsu(kit.basho, kit.maki, ichi, UP, ArashiDogu.herasu(dogu, ichi, 3))
+			utsu(kit.ike, "maki", ichi, UP, (hitotsu or 1) * ArashiDogu.herasu(dogu, ichi, 3))
 		end
 	end
 
@@ -312,8 +347,8 @@ local function hajime(bamen: Bamen): Kai
 			-- 芯と主の炎
 			for _ = 1, kazuOf(SHIN_RATE * (2 - shibori) * yowa, dt) do
 				utsu(
-					kit.basho,
-					kit.shin,
+					kit.ike,
+					"shin",
 					te,
 					katamukeru(mae, math.rad((math.random() - 0.5) * 16), math.rad(-2 + math.random() * 6)),
 					1
@@ -321,59 +356,48 @@ local function hajime(bamen: Bamen): Kai
 			end
 			for _ = 1, kazuOf(MAIN_RATE * (1.6 - 0.6 * shibori) * yowa, dt) do
 				local a = (math.random() - 0.5) * kaku * HIRAKI * shibori
-				utsu(kit.basho, kit.main, te, katamukeru(mae, a, math.rad(-3 + math.random() * 9)), 1)
+				utsu(kit.ike, "main", te, katamukeru(mae, a, math.rad(-3 + math.random() * 9)), 1)
 			end
 			makiWoDasu(root, kazuOf(MAKI_RATE * yowa, dt), 0.45 * nobi, nobi, kaku, hankei)
 			for _ = 1, kazuOf(KEMURI_RATE, dt) do
 				local ichi = ogiTen(root, (math.random() - 0.5) * 0.8, hankei * (0.6 + 0.4 * math.random()), kaku)
-				utsu(kit.basho, kit.kemuri, ichi + UP * 3, UP, ArashiDogu.herasu(dogu, ichi, 4))
+				utsu(kit.ike, "kemuri", ichi + UP * 3, UP, ArashiDogu.herasu(dogu, ichi, 4))
 			end
 			for _ = 1, kazuOf(HINOKO_RATE, dt) do
 				local ichi = ogiTen(root, (math.random() - 0.5) * 0.9, hankei * (0.3 + 0.7 * math.random()), kaku)
-				utsu(kit.basho, kit.hinoko, ichi + UP, UP, 1)
+				utsu(kit.ike, "hinoko", ichi + UP, UP, 1)
 			end
 		elseif not yameta and t < ts then
 			-- 溜め: 手元へ火の粉
 			for _ = 1, kazuOf(40, dt) do
 				local soto = katamukeru(mae, math.random() * math.pi * 2, math.rad(math.random() * 70))
-				utsu(kit.basho, kit.hinoko, te + soto * 2.5, -soto, 1)
+				utsu(kit.ike, "hinoko", te + soto * 2.5, -soto, 1)
 			end
 		end
 		if myakuNow then
 			for _, a in { -0.4, -0.2, 0, 0.2, 0.4 } do
-				for _ = 1, MYAKU_MAIN do
-					utsu(kit.basho, kit.main, te, katamukeru(mae, a * kaku * shibori, math.rad(math.random() * 6)), 1)
-				end
+				utsu(kit.ike, "main", te, katamukeru(mae, a * kaku * shibori, math.rad(math.random() * 6)), MYAKU_MAIN)
 			end
-			for _ = 1, MYAKU_SHIN do
-				utsu(kit.basho, kit.shin, te, katamukeru(mae, math.rad((math.random() - 0.5) * 10), 0), 1)
-			end
-			makiWoDasu(root, MYAKU_MAKI, 0.5, 1, kaku, hankei)
+			utsu(kit.ike, "shin", te, mae, MYAKU_SHIN)
+			makiWoDasu(root, MYAKU_MAKI // 2, 0.5, 1, kaku, hankei, 2)
 		end
 		-- 締め: 扇の全体が一斉に燃え上がり、縁に柱が立つ
 		if not shimeta and not yameta and t >= shime then
 			shimeta = true
-			makiWoDasu(root, SHIME_MAKI, 0.25, 1, kaku2, hankei2)
-			for _ = 1, SHIME_MAIN do
-				utsu(
-					kit.basho,
-					kit.main,
-					te,
-					katamukeru(mae, (math.random() - 0.5) * kaku2 * 0.9, math.rad(math.random() * 12)),
-					1
-				)
+			-- 1 か所に数個ずつ出す（1 フレームに出せる所の数 IKE に収める）
+			makiWoDasu(root, SHIME_MAKI // 3, 0.25, 1, kaku2, hankei2, 3)
+			for index = 1, 6 do
+				local a = ((index - 0.5) / 6 - 0.5) * kaku2 * 0.9
+				utsu(kit.ike, "main", te, katamukeru(mae, a, math.rad(math.random() * 12)), SHIME_MAIN / 6)
 			end
-			for _ = 1, SHIME_KEMURI do
+			for _ = 1, 6 do
 				local ichi = ogiTen(root, (math.random() - 0.5) * 0.9, hankei2 * (0.5 + 0.5 * math.random()), kaku2)
-				utsu(kit.basho, kit.kemuri, ichi + UP * 4, UP, ArashiDogu.herasu(dogu, ichi, 4))
+				utsu(kit.ike, "kemuri", ichi + UP * 4, UP, SHIME_KEMURI / 6 * ArashiDogu.herasu(dogu, ichi, 4))
 			end
-			local hayasa = kit.hinoko.Speed
-			kit.hinoko.Speed = NumberRange.new(25, 45)
-			for _ = 1, SHIME_HINOKO do
+			for _ = 1, 10 do
 				local ichi = ogiTen(root, (math.random() - 0.5) * 0.9, hankei2 * (0.4 + 0.6 * math.random()), kaku2)
-				utsu(kit.basho, kit.hinoko, ichi + UP, katamukeru(mae, 0, math.rad(55 + math.random() * 30)), 1)
+				utsu(kit.ike, "hinokoShime", ichi + UP, katamukeru(mae, 0, math.rad(70)), SHIME_HINOKO / 10)
 			end
-			kit.hinoko.Speed = hayasa
 			for index, a in HASHIRA_KAKU do
 				hashiraTen[index] = ogiTen(root, a, hankei2 * HASHIRA_UCHI, kaku2)
 			end
@@ -448,7 +472,11 @@ local function hajime(bamen: Bamen): Kai
 	end
 
 	return {
-		koshin = koshin,
+		koshin = function(t: number, root: BasePart): boolean
+			local tsuzuku = koshin(t, root)
+			WazaEgakuDogu.susumeru(kit.ike)
+			return tsuzuku
+		end,
 		yameru = function()
 			yameta = true
 			if kit.kai == kono then
