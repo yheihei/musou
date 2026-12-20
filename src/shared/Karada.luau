@@ -7,13 +7,15 @@
 -- - サーバーは起動時に、型紙の char1 を AssetService:CreateMeshPartAsync で作った MeshPart に替えて骨を移し、取り込み縮尺へ
 --   ScaleTo で縮め、HumanoidRootPart・Humanoid・HumanoidRigDescription を足して出現に使う（KaradaService）。
 --   MeshPart のメッシュと Model.Scale は Rojo の同期で書けるか確かでないので、型紙には持たせない
+-- - 敵軍の下忍は、クランによらず赤い装束の型紙 GeninTeki（TEKI_GENIN）を着て、味方の下忍と見分けさせる（#578）。組めて
+--   いなければクランの型紙の体で出す（geninKohoOf）
 -- - 型紙の無いキャラクターは、今までどおり R15 の体（Appearance の仮の見た目）で出る
 -- - 飾りの型紙（assets/karada/<ID>.model.json。#193）は、Attribute の Moto の型紙の組んだ体を借り、子の部品（飾り）を
 --   それぞれ Attribute の Hone の骨に RigidConstraint で付けた体を <ID> の体にする。部品の CFrame は、借りる体を組んだ大きさで
 --   その骨から見た位置と向き。型紙の TextureUri は借りた体の絵の差し替え、部品の MeshUri・TextureUri はその部品を
 --   MeshPart で作るときのメッシュと絵（部品の Size がそのまま大きさ）。狐白は咲耶の体を借り、絵を狐白の色にして狐面を付ける
 -- - 部隊の兵の体（Haichi.luau の heiKarada。#383 #384）は、その部隊の下忍の個体だけクランの型紙の代わりに着せる型紙。組めて
---   いなければクランの型紙の体で出す（heiKaradaKohoOf）。武器を持たない体（Config.luau の Appearance 節の BukiNashiKarada）には
+--   いなければクランの型紙の体で出す（geninKohoOf）。武器を持たない体（Config.luau の Appearance 節の BukiNashiKarada）には
 --   武器を付けない（bukiNashiKa）
 -- - 獣の体の型紙（Attribute の Kemono。#383 #384。狐火・管狐）は、人の関節を持たない四つ足の体。Roblox に取り込んだモデル
 --   （1 メートル = 1 スタッド）から tools/kemono の道具で組み、取り込み縮尺は 1 より大きい。KaradaService は R15 の関節を求めず、
@@ -106,15 +108,30 @@ function Karada.geninKaradaOf(kind: string, clan: string?): string?
 	return Karada.geninIdOf(clan)
 end
 
--- 種類 kind のクラン clan の体で、部隊の兵の体 heiKarada（Haichi.luau の heiKarada。無ければ nil）を持つ部隊の個体に着せる型紙の ID を、
--- 先に試す順に 2 つ返す（#383 #384）。下忍で heiKarada があれば heiKarada とクランの型紙（geninKaradaOf）、ほかは
--- geninKaradaOf と nil。EnemyService は組めている先の型紙の体で出し、どちらも組めていなければ R15 の体で出す
-function Karada.heiKaradaKohoOf(kind: string, clan: string?, heiKarada: string?): (string?, string?)
-	local clanNo = Karada.geninKaradaOf(kind, clan)
-	if kind ~= "Genin" or heiKarada == nil or heiKarada == "" then
-		return clanNo, nil
+-- 敵軍の下忍が着る型紙の ID（#578）。クランによらず赤い装束の体（GeninIga と同じメッシュ・骨で、絵だけ Colors.TekiGenin に塗った）
+Karada.TEKI_GENIN = "GeninTeki"
+
+-- 軍 gun の種類 kind のクラン clan の体で、部隊の兵の体 heiKarada（Haichi.luau の heiKarada。無ければ nil）を持つ部隊の個体に着せる
+-- 型紙の ID を、先に試す順に返す（#383 #384 #578）。下忍は heiKarada、敵軍なら赤い体（TEKI_GENIN）、クランの型紙
+-- （geninKaradaOf）の順。上忍とクランの分からない体は heiKarada だけ。EnemyService は組めている最初の型紙の体で出し、どれも組めて
+-- いなければ R15 の体で出す
+function Karada.geninKohoOf(kind: string, gun: string, clan: string?, heiKarada: string?): { string }
+	local list = {}
+	if kind ~= "Genin" then
+		return list
 	end
-	return heiKarada, clanNo
+	if heiKarada ~= nil and heiKarada ~= "" then
+		table.insert(list, heiKarada)
+	end
+	local clanNo = Karada.geninKaradaOf(kind, clan)
+	-- 赤い体もクランが分かる体だけ（クランを渡さない起動時の半径の測定と R15 のひな形は今までどおり R15 の体）
+	if clanNo and gun == "Tekigun" then
+		table.insert(list, Karada.TEKI_GENIN)
+	end
+	if clanNo then
+		table.insert(list, clanNo)
+	end
+	return list
 end
 
 -- 組んだ体の名前（型紙の ID）karada の体に武器を付けないか（Config.luau の Appearance 節の BukiNashiKarada。#383 #384）。

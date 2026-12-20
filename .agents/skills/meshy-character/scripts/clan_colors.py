@@ -5,6 +5,9 @@
 クランの色は src/shared/Colors.luau の Colors.Clan から読む。塗り替えは ImageMagick（magick）で行う。
 
   python3 clan_colors.py --base DIR --root DIR [--name genin] [--clans iga,koga,fuma,saika]
+  python3 clan_colors.py --base DIR --root DIR --clans teki=TekiGenin   # 敵軍の下忍の赤（#578）
+
+  --clans の項目は、クラン名（Colors.Clan の名前）か「出力名=Colors の名前」（Colors.<名前> = Color3.fromRGB(...) の 1 行）
 
   --base  fal_meshy.py rig の出力がある作業用の場所（rig.rigged_character_fbx.fbx と rig.rigged_character_glb.glb）
   --root  出力の親。<root>/<name>_<clan>/ に <name>_<clan>.fbx・<name>_<clan>.glb・texture.jpg を置く
@@ -65,6 +68,15 @@ def clan_colors() -> dict[str, tuple[int, int, int]]:
     for name, r, g, b in re.findall(r"(\w+) = Color3\.fromRGB\((\d+), (\d+), (\d+)\)", block.group(1)):
         colors[name.lower()] = (int(r), int(g), int(b))
     return colors
+
+
+def named_color(key: str) -> tuple[int, int, int]:
+    """Colors.luau の Colors.<key> = Color3.fromRGB(r, g, b) を返す。"""
+    found = re.search(rf"^Colors\.{key} = Color3\.fromRGB\((\d+), (\d+), (\d+)\)", COLORS.read_text(), re.M)
+    if not found:
+        die(f"{COLORS} に Colors.{key} が無い")
+    r, g, b = found.groups()
+    return int(r), int(g), int(b)
 
 
 def lum(r: str, g: str, b: str) -> str:
@@ -229,6 +241,9 @@ def main() -> None:
         mean = costume_mean(str(original))
         print(f"装束の平均の色 {tuple(round(c * 255, 1) for c in mean)}、画像 {length} bytes")
         for clan in args.clans.split(","):
+            if "=" in clan:
+                clan, key = clan.split("=", 1)
+                colors[clan] = named_color(key)
             if clan not in colors:
                 die(f"Colors.Clan に {clan} が無い（{', '.join(colors)}）")
             out = root / f"{args.name}_{clan}"

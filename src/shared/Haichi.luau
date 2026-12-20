@@ -145,7 +145,7 @@ export type Butai = {
 	-- Jonin.kihonTsuyosaOf）、ほかは 1 倍
 	tsuyosa: string?,
 	-- この部隊の兵（下忍の個体）に着せる体の型紙の ID（assets/karada の型紙。#383 #384。狐火・管狐の兵）。書くと、軍のクランの
-	-- 下忍の型紙の代わりにこの型紙の体で出す（Karada.heiKaradaKohoOf）。再編・増援で作り直した部隊も、同じ軍団なら同じ体
+	-- 下忍の型紙の代わりにこの型紙の体で出す（Karada.geninKohoOf）。再編・増援で作り直した部隊も、同じ軍団なら同じ体
 	-- （heiKaradaOf）。型紙を組めていない間は、今までどおりクランの下忍の体。見た目だけで、兵数・強さ・当たりの半径は変えない。
 	-- 武器を持たない体は Config.luau の Appearance 節の BukiNashiKarada。省くと今までどおり
 	heiKarada: string?,

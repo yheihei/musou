@@ -214,12 +214,14 @@
 -- - 窓口の RecycleEnemy で、生きている体を1体プールへ返し、同じ体をすぐ出し直す（遅れて届く飛び道具が当たらないことの確認用）
 --
 -- 骨の体の下忍（#142。型紙の決まりは ReplicatedStorage.Shared.Karada、組むのは KaradaService。ADR 0007）
+-- - 敵軍の下忍は、クランによらず赤い装束の型紙 GeninTeki（Karada.TEKI_GENIN。#578）の骨の体を組めていればその写しで出し、
+--   味方の下忍と見分けさせる。組めていなければ下のクランの型紙の体で出す（Karada.geninKohoOf）
 -- - 下忍の体は、クランの型紙 Genin<クラン>（Karada.geninKaradaOf）の骨の体を組めていれば（KaradaService.readyBodyOf。窓口
 --   SetKaradaDaiyaku の代役も数える）、その写しで出す。クランは、部隊の下忍の個体は出撃したステージの軍のクラン
 --   （Stages.clanOf を GeninKotaiService が渡す）、窓口で出した下忍は出撃しているステージの敵軍のクラン（ロビーでは無い）。
 --   組めていない・クランが分からない体と上忍は、今までどおり R15 の体（仮の見た目と、敵軍は軍の色）で出す
 -- - 部隊の兵の体（配置の heiKarada。#383 #384。GeninKotaiService が部隊ごとに渡す）のある部隊の個体は、その型紙の骨の体を
---   組めていればその写しで、組めていなければクランの型紙の体で出す（Karada.heiKaradaKohoOf。組めていないことは型紙ごとに
+--   組めていればその写しで、組めていなければ次の型紙の体で出す（Karada.geninKohoOf。組めていないことは型紙ごとに
 --   KaradaService.warnNotReady で 1 回だけ warn）。ひな形のキーは組んだ体の名前なので、兵の体とクランの体のプールは分かれる
 -- - 骨の体のひな形は、組んだ体の写しに R15 の体と同じ種類の能力値と頭上の表示（applyDef）・衝突のグループを当てる。体は塗らない
 --   （クランの色はテクスチャが持つ。本番のテクスチャで敵味方を見分けられるかは未確認）。種類の Scale が 1 でなければ、モデルの
@@ -873,12 +875,17 @@ local function templateFor(
 	heiKarada: string?
 ): Template
 	local paint = Colors.Body[gun] or color or ENEMY_COLORS[kind]
-	local saki, ato = Karada.heiKaradaKohoOf(kind, clan, heiKarada)
-	local body = if saki then KaradaService.readyBodyOf(saki) else nil
-	if not body and saki and ato then
-		-- 部隊の兵の体を組めていない（型紙が無い・組めなかった・組んでいる途中）ので、クランの型紙の体で出す
-		KaradaService.warnNotReady(saki, "部隊の兵の体")
-		body = KaradaService.readyBodyOf(ato)
+	local koho = Karada.geninKohoOf(kind, gun, clan, heiKarada)
+	local body: Model? = nil
+	for i, id in koho do
+		body = KaradaService.readyBodyOf(id)
+		if body then
+			break
+		end
+		if i < #koho then
+			-- 先の型紙（部隊の兵の体・敵軍の赤い体）を組めていない（型紙が無い・組めなかった・組んでいる途中）ので、次の型紙の体で出す
+			KaradaService.warnNotReady(id, if id == heiKarada then "部隊の兵の体" else "敵軍の下忍の体")
+		end
 	end
 	local karada = if body then body.Name else nil
 	local key = Karada.hinagataKeyOf(kind, gun, paint:ToHex(), karada)
@@ -3940,9 +3947,10 @@ local function prewarm(stageId: string, touchAri: boolean)
 			-- 下の上限と壊す処理まで出撃と同じコマで済む。待つ上限は出現の待ちと同じ（KaradaService.bodyOf）。
 			-- 待っている間に出る体は、今までどおりその時のひな形から作る
 			for _, gun in Gun.list do
-				local karada = Karada.geninKaradaOf("Genin", Stages.clanOf(stage, gun))
-				if karada then
-					KaradaService.bodyOf(karada)
+				-- 敵軍は赤い体（#578）を先に待つ（同じ順で templateFor が選ぶ。最初の波がクランの体で出てプールが分かれないように）
+				local koho = Karada.geninKohoOf("Genin", gun, Stages.clanOf(stage, gun))
+				if koho[1] then
+					KaradaService.bodyOf(koho[1])
 				end
 			end
 			-- 待っている間に出撃し直したら、新しい先読みに任せる

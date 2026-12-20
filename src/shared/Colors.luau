@@ -30,6 +30,11 @@ Colors.Clan = {
 	Saika = Color3.fromRGB(200, 120, 40),
 } :: { [Characters.ClanId]: Color3 }
 
+-- 敵軍の下忍の装束の色（#578）。クランによらず敵軍の下忍はこの色の体（型紙 GeninTeki）を着る。少し暗い臙脂で、伊賀の紺より
+-- 明るく甲賀の緑より暗い（赤と緑の見分けにくい人にも明るさで分かる）。型紙の絵は meshy-character の clan_colors.py が
+-- ここから読んで塗る。変えたら絵を作り直して上げ直す
+Colors.TekiGenin = Color3.fromRGB(165, 38, 48)
+
 -- キャラクターの色。仮置きの見た目の色分けに使う（敵軍の上忍・首領の個体の体は Colors.Body）。NINJAMCP のイラストの背景色に合わせた
 Colors.Character = {
 	Jin = Color3.fromRGB(139, 30, 35),
