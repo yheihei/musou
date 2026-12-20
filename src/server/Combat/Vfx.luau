@@ -278,7 +278,7 @@ function Vfx.mitame(
 	if mitame == "Kiseki" then
 		return true
 	elseif mitame == "Hankyu" then
-		-- 足もとの半球は、クライアントがドームと斬撃の弧を描く（MutoDoriController）。半球でなければクライアントも描かない
+		-- 足もとの半球は、クライアントが輪郭と斬撃の弧・斬光を描く（MutoDoriController）。半球でなければクライアントも描かない
 		return shape.kind == "Hemisphere"
 	elseif mitame == "Kemuri" then
 		return Vfx.kemuri(shape, origin, doku)

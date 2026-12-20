@@ -756,7 +756,6 @@ export type MutoDoriMitameSection = {
 	ShinIro: { number },
 	KasaIro: { number },
 	ShinToumei: number,
-	KasaToumei: number,
 	Ren: MutoDoriKoDef & {
 		Kazu: number,
 		Kaikaku: number,
@@ -770,22 +769,15 @@ export type MutoDoriMitameSection = {
 		NoboriKakudo: number,
 	},
 	Shime: MutoDoriKoDef & {
-		WaKazu: number,
+		Kiri: { { Muki: number, Keisha: number } },
 	},
-	Dome: {
-		Hone: number,
-		Takasa: { number },
-		Wakazu: number,
-		Haba: number,
-		Toumei: number,
-		Iro: { number },
+	Rinkaku: {
+		Bun: number,
 		Hajime: number,
 		Akarusa: number,
 		AkarusaByo: number,
 		Kie: number,
 	},
-	Kara: { Toumei: number, Iro: { number } },
-	Yuka: { Toumei: number, Age: number, Atsumi: number, Iro: { number } },
 	Ken: {
 		Kaiten: number,
 		Nami: number,
@@ -5527,7 +5519,7 @@ local Config: Config = {
 				},
 			},
 			-- 石舟斎の無刀取り。その場で周りを斬り刻む足もとの半球（#141 #106 の PM判断 2026-11-02 17:53。本人のイメージは「大きめの
-			-- 半球状の範囲を、その場で猛烈に斬り刻む」。値は開発の仮の値で、遊んで確かめた値ではない）。見た目のドームは判定の半径
+			-- 半球状の範囲を、その場で猛烈に斬り刻む」。値は開発の仮の値で、遊んで確かめた値ではない）。見た目の半球の輪郭は判定の半径
 			-- そのもの（MutoDoriMitame.luau）。倍率の合計 12 と全体の 1.75 秒は前の円柱の版と同じ（上忍と首領への総ダメージは変えない）。
 			-- 半径は前の円柱の 18 より大きい 24（金遁の締めの 26 の少し内）で、下忍は打ち上げの内なら 2 回目（0.33 秒）、外でも 3 回目
 			-- （0.55 秒）で倒れる（体力 30・攻撃 13。前は 0.55 秒と 0.69 秒）。
@@ -6422,18 +6414,19 @@ local Config: Config = {
 	},
 
 	-- 石舟斎の奥義の見た目（#141 #106 の PM判断 2026-11-02 17:53。形と予定は MutoDoriMitame.luau、描くのはクライアントの MutoDoriController）。
-	-- 足もとの半球の判定と同じ半径のドームの輪郭を出し、判定ごとにその内側を斬撃の弧が走る。どれも自分の画面だけの部品で、複製しない。
-	-- 弧は芯と外の光の2層で、連斬の弧の円の中心は足もとから Mune の高さ、地面を回る輪は WaAge の高さ。走り出してから Hashiri 秒で先が端へ着き、尾が Okure 秒遅れて
+	-- 足もとの半球の判定と同じ半径の輪郭（地際の輪と奥側の薄い弧）を出し、判定ごとにその内側を斬撃の弧が走る。どれも自分の画面だけの部品で、複製しない。
+	-- 弧は芯と外の光の2層（Haba と KasaHaba は判定の半径に収める太さ）で、連斬の弧の円の中心は足もとから Mune の高さ、地面を回る輪は WaAge の高さ。走り出してから Hashiri 秒で先が端へ着き、尾が Okure 秒遅れて
 	-- 追い、消えるまで細くなる。部品は1回の奥義で先に作って使い回し、同時に走る弧は KoMax まで。カメラから Chikai より近い弧は
 	-- 太さを ChikaiHaba 倍まで細くする（手前の弧が画面を塞がない）。OtoKankaku は連斬の振りの音を鳴らす判定の間隔（回）。
+	-- ShinIro・KasaIro・ShinToumei は光の刃（Ken）の芯と外の光の色と、芯の透明度（斬撃の弧の色は MutoDoriController の頭の定数）。
 	-- Ren は連斬の弧で、判定ごとに Kazu 本を、Kaikaku 度開いて、Kaiten 度ずつ向きを回して（黄金角。周りに偏らない）、判定の半径に
 	-- 対する Hankei の割合の半径と、Keisha の度の傾きを順に使う。割合の上限は Mune と外の光の太さの半分を足して半径に収まる所まで。
 	-- Uchiage は打ち上げの弧で、打ち上げの半径の縁の地面を回る WaKazu 本と、下から斬り上げる NoboriKazu 本（NoboriKakudo 度まで）。
-	-- Shime は最後の一撃の弧で、地面を回る WaKazu 本と、頭上を越える2本。
-	-- Dome は輪郭で、縦の線 Hone 本（底から頂まで）と、Takasa の仰角（度）の輪を Wakazu 本に分けて描く。発生の間に大きさを Hajime
-	-- の割合から広げ、判定のたびに Akarusa の明るさから AkarusaByo 秒で戻し、最後の一撃から Kie 秒で消す。
-	-- Kara は外から見えるドームの面（足もとを中心にした球で、下の半分は地面に隠れる。内からは見えない）、Yuka は足もとの円の板。
-	-- 値は見た目の値で、画面で確かめた値ではない
+	-- Shime は最後の一撃の弧で、半球の中心を通る大きな円の上半分を、Kiri の向き（Muki 度）と傾き（Keisha 度。0 が縦）ごとに一斉に走らせる
+	-- （#582。交わる所が一瞬光る）。本数は KoMax まで。
+	-- Rinkaku は輪郭（#582。前の水色の半透明の面・足もとの板・骨組みの線は外した）で、地際の輪を Bun 本の弧に分けて描く。発生の間に大きさを
+	-- Hajime の割合から広げ、判定のたびに Akarusa の明るさから AkarusaByo 秒で戻し、最後の一撃から Kie 秒で切れて消える。
+	-- 輪郭と斬撃の色・太さ・札・粒の値は MutoDoriController の頭の定数。値は見た目の値で、画面で確かめた値ではない
 	MutoDoriMitame = {
 		Mune = 3.5,
 		WaAge = 0.4,
@@ -6446,7 +6439,6 @@ local Config: Config = {
 		ShinIro = { 245, 252, 255 },
 		KasaIro = { 90, 215, 225 },
 		ShinToumei = 0.05,
-		KasaToumei = 0.72,
 		Ren = {
 			Kazu = 3,
 			Kaikaku = 150,
@@ -6466,25 +6458,27 @@ local Config: Config = {
 			Nokori = 0.2,
 		},
 		Shime = {
-			WaKazu = 4,
+			Kiri = {
+				{ Muki = 15, Keisha = 0 },
+				{ Muki = 70, Keisha = 40 },
+				{ Muki = 125, Keisha = 15 },
+				{ Muki = 170, Keisha = 55 },
+				{ Muki = 215, Keisha = 25 },
+				{ Muki = 265, Keisha = 62 },
+				{ Muki = 310, Keisha = 8 },
+				{ Muki = 345, Keisha = 48 },
+			},
 			Haba = 1.6,
 			KasaHaba = 4,
 			Nokori = 0.3,
 		},
-		Dome = {
-			Hone = 8,
-			Takasa = { 1, 30, 60 },
-			Wakazu = 4,
-			Haba = 0.28,
-			Toumei = 0.35,
-			Iro = { 150, 235, 240 },
+		Rinkaku = {
+			Bun = 6,
 			Hajime = 0.35,
-			Akarusa = 3,
+			Akarusa = 2,
 			AkarusaByo = 0.09,
 			Kie = 0.3,
 		},
-		Kara = { Toumei = 0.9, Iro = { 110, 220, 230 } },
-		Yuka = { Toumei = 0.88, Age = 0.1, Atsumi = 0.1, Iro = { 90, 215, 225 } },
 		-- 刀を半球状に振り回す（本人の 2026-11-03「剣を半球状に振り回すやつ」）。連斬の間に体を Kaiten 回まわし、刀の仰角を Hiku〜Taka 度の間で
 		-- Nami 回上げ下げして、切っ先の光で半球をなぞる。Mae は最初の判定の何秒前から、Ato は連斬の最後の判定の何秒後まで回すか。
 		-- UdeKakudo は体の正面から刀までの水平の角度（度）。Ire は腕を書く重みを入れる秒と抜く秒。Tsuba は手から光の刃の根元までの距離で、

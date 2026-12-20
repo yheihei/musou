@@ -1,15 +1,17 @@
 --!strict
 -- 石舟斎の奥義の見た目の形と予定（#141 #106 の PM判断 2026-11-02 17:53「見た目だけ半球にして命中範囲と食い違わせない」。識別子の MutoDori は
 -- 前の名前の無刀取りのまま。画面の名前は Characters.ougiNames）。
--- 判定（Config.luau の Ougi 節の Timelines.MutoDori。見た目 Hankyu の足もとの半球）から、ドームの輪郭と、判定ごとに走る斬撃の弧を
--- 決める。描くのはクライアントの MutoDoriController で、判定と命中はサーバーだけが決める。位置は足もとからの vector で返し、
--- Roblox の API は使わない。値は Config.luau の MutoDoriMitame 節
+-- 判定（Config.luau の Ougi 節の Timelines.MutoDori。見た目 Hankyu の足もとの半球）から、輪郭（地際の輪と奥側の薄い弧）と、判定ごとに
+-- 走る斬撃の弧を決める。描くのはクライアントの MutoDoriController で、判定と命中はサーバーだけが決める。位置は足もとからの vector で
+-- 返し、Roblox の API は使わない。値は Config.luau の MutoDoriMitame 節
 --
--- - ドームの半径は判定の半球の半径そのもので、別に持たない（hankeiOf）。輪郭の線は半球の面の上に載る（domeOf）
+-- - 半球の半径は判定の半球の半径そのもので、別に持たない（hankeiOf）。半球の面そのものは描かず、輪郭は地際の輪（rinkakuOf）と、
+--   カメラから見て奥側の面に載るごく薄い弧（okuKoOf）だけ（#582。前は水色の半透明の面と足もとの板と、均一な線の骨組みで、部品に見えた）
 -- - 判定の時刻にそのまま弧を走らせる（yoteiOf）。Repeat を変えれば弧の拍も一緒に変わる
 -- - 弧は外の光の太さの半分まで含めて判定の半径の中に、線の中心は足もとより上に収め、見た目で判定の外まで届くように見せない
---   （koOf。spec で確かめる）。打ち上げの弧は打ち上げの半径に収める（打ち上げるのは内側だけ。Timelines.MutoDori のコメント）
--- - 同時に走る弧の数は、1回の奥義で先に作る部品の数（Config の KoMax）を超えない（spec で確かめる）。超えた弧は出さない
+--   （koOf）。打ち上げの弧は打ち上げの半径に収める（打ち上げるのは内側だけ。Timelines.MutoDori のコメント）
+-- - 同時に走る弧の数は、1回の奥義で先に作る部品の数（Config の KoMax）を超えない。超えた弧は出さない
+-- - 最後の一撃は、半球の中心を通る角度の違う大きな斬撃（Shime.Kiri）が一斉に走り、その交わる所（kosaOf）が一瞬白く光る
 -- - 連斬の間は刀を半球状に振り回す（kenOf。本人の 2026-11-03「剣を半球状に振り回すやつ」）。体を回しながら刀の仰角を上げ下げし、切っ先の光は
 --   判定の半球の面まで届いて（kenSakiOf）面をなぞる
 
@@ -91,7 +93,7 @@ function MutoDoriMitame.yoteiOf(timeline: ActionState.Timeline): { Uchi }
 	return list
 end
 
--- ドームの半径（見た目 Hankyu の判定の半径の一番大きいもの）。そういう判定が無ければ nil
+-- 半球の半径（見た目 Hankyu の判定の半径の一番大きいもの）。そういう判定が無ければ nil
 function MutoDoriMitame.hankeiOf(timeline: ActionState.Timeline): number?
 	local hankei: number? = nil
 	for _, uchi in MutoDoriMitame.yoteiOf(timeline) do
@@ -193,37 +195,59 @@ function MutoDoriMitame.kyokuOf(en: En, u0: number, u1: number): number
 	return 4 / 3 * math.tan(kakudo / 4) * en.hankei
 end
 
--- ドームの輪郭の線。半径 hankei の半球の面の上の、底から頂までの縦の線と、仰角ごとの輪を分けた円の一部
-function MutoDoriMitame.domeOf(hankei: number): { En }
-	local def = Config.MutoDoriMitame.Dome
+-- 輪郭の地際の輪。地面の少し上（WaAge）を回る、半径 hankei の輪を Rinkaku.Bun 本に分けた円の一部。帯の幅 haba の半分を引いて
+-- 判定の半径に収める
+function MutoDoriMitame.rinkakuOf(hankei: number, haba: number): { En }
+	local all = Config.MutoDoriMitame
+	local bun = all.Rinkaku.Bun
+	local age = all.WaAge
+	local soto = hankei - haba / 2
 	local list: { En } = {}
-	-- 縦の線。底の輪の高さから頂まで
-	local soko = math.rad(def.Takasa[1])
-	for index = 1, def.Hone do
+	for index = 1, bun do
 		table.insert(list, {
-			chushin = ZERO,
-			jiku1 = suihei(math.rad(360 * index / def.Hone)),
-			jiku2 = UP,
-			hankei = hankei,
-			kara = soko,
-			made = math.pi / 2,
+			chushin = UP * age,
+			jiku1 = suihei(0),
+			jiku2 = suihei(math.pi / 2),
+			hankei = math.sqrt(math.max(soto * soto - age * age, 0)),
+			kara = 2 * math.pi * (index - 1) / bun,
+			made = 2 * math.pi * index / bun,
 		})
 	end
-	-- 輪。半径 hankei の球の面に載るよう、仰角から高さと輪の半径を決める
-	for _, takasa in def.Takasa do
-		local gyokaku = math.rad(takasa)
-		for index = 1, def.Wakazu do
-			table.insert(list, {
-				chushin = UP * (hankei * math.sin(gyokaku)),
-				jiku1 = suihei(0),
-				jiku2 = suihei(math.pi / 2),
-				hankei = hankei * math.cos(gyokaku),
-				kara = 2 * math.pi * (index - 1) / def.Wakazu,
-				made = 2 * math.pi * index / def.Wakazu,
-			})
-		end
+	return list
+end
+
+-- 輪郭の奥側の弧。カメラから半球の中心への水平の向き mukou（単位ベクトル）に対して、左右の地際から頂の近くを越える、半径 hankei の
+-- 半球の面に載る大きな円の上半分を、奥へ keisha 度倒して2つに分けた円の一部（カメラの側の面には描かない）
+function MutoDoriMitame.okuKoOf(hankei: number, mukou: vector, keisha: number): { En }
+	local k = math.rad(keisha)
+	local yoko = vector.normalize(vector.cross(UP, mukou))
+	local ue = UP * math.cos(k) + mukou * math.sin(k)
+	local list: { En } = {}
+	for index = 1, 2 do
+		table.insert(list, {
+			chushin = ZERO,
+			jiku1 = yoko,
+			jiku2 = ue,
+			hankei = hankei,
+			kara = math.pi / 2 * (index - 1),
+			made = math.pi / 2 * index,
+		})
 	end
 	return list
+end
+
+-- 円 en を、真ん中を残して長さの割合 nokosu まで縮めた円の一部（輪郭が切れて消える時に、隣との間を開ける）
+function MutoDoriMitame.kiruOf(en: En, nokosu: number): En
+	local naka = (en.kara + en.made) / 2
+	local han = (en.made - en.kara) / 2 * math.clamp(nokosu, 0, 1)
+	return {
+		chushin = en.chushin,
+		jiku1 = en.jiku1,
+		jiku2 = en.jiku2,
+		hankei = en.hankei,
+		kara = naka - han,
+		made = naka + han,
+	}
 end
 
 -- 連斬の弧。判定ごとに向きと傾きと半径を順に変え、進む向きを交互にして切り返しに見せる。半径 hankei の半球の内に収める
@@ -300,23 +324,68 @@ local function uchiageOf(uchi: Uchi): { Ko }
 	return list
 end
 
--- 最後の一撃の弧。ドームの底を回る輪と、頭上を越えて交わる2本。頭上の2本も外の光の太さの半分まで半径に収める
+-- 最後の一撃の弧。半球の中心を通る大きな円の上半分を、Kiri の向き（度）と傾き（度。0 が縦）ごとに、地際から地際へ一斉に走らせる。
+-- 外の光の太さの半分まで半径に収める。進む向きは交互
 local function shimeOf(uchi: Uchi): { Ko }
 	local def = Config.MutoDoriMitame.Shime
 	local hankei = uchi.hankei - def.KasaHaba / 2
-	local list = waOf(uchi.hankei, def.WaKazu, def.Haba, def.KasaHaba, def.Nokori)
-	for index = 1, 2 do
+	local list: { Ko } = {}
+	for index, kiri in def.Kiri do
+		local muki = math.rad(kiri.Muki)
+		local keisha = math.rad(kiri.Keisha)
+		local jiku1 = suihei(muki)
+		local yoko = vector.create(-math.sin(muki), 0, math.cos(muki))
+		local gyaku = index % 2 == 0
 		table.insert(list, {
 			chushin = ZERO,
-			jiku1 = suihei(math.pi / 4 + math.pi / 2 * (index - 1)),
-			jiku2 = UP,
+			jiku1 = jiku1,
+			jiku2 = UP * math.cos(keisha) + yoko * math.sin(keisha),
 			hankei = hankei,
-			kara = 0,
-			made = math.pi,
+			kara = if gyaku then math.pi else 0,
+			made = if gyaku then 0 else math.pi,
 			haba = def.Haba,
 			kasaHaba = def.KasaHaba,
 			nokori = def.Nokori,
 		})
+	end
+	return list
+end
+
+-- 中心を通る大きな円の弧（chushin が足もと）どうしの、足もとから saitei より高い交わる所（足もとから）。近い所（kankaku より近い）は
+-- 1つにまとめ、kazu 個まで。最後の一撃の交わりを光らせる所
+function MutoDoriMitame.kosaOf(kos: { Ko }, saitei: number, kankaku: number, kazu: number): { vector }
+	local list: { vector } = {}
+	for i = 1, #kos do
+		for j = i + 1, #kos do
+			local a, b = kos[i], kos[j]
+			if vector.magnitude(a.chushin) > 1e-6 or vector.magnitude(b.chushin) > 1e-6 then
+				continue
+			end
+			local jiku = vector.cross(MutoDoriMitame.menOf(a), MutoDoriMitame.menOf(b))
+			if vector.magnitude(jiku) < 1e-3 then
+				continue
+			end
+			local ten = vector.normalize(jiku) * math.min(a.hankei, b.hankei)
+			if ten.y < 0 then
+				ten = -ten
+			end
+			if ten.y < saitei then
+				continue
+			end
+			local chikai = false
+			for _, mae in list do
+				if vector.magnitude(mae - ten) < kankaku then
+					chikai = true
+					break
+				end
+			end
+			if not chikai then
+				table.insert(list, ten)
+				if #list >= kazu then
+					return list
+				end
+			end
+		end
 	end
 	return list
 end
@@ -347,9 +416,9 @@ function MutoDoriMitame.koJotaiOf(ko: Ko, keika: number): (number?, number?, num
 	return ato, kyori(keika), 1 - x * x
 end
 
--- ドームの大きさの倍率（行動の開始からの秒 keika）。発生 startup の間に Hajime の割合から減速しながら 1 へ広げ、最初の判定からは 1
+-- 輪郭の大きさの倍率（行動の開始からの秒 keika）。発生 startup の間に Hajime の割合から減速しながら 1 へ広げ、最初の判定からは 1
 function MutoDoriMitame.domeOkisaOf(keika: number, startup: number): number
-	local hajime = Config.MutoDoriMitame.Dome.Hajime
+	local hajime = Config.MutoDoriMitame.Rinkaku.Hajime
 	if startup <= 0 then
 		return 1
 	end
@@ -357,17 +426,17 @@ function MutoDoriMitame.domeOkisaOf(keika: number, startup: number): number
 	return hajime + (1 - hajime) * (1 - (1 - x) * (1 - x))
 end
 
--- ドームの濃さの倍率（1 が見えている、0 が消えた）。最後の判定の時刻 shimeAt から Kie 秒で消える
+-- 輪郭の濃さの倍率（1 が見えている、0 が消えた）。最後の判定の時刻 shimeAt から Kie 秒で消える
 function MutoDoriMitame.domeKoiOf(keika: number, shimeAt: number): number
-	return 1 - math.clamp((keika - shimeAt) / Config.MutoDoriMitame.Dome.Kie, 0, 1)
+	return 1 - math.clamp((keika - shimeAt) / Config.MutoDoriMitame.Rinkaku.Kie, 0, 1)
 end
 
--- ドームの線の明るさ。判定から sinceUchi 秒で Akarusa から 1 へ戻る。まだ判定が無ければ（nil）1
+-- 輪郭の明るさ。判定から sinceUchi 秒で Akarusa から 1 へ戻る。まだ判定が無ければ（nil）1
 function MutoDoriMitame.domeAkarusaOf(sinceUchi: number?): number
 	if sinceUchi == nil or sinceUchi < 0 then
 		return 1
 	end
-	local def = Config.MutoDoriMitame.Dome
+	local def = Config.MutoDoriMitame.Rinkaku
 	return 1 + (def.Akarusa - 1) * (1 - math.clamp(sinceUchi / def.AkarusaByo, 0, 1))
 end
 
