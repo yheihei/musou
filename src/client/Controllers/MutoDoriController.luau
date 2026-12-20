@@ -13,7 +13,7 @@
 --   半径は判定の半径そのもので、発生の間に Hajime の割合から広げ、最初の判定の時には判定の半径になる
 -- - 半球の面は描かない。輪郭は、地際の絵の輪（筋の絵の帯。判定のたびに少し明るむ）と、カメラから見て奥側の面に載るごく薄い弧だけ。
 --   最後の一撃の後、輪郭は弧ごとに縮んで切れ、消える
--- - 斬撃の弧は判定の時刻に走り出す。芯は先が鋭く真ん中が太く、尾は透けてほどけ、外の光は尾の半分にだけ筋の絵を貼る。
+-- - 斬撃の弧は判定の時刻に走り出す。芯は先が鋭く真ん中が太く、尾は透けてほどけ、外の光には筋の絵を貼る。
 --   判定の時刻の後に知った弧は走り出してからの秒の所から出し、消えた後に知った弧は出さない。行動が変わったか体が無くなったら、
 --   次の判定の弧を出さず（サーバーも判定を出さない）、輪郭を消す
 -- - 弧の先には斬光の札（ArashiDogu.ZAN_SEISAI）が一瞬出る。連斬の判定ごとの 1 本目（主役の弧）だけ真ん中に大きな札、最後の一撃は
@@ -68,7 +68,7 @@ local KO_SEGMENTS = 10
 local RINKAKU_SEGMENTS = 10
 
 -- 斬撃の弧。芯は絵なしの刃の光で、太さは尾が 0・真ん中が 1・先が SAKI_HABA（振り抜く先を尖らせる）。芯の太さは弧の Haba に
--- SHIN_HABA を掛ける。外の光は弧の KasaHaba の太さで、尾の半分にだけ筋の絵（KASA_E）を貼って後ろをほどく（太さの倍率は KASA_KIJUN）。
+-- SHIN_HABA を掛ける。外の光は弧の KasaHaba の太さで、筋の絵（KASA_E）を貼って板に見せず、後ろをほどく（太さの倍率は KASA_KIJUN）。
 -- 尾は透明から濃くなり、先の端は SAKI_TOUMEI だけ薄くする。HIKARI は光の足し込み（重なっても白く飛ばないよう弱く）
 local SAKI_HABA = 0.15
 local SHIN_HABA = 0.75
@@ -76,7 +76,7 @@ local KASA_KIJUN = { 0.55, 1, 0.2 }
 local SHIN_IRO = Color3.fromRGB(238, 243, 250)
 local KASA_IRO = Color3.fromRGB(165, 185, 210)
 local SHIN_TOUMEI = 0.12
-local KASA_TOUMEI = 0.45
+local KASA_TOUMEI = 0.55
 local SAKI_TOUMEI = 0.15
 local KASA_SAKI_TOUMEI = 0.35
 local SHIN_HIKARI = 0.55
@@ -102,6 +102,8 @@ local KIRE = 0.6
 -- 斬光の札。KOMA_KAKUDO は絵のコマごとの筋の向き（画面の真上から時計回りの度）で、札を弧の進む向きへ回す。十文字は回して出す
 local ZAN = ArashiDogu.ZAN_SEISAI
 local KOMA_KAKUDO = { 45, -20, 45, 0 }
+-- 絵のコマごとの、三日月の膨らむ向き（筋の向きから時計回りの度。0 は見ない）。膨らみを弧の外へ向ける
+local KOMA_FUKURAMI = { -90, 90, 0, 0 }
 local FUDA_IRO = Color3.fromRGB(226, 234, 245)
 -- 弧の先の札（数・大きさの幅・秒・いちばん濃い時の透明度・弧の走る秒 Hashiri に対する出す時刻の割合）
 local SAKI_FUDA = 12
@@ -177,6 +179,8 @@ type Hikari = {
 	ichi: Vector3,
 	muki: Vector3?,
 	koma: number,
+	-- 弧の外への向き（三日月の膨らみを向ける。足もとからの向き）
+	soto: Vector3?,
 	-- 弧の向きからずらす度（十文字は回す度）
 	kaiten: number,
 	okisa: number,
@@ -491,6 +495,7 @@ local function hikariList(dai: BasePart, kazuFuda: number, koma: number): { Hika
 			byo = 0,
 			ichi = Vector3.zero,
 			muki = nil,
+			soto = nil,
 			koma = koma,
 			kaiten = 0,
 			okisa = 0,
@@ -546,10 +551,8 @@ local function tsukuru(
 			local kasaBeam = beamOf(ten[index], ten[index + 1], dai, KASA_IRO, 1, KO_SEGMENTS)
 			kasaBeam.LightEmission = KASA_HIKARI
 			kasaBeam.Enabled = false
-			-- 筋の絵は尾の半分にだけ貼る（2本に貼ると真ん中で絵が繰り返す）
-			if index == 1 then
-				eWoHaru(kasaBeam, KASA_E)
-			end
+			-- 筋の絵（上下がつながる）を両方に貼り、板に見せない
+			eWoHaru(kasaBeam, KASA_E)
 			table.insert(kasa, kasaBeam)
 		end
 		table.insert(ko, { ten = ten, shin = shin, kasa = kasa, katachi = nil, at = 0, kosa = -1 })
@@ -659,6 +662,7 @@ local function hikaraseru(
 	list: { Hikari },
 	ichi: vector,
 	muki: vector?,
+	soto: vector?,
 	koma: number,
 	okisa: { number },
 	byo: number,
@@ -678,6 +682,7 @@ local function hikaraseru(
 	erabu.byo = byo
 	erabu.ichi = v3(ichi)
 	erabu.muki = if muki then v3(muki) else nil
+	erabu.soto = if soto then v3(soto) else nil
 	erabu.okisa = okisa[1] + (okisa[2] - okisa[1]) * math.random()
 	erabu.toumei = toumei
 	erabu.kaiten = (math.random() - 0.5) * 2 * (if muki then KAITEN_SUJI else KAITEN_JUJI)
@@ -692,7 +697,7 @@ local function hikariWoDasu(kai: Kai, uchi: MutoDoriMitame.Uchi, kos: { MutoDori
 	local hashiri = DEF.Hashiri
 	if uchi.kind == "Shime" then
 		for _, ten in MutoDoriMitame.kosaOf(kos, KOSA_SAITEI, KOSA_KANKAKU, KOSA_FUDA) do
-			hikaraseru(kai.kosa, ten, nil, 4, KOSA_OKISA, KOSA_BYO, KOSA_TOUMEI, uchi.at + hashiri * KOSA_DERU)
+			hikaraseru(kai.kosa, ten, nil, nil, 4, KOSA_OKISA, KOSA_BYO, KOSA_TOUMEI, uchi.at + hashiri * KOSA_DERU)
 		end
 		return
 	end
@@ -704,6 +709,7 @@ local function hikariWoDasu(kai: Kai, uchi: MutoDoriMitame.Uchi, kos: { MutoDori
 			kai.saki,
 			MutoDoriMitame.tenOf(katachi, 1),
 			MutoDoriMitame.sessenOf(katachi, 1),
+			MutoDoriMitame.tenOf(katachi, 1) - katachi.chushin,
 			if index % 2 == 1 then 1 else 3,
 			SAKI_OKISA,
 			SAKI_BYO,
@@ -715,6 +721,7 @@ local function hikariWoDasu(kai: Kai, uchi: MutoDoriMitame.Uchi, kos: { MutoDori
 				kai.shu,
 				MutoDoriMitame.tenOf(katachi, 0.5),
 				MutoDoriMitame.sessenOf(katachi, 0.5),
+				MutoDoriMitame.tenOf(katachi, 0.5) - katachi.chushin,
 				2,
 				SHU_OKISA,
 				SHU_BYO,
@@ -867,9 +874,19 @@ local function hikariWoOku(kai: Kai, list: { Hikari }, keika: number): boolean
 		local koi = if u < FUDA_KOIKU then u / FUDA_KOIKU else 1 - ((u - FUDA_KOIKU) / (1 - FUDA_KOIKU)) ^ 1.3
 		local kosa = kosaOf(kai, ichi, okisa / 2) * koi
 		local muki = item.muki
-		local katamuki = if muki
-			then ArashiDogu.gamenKakudoOf(muki) - KOMA_KAKUDO[item.koma] + item.kaiten
-			else item.kaiten + u * KAITEN_JUJI_HAYASA
+		local katamuki = item.kaiten + u * KAITEN_JUJI_HAYASA
+		if muki then
+			local suji = ArashiDogu.gamenKakudoOf(muki)
+			katamuki = suji - KOMA_KAKUDO[item.koma] + item.kaiten
+			-- 三日月の膨らみが弧の内を向くなら裏返す
+			local fukurami = KOMA_FUKURAMI[item.koma]
+			if fukurami ~= 0 and item.soto then
+				local sa = (ArashiDogu.gamenKakudoOf(item.soto) - (suji + fukurami) + 180) % 360 - 180
+				if math.abs(sa) > 90 then
+					katamuki += 180
+				end
+			end
+		end
 		ArashiDogu.fudaWoOku(DOGU, item.fuda, ichi, okisa, 1 - (1 - item.toumei) * kosa, katamuki)
 	end
 	return deteiru
