@@ -64,6 +64,8 @@ local iroNarabi = WazaEgakuDogu.iroNarabi
 local FOLDER_NAME = "MutoDori"
 local KAI_NAME = "Kai"
 -- 曲げた Beam を描く細かさ（Beam の Segments）。弧の半分と輪郭の線1本ごと
+-- 光の刃の通った跡を引き始める所（刃の根元 0 から切っ先 1 への割合）
+local ATO_NE = 0.72
 local KO_SEGMENTS = 10
 local RINKAKU_SEGMENTS = 10
 
@@ -118,8 +120,8 @@ local SHU_BYO = 0.17
 local SHU_TOUMEI = 0.4
 local SHU_DERU = 0.4
 -- 最後の一撃の交わりの十文字の札（数・大きさの幅・秒・透明度・出す時刻の割合・足もとからの高さの下限・まとめる距離）
-local KOSA_FUDA = 6
-local KOSA_OKISA = { 5, 8 }
+local KOSA_FUDA = 10
+local KOSA_OKISA = { 8, 13 }
 local KOSA_BYO = 0.24
 local KOSA_TOUMEI = 0.1
 local KOSA_DERU = 0.6
@@ -190,6 +192,8 @@ type Hikari = {
 -- 刀を振り回す部品。ne は光の刃の根元、saki は先（Attachment は台に付ける）、hikari は根元から先の Beam の芯と外の光、ato は通った跡
 type KenBuhin = {
 	ne: Attachment,
+	-- 通った跡の根元（刃の根元から切っ先への ATO_NE の所）
+	atoNe: Attachment,
 	saki: Attachment,
 	shin: Beam,
 	kasa: Beam,
@@ -455,6 +459,7 @@ local function kenWoFuru(kai: Kai, now: number)
 	local saki = MutoDoriMitame.kenSakiOf(te :: any, muki :: any, kai.hankei)
 	ken.ne.Position = te + muki * DEF.Ken.Tsuba
 	ken.saki.Position = saki :: any
+	ken.atoNe.Position = ken.ne.Position:Lerp(ken.saki.Position, ATO_NE)
 	ken.shin.Enabled = true
 	ken.kasa.Enabled = true
 	ken.ato.Enabled = true
@@ -599,13 +604,16 @@ local function tsukuru(
 	saki.Parent = dai
 	local kenShin = beamOf(ne, saki, dai, shinIro, DEF.ShinToumei, 1)
 	local kenKasa = beamOf(ne, saki, dai, kasaIro, DEF.Ken.KasaToumei, 1)
+	-- 通った跡は切っ先の側だけに引く（手から半球の面までの全部に引くと、半透明の板が地面と下忍を塗った。#582）
+	local atoNe = Instance.new("Attachment")
+	atoNe.Parent = dai
 	local ato = Instance.new("Trail")
-	ato.Attachment0 = ne
+	ato.Attachment0 = atoNe
 	ato.Attachment1 = saki
 	ato.Lifetime = DEF.Ken.Ato2
-	ato.Color = ColorSequence.new(kasaIro)
+	ato.Color = ColorSequence.new(shinIro)
 	ato.Transparency = NumberSequence.new(DEF.Ken.AtoToumei, 1)
-	ato.LightEmission = 1
+	ato.LightEmission = 0.3
 	ato.LightInfluence = 0
 	ato.Enabled = false
 	ato.Parent = dai
@@ -644,7 +652,7 @@ local function tsukuru(
 		waToumei = 1,
 		akarusa = 1,
 		kenKukan = MutoDoriMitame.kenKukanOf(yotei),
-		ken = { ne = ne, saki = saki, shin = kenShin, kasa = kenKasa, ato = ato },
+		ken = { ne = ne, atoNe = atoNe, saki = saki, shin = kenShin, kasa = kenKasa, ato = ato },
 		hone = hone,
 	}
 	kenWoKesu(kai)
@@ -1067,15 +1075,32 @@ local function update()
 	end
 end
 
+-- 確かめる用に、1 フレームに掛かった秒の最大（ms）を Folder の Attribute の SaidaiMs に書く（重さ。Config.Omosa の Ms と比べる）
+local saidaiMs = 0
+local function hakaru(ms: number)
+	if ms > saidaiMs then
+		saidaiMs = ms
+		folderOf():SetAttribute("SaidaiMs", math.floor(ms * 100) / 100)
+	end
+end
+
 function MutoDoriController.start()
 	folderOf()
-	RunService.Heartbeat:Connect(update)
+	RunService.Heartbeat:Connect(function()
+		local hajime = os.clock()
+		update()
+		if #kais > 0 then
+			hakaru((os.clock() - hajime) * 1000)
+		end
+	end)
 	RunService.PreSimulation:Connect(function()
 		if #kais > 0 then
+			local hajime = os.clock()
 			local now = workspace:GetServerTimeNow()
 			for _, kai in kais do
 				kenWoFuru(kai, now)
 			end
+			hakaru((os.clock() - hajime) * 1000)
 		end
 	end)
 end
