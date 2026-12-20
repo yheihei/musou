@@ -1,6 +1,6 @@
 --!strict
 -- 型の見た目で使うメッシュ（KataMesh.HYO）の元の MeshPart を、起動時に作って ReplicatedStorage に置く（#549。BukiMitameService と
--- 同じ作り方）。作れなかったら warn だけ出し、クライアントの描き手は部品で代える
+-- 同じ作り方）。作れなかったら warn だけ出し、クライアントの描き手は部品で代える。まだ上げていない仮の ID（KataMesh.KARI）は作らない
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +14,9 @@ function KataMeshService.start()
 	folder.Name = KataMesh.FOLDER
 	folder.Parent = ReplicatedStorage
 	for name, def in KataMesh.HYO do
+		if KataMesh.kariKa(def) then
+			continue
+		end
 		task.spawn(function()
 			local ok, err = pcall(function()
 				local part = AssetService:CreateMeshPartAsync(Content.fromUri(def.mesh), {

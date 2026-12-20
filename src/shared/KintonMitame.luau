@@ -6,8 +6,7 @@
 -- - モーション（id125）は手を上げてから地面へ振り下ろし（約 0.56 秒）、屈んだまま、約 1.13 秒から腕を上げ切る（約 1.4 秒）。判定の輪は
 --   振り下ろした手の先から広がり、締めの判定は腕を上げ切る所に来る。見た目もこの流れで、地面が焼け（溜め）→ 包丁が内から外へ
 --   地面を割って抜け → 大きな牛刀が地面から出て1周払い → 回り切った所で全部が吹き飛ぶ
--- - 包丁の形（katachiOf）は武器の牛刀（assets/weapons/Gyuto）と同じ向きで、柄尻を原点に -Z が切っ先、+Y が峰、-Y が刃。幅広の刃・
---   まっすぐな峰・刃の側から斜めに細る切っ先・刃より細く峰の側に寄った柄（柄と刃の段差）で、小さく見えても包丁と読ませる
+-- - 包丁と牛刀は Meshy のメッシュ（KataMesh の HOCHO・GYUTO。#583）。置く枠は柄尻を原点に -Z が切っ先、+Y が峰、-Y が刃
 -- - 輪の包丁（haichiOf）は、切っ先の水平の距離が判定の輪の外の半径に届く所に根元を置く。根元は輪の内の半径より内へ入れない
 -- - 刃の面はカメラへ見せる（jikuOf）。切っ先を上へ立て、面を輪の内側の向きからカメラの向きへ寄せる。刃の向きは全部同じ回りにそろえる
 -- - 上下の動きだけで抜き沈めし（ageOf）、打ち上げも真上へ（tobiOf）にして、動く間も切っ先が判定の半径の外へ出ない
@@ -24,22 +23,6 @@ KintonMitame.OUGI = "Kinton"
 
 local DEF = Config.KintonMitame
 local UP = vector.create(0, 1, 0)
-
--- 包丁の部品1つ。position は柄尻を原点にした部品の中心
-export type Buhin = {
-	name: string,
-	kind: "Block" | "Wedge",
-	size: vector,
-	position: vector,
-	-- 部品を前の軸の周りに 180 度回すか（Wedge の平らな面を峰へ、細い端を切っ先へ向ける）
-	flip: boolean,
-	-- 部品を横の軸の周りに回す角度（ラジアン）。切っ先の斜めの帯
-	tilt: number,
-	-- 色の名前（Config.luau の KintonMitame 節の Iro）
-	iro: string,
-	-- 抜けた瞬間に焼けた鉄の色にするか（鋼の刃の部品）
-	hagane: boolean,
-}
 
 -- 判定の輪1つの包丁
 export type WaYotei = {
@@ -107,128 +90,6 @@ export type Oto = {
 
 local function lerp(a: number, b: number, u: number): number
 	return a + (b - a) * u
-end
-
-local function buhin(
-	name: string,
-	kind: "Block" | "Wedge",
-	x: number,
-	y: number,
-	z: number,
-	py: number,
-	pz: number,
-	iro: string,
-	hagane: boolean
-): Buhin
-	return {
-		name = name,
-		kind = kind,
-		size = vector.create(x, y, z),
-		position = vector.create(0, py, pz),
-		flip = false,
-		tilt = 0,
-		iro = iro,
-		hagane = hagane,
-	}
-end
-
--- 全長 nagasa の包丁の部品。okina なら、大きな牛刀の細かい部品（鎚の跡と柄の鋲）も足す
-function KintonMitame.katachiOf(nagasa: number, okina: boolean?): { Buhin }
-	local k = DEF.Katachi
-	local tsuka = k.Tsuka * nagasa
-	local tsukaTakasa = k.TsukaTakasa * nagasa
-	local tsukaAtsumi = k.TsukaAtsumi * nagasa
-	local tsukaY = -tsukaTakasa / 2 - k.TsukaSage * nagasa
-	local kuchi = k.Kuchigane * nagasa
-	local haba = k.Haba * nagasa
-	local atsumi = k.Atsumi * nagasa
-	local ha = k.HaHaba * nagasa
-	local mune = k.Mune * nagasa
-	-- 刃の付け根までの距離と、刃の長さ（切っ先へ細らない部分と細る部分）
-	local tsukene = tsuka + kuchi
-	local mi = nagasa - tsukene
-	local hosoru = mi * k.Saki
-	local hira = mi - hosoru
-	local hiraZ = -(tsukene + hira / 2)
-	local hosoruZ = -(tsukene + hira + hosoru / 2)
-
-	local list = {
-		buhin("Tsuka", "Block", tsukaAtsumi, tsukaTakasa, tsuka, tsukaY, -tsuka / 2, "Tsuka", false),
-		buhin(
-			"Kuchigane",
-			"Block",
-			tsukaAtsumi * 1.25,
-			tsukaTakasa * 1.25,
-			kuchi,
-			tsukaY,
-			-(tsuka + kuchi / 2),
-			"Kuchigane",
-			false
-		),
-		buhin("Mi", "Block", atsumi, haba - ha, hira, -(haba - ha) / 2, hiraZ, "Mi", true),
-		buhin("Ha", "Block", atsumi * 1.1, ha, hira, -(haba - ha / 2), hiraZ, "Ha", false),
-		buhin("Mune", "Block", atsumi * 1.2, mune, mi * 0.97, -mune / 2, -(tsukene + mi * 0.97 / 2), "Mune", false),
-	}
-
-	-- 切っ先。Wedge の平らな面を峰へ、細い端を切っ先へ向ける
-	local saki = buhin("Saki", "Wedge", atsumi, haba, hosoru, -haba / 2, hosoruZ, "Mi", true)
-	saki.flip = true
-	table.insert(list, saki)
-
-	-- 切っ先の斜めの辺の白い帯。斜めの辺の内側に置き、切っ先の手前で止めて、切っ先の尖りを崩さない
-	local shamen = math.atan2(haba, hosoru)
-	local hen = math.sqrt(haba * haba + hosoru * hosoru)
-	local tomeru = ha / math.tan(shamen)
-	local haSaki = buhin(
-		"HaSaki",
-		"Block",
-		atsumi * 1.1,
-		ha,
-		hen - tomeru,
-		-haba / 2 + (ha / 2) * math.cos(shamen) - (tomeru / 2) * math.sin(shamen),
-		hosoruZ + (ha / 2) * math.sin(shamen) + (tomeru / 2) * math.cos(shamen),
-		"Ha",
-		false
-	)
-	haSaki.tilt = shamen
-	table.insert(list, haSaki)
-
-	if okina then
-		for index, wariai in { 0.12, 0.3, 0.48 } do
-			local takasa = 0.06 + 0.025 * (index % 2)
-			table.insert(
-				list,
-				buhin(
-					`Tsuchi{index}`,
-					"Block",
-					atsumi * 1.15,
-					0.04 * nagasa,
-					0.06 * nagasa,
-					-takasa * nagasa,
-					-(tsukene + mi * wariai),
-					"Tsuchi",
-					false
-				)
-			)
-		end
-		for index, wariai in { 0.3, 0.7 } do
-			table.insert(
-				list,
-				buhin(
-					`Byo{index}`,
-					"Block",
-					tsukaAtsumi * 1.15,
-					0.024 * nagasa,
-					0.024 * nagasa,
-					tsukaY,
-					-tsuka * wariai,
-					"Byo",
-					false
-				)
-			)
-		end
-	end
-	return list
 end
 
 -- 大きな牛刀の全長。払う傾きで、切っ先の水平の距離が半径 radius になる長さ
@@ -433,11 +294,16 @@ function KintonMitame.okinaOf(okina: OkinaYotei, t: number, kamae: number): Okin
 	}
 end
 
--- 1人の奥義で出す部品の数（包丁の部品と地面の割れ目、大きな牛刀、足元の焼ける円）
+-- 包丁 1 本・大きな牛刀・足元の焼ける円の部品の数（メッシュ・焼けた色の重ね・地割れの板）
+KintonMitame.HOCHO_BUHIN = 3
+KintonMitame.OKINA_BUHIN = 2
+KintonMitame.NETSU_BUHIN = 1
+
+-- 1人の奥義で出す部品の数（包丁と地割れ、大きな牛刀、足元の焼ける円）
 function KintonMitame.buhinKazuOf(yotei: Yotei): number
-	local kazu = 1 + #KintonMitame.katachiOf(yotei.okina.nagasa, true)
+	local kazu = KintonMitame.NETSU_BUHIN + KintonMitame.OKINA_BUHIN
 	for _, wa in yotei.wa do
-		kazu += wa.kazu * (#KintonMitame.katachiOf(wa.nagasa) + 1)
+		kazu += wa.kazu * KintonMitame.HOCHO_BUHIN
 	end
 	return kazu
 end

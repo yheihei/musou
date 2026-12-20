@@ -68,6 +68,9 @@ ArashiDogu.DOKU_AWA = yotsuSeisai("131873587427499")
 -- 石舟斎の大典太乱舞の斬光（#582。1 コマ 512 px の 2×2。白〜灰で、色は札の側で掛ける）。1 鋭い三日月・2 深く曲がった弧・
 -- 3 ほぼ真っ直ぐな一閃・4 十文字。1 と 3 は左下から右上へ、2 は上から下へ右へ膨らむ
 ArashiDogu.ZAN_SEISAI = yotsuSeisai("111195616291610")
+-- 金鬼の金遁（#583。1 コマ 512 px の 2×2、白黒。色は掛ける側で）。真上から見た光る地割れ 4 種と、土くれ・砂ぼこり 4 種
+ArashiDogu.KINTON_WARE = yotsuSeisai("134273274012065")
+ArashiDogu.TSUCHI = yotsuSeisai("137767309941926")
 -- 巻物の帯（Beam の絵。Beam は絵の縦を長さの向きに張るので、帯を縦に置いた絵。上下がつながる）
 ArashiDogu.KAMI = "rbxassetid://108677757096748"
 
@@ -281,7 +284,12 @@ function ArashiDogu.yomu()
 			ArashiDogu.KEMURI_SUJI,
 			ArashiDogu.KATON,
 			ArashiDogu.BAKUHATSU,
+			ArashiDogu.DOKU_SHIBUKI,
+			ArashiDogu.DOKU_EKI,
+			ArashiDogu.DOKU_AWA,
 			ArashiDogu.ZAN_SEISAI,
+			ArashiDogu.KINTON_WARE,
+			ArashiDogu.TSUCHI,
 		}
 	do
 		local label = Instance.new("ImageLabel")
@@ -294,6 +302,10 @@ function ArashiDogu.yomu()
 	table.insert(list, kami)
 	local oki = ReplicatedStorage:WaitForChild(KataMesh.FOLDER, 30)
 	for name, def in KataMesh.HYO do
+		-- まだ上げていないメッシュは、サーバーが作らないので待たない
+		if KataMesh.kariKa(def) then
+			continue
+		end
 		local label = Instance.new("ImageLabel")
 		label.Image = def.texture
 		table.insert(list, label)

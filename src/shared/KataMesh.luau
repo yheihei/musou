@@ -3,12 +3,20 @@
 -- 置き、クライアントの描き手は dogu.utsusu で写して使う（クライアントではメッシュを作らない）。
 -- - mesh・texture: 上げた Model を Studio に入れて読んだ MeshId と ColorMap の ID
 -- - 大きさは描く側が nagasa（メッシュの Y の長さ）からの倍率で決める
+-- - hosei（省ける）: メッシュの元の向き（MeshPart のまま）を、決まりの向き「切っ先 +Y・柄尻 -Y・刃先 +X・刃の平らな面の法線 Z」へ
+--   そろえる回転。元の向きのベクトル v は hosei * v で決まりの向きになり、描き手は MeshPart.CFrame を「決まりの向きで置きたい所の
+--   CFrame」 * hosei にする。例: 元の切っ先が +Z・刃先が +X なら CFrame.Angles(-math.pi / 2, 0, 0)。回転だけで、位置は 0 にする
+-- - nagasa（省ける）: hosei でそろえた後の Y の長さ（元の MeshSize のまま）。省くと描き手が MeshSize と hosei から測る
+-- - mesh が KARI のものはまだ上げていない。サーバーは作らず、描き手は部品で代える
 
 local KataMesh = {}
 
 KataMesh.FOLDER = "KataMesh"
 
-export type Def = { mesh: string, texture: string }
+export type Def = { mesh: string, texture: string, hosei: CFrame?, nagasa: number? }
+
+-- まだ上げていないメッシュの仮の ID
+KataMesh.KARI = "rbxassetid://0"
 
 -- 瀬織の乱舞の大釘。頭が上（+Y）、先が下
 KataMesh.KUGI = "Kugi"
@@ -16,11 +24,23 @@ KataMesh.KUGI = "Kugi"
 -- アウンの巨人の一撃で跳ね上がる大岩（#552）
 KataMesh.IWA = "Iwa"
 
+-- 金鬼の金遁（#583）の、輪で地面から抜ける幅広の和包丁と、締めの大きな牛刀（KintonController）
+KataMesh.HOCHO = "Hocho"
+KataMesh.GYUTO = "Gyuto"
+
 KataMesh.HYO = {
 	-- 本人の Meshy（2026-12-15）で作った古い和釘。600 面へリメッシュし、Open Cloud で Model 70760583150604 として上げた
 	[KataMesh.KUGI] = { mesh = "rbxassetid://81790590618469", texture = "rbxassetid://132349445151905" },
 	-- 本人の Meshy（2026-12-15）で作った、地面から剥がれた岩。600 面へリメッシュし、Model 118388102676966 として上げた
 	[KataMesh.IWA] = { mesh = "rbxassetid://111429792566498", texture = "rbxassetid://101659285626958" },
+	-- 仮（#583）。Meshy で作って上げたら mesh・texture と hosei・nagasa を入れる
+	[KataMesh.HOCHO] = { mesh = KataMesh.KARI, texture = KataMesh.KARI },
+	[KataMesh.GYUTO] = { mesh = KataMesh.KARI, texture = KataMesh.KARI },
 } :: { [string]: Def }
+
+-- まだ上げていないメッシュか
+function KataMesh.kariKa(def: Def): boolean
+	return def.mesh == KataMesh.KARI
+end
 
 return KataMesh
