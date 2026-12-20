@@ -33,9 +33,21 @@ KataMesh.HYO = {
 	[KataMesh.KUGI] = { mesh = "rbxassetid://81790590618469", texture = "rbxassetid://132349445151905" },
 	-- 本人の Meshy（2026-12-15）で作った、地面から剥がれた岩。600 面へリメッシュし、Model 118388102676966 として上げた
 	[KataMesh.IWA] = { mesh = "rbxassetid://111429792566498", texture = "rbxassetid://101659285626958" },
-	-- 仮（#583）。Meshy で作って上げたら mesh・texture と hosei・nagasa を入れる
-	[KataMesh.HOCHO] = { mesh = KataMesh.KARI, texture = KataMesh.KARI },
-	[KataMesh.GYUTO] = { mesh = KataMesh.KARI, texture = KataMesh.KARI },
+	-- 本人の Meshy（2026-12-20。元の絵は Codex で描いた鍛造の包丁と牛刀）を 800 面へリメッシュし、GLB の頂点を「切っ先 +Y・刃先 +X・
+	-- 面の法線 +Z」へ回してから Model 115562860586673（包丁）・98419520059252（牛刀）として上げた。取り込みで X と Z の符号が
+	-- 逆になる（Meshy の木と同じ）ので、hosei は Y の周りに 180 度
+	[KataMesh.HOCHO] = {
+		mesh = "rbxassetid://123037769011878",
+		texture = "rbxassetid://76207440486077",
+		hosei = CFrame.Angles(0, math.pi, 0),
+		nagasa = 2.224,
+	},
+	[KataMesh.GYUTO] = {
+		mesh = "rbxassetid://119920985825330",
+		texture = "rbxassetid://137886117579484",
+		hosei = CFrame.Angles(0, math.pi, 0),
+		nagasa = 2.465,
+	},
 } :: { [string]: Def }
 
 -- まだ上げていないメッシュか

@@ -51,8 +51,8 @@ local NETSU_HOSHIKI: "Kasane" | "Highlight" = "Kasane"
 -- 重ねを元の形より各辺どれだけ大きくするか（スタッド。刃の薄い向きでも元の面とちらつかない厚み）、熱さから重ねの濃さへの曲がり
 -- （濃さ = 熱さ ^ これ。小さいほど長く光る）、いちばん熱い時の重ねの透明度（貼り絵の包丁の形を透かして見せる）
 local KASANE_YOYU = 0.06
-local ATSUI_KATA = 0.6
-local ATSUI_TOUMEI = 0.25
+local ATSUI_KATA = 0.4
+local ATSUI_TOUMEI = 0.35
 -- 冷めた鋼の材質と照り
 local MI_MATERIAL = Enum.Material.SmoothPlastic
 local MI_HANSHA = 0.2
@@ -61,8 +61,8 @@ local KARI_HABA = 0.22
 local KARI_ATSUMI = 0.03
 local KARI_IRO = Color3.fromRGB(150, 155, 165)
 -- 牛刀の払いの帯の付け根（柄尻から全長の割合）、刃先と内の帯の境、刃先の帯の付く所（峰から刃の幅の割合）、切っ先の高さ（同じ）
-local KISEKI_UCHI = 0.3
-local KISEKI_NAKA = 0.68
+local KISEKI_UCHI = 0.65
+local KISEKI_NAKA = 0.88
 local KISEKI_HASAKI = 0.85
 local KISEKI_KISSAKI = 0.45
 -- 地割れの板の厚みと地面からの浮き、焼ける円の直径の下限
@@ -1104,9 +1104,20 @@ local function update()
 	machiWoSusumeru()
 end
 
+-- 確かめる用に、1 フレームに掛かった秒の最大（ms）を Folder の Attribute の SaidaiMs に書く（重さ。Config.Omosa の Ms と比べる）
+local saidaiMs = 0
+
 function KintonController.start()
 	folderOf()
-	RunService.Heartbeat:Connect(update)
+	RunService.Heartbeat:Connect(function()
+		local hajime = os.clock()
+		update()
+		local ms = (os.clock() - hajime) * 1000
+		if ms > saidaiMs and ms > 0.05 then
+			saidaiMs = ms
+			folderOf():SetAttribute("SaidaiMs", math.floor(ms * 100) / 100)
+		end
+	end)
 end
 
 return KintonController
