@@ -1074,8 +1074,8 @@ local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: b
 		local kasaIro = if doku then doku.KasaIro else def.KasaIro
 		local kasaToumei = if doku then doku.KasaToumei else def.KasaToumei
 		hikari(container, Enum.PartType.Ball, size, CFrame.new(position), kasaIro, kasaToumei, def.KasaNokori)
-	elseif doku and hantei.mitame ~= "Kemuri" then
-		-- C4 の煙玉は当たる数が多く、暈を出さない版のまま（煙が毒の色なので足さない）
+	elseif doku and hantei.mitame ~= "Kemuri" and hantei.mitame ~= "Bakuen" then
+		-- C4 の煙玉と爆煙は当たる数が多く、暈を出さない版のまま（煙が毒の色なので足さない）
 		local size = Vector3.one * doku.Kasa
 		hikari(
 			container,

@@ -60,6 +60,11 @@ ArashiDogu.BAKUEN = yotsuSeisai("107427095220588")
 ArashiDogu.KEMURI_SUJI = yotsuSeisai("93242978778241")
 ArashiDogu.KATON = yotsuSeisai("120045323162167")
 ArashiDogu.BAKUHATSU = yotsuSeisai("119655489985336")
+-- 酉花の毒の C4（#581）と毒手裏剣（#580）の絵（1 コマ 512 px の白黒。色は粒・札の側で掛ける）。毒液の飛沫、右へ飛ぶ粘液の筋
+-- （右が進む向き）、弾ける毒の泡
+ArashiDogu.DOKU_SHIBUKI = yotsuSeisai("75742302779367")
+ArashiDogu.DOKU_EKI = yotsuSeisai("91630463097790")
+ArashiDogu.DOKU_AWA = yotsuSeisai("131873587427499")
 -- 巻物の帯（Beam の絵。Beam は絵の縦を長さの向きに張るので、帯を縦に置いた絵。上下がつながる）
 ArashiDogu.KAMI = "rbxassetid://108677757096748"
 

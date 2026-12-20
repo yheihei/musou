@@ -1,5 +1,7 @@
 --!strict
--- 刃の C4（煙玉の炸裂。判定の見た目 Bakuen。#579）の見た目。本人 2026-12-20「チャージ4のエフェクトをちゃんとした派手なものに」。
+-- 刃の C4（煙玉の炸裂。判定の見た目 Bakuen。#579）と酉花の毒の C4（同じ見た目の判定で Doku。#581）の見た目。
+-- 本人 2026-12-20「チャージ4のエフェクトをちゃんとした派手なものに」。動きは同じで、色と絵を様式（Yoshiki。JIN・DOKU）で分ける。
+-- 毒は炎の代わりに毒液の筋と飛沫、火の粉の代わりに毒の泡、爆煙は紫と緑で低く重く広がる。
 -- 案は Codex（gpt-6.3-astra medium）と相談して決めた。主になる動きは「地面すれすれを爆煙が四方へ走り、判定の縁で巻き上がる」。
 --
 -- - 溜め（当たりまで）: 手元に火種が灯り、周りから火の粉が吸い込まれる
@@ -78,12 +80,92 @@ local KAMERA_GAWA_MOKU = { 0.1, 0.5 }
 local TAME_RATE = 60
 local OWARI = 1.7
 
+-- 様式（色・絵・大きさの倍率）。honoo は地面を走る炎の筋（毒は毒液の筋）、kaku は芯の火球の粒（毒は飛沫）、hinoko は縁から
+-- 昇る火の粉（毒は泡）。okisa は札の大きさの倍率（酉花は半径 11 なので小さめ）、agari は爆煙の昇る加速
+type Yoshiki = {
+	name: string,
+	kemuri: ColorSequence,
+	moku: ColorSequence,
+	honoo: ColorSequence,
+	honooE: any,
+	honooKaiten: number,
+	honooHikari: number,
+	kaku: ColorSequence,
+	kakuE: any,
+	kakuHikari: number,
+	hibana: ColorSequence,
+	hibanaHikari: number,
+	hinoko: ColorSequence,
+	hinokoE: any?,
+	hinokoOkisa: number,
+	shinE: any,
+	shinIro: Color3,
+	namiE: any,
+	namiIro: Color3,
+	mokuFudaIro: Color3,
+	waIro: Color3,
+	akariIro: Color3,
+	okisa: number,
+	agari: number,
+}
+
 local KEMURI_IRO = iroNarabi({ { 0, { 214, 208, 220 } }, { 1, { 120, 114, 126 } } })
-local HONOO_IRO = iroNarabi({ { 0, { 255, 255, 245 } }, { 0.5, { 255, 210, 160 } }, { 1, { 200, 110, 80 } } })
 local HIBANA_IRO = iroNarabi({ { 0, { 255, 236, 160 } }, { 1, { 255, 120, 40 } } })
-local MOKU_FUDA_IRO = Color3.fromRGB(196, 190, 204)
-local WA_IRO = Color3.fromRGB(255, 236, 210)
-local AKARI_IRO = Color3.fromRGB(255, 196, 140)
+
+local JIN: Yoshiki = {
+	name = "Jin",
+	kemuri = KEMURI_IRO,
+	moku = KEMURI_IRO,
+	honoo = iroNarabi({ { 0, { 255, 255, 245 } }, { 0.5, { 255, 210, 160 } }, { 1, { 200, 110, 80 } } }),
+	honooE = ArashiDogu.KATON,
+	honooKaiten = 0,
+	honooHikari = 0.3,
+	kaku = iroNarabi({ { 0, { 255, 255, 255 } }, { 1, { 255, 150, 90 } } }),
+	kakuE = ArashiDogu.BAKUHATSU,
+	kakuHikari = 0.25,
+	hibana = HIBANA_IRO,
+	hibanaHikari = 1,
+	hinoko = HIBANA_IRO,
+	hinokoE = nil,
+	hinokoOkisa = 0.14,
+	shinE = ArashiDogu.BAKUHATSU,
+	shinIro = Color3.new(1, 1, 1),
+	namiE = ArashiDogu.BAKUHATSU,
+	namiIro = Color3.new(1, 1, 1),
+	mokuFudaIro = Color3.fromRGB(196, 190, 204),
+	waIro = Color3.fromRGB(255, 236, 210),
+	akariIro = Color3.fromRGB(255, 196, 140),
+	okisa = 1,
+	agari = 2.5,
+}
+
+local DOKU_MIDORI = { 175, 245, 80 }
+local DOKU: Yoshiki = {
+	name = "Doku",
+	kemuri = iroNarabi({ { 0, { 175, 120, 205 } }, { 1, { 80, 55, 100 } } }),
+	moku = iroNarabi({ { 0, { 150, 215, 95 } }, { 0.3, { 140, 95, 180 } }, { 1, { 75, 50, 95 } } }),
+	honoo = iroNarabi({ { 0, { 225, 255, 150 } }, { 0.5, DOKU_MIDORI }, { 1, { 80, 150, 40 } } }),
+	honooE = ArashiDogu.DOKU_EKI,
+	honooKaiten = -90,
+	honooHikari = 0.3,
+	kaku = iroNarabi({ { 0, { 215, 255, 130 } }, { 1, { 110, 185, 50 } } }),
+	kakuE = ArashiDogu.DOKU_SHIBUKI,
+	kakuHikari = 0.3,
+	hibana = iroNarabi({ { 0, { 210, 255, 120 } }, { 1, { 120, 200, 50 } } }),
+	hibanaHikari = 0.4,
+	hinoko = iroNarabi({ { 0, { 165, 240, 70 } }, { 1, { 140, 90, 190 } } }),
+	hinokoE = ArashiDogu.DOKU_AWA,
+	hinokoOkisa = 0.9,
+	shinE = ArashiDogu.DOKU_SHIBUKI,
+	shinIro = Color3.fromRGB(180, 245, 95),
+	namiE = ArashiDogu.DOKU_SHIBUKI,
+	namiIro = Color3.fromRGB(175, 245, 85),
+	mokuFudaIro = Color3.fromRGB(150, 115, 185),
+	waIro = Color3.fromRGB(190, 250, 120),
+	akariIro = Color3.fromRGB(150, 255, 110),
+	okisa = 1.05,
+	agari = 1,
+}
 
 type Kit = {
 	dai: Part,
@@ -96,17 +178,18 @@ type Kit = {
 	wa: KataKazari.Wa,
 	-- 今このキットを使っている回（新しい回が使い始めたら、古い回は札を動かさない）
 	kai: number,
+	yoshiki: Yoshiki,
 }
 
--- 体ごとのキット 2 つ（続けて出した C4 が前の煙を切らないよう、交互に使う）
-local kits: { [Model]: { list: { Kit }, tsugi: number } } = {}
+-- 体と様式ごとのキット 2 つ（続けて出した C4 が前の煙を切らないよう、交互に使う）
+local kits: { [Model]: { [string]: { list: { Kit }, tsugi: number } } } = {}
 local kaisu = 0
 
-local function kitWoTsukuru(): Kit
+local function kitWoTsukuru(y: Yoshiki): Kit
 	local dogu = WazaEgakuDogu.dogu
 	local dai = WazaEgakuDogu.dai("Bakuen")
 	local light = Instance.new("PointLight")
-	light.Color = AKARI_IRO
+	light.Color = y.akariIro
 	light.Range = AKARI_HANI
 	light.Brightness = 0
 	light.Shadows = false
@@ -114,7 +197,7 @@ local function kitWoTsukuru(): Kit
 	local ike = WazaEgakuDogu.ike(dai, IKE, {
 		suji = {
 			atai = {
-				Color = KEMURI_IRO,
+				Color = y.kemuri,
 				Size = narabi({ { 0, 2 }, { 0.3, 3.6 }, { 1, 4.6 } }),
 				Transparency = narabi({ { 0, 0.2 }, { 0.4, 0.4 }, { 1, 1 } }),
 				Lifetime = NumberRange.new(0.35, 0.55),
@@ -129,7 +212,7 @@ local function kitWoTsukuru(): Kit
 		},
 		honoo = {
 			atai = {
-				Color = HONOO_IRO,
+				Color = y.honoo,
 				Size = narabi({ { 0, 1.2 }, { 0.3, 3.2 }, { 1, 0.6 } }),
 				Transparency = narabi({ { 0, 0.1 }, { 0.5, 0.25 }, { 1, 1 } }),
 				Lifetime = NumberRange.new(0.16, 0.28),
@@ -138,19 +221,20 @@ local function kitWoTsukuru(): Kit
 				SpreadAngle = Vector2.new(6, 4),
 				EmissionDirection = Enum.NormalId.Front,
 				Orientation = Enum.ParticleOrientation.VelocityParallel,
-				LightEmission = 0.3,
+				Rotation = NumberRange.new(y.honooKaiten),
+				LightEmission = y.honooHikari,
 			},
-			e = ArashiDogu.KATON,
+			e = y.honooE,
 		},
 		moku = {
 			atai = {
-				Color = KEMURI_IRO,
-				Size = narabi({ { 0, 3.5 }, { 0.2, 6.5 }, { 1, 8 } }),
+				Color = y.moku,
+				Size = narabi({ { 0, 3.5 * y.okisa }, { 0.2, 6.5 * y.okisa }, { 1, 8 * y.okisa } }),
 				Transparency = narabi({ { 0, 0.6 }, { 0.08, 0.25 }, { 0.6, 0.55 }, { 1, 1 } }),
 				Lifetime = NumberRange.new(0.7, 1.05),
 				Speed = NumberRange.new(3, 7),
 				Drag = 1.2,
-				Acceleration = Vector3.new(0, 2.5, 0),
+				Acceleration = Vector3.new(0, y.agari, 0),
 				SpreadAngle = Vector2.new(30, 30),
 				EmissionDirection = Enum.NormalId.Front,
 				Rotation = NumberRange.new(-180, 180),
@@ -160,7 +244,7 @@ local function kitWoTsukuru(): Kit
 		},
 		kaku = {
 			atai = {
-				Color = iroNarabi({ { 0, { 255, 255, 255 } }, { 1, { 255, 150, 90 } } }),
+				Color = y.kaku,
 				Size = narabi({ { 0, 2.5 }, { 0.4, 6 }, { 1, 7.5 } }),
 				Transparency = narabi({ { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } }),
 				Lifetime = NumberRange.new(0.25, 0.42),
@@ -169,14 +253,14 @@ local function kitWoTsukuru(): Kit
 				EmissionDirection = Enum.NormalId.Front,
 				Rotation = NumberRange.new(-180, 180),
 				RotSpeed = NumberRange.new(-60, 60),
-				LightEmission = 0.25,
+				LightEmission = y.kakuHikari,
 			},
-			e = ArashiDogu.BAKUHATSU,
+			e = y.kakuE,
 		},
 		hibana = {
 			atai = {
 				Texture = dogu.KIRAMEKI,
-				Color = HIBANA_IRO,
+				Color = y.hibana,
 				Size = narabi({ { 0, 0.28 }, { 1, 0 } }),
 				Lifetime = NumberRange.new(0.45, 0.85),
 				Speed = NumberRange.new(35, 70),
@@ -188,15 +272,15 @@ local function kitWoTsukuru(): Kit
 				-- 星の形でなく、飛ぶ向きへ伸びた筋に見せる（Squash は負で速さの向きへ伸びる）
 				Orientation = Enum.ParticleOrientation.VelocityParallel,
 				Squash = NumberSequence.new(-2.2),
-				LightEmission = 1,
+				LightEmission = y.hibanaHikari,
 			},
 		},
 		hinoko = {
 			atai = {
-				Texture = dogu.KIRAMEKI,
-				Color = HIBANA_IRO,
+				Texture = if y.hinokoE then nil else dogu.KIRAMEKI,
+				Color = y.hinoko,
 				Size = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.14, 0.06),
+					NumberSequenceKeypoint.new(0, y.hinokoOkisa, y.hinokoOkisa * 0.4),
 					NumberSequenceKeypoint.new(1, 0),
 				}),
 				Lifetime = NumberRange.new(0.8, 1.4),
@@ -204,13 +288,14 @@ local function kitWoTsukuru(): Kit
 				Acceleration = Vector3.new(0, 6, 0),
 				SpreadAngle = Vector2.new(40, 40),
 				EmissionDirection = Enum.NormalId.Front,
-				LightEmission = 1,
+				LightEmission = y.hibanaHikari,
 			},
+			e = y.hinokoE,
 		},
 		tame = {
 			atai = {
 				Texture = dogu.KIRAMEKI,
-				Color = HIBANA_IRO,
+				Color = y.hibana,
 				Size = narabi({ { 0, 0.55 }, { 1, 0.15 } }),
 				Lifetime = NumberRange.new(0.18, 0.22),
 				Speed = NumberRange.new(22, 28),
@@ -221,34 +306,40 @@ local function kitWoTsukuru(): Kit
 	})
 	local mokuFuda: { Fuda } = {}
 	for index = 1, MOKU_FUDA do
-		mokuFuda[index] = ArashiDogu.fuda(dai, ArashiDogu.BAKUEN, index, MOKU_FUDA_IRO)
+		mokuFuda[index] = ArashiDogu.fuda(dai, ArashiDogu.BAKUEN, index, y.mokuFudaIro)
 	end
 	local nami: { Fuda } = {}
 	for index = 1, NAMI do
-		nami[index] = ArashiDogu.fuda(dai, ArashiDogu.BAKUHATSU, index, Color3.new(1, 1, 1))
+		nami[index] = ArashiDogu.fuda(dai, y.namiE, index, y.namiIro)
 	end
 	return {
 		dai = dai,
 		nami = nami,
 		light = light,
 		ike = ike,
-		shin = ArashiDogu.fuda(dai, ArashiDogu.BAKUHATSU, 1, Color3.new(1, 1, 1)),
+		shin = ArashiDogu.fuda(dai, y.shinE, 1, y.shinIro),
 		mokuFuda = mokuFuda,
-		wa = KataKazari.wa(dogu, WA_HABA, KataKazari.E.OMOI, WA_IRO, 0.6),
+		wa = KataKazari.wa(dogu, WA_HABA, KataKazari.E.OMOI, y.waIro, 0.6),
 		kai = 0,
+		yoshiki = y,
 	}
 end
 
-local function kitOf(character: Model): Kit
-	local item = kits[character]
+local function kitOf(character: Model, y: Yoshiki): Kit
+	local byYoshiki = kits[character]
+	if not byYoshiki then
+		byYoshiki = {}
+		kits[character] = byYoshiki
+	end
+	local item = byYoshiki[y.name]
 	if not item then
 		item = { list = {}, tsugi = 0 }
-		kits[character] = item
+		byYoshiki[y.name] = item
 	end
 	item.tsugi = item.tsugi % 2 + 1
 	local kit = item.list[item.tsugi]
 	if not kit or kit.dai.Parent == nil then
-		kit = kitWoTsukuru()
+		kit = kitWoTsukuru(y)
 		item.list[item.tsugi] = kit
 	end
 	return kit
@@ -274,14 +365,14 @@ local function fudaToumeiOf(u: number): number
 	return 0.15 + 0.85 * math.clamp((u - 0.35) / 0.65, 0, 1) ^ 1.3
 end
 
--- 判定の Bakuen の時刻と半径
-local function hitOf(timeline: ActionState.Timeline): (number?, number)
+-- 判定の Bakuen の時刻と半径と様式（毒の判定なら DOKU）
+local function hitOf(timeline: ActionState.Timeline): (number?, number, Yoshiki)
 	for _, scheduled in ActionState.hits(timeline) do
 		if scheduled.hit.Mitame == MITAME then
-			return scheduled.at, scheduled.hit.Shape.Radius or 11
+			return scheduled.at, scheduled.hit.Shape.Radius or 11, if scheduled.hit.Doku then DOKU else JIN
 		end
 	end
-	return nil, 11
+	return nil, 11, JIN
 end
 
 local function joken(bamen: Bamen): boolean
@@ -294,9 +385,9 @@ end
 
 local function hajime(bamen: Bamen): Kai
 	local dogu = WazaEgakuDogu.dogu
-	local at, hankei = hitOf(bamen.timeline)
+	local at, hankei, y = hitOf(bamen.timeline)
 	local t1 = at or 0
-	local kit = kitOf(bamen.character)
+	local kit = kitOf(bamen.character, y)
 	kaisu += 1
 	local kono = kaisu
 	kit.kai = kono
@@ -392,7 +483,7 @@ local function hajime(bamen: Bamen): Kai
 		-- 芯の火球の札（体の後ろ）
 		if s < SHIN_KIERU then
 			local hiro = 1 - (1 - math.clamp(s / SHIN_HIROGARU, 0, 1)) ^ 2
-			local okisa = SHIN_OKISA[1] + (SHIN_OKISA[2] - SHIN_OKISA[1]) * hiro
+			local okisa = (SHIN_OKISA[1] + (SHIN_OKISA[2] - SHIN_OKISA[1]) * hiro) * y.okisa
 			ArashiDogu.fudaWoOku(
 				dogu,
 				kit.shin,
@@ -415,7 +506,7 @@ local function hajime(bamen: Bamen): Kai
 			end
 			local r = 1.5 + (hankei * NAMI_SAKI - 1.5) * (1 - (1 - nu) ^ 2)
 			local x, z = naka.X + math.cos(kakudo) * r, naka.Z + math.sin(kakudo) * r
-			local okisa = NAMI_OKISA[1] + (NAMI_OKISA[2] - NAMI_OKISA[1]) * nu
+			local okisa = (NAMI_OKISA[1] + (NAMI_OKISA[2] - NAMI_OKISA[1]) * nu) * y.okisa
 			local ichi = Vector3.new(x, naka.Y + okisa * 0.4, z)
 			local gawa = WazaEgakuDogu.kameraGawaOf(naka, ichi, KAMERA_GAWA[tasha])
 			local kie = math.clamp((s - NAMI_KIERU * 0.5) / (NAMI_KIERU * 0.5), 0, 1)
@@ -447,7 +538,7 @@ local function hajime(bamen: Bamen): Kai
 				continue
 			end
 			local hiro = 1 - (1 - u) ^ 2
-			local okisa = MOKU_FUDA_OKISA[1] + (MOKU_FUDA_OKISA[2] - MOKU_FUDA_OKISA[1]) * hiro
+			local okisa = (MOKU_FUDA_OKISA[1] + (MOKU_FUDA_OKISA[2] - MOKU_FUDA_OKISA[1]) * hiro) * y.okisa
 			ArashiDogu.fudaWoOku(
 				dogu,
 				fuda,
@@ -486,9 +577,11 @@ local function wasureru(character: Model)
 		return
 	end
 	kits[character] = nil
-	for _, kit in item.list do
-		kit.wa.dai:Destroy()
-		kit.dai:Destroy()
+	for _, byYoshiki in item do
+		for _, kit in byYoshiki.list do
+			kit.wa.dai:Destroy()
+			kit.dai:Destroy()
+		end
 	end
 end
 

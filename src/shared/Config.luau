@@ -16491,10 +16491,9 @@ do
 			hit.Doku = true
 		end
 	end
-	-- 刃の C4 だけ広げて爆煙にした（#579）。酉花の C4 は前の半径と毒の煙玉のまま
+	-- 刃の C4 だけ半径 14 へ広げた（#579）。酉花の C4 は半径 11 のまま、見た目は同じ爆煙の毒の様式（WazaEgaku/Bakuen。#581）
 	local dokuC4 = doku.ChargeKogeki[4].Hits[1]
 	dokuC4.Shape.Radius = 11
-	dokuC4.Mitame = "Kemuri"
 	Config.Bukishu.Doku = doku
 end
 

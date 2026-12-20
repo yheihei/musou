@@ -1,5 +1,5 @@
 --!strict
--- プレイヤーの技の見た目（#579。src/client/WazaEgaku の描き手。刃の C4 の爆煙と火遁）を、行動の Attribute（Action・ActionStep・
+-- プレイヤーの技の見た目（src/client/WazaEgaku の描き手。刃の C4 の爆煙と火遁 #579、酉花の毒の C4 #581 と毒手裏剣 #580）を、行動の Attribute（Action・ActionStep・
 -- ActionDuration・ActionStartedAt）とサーバーの時間軸（GetServerTimeNow）から、自分とほかのプレイヤーの分を自分の画面で描く。
 -- 判定と命中はサーバーだけが決め、ここは見た目だけ。描き手は条件（joken）で選ぶ（人物 ID の分岐は書かない）。
 --
@@ -24,6 +24,7 @@ local WazaEgakuController = {}
 local EGAKITE: { Egakite } = {
 	require(script.Parent.Parent.WazaEgaku.Bakuen) :: Egakite,
 	require(script.Parent.Parent.WazaEgaku.Katon) :: Egakite,
+	require(script.Parent.Parent.WazaEgaku.DokuShuriken) :: Egakite,
 }
 
 type Ima = {
