@@ -45,12 +45,14 @@ local NETSU_NAME = "Netsu"
 local WARE_NAME = "Ware"
 local UP = Vector3.new(0, 1, 0)
 
--- 焼けた色の出し方。"Kasane" は貼り絵を外した同じ形を Neon で少し大きく重ね、冷めるにつれ透かす（MeshPart の Color は貼り絵に
--- 掛からないため）。"Highlight" は包丁ごとの Highlight の塗り（エンジンが同時に描ける Highlight には上限があり、敵の体の光と取り合う）
+-- 焼けた色の出し方。"Kasane" は貼り絵を外した同じ形を Neon で少し大きく重ね、冷めるにつれ透かす（貼り絵のある MeshPart では
+-- Color が色を掛けないとみて、重ねにした。画面では確かめていない）。"Highlight" は包丁ごとの Highlight の塗り（エンジンが同時に描ける Highlight には上限があり、敵の体の光と取り合う）
 local NETSU_HOSHIKI: "Kasane" | "Highlight" = "Kasane"
--- 重ねを元の形の何倍にするか、熱さから重ねの濃さへの曲がり（濃さ = 熱さ ^ これ。小さいほど長く光る）
-local KASANE_BAI = 1.04
+-- 重ねを元の形より各辺どれだけ大きくするか（スタッド。刃の薄い向きでも元の面とちらつかない厚み）、熱さから重ねの濃さへの曲がり
+-- （濃さ = 熱さ ^ これ。小さいほど長く光る）、いちばん熱い時の重ねの透明度（貼り絵の包丁の形を透かして見せる）
+local KASANE_YOYU = 0.06
 local ATSUI_KATA = 0.6
+local ATSUI_TOUMEI = 0.25
 -- 冷めた鋼の材質と照り
 local MI_MATERIAL = Enum.Material.SmoothPlastic
 local MI_HANSHA = 0.2
@@ -350,7 +352,7 @@ local function genkeiOf(name: string, nagasa: number): { model: Model, kari: boo
 		if atsui:IsA("MeshPart") then
 			atsui.TextureID = ""
 		end
-		atsui.Size = mi.Size * KASANE_BAI
+		atsui.Size = mi.Size + Vector3.one * KASANE_YOYU
 		atsui.Material = Enum.Material.Neon
 		atsui.Reflectance = 0
 		atsui.Transparency = 1
@@ -455,17 +457,17 @@ local function hajimeru(katana: Katana, toumei: number)
 		part.LocalTransparencyModifier = toumei
 	end
 	katana.mi.Transparency = 0
-	katana.netsuToumei = 0
+	katana.netsuToumei = ATSUI_TOUMEI
 	katana.sameta = false
 	local atsui = katana.atsui
 	if atsui then
 		atsui.Color = iroOf("Atsui")
-		atsui.Transparency = 0
+		atsui.Transparency = ATSUI_TOUMEI
 	end
 	local highlight = katana.highlight
 	if highlight then
 		highlight.FillColor = iroOf("Atsui")
-		highlight.FillTransparency = 0
+		highlight.FillTransparency = ATSUI_TOUMEI
 		highlight.Enabled = true
 	end
 	for _, trail in katana.trails do
@@ -474,7 +476,7 @@ local function hajimeru(katana: Katana, toumei: number)
 	end
 end
 
--- 熱さ atsusa（1 で焼けた鉄、0 で冷めた鋼）の色。白に近い黄 → 橙 → 暗い赤
+-- 熱さ atsusa（1 で焼けた鉄、0 で冷めた鋼）の色。赤橙 → 橙 → 暗い赤
 local function netsuIroOf(atsusa: number): Color3
 	if atsusa > 0.5 then
 		return iroOf("Daidai"):Lerp(iroOf("Atsui"), (atsusa - 0.5) * 2)
@@ -489,7 +491,7 @@ local function samasu(katana: Katana, t: number, bai: number)
 	end
 	local atsusa = KintonMitame.atsusaOf(t, bai)
 	local iro = netsuIroOf(atsusa)
-	local toumei = 1 - atsusa ^ ATSUI_KATA
+	local toumei = ATSUI_TOUMEI + (1 - ATSUI_TOUMEI) * (1 - atsusa ^ ATSUI_KATA)
 	katana.netsuToumei = toumei
 	katana.sameta = atsusa <= 0
 	local atsui = katana.atsui
@@ -600,6 +602,7 @@ local function wareWoDasu(
 		ware = wareWoTsukuru()
 	end
 	local at = position + UP * WARE_UKI
+	ware.part.Name = WARE_NAME
 	ware.part.Size = Vector3.new(okisa, WARE_ATSUMI, okisa)
 	ware.part.CFrame = CFrame.lookAt(at, at + soto)
 	ArashiDogu.komaWoKaeru(ware.label, ArashiDogu.KINTON_WARE, ban)

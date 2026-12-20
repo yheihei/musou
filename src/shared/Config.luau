@@ -6768,7 +6768,7 @@ local Config: Config = {
 	-- 鍛冶職人）。判定（Ougi 節の Timelines の Kinton）は変えず、判定の時刻と半径に合わせて描く。描くのはクライアントの KintonController、
 	-- 計算は KintonMitame.luau で、サーバーは描かず複製しない。どの値も見た目の値で、画面で確かめた値ではない。秒は攻撃の速さ 1 のとき。
 	-- 包丁と牛刀は Meshy のメッシュ（KataMesh の HOCHO・GYUTO。#583）で、形と色はメッシュの貼り絵。柄尻から -Z が切っ先、+Y が峰、-Y が刃。
-	-- Iro は色。Atsui が抜けた瞬間の焼けた鉄（白に近い黄）、Daidai が冷める途中の橙、Akai が冷め切る前の暗い赤（Same 秒で Atsui →
+	-- Iro は色。Atsui が抜けた瞬間の焼けた鉄（赤橙）、Daidai が冷める途中の濃い橙、Akai が冷め切る前の暗い赤（Same 秒で Atsui →
 	-- Daidai → Akai と移りながら透けて、貼り絵の鋼に戻る。鍛冶の焼き入れ）、Ware が地割れの光、Tsuchi が土くれ、Kirari が牛刀の
 	-- 切っ先の星、Hibana と HibanaSaki が火花の出始めと終わり。
 	-- Wa は判定の輪ごとの包丁（内から外の順で、数と全長）。外の輪ほど大きく、1人の奥義で 28 本。
@@ -6799,9 +6799,9 @@ local Config: Config = {
 	-- どれも登録済みの音で、まだ誰も聞いていない）、BuhinJogen は同時に出す部品の数の上限（1人の奥義は KintonMitame.buhinKazuOf の数）
 	KintonMitame = {
 		Iro = {
-			Atsui = { 255, 222, 140 },
-			Daidai = { 255, 120, 30 },
-			Akai = { 170, 32, 12 },
+			Atsui = { 255, 110, 30 },
+			Daidai = { 230, 70, 18 },
+			Akai = { 140, 26, 10 },
 			Ware = { 255, 140, 45 },
 			Tsuchi = { 120, 92, 66 },
 			Kirari = { 255, 252, 240 },
