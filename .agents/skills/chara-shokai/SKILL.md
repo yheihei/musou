@@ -112,6 +112,7 @@ ffmpeg -v error -y -i <録画>.mp4 -vf "fps=3,scale=320:-1,tile=6x4" -frames:v 1
 2. 本文は 280 以内、リンクなし、「無双」を書かない。書き出しの例「CryptoNinja 1000 Slashの伊賀3に出てくる敵将、宇迦を紹介！」、締めの例「Robloxで公開中です！」
 3. `python3 -I ~/Movies/Musou/daily_x/post_daily.py <post フォルダ> --at HH:MM --dry-run` で長さとアカウント（yhei_hei）を確かめる
 4. 本文を自分で書いたときは、予約の前に本人に見せて OK をもらう
+   - 見せる前に、`/Users/yhei/Documents/yhei/.agents/skills/post-x/SKILL.md` の「2. 出す前の確認」の 5 つを通す（本人を知らない人に分かるか・1 行目で手が止まるか・誰が誰になぜ送るか・本人にしか書けない細部・2 行目が 1 行目の約束を果たすか）。書き出しの形を替えるのは本人が頼んだときだけ
 5. 1 回きりの予定タスク（`x-post-musou-<人物>-<日付>`）を、投稿の 5 分前に起動するように作る。中身は `x-post-musou-uka-20261220` を写す（`post_daily.py --at`、30 分過ぎたら出さない、`result.json` で二重投稿を防ぐ、release のメモと `daily_x/ledger.md` に書き足す）
 6. `~/Documents/yhei/tweet/release/<日付>_<時刻>_musou_<人物>_shokai.md` に、素材・本文・確かめたことを書く
 7. 同じ朝に別の予約があれば本人に伝える
