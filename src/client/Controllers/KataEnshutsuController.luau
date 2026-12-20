@@ -373,6 +373,9 @@ local DOGU: KataEgakuDogu.Dogu = {
 	chirasu = chirasu,
 }
 
+-- 型でない技の見た目（#579。WazaEgaku の刃の爆煙と火遁）も同じ道具を使う
+KataEnshutsuController.DOGU = DOGU
+
 -- 種類 kind の人物ごとの描き手。上の 4 つの種類と、描き手の無い種類は nil（無い種類は 1 回だけ知らせる）
 local function egakiteWo(kind: string): KataEgakuDogu.Egakite?
 	local egakite = egakiteOf[kind]

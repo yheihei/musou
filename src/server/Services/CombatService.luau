@@ -986,8 +986,8 @@ end
 
 function CombatService.start()
 	registerActions()
-	-- 刃の火遁。前方の扇に炎を吐く
-	CombatService.registerOugi("Katon", { draw = Vfx.flame })
+	-- 刃の火遁。前方の扇に炎を吐く。見た目はクライアントの WazaEgakuController（WazaEgaku/Katon）が描く（#579。前は Vfx.flame の光る玉）
+	CombatService.registerOugi("Katon", { draw = function() end })
 	-- 酉花の毒手裏剣。周りへ毒手裏剣を撒き、当たった敵を毒にする
 	CombatService.registerOugi("PoisonShuriken", {
 		draw = colored(POISON_COLOR),

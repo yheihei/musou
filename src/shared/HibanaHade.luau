@@ -53,9 +53,9 @@ end
 local kemuriHibana: { [Config.KemuriHibanaDef]: Config.HibanaHadeDef } = {}
 
 -- 締めの判定の当たり（shime）が、強い当たり（同じ技の1回の締めの最初の1体）か。zumi はその締めでもう強い当たりを出したか。
--- C4 の煙玉（mitame が Kemuri）は芯の炸裂と大きな波紋を強い当たりにするので、当たった体には出さない
+-- C4 の煙玉（mitame が Kemuri）と刃の爆煙（Bakuen。#579）は芯の炸裂と大きな波紋を強い当たりにするので、当たった体には出さない
 function HibanaHade.akusentoOf(shime: boolean, mitame: string?, zumi: boolean): boolean
-	return shime and mitame ~= "Kemuri" and not zumi
+	return shime and mitame ~= "Kemuri" and mitame ~= "Bakuen" and not zumi
 end
 
 -- 当てた判定の光の値。締め（shime）でなければ通常の光。締めなら、強い当たり（akusento。akusentoOf）は締めの光（Shime）、
@@ -66,7 +66,7 @@ function HibanaHade.hibanaOf(shime: boolean, mitame: string?, chosei: boolean, a
 	if not shime then
 		return section.Tsujo
 	end
-	if mitame ~= "Kemuri" then
+	if mitame ~= "Kemuri" and mitame ~= "Bakuen" then
 		return if akusento then section.Shime else section.ShimeKo
 	end
 	local kae = HibanaHade.kemuriDefOf(chosei).Hibana

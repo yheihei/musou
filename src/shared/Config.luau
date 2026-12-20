@@ -203,6 +203,7 @@ export type Mitame =
 	"Shuriken"
 	| "Kiseki"
 	| "Kemuri"
+	| "Bakuen"
 	| "Shogeki"
 	| "Hankyu"
 	| "Funshutsu"
@@ -4565,7 +4566,8 @@ local Config: Config = {
 						},
 					},
 				},
-				-- C4 煙玉を炸裂させて周りを吹き飛ばす。その場で溜めて炸裂させる。判定の半径に広がる煙で見せる（#49）
+				-- C4 煙玉を炸裂させて周りを吹き飛ばす。その場で溜めて炸裂させる。判定の半径に広がる煙で見せる（#49）。
+				-- 半径は 11 から 14 へ（2026-12-20 本人「チャージ4の範囲を少し大きめに」。酉花の毒の C4 は 11 のまま）
 				{
 					Startup = 0.2,
 					Active = 0.1,
@@ -4575,11 +4577,12 @@ local Config: Config = {
 					InPlace = true,
 					Hits = {
 						{
-							Shape = { Kind = "Sphere", Radius = 11 },
+							Shape = { Kind = "Sphere", Radius = 14 },
 							Power = 1.8,
 							Reaction = "Knockback",
 							Knockback = 55,
-							Mitame = "Kemuri",
+							-- 爆煙はクライアントの WazaEgakuController（WazaEgaku/Bakuen）が描く（#579。前はサーバーの煙玉 Kemuri）
+							Mitame = "Bakuen",
 						},
 					},
 				},
@@ -16488,6 +16491,10 @@ do
 			hit.Doku = true
 		end
 	end
+	-- 刃の C4 だけ広げて爆煙にした（#579）。酉花の C4 は前の半径と毒の煙玉のまま
+	local dokuC4 = doku.ChargeKogeki[4].Hits[1]
+	dokuC4.Shape.Radius = 11
+	dokuC4.Mitame = "Kemuri"
 	Config.Bukishu.Doku = doku
 end
 

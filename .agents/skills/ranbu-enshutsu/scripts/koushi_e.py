@@ -3,7 +3,8 @@
   python3.11 koushi_e.py <元の絵> <出す絵> --masu 4 --fuchi 24,16,34          白い形 + 濃い縁（文字・音符。色は粒の側で掛ける）
   python3.11 koushi_e.py <元の絵> <出す絵> --masu 2 --iro 10,40,170 ... 255,255,255   明るさで色を付ける（炎。暗い方から明るい方へ）
 
-- 1 マス 256 px（ArashiDogu の KOMA_PX）。--masu は 1 辺のマスの数（2 → 512 px、4 → 1024 px）
+- 1 マス 256 px（ArashiDogu の KOMA_PX）。--masu は 1 辺のマスの数（2 → 512 px、4 → 1024 px）。高精細の絵は --koma 512
+  （ArashiDogu の E に px = 512 を書く。#579 の刃の爆煙と炎）
 - マスごとに形を切り出し、真ん中に置き直して大きさをそろえる。余白は隣のコマがにじまないために要る
 - 一緒に <出す絵>_mi.jpg（地の色を敷いた見本）を出す
 - Pillow と numpy が要る（/opt/homebrew/bin/python3.11 にある）
@@ -21,12 +22,14 @@ P = argparse.ArgumentParser()
 P.add_argument("moto")
 P.add_argument("dasu")
 P.add_argument("--masu", type=int, default=2)
+P.add_argument("--koma", type=int, default=256, help="1 マスの px（ArashiDogu の E の px）")
 P.add_argument("--wariai", type=float, default=0.82, help="マスに対する形の大きさ")
 P.add_argument("--fuchi", type=rgb, help="縁の色")
 P.add_argument("--futosa", type=int, default=5, help="縁の太さ（px）")
 P.add_argument("--iro", type=rgb, nargs="+", help="暗い方から明るい方への色")
 P.add_argument("--koku", type=float, default=2.6, help="--iro の濃さ（明るさに掛けて不透明にする。暗い所まで塗る物は 8 くらい）")
 A = P.parse_args()
+KOMA = A.koma
 if bool(A.fuchi) == bool(A.iro):
     P.error("--fuchi か --iro のどちらか 1 つを渡す")
 

@@ -282,6 +282,9 @@ function Vfx.mitame(
 		return shape.kind == "Hemisphere"
 	elseif mitame == "Kemuri" then
 		return Vfx.kemuri(shape, origin, doku)
+	elseif mitame == "Bakuen" then
+		-- 刃の C4 の爆煙（#579）は、クライアントの WazaEgakuController（WazaEgaku/Bakuen）が行動の Attribute から描く
+		return true
 	elseif mitame == "Shogeki" then
 		return Vfx.shogeki(shape, origin)
 	elseif mitame == "Funshutsu" then

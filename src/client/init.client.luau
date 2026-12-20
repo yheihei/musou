@@ -195,6 +195,9 @@ MutoDoriController.start()
 -- 金鬼の金遁の包丁と大きな牛刀を、行動の Attribute とサーバーの時間軸から自分の画面で描く（#107 #141）。
 -- 自分とほかのプレイヤーの分を描く。判定はサーバーだけが決める
 KintonController.start()
+-- 刃の C4 の爆煙と火遁（#579。WazaEgaku の描き手）を、行動の Attribute とサーバーの時間軸から自分の画面で描く。
+-- ローカル変数を増やさないよう、その場で読む
+require(Controllers:WaitForChild("WazaEgakuController")).start()
 -- サーバーの命中の光と C4 の煙玉に書いた種類と位置から、命中の波紋（カメラへ向けた細い輪）を自分の画面で出す（#49）
 HibanaController.start()
 -- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）

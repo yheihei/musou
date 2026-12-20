@@ -20,7 +20,8 @@ type Dogu = KataEgakuDogu.Dogu
 local ArashiDogu = {}
 
 -- 粒の絵の格子。音符 4 種と、いろは歌の初めの 16 字（白地に濃い縁。色は粒・札の側で掛ける）
-export type E = { image: string, koma: number, layout: Enum.ParticleFlipbookLayout }
+-- px は絵 1 コマの幅（省くと KOMA_PX）。高精細の絵（#579 の刃の爆煙と炎）は 1 コマ 512 px
+export type E = { image: string, koma: number, layout: Enum.ParticleFlipbookLayout, px: number? }
 ArashiDogu.ONPU =
 	{ image = "rbxassetid://113810131233576", koma = 2, layout = Enum.ParticleFlipbookLayout.Grid2x2 } :: E
 ArashiDogu.IROHA =
@@ -50,6 +51,15 @@ ArashiDogu.HIBANA = yotsu("100374829909965")
 -- 円でない乱舞の狐の絵（#553。宇迦は橙、イズナは青白）。1 正面の頭・2 吠える横顔・3 狐火・4 右へ跳ぶ細長い狐
 ArashiDogu.KITSUNE_AKA = yotsu("99075664740137")
 ArashiDogu.KITSUNE_AO = yotsu("91898779676105")
+-- 刃の C4 の爆煙と火遁の炎（#579。1 コマ 512 px の高精細の 2×2）。爆煙のかたまり、横へ引き伸ばされた煙の筋（右が進む向き）、
+-- 噴き上がる炎、爆発の芯の火球。爆煙と筋は白〜灰（色は粒の側で掛ける）、炎と火球は白い芯から橙・赤へ色を付けた絵
+local function yotsuSeisai(id: string): E
+	return { image = `rbxassetid://{id}`, koma = 2, layout = Enum.ParticleFlipbookLayout.Grid2x2, px = 512 }
+end
+ArashiDogu.BAKUEN = yotsuSeisai("107427095220588")
+ArashiDogu.KEMURI_SUJI = yotsuSeisai("93242978778241")
+ArashiDogu.KATON = yotsuSeisai("120045323162167")
+ArashiDogu.BAKUHATSU = yotsuSeisai("119655489985336")
 -- 巻物の帯（Beam の絵。Beam は絵の縦を長さの向きに張るので、帯を縦に置いた絵。上下がつながる）
 ArashiDogu.KAMI = "rbxassetid://108677757096748"
 
@@ -146,7 +156,7 @@ export type Fuda = {
 -- 札の絵を、絵 e の ban 番目のコマに替える
 function ArashiDogu.komaWoKaeru(label: ImageLabel, e: E, ban: number)
 	local koma = (ban - 1) % (e.koma * e.koma)
-	label.ImageRectOffset = Vector2.new(koma % e.koma, koma // e.koma) * KOMA_PX
+	label.ImageRectOffset = Vector2.new(koma % e.koma, koma // e.koma) * (e.px or KOMA_PX)
 end
 
 -- 絵 e の ban 番目のコマの札を、台 dai に作る（まだ見せない）
@@ -163,7 +173,7 @@ function ArashiDogu.fuda(dai: BasePart, e: E, ban: number, iro: Color3): Fuda
 	label.Size = UDim2.fromScale(1, 1)
 	label.Image = e.image
 	label.ImageColor3 = iro
-	label.ImageRectSize = Vector2.new(KOMA_PX, KOMA_PX)
+	label.ImageRectSize = Vector2.one * (e.px or KOMA_PX)
 	ArashiDogu.komaWoKaeru(label, e, ban)
 	label.Parent = gui
 	gui.Parent = dai
@@ -259,6 +269,10 @@ function ArashiDogu.yomu()
 			ArashiDogu.HIBANA,
 			ArashiDogu.KITSUNE_AKA,
 			ArashiDogu.KITSUNE_AO,
+			ArashiDogu.BAKUEN,
+			ArashiDogu.KEMURI_SUJI,
+			ArashiDogu.KATON,
+			ArashiDogu.BAKUHATSU,
 		}
 	do
 		local label = Instance.new("ImageLabel")
