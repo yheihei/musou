@@ -62,8 +62,9 @@ export type Zu = {
 }
 
 -- 道具が決める値。stage はステージ ID、version は道具の版（置いた区画の印の値）、chizu は地図のファイル。zu は地図の表の
--- 写しで、配置の構成と違えば置かずに止める（省くと、地形の設定表 <ステージ>Chikei の拠点・門と照らす）
-export type Settei = { stage: string, version: string, chizu: string, zu: Zu? }
+-- 写しで、配置の構成と違えば置かずに止める（省くと、地形の設定表 <ステージ>Chikei の拠点・門と照らす）。sotoKabeMienai は
+-- 外周の壁を見えなくするか（当たりは同じ。地形が区画の外へ平らに続く縁で、灰の板が立って見えないように）
+export type Settei = { stage: string, version: string, chizu: string, zu: Zu?, sotoKabeMienai: boolean? }
 
 -- 流す環境。haichi は Shared.Haichi のステージの構成、mon は Config.Mon、mejirushi は Shared.Mejirushi（名前とタグ）。
 -- isServer はサーバーか（テストプレイのクライアントでは流さない）。jin は Shared.<ステージ>Jin（建物の部品の並び）、kumitate は
@@ -354,6 +355,9 @@ function KukakuDogu.new(api: Api, settei: Settei)
 			kabe.CFrame = CFrame.new(chushin.x + item.x, takasa / 2, chushin.z + item.z)
 			kabe.Material = Enum.Material.Concrete
 			kabe.Color = rgb(mon.KabeColor)
+			if settei.sotoKabeMienai then
+				kabe.Transparency = 1
+			end
 			kabe.TopSurface = Enum.SurfaceType.Smooth
 			kabe.BottomSurface = Enum.SurfaceType.Smooth
 			kabe.Parent = kukaku

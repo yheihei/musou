@@ -283,6 +283,8 @@ local GUN_NUNO: { [string]: { number } } = {
 	Tekigun = { 220, 60, 50 },
 }
 local NUNO_HOKA = { 200, 200, 200 }
+-- 帯の色が無いクランの、垂れ幕と横幕の上の帯
+local NUNO_FUCHI = { 30, 28, 30 }
 
 export type Buhin = Iga2ShinShiro.Buhin
 export type Kosei = Iga2ShinShiro.Kosei
@@ -342,6 +344,9 @@ type Ba = {
 	hyo: { [string]: Gyo },
 	kitei: Gyo,
 	karuiHyo: { [string]: boolean },
+	-- 門の構えの種類（門 ID → 種類）と、門と柵の幟・垂れ幕の布（伊賀4 は MON と雑賀の布）
+	monHyo: { [string]: string },
+	monNuno: Nuno,
 }
 
 -- ほかの区画が、同じ陣の作り（陣幕・幟・建物・木戸・道具・木の柵）を自分の表で組むときに渡す物（jinBuhinOf）
@@ -359,6 +364,9 @@ export type JinSettei = {
 	akari: number?,
 	-- 乱数の種（省くと伊賀4 と同じ）
 	tane: number?,
+	-- 門の構えの種類（門 ID → 種類。省いた門は MON_KITEI）と、門と大櫓の幟・垂れ幕のクラン（省くと雑賀）
+	mon: { [string]: string }?,
+	monKuran: string?,
 }
 
 local function marume(value: number): number
@@ -595,8 +603,8 @@ local function teppoYagura(w: Waku, nagasa: number): (number, number, number, nu
 	return (nagasa + 3) / 2, 5.5, 0, 13
 end
 
--- 雑賀の本陣の大櫓（石の台・板の三重・裳階 2 段・反りのある板葺き・雑賀の垂れ幕。遠くからも見せる）。幅 9.4・奥行き 8.6
-local function oyagura(w: Waku)
+-- 本陣の大櫓（石の台・板の三重・裳階 2 段・反りのある板葺き・門と同じクランの垂れ幕。遠くからも見せる）。幅 9.4・奥行き 8.6
+local function oyagura(w: Waku, ba: Ba)
 	D.hako(w, "OyaguraDai", 0, -Iga4Jin.NE, 0, 9.4, 2 + Iga4Jin.NE, 8.6, IRO.ISHI_KOI, "Cobblestone")
 	D.hako(w, "OyaguraIkkai", 0, 2, 0, 8.4, 9, 7.6, ITA, "WoodPlanks")
 	D.hako(w, "OyaguraKoshi", 0, 2, 0, 8.7, 3, 7.9, IRO.KI_KOI, "WoodPlanks")
@@ -609,11 +617,11 @@ local function oyagura(w: Waku)
 	end
 	D.hako(w, "OyaguraNoki", 0, 24.5, 0, 8.8, 0.45, 8.2, IRO.KI_KOI, "WoodPlanks")
 	D.yane(w, "OyaguraYane", 0, 24.95, 0, 9.2, 8.4, 4, 0, YANE, "WoodPlanks", { sori = true, oni = true })
-	local saika = KURAN_NUNO.Saika
+	local nuno = ba.monNuno
 	for _, men in { -1, 1 } do
-		D.hako(w, "OyaguraTare", 0, 3.6, men * 3.92, 2.6, 7, 0.15, saika.color, "Fabric")
-		D.hako(w, "OyaguraTareShima", 0, 9.2, men * 3.92, 2.64, 0.6, 0.2, SAIKA_KURO, "Fabric")
-		monIta(w, "OyaguraMon", 0, 7, men * 3.92, 2.2, saika)
+		D.hako(w, "OyaguraTare", 0, 3.6, men * 3.92, 2.6, 7, 0.15, nuno.color, "Fabric")
+		D.hako(w, "OyaguraTareShima", 0, 9.2, men * 3.92, 2.64, 0.6, 0.2, nuno.shima or NUNO_FUCHI, "Fabric")
+		monIta(w, "OyaguraMon", 0, 7, men * 3.92, 2.2, nuno)
 	end
 end
 
@@ -775,9 +783,9 @@ Iga4Jin.TATEMONO = TATEMONO
 ----------------------------------------------------------------------------------------------------------------------
 -- 門の壁の化粧と、門の構え
 
--- 平野の柵の線の化粧（土塁に丸太の柵。高さ 26.5。長さ KABE.hata 以上の区間は、真ん中の柵の上に雑賀の幟 1 本）。枠の u が
+-- 平野の柵の線の化粧（土塁に丸太の柵。高さ 26.5。長さ KABE.hata 以上の区間は、真ん中の柵の上に幟 1 本。伊賀4 は雑賀の布）。枠の u が
 -- 壁に沿い、地面は高さ 0（口の地面）
-local function sakuKesho(w: Waku, nagasa: number)
+local function sakuKesho(w: Waku, nagasa: number, nuno: Nuno)
 	local atsusa = Iga4Jin.KABE_ATSUSA
 	local takasa = Iga4Jin.KABE_TAKASA
 	D.hako(w, "Dorui", 0, -3, 0, nagasa, 9, atsusa + 9, DORUI, "Ground")
@@ -798,7 +806,7 @@ local function sakuKesho(w: Waku, nagasa: number)
 		end
 	end
 	if nagasa >= Iga4Jin.KABE.hata then
-		nobori(w, 1, Iga4Jin.MON_NOBORI, KURAN_NUNO.Saika, takasa)
+		nobori(w, 1, Iga4Jin.MON_NOBORI, nuno, takasa)
 	end
 end
 
@@ -872,7 +880,7 @@ local function kabeNarabe(ba: Ba, mon: Mon.Ichi, kata: string)
 				local cx = item[1] + (index - 0.5) * nagasa / mai
 				local w = D.wakuOf(k, group, cx, mon.z, 0)
 				if kata == "Saku" then
-					sakuKesho(w, nagasa / mai)
+					sakuKesho(w, nagasa / mai, ba.monNuno)
 				else
 					-- この区間でいちばん低い地面（壁の両面を KABE.kizami おきに）
 					local hikui = math.huge
@@ -914,7 +922,7 @@ local function monKamae(ba: Ba, mon: Mon.Ichi, kata: string)
 	local kara = #k.list
 	local w = D.wakuOf(k, group, mon.x, mon.z, 0)
 	local saku = kata == "Saku"
-	local saika = KURAN_NUNO.Saika
+	local nuno = ba.monNuno
 	-- 攻め寄せる側（kyotenA の側）の向き。南なら 1
 	local temae = Mon.mukiOf(mon, k.kosei.kyoten)
 	for _, muki in { -1, 1 } do
@@ -959,9 +967,20 @@ local function monKamae(ba: Ba, mon: Mon.Ichi, kata: string)
 		itaYane(w, "YaguraYane", yb + 8.8, mon.haba + 25, 15, 6)
 		if kata == "Kido" then
 			-- 本山の木戸: 攻め寄せる側に雑賀の横幕と紋（炎と明かりは置かない。本山は軽く作る）
-			D.hako(w, "MonMaku", 0, yb + 1.2, temae * 4.75, habaB - 6, 3, 0.2, saika.color, "Fabric")
-			D.hako(w, "MonMakuShima", 0, yb + 3.3, temae * 4.75, habaB - 5.96, 0.6, 0.26, SAIKA_KURO, "Fabric")
-			monIta(w, "MonMon", 0, yb + 2.5, temae * 4.75, 2.6, saika)
+			D.hako(w, "MonMaku", 0, yb + 1.2, temae * 4.75, habaB - 6, 3, 0.2, nuno.color, "Fabric")
+			D.hako(
+				w,
+				"MonMakuShima",
+				0,
+				yb + 3.3,
+				temae * 4.75,
+				habaB - 5.96,
+				0.6,
+				0.26,
+				nuno.shima or NUNO_FUCHI,
+				"Fabric"
+			)
+			monIta(w, "MonMon", 0, yb + 2.5, temae * 4.75, 2.6, nuno)
 		else
 			-- 両翼の山の門: 攻め寄せる側の口の両脇に篝火
 			for _, muki in { -1, 1 } do
@@ -969,10 +988,10 @@ local function monKamae(ba: Ba, mon: Mon.Ichi, kata: string)
 			end
 		end
 	end
-	-- 袖の上に雑賀の幟 2 本（壁の上に立て、攻める側からも守る側からも見せる。櫓門は屋根の外）
+	-- 袖の上に幟 2 本（壁の上に立て、攻める側からも守る側からも見せる。櫓門は屋根の外）
 	local hataU = if saku then han + 7 else han + 15
 	for _, muki in { -1, 1 } do
-		nobori(D.wakuOf(k, group, mon.x + muki * hataU, mon.z, 0), muki, Iga4Jin.MON_NOBORI, saika, takasa)
+		nobori(D.wakuOf(k, group, mon.x + muki * hataU, mon.z, 0), muki, Iga4Jin.MON_NOBORI, nuno, takasa)
 	end
 	noseru(ba, kara, jimenOf(ba, mon.x, mon.z))
 	ba.uchiwake.mon[mon.id] = #k.list - kara
@@ -1513,11 +1532,13 @@ local function kumu(
 		hyo = if settei then settei.hyo else Iga4Jin.JIN,
 		kitei = if settei then settei.kitei else Iga4Jin.JIN_KITEI,
 		karuiHyo = if settei then settei.karui or {} else Iga4Jin.KARUI,
+		monHyo = if settei then settei.mon or {} else Iga4Jin.MON,
+		monNuno = KURAN_NUNO[if settei and settei.monKuran then settei.monKuran else "Saika"],
 	}
 	-- 門は西から東、北から南の順（Mon.senOf）
 	for _, sen in Mon.senOf(k.monList :: any) do
 		for _, mon in sen.mon do
-			local kata = Iga4Jin.MON[mon.id] or Iga4Jin.MON_KITEI
+			local kata = ba.monHyo[mon.id] or Iga4Jin.MON_KITEI
 			kabeNarabe(ba, mon, kata)
 			monKamae(ba, mon, kata)
 		end
@@ -1554,9 +1575,9 @@ function Iga4Jin.jinBuhinOf(kosei: Kosei, takasa: Takasa, settei: JinSettei): { 
 	return list
 end
 
--- 部品の数の内訳（拠点ごと・門の構えごと・門の壁の化粧ごと）
-function Iga4Jin.uchiwakeOf(kosei: Kosei, takasa: Takasa?): Uchiwake
-	local _, uchiwake = kumu(kosei, takasa)
+-- 部品の数の内訳（拠点ごと・門の構えごと・門の壁の化粧ごと）。settei はほかの区画の表（jinBuhinOf と同じ）
+function Iga4Jin.uchiwakeOf(kosei: Kosei, takasa: Takasa?, settei: JinSettei?): Uchiwake
+	local _, uchiwake = kumu(kosei, takasa, settei)
 	return uchiwake
 end
 
