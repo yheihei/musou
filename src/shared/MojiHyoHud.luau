@@ -51,6 +51,7 @@ local gyo: { { string } } = {
 	{ "Ketchaku.Title.HeiryokuZero", "兵力尽きる！", "Out of Respawns!" },
 	{ "Ketchaku.Title.TimeUp", "時間切れ！", "Time's Up!" },
 	{ "Ketchaku.Sub.Defeat", "{clan}軍勝利", "{clan} Victory" },
+	{ "Ketchaku.Sub.DefeatFuse", "謎の軍勝利", "Unknown Forces Victory" },
 	{ "Ketchaku.Title.Taoreta", "{name}が倒れた！", "{name} Went Down!" },
 	{ "Ketchaku.Title.NakamaFallback", "仲間が倒れた！", "An Ally Went Down!" },
 	{ "Ketchaku.Title.Defeat", "敗北", "Defeat" },

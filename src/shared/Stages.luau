@@ -51,6 +51,8 @@ export type Stage = {
 	next: string?,
 	-- 敵軍のクラン
 	tekigun: ClanId,
+	-- 敵軍の名を伏せる（#587）。画面に敵軍のクランの名を出す所（負けの副題）が「謎の軍」になる。省くとクランの名のまま
+	tekigunFuseru: boolean?,
 	-- 両軍の首領のキャラクター ID。人選の確定前は nil
 	shuryo: {
 		mikatagun: string?,

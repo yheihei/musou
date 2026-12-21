@@ -111,8 +111,15 @@ end
 -- 敵軍の下忍が着る型紙の ID（#578）。クランによらず赤い装束の体（GeninIga と同じメッシュ・骨で、絵だけ Colors.TekiGenin に塗った）
 Karada.TEKI_GENIN = "GeninTeki"
 
+-- 敵軍の時に、共通の赤い体（TEKI_GENIN）より先に自分のクランの型紙（Genin<クラン>）を着るクラン（#587）。軍ごとに下忍の
+-- 体・色を分ける口で、行を足すとそのクランが敵軍のステージの下忍がその型紙で出る。型紙を組めていなければ共通の赤い体へ落ちる
+Karada.TEKI_GENIN_SENYO = {
+	NeNoKuni = true,
+} :: { [string]: boolean }
+
 -- 軍 gun の種類 kind のクラン clan の体で、部隊の兵の体 heiKarada（Haichi.luau の heiKarada。無ければ nil）を持つ部隊の個体に着せる
--- 型紙の ID を、先に試す順に返す（#383 #384 #578）。下忍は heiKarada、敵軍なら赤い体（TEKI_GENIN）、クランの型紙
+-- 型紙の ID を、先に試す順に返す（#383 #384 #578 #587）。下忍は heiKarada、敵軍なら赤い体（TEKI_GENIN。専用の体を持つクランは
+-- TEKI_GENIN_SENYO でクランの型紙が先）、クランの型紙
 -- （geninKaradaOf）の順。上忍とクランの分からない体は heiKarada だけ。EnemyService は組めている最初の型紙の体で出し、どれも組めて
 -- いなければ R15 の体で出す
 function Karada.geninKohoOf(kind: string, gun: string, clan: string?, heiKarada: string?): { string }
@@ -124,11 +131,18 @@ function Karada.geninKohoOf(kind: string, gun: string, clan: string?, heiKarada:
 		table.insert(list, heiKarada)
 	end
 	local clanNo = Karada.geninKaradaOf(kind, clan)
-	-- 赤い体もクランが分かる体だけ（クランを渡さない起動時の半径の測定と R15 のひな形は今までどおり R15 の体）
-	if clanNo and gun == "Tekigun" then
-		table.insert(list, Karada.TEKI_GENIN)
+	if clanNo == nil then
+		return list
 	end
-	if clanNo then
+	-- 赤い体もクランが分かる体だけ（クランを渡さない起動時の半径の測定と R15 のひな形は今までどおり R15 の体）
+	if gun ~= "Tekigun" then
+		table.insert(list, clanNo)
+	elseif clan ~= nil and Karada.TEKI_GENIN_SENYO[clan] then
+		-- 専用の体を持つ敵軍（#587）は、専用の体 → 共通の赤い体
+		table.insert(list, clanNo)
+		table.insert(list, Karada.TEKI_GENIN)
+	else
+		table.insert(list, Karada.TEKI_GENIN)
 		table.insert(list, clanNo)
 	end
 	return list

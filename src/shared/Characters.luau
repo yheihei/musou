@@ -13,7 +13,8 @@
 local Gun = require("./Gun")
 local Moji = require("./Moji")
 
-export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika"
+-- NeNoKuni（根の国）は敵軍にだけ使うクラン（#587）。ストーリーも操作キャラクターも持たない
+export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika" | "NeNoKuni"
 export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato"
 
 export type Character = {
@@ -61,6 +62,7 @@ export type Character = {
 
 local Characters = {}
 
+-- ストーリーを持つクラン（出撃前の画面の札の順）。敵軍だけのクラン（NeNoKuni）は入れない
 Characters.clanIds = { "Iga", "Koga", "Fuma", "Saika" } :: { ClanId }
 
 -- クランの画面に出す名前
@@ -69,6 +71,7 @@ Characters.clanNames = {
 	Koga = "甲賀",
 	Fuma = "風魔",
 	Saika = "雑賀",
+	NeNoKuni = "根の国",
 } :: { [ClanId]: string }
 
 -- 奥義（忍術）の画面に出す名前。キャラクター定義の ougi の ID で引く

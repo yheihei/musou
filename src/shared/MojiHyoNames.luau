@@ -180,6 +180,7 @@ local gyo: { { string } } = {
 	{ "Clan.Koga.Name", "甲賀", "Koga" },
 	{ "Clan.Fuma.Name", "風魔", "Fuma" },
 	{ "Clan.Saika.Name", "雑賀", "Saika" },
+	{ "Clan.NeNoKuni.Name", "根の国", "Ne-no-Kuni" },
 	{ "Ougi.Katon.Name", "火遁", "Katon" },
 	{ "Ougi.PoisonShuriken.Name", "毒手裏剣", "Poison Shuriken" },
 	{ "Ougi.MutoDori.Name", "大典太乱舞", "Oodenta Ranbu" },
@@ -192,7 +193,6 @@ local gyo: { { string } } = {
 	{ "Stage.Iga3.Name", "甲賀の城 総攻め", "Koga Castle, All-Out Assault" },
 	{ "Stage.Iga4.Name", "雑賀の山の決戦", "Showdown at Saika Mountain" },
 	{ "Stage.Test.Name", "試験用ステージ", "Test Stage" },
-	{ "Gun.NeNoKuni.Name", "根の国", "Ne-no-Kuni" },
 	-- 拠点の名前（Haichi.kyotenFugoOf。キーは、その拠点の表を持つ配置のステージ ID）
 	{ "Kyoten.Iga1.IgaHonjin.Name", "伊賀の本陣", "Iga Main Camp" },
 	{ "Kyoten.Iga1.Monzen.Name", "門前", "Front Gate" },

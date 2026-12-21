@@ -56,6 +56,7 @@ export type Stage = {
 	id: string?,
 	clan: Characters.ClanId,
 	tekigun: Characters.ClanId,
+	tekigunFuseru: boolean?,
 	shuryo: {
 		mikatagun: string?,
 		tekigun: string?,
@@ -251,7 +252,11 @@ function Ketchaku.planOf(
 		serifu = if serifu then serifu.id else nil,
 		tsuzuki = tsuzuki,
 		title = if victory then shoriTitle(stage) else haibokuTitle(stage, reason, soloCharacterId),
-		sub = if victory then nil else Moji.fugo("Ketchaku.Sub.Defeat", { clan = gunName(stage.tekigun) }),
+		-- 敵軍の名を伏せるステージ（Stages の tekigunFuseru。#587）は、クランの名を差し込まない文にする
+		sub = if victory
+			then nil
+			elseif stage.tekigunFuseru then Moji.fugo("Ketchaku.Sub.DefeatFuse")
+			else Moji.fugo("Ketchaku.Sub.Defeat", { clan = gunName(stage.tekigun) }),
 		serifuSeconds = nobi + (if serifu then params.SerifuSeconds else params.NoSerifuSeconds),
 		yoinSeconds = params.YoinSeconds,
 	}
