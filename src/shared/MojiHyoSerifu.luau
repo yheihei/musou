@@ -865,7 +865,7 @@ local gyo: { { string } } = {
 
 	-- ===== 伊賀3「甲賀の城 総攻め」（Iga3。#421。対訳表は docs/i18n/serifu-iga3.md）=====
 	-- 口調は、ハヤテ・アトザ・カルマ・アウン・令・結・餡音・紫苑は伊賀1・2 と同じ。於兎は優しい詫び言（短縮形あり）、宇迦は品のよい
-	-- 言い方（短縮形なし）、おえんはドジっ子猫娘（はにゃー、語尾にゃ）、コンガは短い武骨な言い方、イズナは静かな姉の言い方、岩爺は正気に戻った老人
+	-- 言い方（短縮形なし）、おえんはドジっ子猫娘（はにゃー、語尾にゃ）、コンガはやさしくて皆に振り回されている人の話し言葉（#584）、イズナは静かな姉の言い方、岩爺は正気に戻った老人
 	-- 開始（SenkyoSerifu.luau の Iga3 のきっかけ Kaishi）
 	{
 		"Serifu.Iga3Kaishi1",
@@ -965,7 +965,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.Iga3KongaDeru",
 		"頭領の命だから拳を振るうけど…気が進まないんだよ〜",
-		"The chief orders, my fists obey. ...Not gladly, though.",
+		"The chief's orders, so I'll fight... but I'd really rather not~",
 	},
 	{
 		"Serifu.Iga3IzunaDeru",
@@ -1137,22 +1137,22 @@ local gyo: { { string } } = {
 	{
 		"Serifu.TaihiKonga1",
 		"いたた…いい腕だね。気の乗らない拳じゃ勝てないや",
-		"Ngh... You're good. Half-hearted fists won't do.",
+		"Ow ow... You're good. I can't win with my heart not in it.",
 	},
 	{
 		"Serifu.TaihiKonga2",
 		"分身も尽きちゃった…僕は下がるよ",
-		"My doubles are spent. ...Falling back.",
+		"I'm all out of doubles... I'll fall back now.",
 	},
 	{
 		"Serifu.SaigoKonga1",
 		"教え子たちに、合わせる顔がないよ…",
-		"How can I face my students now...",
+		"I can't face my students like this...",
 	},
 	{
 		"Serifu.SaigoKonga2",
 		"頭領、あんな人じゃないんだけどなあ…止めてあげて",
-		"The chief... I beg you. Please, stop him.",
+		"The chief isn't really like this... Please, stop him.",
 	},
 	{
 		"Serifu.TaihiIzuna1",

@@ -33,7 +33,7 @@
 | 於兎（Oto） | 甲賀の敵将。優しい詫び言、短縮形を使う（Sorry・okay?） |
 | 宇迦（Uka） | 甲賀の敵将。品のよい言い方、短縮形なし。姉のイズナは Sister |
 | おえん（Oen） | 甲賀の敵将。ドジっ子猫娘（はにゃー、語尾にゃ。Nyah, nya~） |
-| コンガ（Konga） | 甲賀の敵将。くのいちの指導役の武骨で短い言い方 |
+| コンガ（Konga） | 甲賀の敵将。くのいちの指導役。やさしくて皆に振り回されている人の話し言葉、短縮形を使う。命令形にしない（#584。日本語の一人称は僕） |
 | イズナ（Izuna） | 甲賀の敵将。静かな姉の言い方 |
 | 名の無い甲賀の上忍 | 硬く短い言い切り（伊賀1 の名の無い伊賀の上忍と同じ硬さ） |
 
@@ -106,7 +106,7 @@
 | `Serifu.Iga3OtoDeru` | 於兎 | 頭領の命だから…ごめんね、ここは通せないの | It's the chief's order... Sorry, I can't let you pass. | 頭領は chief。本人の文（#385） |
 | `Serifu.Iga3UkaDeru` | 宇迦 | 岩爺様のご命令…。狐たちに囲ませたくなど、ないのだけれど | Lord Ganzi's orders... I have no wish to set my foxes on you. | 岩爺様は Lord Ganzi（伊賀1 の様と同じ） |
 | `Serifu.Iga3OenDeru` | おえん | はにゃっ！糸を張れって言われたから張っただけにゃ！恨まないでほしいにゃ〜 | Nyah! They told me to string threads, so I did! Don't be mad, nya~ | 糸は threads（お礼の行 `KyuchiOreiKarma` と同じ） |
-| `Serifu.Iga3KongaDeru` | コンガ | 頭領の命だから拳を振るうけど…気が進まないんだよ〜 | The chief orders, my fists obey. ...Not gladly, though. |  |
+| `Serifu.Iga3KongaDeru` | コンガ | 頭領の命だから拳を振るうけど…気が進まないんだよ〜 | The chief's orders, so I'll fight... but I'd really rather not~ |  |
 | `Serifu.Iga3IzunaDeru` | イズナ | ここで止めろと言われたの。…行くよ、管狐たち | I was told to stop you here. ...Let's go, my pipe foxes. | 管狐は pipe fox |
 | `Serifu.Iga3GanziDeru1` | 令 | お父様！ 目を覚まして！ | Father! Come to your senses! |  |
 | `Serifu.Iga3GanziDeru2` | ハヤテ | 目が虚ろなままだ。倒して止めるしかない！ | His eyes are still hollow. Only defeat will stop him! | 虚ろは hollow（伊賀2 の `Iga2ShinGoban4`） |
@@ -173,10 +173,10 @@
 | `Serifu.TaihiOen1` | おえん | はにゃー！自分の糸に絡まっちゃったにゃ…今日はもうおしまいにゃ | Nyaaah! I got tangled in my own threads... I'm done for today, nya. | 一時退避 |
 | `Serifu.TaihiOen2` | おえん | 修行に来ただけなのに、こんな戦、聞いてないにゃ〜！ | I just came to train! Nobody said anything about a war, nyaa~! | 一時退避 |
 | `Serifu.SaigoOen1` | おえん | はにゃ…頭領、あんな怖い目をする人じゃなかったのに… | Nya... The chief never used to look so scary... | 最終離脱 |
-| `Serifu.TaihiKonga1` | コンガ | いたた…いい腕だね。気の乗らない拳じゃ勝てないや | Ngh... You're good. Half-hearted fists won't do. | 一時退避 |
-| `Serifu.TaihiKonga2` | コンガ | 分身も尽きちゃった…僕は下がるよ | My doubles are spent. ...Falling back. | 一時退避。分身は doubles（伊賀4 の凪紗の影分身と同じ） |
-| `Serifu.SaigoKonga1` | コンガ | 教え子たちに、合わせる顔がないよ… | How can I face my students now... | 最終離脱 |
-| `Serifu.SaigoKonga2` | コンガ | 頭領、あんな人じゃないんだけどなあ…止めてあげて | The chief... I beg you. Please, stop him. | 最終離脱 |
+| `Serifu.TaihiKonga1` | コンガ | いたた…いい腕だね。気の乗らない拳じゃ勝てないや | Ow ow... You're good. I can't win with my heart not in it. | 一時退避 |
+| `Serifu.TaihiKonga2` | コンガ | 分身も尽きちゃった…僕は下がるよ | I'm all out of doubles... I'll fall back now. | 一時退避。分身は doubles（伊賀4 の凪紗の影分身と同じ） |
+| `Serifu.SaigoKonga1` | コンガ | 教え子たちに、合わせる顔がないよ… | I can't face my students like this... | 最終離脱 |
+| `Serifu.SaigoKonga2` | コンガ | 頭領、あんな人じゃないんだけどなあ…止めてあげて | The chief isn't really like this... Please, stop him. | 最終離脱 |
 | `Serifu.TaihiIzuna1` | イズナ | 管狐たち、戻って…。もう十分よ | Pipe foxes, come back... You have done enough. | 一時退避 |
 | `Serifu.TaihiIzuna2` | イズナ | …宇迦は、無事かしら | ...I wonder if Uka is safe. | 一時退避 |
 | `Serifu.SaigoIzuna1` | イズナ | 伊賀の人…頭領を、元に戻して | You of Iga... Please, bring our chief back. | 最終離脱 |
@@ -222,7 +222,7 @@
 | `Iga3HataraitaHiyadai` | 23 | 60 | 5.8 | 10.3 | 7.9 | Fire arrows torched the granary! / Leave the Water Gate to me! |
 | `Iga3Kowasareta` | 22 | 60 | 5.7 | 10.5 | 7.9 | We lost the weapon... / I'll send another. Guard it this time! |
 | `Iga3UkaDeru` | 28 | 61 | 6.3 | 9.7 | 8.0 | Lord Ganzi's orders... / I have no wish to set my foxes on you. |
-| `Iga3KongaDeru` | 25 | 55 | 6.0 | 9.2 | 7.5 | The chief orders, my fists obey. / ...Not gladly, though. |
+| `Iga3KongaDeru` | 25 | 63 | 6.0 | 10.5 | 未再計測 | The chief's orders, so I'll fight... but I'd really rather not~（#584 で英訳を直した。分割は再確認前） |
 | `Iga3IzunaDeru` | 22 | 56 | 5.7 | 9.8 | 7.6 | I was told to stop you here. / ...Let's go, my pipe foxes. |
 | `Iga3KyotekiDeru` | 25 | 59 | 6.0 | 9.8 | 7.8 | ...Kohaku. No, someone else. / Stay back, I will handle this! |
 | `Iga3KyotekiSaruKohaku` | 31 | 63 | 6.6 | 9.5 | 8.2 | ...Interrupted. No matter. / I have the Koga scroll. Next, Saika. |
@@ -231,11 +231,12 @@
 | `KyuchiOreiRei` | 29 | 55 | 6.4 | 8.6 | 7.5 | You saved me... Thank you. / Now, let us hurry to Father. |
 | `TaihiKoga1` | 11 | 34 | 5.5 | 6.2 | 5.8 | I withdraw. / The castle stays ours. |
 | `SaigoKoga1` | 16 | 38 | 5.5 | 6.9 | 6.2 | My troops are spent... / To Koga Castle. |
-| `TaihiKonga1` | 24 | 48 | 5.9 | 8.1 | 7.0 | Ngh... You're good. / Half-hearted fists won't do. |
+| `TaihiKonga1` | 24 | 58 | 5.9 | 9.8 | 未再計測 | Ow ow... You're good. I can't win with my heart not in it.（#584 で英訳を直した。分割は再確認前） |
+| `SaigoKonga2` | 24 | 53 | 5.9 | 9.0 | 未再計測 | The chief isn't really like this... Please, stop him.（#584 で英訳が 41 字から延びた。分割は再確認前） |
 
 倒せない強敵が去る時の 3 行は、狐白とアトザの行が分かれると、アトザの行が約 1 秒、ハヤテの行が約 3 秒遅れて出る（順番は変わらない）。
 
 ## 残したこと
 
 - Studio・スマホ実機・複数人では確かめていない
-- コンガの 5 行（`Iga3KongaDeru`・`TaihiKonga1`・`TaihiKonga2`・`SaigoKonga1`・`SaigoKonga2`）は、#584 で日本語だけをやさしい口調（一人称は僕）へ直した。英訳と上の「口調」の表のコンガの行は前の武骨な言い方のまま
+- コンガの 5 行（#584 で日本語と英訳をやさしい口調へ直した）は、直した後の分割を数え直していない。`TaihiKonga2` の英訳は 38 字から 45 字に延び、分かれるかどうかの境目にある
