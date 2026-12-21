@@ -5415,7 +5415,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 9 },
-							Power = 1.1,
+							Power = 1.25,
 							Reaction = "Flinch",
 							Oshi = 1.5,
 							Knockback = 8,
@@ -5433,7 +5433,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 9 },
-							Power = 1.1,
+							Power = 1.25,
 							Reaction = "Flinch",
 							Oshi = 1.5,
 							Knockback = 8,
@@ -5451,7 +5451,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 5 },
-							Power = 1.2,
+							Power = 1.35,
 							Reaction = "Flinch",
 							Oshi = 1.5,
 							Knockback = 8,
@@ -5469,7 +5469,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 8 },
-							Power = 1.4,
+							Power = 1.6,
 							Reaction = "Flinch",
 							Oshi = 1.5,
 							Knockback = 10,
@@ -5487,7 +5487,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 10, Angle = 360 },
-							Power = 1.2,
+							Power = 1.4,
 							Reaction = "Flinch",
 							Oshi = 1.5,
 							Knockback = 10,
@@ -5505,7 +5505,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 11, Height = 16 },
-							Power = 2.4,
+							Power = 2.8,
 							Reaction = "Knockback",
 							Knockback = 45,
 							Mitame = "Waza",
@@ -5524,7 +5524,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 12, Angle = 140 },
-							Power = 2.3,
+							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 45,
 							Mitame = "Waza",
@@ -5541,7 +5541,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 110, Height = 20 },
-							Power = 1.8,
+							Power = 2,
 							Reaction = "Launch",
 							Knockback = 55,
 							Mitame = "Waza",
@@ -5558,7 +5558,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 9 },
-							Power = 1.4,
+							Power = 1.6,
 							Reaction = "Launch",
 							Knockback = 45,
 							Mitame = "Waza",
@@ -5568,7 +5568,7 @@ local Config: Config = {
 							Delay = 0.14,
 							Repeat = 3,
 							Interval = 0.12,
-							Power = 0.6,
+							Power = 0.7,
 							Reaction = "Launch",
 							Knockback = 20,
 							Mitame = "Waza",
@@ -5586,7 +5586,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
-							Power = 2.1,
+							Power = 2.2,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Mitame = "Waza",
@@ -5604,7 +5604,7 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Line", Length = 24, Width = 6, Speed = 60 },
 							Yaw = 18,
-							Power = 1,
+							Power = 1.1,
 							Reaction = "Flinch",
 							Knockback = 6,
 							Mitame = "Waza",
@@ -5613,7 +5613,7 @@ local Config: Config = {
 							Shape = { Kind = "Line", Length = 24, Width = 6, Speed = 60 },
 							Yaw = -18,
 							Delay = 0.18,
-							Power = 1,
+							Power = 1.1,
 							Reaction = "Flinch",
 							Knockback = 6,
 							Mitame = "Waza",
@@ -5621,7 +5621,7 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Line", Length = 24, Width = 6, Speed = 60 },
 							Delay = 0.36,
-							Power = 1,
+							Power = 1.1,
 							Reaction = "Flinch",
 							Knockback = 6,
 							Mitame = "Waza",
@@ -5629,7 +5629,7 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Sector", Radius = 12, Angle = 140 },
 							Delay = 0.55,
-							Power = 1.8,
+							Power = 2,
 							Reaction = "Knockback",
 							Knockback = 45,
 							Mitame = "Waza",
@@ -5646,7 +5646,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 14, Width = 13, Height = 24 },
-							Power = 3.4,
+							Power = 3.6,
 							Reaction = "Knockback",
 							Knockback = 65,
 							Mitame = "Waza",
@@ -5654,7 +5654,7 @@ local Config: Config = {
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
 							Delay = 0.08,
-							Power = 1.6,
+							Power = 1.7,
 							Reaction = "Knockback",
 							Knockback = 50,
 							Mitame = "Waza",
