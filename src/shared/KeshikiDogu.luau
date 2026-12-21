@@ -178,23 +178,22 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 		return list
 	end
 
-	-- 描く前に消す範囲の形（Chikei.kesu へ渡す）: 今の範囲と、前の版が描いた範囲（Yama.MAE_NO_HANI）を包む箱
-	function D.kesuDefOf(env: Env, def: any): any
-		local hani = def.hani
-		local mae = env.yama.MAE_NO_HANI
-		if not mae then
-			return def
+	-- 描く前に消す範囲の形（Chikei.kesu へ渡す）: 今の範囲と、前に描いた範囲（haniList の、この区画の塗った印の範囲）を包む箱
+	function D.kesuDefOf(env: Env, def: any, haniList: { any }): any
+		local hani, center = def.hani, def.center
+		local kesu = { minX = hani.minX, maxX = hani.maxX, minZ = hani.minZ, maxZ = hani.maxZ, soko = hani.soko }
+		for _, hako in haniList do
+			if hako.name == env.yama.MARK then
+				kesu.minX = math.min(kesu.minX, hako.x0 - center.x)
+				kesu.maxX = math.max(kesu.maxX, hako.x1 - center.x)
+				kesu.minZ = math.min(kesu.minZ, hako.z0 - center.z)
+				kesu.maxZ = math.max(kesu.maxZ, hako.z1 - center.z)
+			end
 		end
 		return {
 			mark = def.mark,
-			center = def.center,
-			hani = {
-				minX = math.min(hani.minX, mae.minX),
-				maxX = math.max(hani.maxX, mae.maxX),
-				minZ = math.min(hani.minZ, mae.minZ),
-				maxZ = math.max(hani.maxZ, mae.maxZ),
-				soko = math.min(hani.soko, mae.soko),
-			},
+			center = center,
+			hani = kesu,
 			takasa = def.takasa,
 			zairyo = def.zairyo,
 			yuka = def.yuka,
@@ -541,8 +540,8 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 		if tonari and aida < KeshikiDogu.HANARE_MIN then
 			return stop(`terrain range is {math.floor(aida)} from {tonari} (need {KeshikiDogu.HANARE_MIN} or more)`)
 		end
-		-- 消す範囲（今の範囲と前の版の範囲を包む箱）も、ほかの区画・ロビー・ほかの区画の地形から離れていること
-		local kesuDef = D.kesuDefOf(env, def)
+		-- 消す範囲（今の範囲と前に描いた範囲を包む箱）も、ほかの区画・ロビー・ほかの区画の地形から離れていること
+		local kesuDef = D.kesuDefOf(env, def, haniList)
 		local kesuHako = Chikei.haniOf(kesuDef)
 		local kesuTonari, kesuAida = Chikei.tonariOf(kesuHako, hakoList)
 		if kesuTonari and kesuAida < KeshikiDogu.HANARE_MIN then
@@ -558,7 +557,7 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 		)
 		table.insert(
 			lines,
-			`clear range x {kesuHako.x0}..{kesuHako.x1} z {kesuHako.z0}..{kesuHako.z1} (this range and the range of the previous version)`
+			`clear range x {kesuHako.x0}..{kesuHako.x1} z {kesuHako.z0}..{kesuHako.z1} (this range and the range painted before)`
 		)
 
 		-- 遠景（#401）。区画の Enkei の版を見て、違えば置き換える
