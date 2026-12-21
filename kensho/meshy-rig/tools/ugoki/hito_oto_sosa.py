@@ -167,7 +167,7 @@ def oto_sosa(h):
     ha = owari(a2)
     a = M(P(
         sugu, hx=0.03, hy=y0 - 0.26, hz=-0.08, hyaw=26, hpitch=16, cyaw=30, cpitch=12, hdyaw=-20, hdpitch=-8,
-        ro=-0.42, ru=-0.5, rf=0.28, relb=50, relbz=0.2, lo=0.3, lu=-0.56, lf=-0.2, lelb=30, lelbz=0.9,
+        ro=-0.42, ru=-0.5, rf=0.28, relb=50, relbz=0.2, lo=0.36, lu=-0.46, lf=-0.3, lelb=45, lelbz=3.0,
     ), r=((-0.3, 0.1, 0.94), (-0.3, -0.9, 0)), l=((-0.4, 0.1, 0.9), (0, -1, 0)))
     b = M(P(
         sugu, hy=y0 - 0.22, hz=0.2, hyaw=-10, hpitch=18, cyaw=-8, cpitch=8, hdyaw=4, hdpitch=-14,
@@ -214,8 +214,8 @@ def oto_sosa(h):
         K(0.05, a),
         K(0.09, aida(a, b, 0.62, 0.5, 0.42)),
         K(0.13, b),
-        K(0.155, aida(b, c, 0.22, 0.16, 0.08)),
-        K(0.18, aida(b, c, 0.7, 0.6, 0.48)),
+        K(0.155, aida(b, c, 0.28, 0.2, 0.16)),
+        K(0.18, aida(b, c, 0.76, 0.68, 0.6)),
         K(0.2, c),
         K(0.235, s),
         K(0.3, s, hy=s["hy"] + 0.08, hpitch=28, ru=-0.64),
@@ -227,8 +227,8 @@ def oto_sosa(h):
     ha = owari(a4)
     a = M(P(
         sugu, hy=y0 - 0.34, hz=0.04, hyaw=-26, hpitch=18, cyaw=-36, cpitch=8, hdyaw=16, hdpitch=-8,
-        ro=0.62, ru=-0.62, rf=0.1, relb=45, relbz=0.3, lo=0.0, lu=-0.3, lf=0.86, lelb=40, lelbz=0.0,
-    ), r=((0.75, -0.55, 0.2), (-0.2, -0.2, 0.95)), l=MAE_SHITA)
+        ro=0.62, ru=-0.62, rf=0.1, relb=45, relbz=0.3, lo=0.82, lu=0.0, lf=0.1, lelb=45, lelbz=0.5,
+    ), r=((0.75, -0.55, 0.2), (-0.2, -0.2, 0.95)), l=SOTO_SHITA)
 
     def mau(spin, hy, te, hidari, hyaw=0.0, cyaw=0.0, **over):
         return M(P(
@@ -249,7 +249,7 @@ def oto_sosa(h):
     a5 = waza("Attack5", 0.53, 0.18, [
         K(0.0, ha),
         K(0.06, a),
-        K(0.1, mau(30, y0 - 0.2, (0.8, -0.44, 0.0), (0.4, -0.1, 0.7), hyaw=-6, cyaw=-22)),
+        K(0.1, mau(30, y0 - 0.2, (0.8, -0.44, 0.0), (0.68, 0.0, 0.46), hyaw=-6, cyaw=-22)),
         K(0.14, mau(92, y0 - 0.06, (0.92, -0.16, 0.0), (0.72, 0.0, 0.3), cyaw=-14)),
         K(0.18, mau(165, y0 + 0.02, (0.94, 0.06, 0.06), (0.8, 0.16, 0.0), cyaw=-6)),
         K(0.24, mau(262, y0 - 0.02, (0.92, 0.1, 0.16), (0.8, 0.2, -0.1))),
@@ -279,15 +279,15 @@ def oto_sosa(h):
         sugu, hy=y0 - 0.2, hz=0.16, hyaw=6, hpitch=12, cyaw=14, cpitch=4, hdyaw=-4, hdpitch=-8,
         ro=-0.1, ru=-0.3, rf=0.86, relb=45, relbz=0.0, **ushiro,
     ), r=((0, 0.1, 1), (-1, 0, 0)), l=SOTO_SHITA)
-    fm = Fumi(ha, 2.4, 0.38).fumu("r", 0.02, 0.11, -0.2, o=0.04, y=30, takasa=0.06, p=8, keru=24).fumu("l", 0.1, 0.27, 0.56, o=0.02, y=6, takasa=0.3, keru=30).kakato("r", 0.24, 50).fumu("r", 0.3, 0.43, -0.44, y=20, takasa=0.06, p=56, keru=60)
+    fm = Fumi(ha, 2.4, 0.38).fumu("r", 0.02, 0.11, -0.2, o=0.04, y=30, takasa=0.06, p=8, keru=24).fumu("l", 0.1, 0.27, 0.56, o=0.02, y=6, takasa=0.3, keru=30).kakato("r", 0.17, 30).fumu("r", 0.23, 0.39, -0.42, y=20, takasa=0.09, p=56, keru=62)
     fm.fumu("r", 0.64, 0.78, -0.2, y=20, takasa=0.07, p=24, keru=60)
     a6 = waza("Attack6", 0.83, 0.28, [
         K(0.0, ha),
         K(0.06, aida(ha, a, 0.55, 0.45, 0.5)),
         K(0.13, a),
         K(0.19, a, hy=0.03, hz=-0.13, cyaw=-47, rf=-0.22),
-        K(0.22, aida(a, b, 0.42, 0.24, 0.1)),
-        K(0.25, aida(a, b, 0.82, 0.64, 0.46)),
+        K(0.22, aida(a, b, 0.42, 0.24, 0.14)),
+        K(0.25, aida(a, b, 0.84, 0.68, 0.54)),
         K(0.28, b),
         K(0.33, c),
         K(0.4, s),
@@ -341,7 +341,7 @@ def oto_sosa(h):
     ha = owari(a1)
     a = M(P(
         sugu, hx=-0.04, hy=y0 - 0.42, hz=-0.04, hyaw=-28, hpitch=22, cyaw=-34, cpitch=14, croll=-6, hdyaw=20, hdpitch=-12,
-        ro=0.42, ru=-0.76, rf=-0.42, relb=70, relbz=0.0, lo=0.14, lu=-0.2, lf=0.88, lelb=40, lelbz=0.0,
+        ro=0.46, ru=-0.66, rf=-0.44, relb=45, relbz=3.0, lo=0.14, lu=-0.2, lf=0.88, lelb=40, lelbz=0.0,
     ), r=((0.2, -0.75, -0.6), (-0.6, -0.4, 0.6)), l=MAE_SHITA)
     b = M(P(
         sugu, hy=y0 - 0.2, hz=0.16, hyaw=2, hpitch=6, cyaw=6, cpitch=-4, hdpitch=-10,
@@ -359,8 +359,8 @@ def oto_sosa(h):
     fm = (
         Fumi(ha, 2.0, 0.34)
         .fumu("l", 0.03, 0.17, 0.46, y=8, takasa=0.1, keru=48).kakato("r", 0.2, 46)
-        .oku("l", 0.235, p=20).oku("r", 0.26, u=0.06, p=60)
-        .oku("l", 0.3, f=0.26, u=0.14, p=44).oku("r", 0.33, f=-0.06, u=0.2, p=56)
+        .oku("l", 0.225, p=24).oku("r", 0.24, u=0.06, p=60)
+        .oku("l", 0.28, f=0.26, u=0.16, p=48).oku("r", 0.3, f=-0.06, u=0.22, p=56)
         .oku("l", 0.38, f=0.2, u=0.12, p=36).oku("r", 0.4, f=-0.14, u=0.1, p=40)
         .oku("l", 0.44, f=0.24, u=0.0, p=0).oku("r", 0.46, f=-0.2, u=0.0, p=24, y=20)
     )
@@ -392,7 +392,7 @@ def oto_sosa(h):
         ro=0.1, ru=0.16, rf=0.95, relb=65, relbz=0.0, **ushiro,
     ), r=((0.1, 0.5, 0.86), (-0.95, 0.2, 0.1)), l=SOTO_SHITA)
     c = M(P(
-        sugu, hy=0.04, hz=0.12, hyaw=-10, hpitch=-6, cyaw=-16, cpitch=-14, hdyaw=8, hdpitch=-18,
+        sugu, hy=0.0, hz=0.12, hyaw=-10, hpitch=-6, cyaw=-16, cpitch=-14, hdyaw=8, hdpitch=-18,
         ro=0.42, ru=0.82, rf=0.3, relb=78, relbz=0.2, lo=0.5, lu=-0.5, lf=0.0, lelb=85, lelbz=0.7,
     ), r=((0.2, 0.9, 0.4), (-0.95, 0.2, 0.1)), l=KOSHI_KOBUSHI)
 
@@ -409,15 +409,15 @@ def oto_sosa(h):
         sugu, hyaw=-14, cyaw=-12, hy=y0 - 0.06, hpitch=-2, cpitch=-8, hdpitch=-12, hdroll=6,
         ro=0.52, ru=0.7, rf=0.26, relb=78, relbz=0.2, lo=0.46, lu=-0.54, lf=0.0, lelb=85, lelbz=0.7,
     ), r=((0.3, 0.9, 0.2), (-0.9, 0.3, 0)), l=KOSHI_KOBUSHI)
-    fm = Fumi(ha, 2.0, 0.7).fumu("r", 0.02, 0.18, 0.34, y=8, takasa=0.13, keru=48)
-    for i, (t0, t1) in enumerate(((0.29, 0.38), (0.41, 0.5), (0.53, 0.64))):
+    fm = Fumi(ha, 2.0, 0.7).fumu("r", 0.02, 0.17, 0.34, y=8, takasa=0.13, keru=48).kakato("l", 0.18, 40).kakato("r", 0.2, 24)
+    for i, (t0, t1) in enumerate(((0.21, 0.31), (0.41, 0.5), (0.53, 0.64))):
         for p, f, o in (("l", -0.16, 0.06), ("r", 0.16, 0.06)):
             fm.oku(p, t0, p=36).oku(p, (t0 + t1) / 2, f=f, o=o, u=0.14 + 0.04 * i, p=46).oku(p, t1, f=f, o=o, u=0.0, p=14)
     c3 = waza("ChargeKogeki3", 1.1, 0.2, [
         K(0.0, ha),
         K(0.08, a),
-        K(0.12, aida(a, b, 0.35, 0.22, 0.12)),
-        K(0.16, aida(a, b, 0.75, 0.64, 0.5)),
+        K(0.12, aida(a, b, 0.55, 0.32, 0.14)),
+        K(0.16, aida(a, b, 0.92, 0.72, 0.5)),
         K(0.2, b),
         K(0.245, c),
         K(0.29, haneru(False, 0.4)),
@@ -480,59 +480,68 @@ def oto_sosa(h):
         # 下手で転がす拍。migi は右手か、muki は体の向き（正が左）、fuka は沈む深さ。(引き, 放し) の姿を返す
         te, hoka = ("r", "l") if migi else ("l", "r")
         sg = 1 if migi else -1
-        hiku = {te + "o": 0.4, te + "u": -0.66, te + "f": -0.5, te + "elb": 80, te + "elbz": 0.0, hoka + "o": 0.1, hoka + "u": -0.34, hoka + "f": 0.84, hoka + "elb": 40, hoka + "elbz": 0.0}
-        deru = {te + "o": -0.04, te + "u": -0.34, te + "f": 0.93, te + "elb": 60, te + "elbz": 0.0, hoka + "o": 0.66, hoka + "u": -0.3, hoka + "f": -0.4, hoka + "elb": 40, hoka + "elbz": 0.7}
-        ushiro_te, mae_te = ((0.2, -0.6, -0.76), (-0.8, 0, -0.3)), ((0, 0.0, 1), (-0.9, 0.4, 0))
-        x = M(P(sugu, hy=y0 - 0.26 - fuka, hz=0.06, hyaw=muki - 20 * sg, hpitch=20, cyaw=-28 * sg, cpitch=10, hdyaw=muki * 0.5 + 6 * sg, hdpitch=-12, **hiku), **{te: ushiro_te, hoka: MAE_SHITA})
-        y = M(P(sugu, hy=y0 - 0.36 - fuka, hz=0.16, hyaw=muki + 10 * sg, hpitch=26, cyaw=24 * sg, cpitch=12, hdyaw=muki * 0.5, hdpitch=-16, **deru), **{te: mae_te, hoka: SOTO_SHITA})
+        ushiro_te, mae_te = ((0.3, -0.5, -0.8), (-0.8, -0.1, -0.3)), ((0, 0.0, 1), (-0.95, 0.2, 0))
+
+        def ude(mae, usi, o):
+            return {
+                mae + "o": o, mae + "u": -0.34, mae + "f": 0.92, mae + "elb": 60, mae + "elbz": 0.1,
+                usi + "o": 0.56, usi + "u": -0.5, usi + "f": -0.46, usi + "elb": 45, usi + "elbz": 3.0,
+            }
+
+        x = M(P(sugu, hy=y0 - 0.24 - fuka, hz=0.06, hyaw=muki - 20 * sg, hpitch=18, cyaw=-28 * sg, cpitch=8, hdyaw=muki * 0.5 + 6 * sg, hdpitch=-12, **ude(hoka, te, 0.1)), **{te: ushiro_te, hoka: mae_te})
+        y = M(P(sugu, hy=y0 - 0.36 - fuka, hz=0.16, hyaw=muki + 10 * sg, hpitch=26, cyaw=24 * sg, cpitch=12, hdyaw=muki * 0.5, hdpitch=-16, **ude(te, hoka, -0.04)), **{te: mae_te, hoka: ushiro_te})
         return x, y
 
-    m1, m2 = nage(True, -14, 0.0)
-    h1, h2 = nage(False, 14, 0.02)
-    k1, k2 = nage(True, 0, 0.06)
+    # 前の段で左手が後ろへ残っているので、左手から転がす
+    m1, m2 = nage(False, -14, 0.0)
+    h1, h2 = nage(True, 14, 0.02)
+    k1, k2 = nage(False, 0, 0.06)
     a = M(P(
-        sugu, hy=y0 - 0.24, hz=0.02, hyaw=26, hpitch=14, cyaw=40, cpitch=6, croll=6, hdyaw=-20, hdpitch=-8,
-        ro=-0.7, ru=-0.36, rf=0.46, relb=58, relbz=0.0, lo=0.5, lu=-0.1, lf=0.5, lelb=45, lelbz=0.3,
-    ), r=((-0.85, -0.3, -0.3), (0, -0.85, -0.5)), l=SOTO_SHITA)
+        sugu, hx=-0.05, hy=y0 - 0.2, hz=0.0, hyaw=-30, hpitch=12, cyaw=-44, cpitch=2, croll=-10, hdyaw=26, hdpitch=-8,
+        ro=0.8, ru=0.34, rf=-0.3, relb=75, relbz=0.6, lo=0.24, lu=-0.1, lf=0.8, lelb=50, lelbz=0.0,
+    ), r=((0.75, 0.3, -0.6), (0.3, 0.3, 0.9)), l=MAE_SHITA)
     b = M(P(
-        sugu, hy=y0 - 0.2, hz=0.16, hyaw=-6, hpitch=10, cyaw=-10, cpitch=2, hdpitch=-8,
-        ro=0.14, ru=0.06, rf=0.95, relb=65, relbz=0.0, **ushiro,
-    ), r=((0.3, 0.15, 0.94), (-0.94, 0.1, 0.3)), l=SOTO_SHITA)
+        sugu, hy=y0 - 0.2, hz=0.16, hyaw=6, hpitch=12, cyaw=12, cpitch=4, hdpitch=-8,
+        ro=0.14, ru=0.04, rf=0.95, relb=65, relbz=0.0, lo=0.7, lu=0.0, lf=-0.3, lelb=60, lelbz=0.6,
+    ), r=((-0.1, 0.0, 1), (-0.97, -0.1, -0.1)), l=SOTO_SHITA)
     c = M(P(
-        sugu, hx=-0.05, hy=y0 - 0.16, hz=0.18, hyaw=-26, hpitch=2, cyaw=-42, cpitch=-14, croll=-8, hdyaw=22, hdpitch=-10,
-        ro=0.9, ru=0.36, rf=-0.06, relb=72, relbz=0.4, lo=0.8, lu=0.2, lf=0.2, lelb=60, lelbz=0.3,
-    ), r=((0.85, 0.5, -0.1), (-0.1, 0.2, 0.97)), l=SOTO_SHITA)
-    s = P(c, cyaw=-48, ru=0.42, rf=-0.14, cpitch=-17)
+        sugu, hx=0.05, hy=y0 - 0.18, hz=0.18, hyaw=28, hpitch=6, cyaw=46, cpitch=-6, croll=8, hdyaw=-22, hdpitch=-10,
+        ro=-0.62, ru=0.3, rf=0.6, relb=70, relbz=0.0, lo=0.78, lu=0.2, lf=-0.4, lelb=60, lelbz=0.7,
+    ), r=((-0.8, 0.45, 0.4), (-0.4, -0.2, -0.9)), l=SOTO_SHITA)
+    s = P(c, cyaw=53, ru=0.36, ro=-0.68, cpitch=-9)
     d = P(aida(c, sugu, 0.4, 0.4, 0.35, False), hy=y0 - 0.12)
     fm = (
         Fumi(ha, 2.0, 0.8)
-        .fumu("r", 0.06, 0.18, 0.3, o=0.04, y=10, takasa=0.1, keru=46).fumu("l", 0.25, 0.37, 0.32, o=0.04, y=10, takasa=0.1, keru=46)
-        .fumu("r", 0.42, 0.55, 0.32, o=0.04, y=10, takasa=0.1, keru=46).fumu("l", 0.6, 0.74, 0.4, o=0.04, y=8, takasa=0.12, keru=48)
+        .fumu("r", 0.05, 0.18, 0.3, o=0.04, y=10, takasa=0.1, keru=46).fumu("l", 0.24, 0.37, 0.32, o=0.04, y=10, takasa=0.1, keru=46)
+        .fumu("r", 0.42, 0.55, 0.26, o=0.04, y=14, takasa=0.1, keru=46).fumu("l", 0.6, 0.74, 0.42, o=0.04, y=8, takasa=0.14, keru=48)
         .fumu("r", 0.74, 0.86, -0.32, o=0.04, y=18, takasa=0.06, p=38, keru=52)
     )
     c5 = waza("ChargeKogeki5", 1.2, [0.2, 0.38, 0.56, 0.75], [
         K(0.0, ha),
-        K(0.08, m1),
-        K(0.14, aida(m1, m2, 0.55, 0.4, 0.3)),
+        K(0.07, m1),
+        K(0.12, aida(m1, m2, 0.42, 0.24, 0.12)),
+        K(0.16, aida(m1, m2, 0.8, 0.64, 0.52)),
         K(0.2, m2),
-        K(0.24, m2, hy=m2["hy"] - 0.04, cyaw=m2["cyaw"] + 6),
-        K(0.285, aida(m2, h1, 1.0, 0.92, 0.85, False)),
-        K(0.33, aida(h1, h2, 0.55, 0.4, 0.3)),
+        K(0.24, m2, hy=m2["hy"] - 0.04, cyaw=m2["cyaw"] - 6),
+        K(0.29, h1),
+        K(0.32, aida(h1, h2, 0.42, 0.24, 0.12)),
+        K(0.35, aida(h1, h2, 0.8, 0.64, 0.52)),
         K(0.38, h2),
-        K(0.42, h2, hy=h2["hy"] - 0.04, cyaw=h2["cyaw"] - 6),
-        K(0.465, aida(h2, k1, 1.0, 0.92, 0.85, False)),
-        K(0.51, aida(k1, k2, 0.55, 0.4, 0.3)),
+        K(0.42, h2, hy=h2["hy"] - 0.04, cyaw=h2["cyaw"] + 6),
+        K(0.47, k1),
+        K(0.5, aida(k1, k2, 0.42, 0.24, 0.12)),
+        K(0.53, aida(k1, k2, 0.8, 0.64, 0.52)),
         K(0.56, k2),
-        K(0.595, aida(k2, a, 0.45, 0.4, 0.4)),
-        K(0.645, a),
-        K(0.685, aida(a, b, 0.4, 0.24, 0.1)),
+        K(0.6, aida(k2, a, 0.55, 0.5, 0.5)),
+        K(0.655, a),
+        K(0.69, aida(a, b, 0.4, 0.24, 0.1)),
         K(0.72, aida(a, b, 0.82, 0.66, 0.48)),
         K(0.75, b),
         K(0.8, c),
         K(0.86, s),
-        K(1.0, s, hy=s["hy"] - 0.03, ru=0.38),
+        K(1.0, s, hy=s["hy"] - 0.03, ru=0.32),
         K(1.2, d),
-    ], fm, (0.68, 0.86), "於兎（操作）の C5。転がし連撃。走りながら右手・左手・右手と下手で巻物を転がし、最後に左の腰から右の上へ大きく薙ぎ払って胸を開く")
+    ], fm, (0.68, 0.86), "於兎（操作）の C5。転がし連撃。走りながら左手・右手・左手と下手で巻物を転がし、最後に右の後ろへ振りかぶって左の上へ大きく薙ぎ払う")
 
     # ----- C6 口寄せ・跳ね兎（1.23 秒、0.5 で当たる）。両の掌を地面へ打ち付けて呼び、跳ね起きて前へ押し出す -----
     ha = owari(a5)
@@ -556,17 +565,17 @@ def oto_sosa(h):
     ), r=((0, 0.2, 0.98), (-1, 0, 0)), l=KOSHI_KOBUSHI)
     fm = (
         Fumi(ha, 1.5, 0.68)
-        .oku("l", 0.04, p=40).oku("r", 0.04, p=40)
-        .oku("l", 0.075, f=0.08, o=0.1, u=0.12, p=40).oku("r", 0.075, f=-0.06, o=0.12, u=0.14, p=46)
-        .oku("l", 0.12, f=0.1, o=0.16, u=0.0, p=44, y=30).oku("r", 0.12, f=-0.04, o=0.16, u=0.0, p=50, y=36)
+        .oku("l", 0.06, p=40).oku("r", 0.06, p=40)
+        .oku("l", 0.12, f=0.08, o=0.1, u=0.1, p=40).oku("r", 0.12, f=-0.06, o=0.12, u=0.12, p=46)
+        .oku("l", 0.17, f=0.1, o=0.16, u=0.0, p=44, y=30).oku("r", 0.17, f=-0.04, o=0.16, u=0.0, p=50, y=36)
         .fumu("r", 0.36, 0.49, 0.42, o=0.04, y=8, takasa=0.14, keru=56).fumu("l", 0.5, 0.66, -0.2, o=0.06, y=16, takasa=0.07, p=30, keru=58)
     )
     c6 = waza("ChargeKogeki6", 1.23, 0.5, [
         K(0.0, ha),
-        K(0.06, a),
-        K(0.095, aida(a, b, 0.5, 0.45, 0.4)),
-        K(0.13, b),
-        K(0.17, e),
+        K(0.09, a),
+        K(0.14, aida(a, b, 0.5, 0.45, 0.4)),
+        K(0.18, b),
+        K(0.22, e),
         K(0.3, e, hy=-0.71, hdpitch=-28),
         K(0.38, e, hy=-0.76, hpitch=45, hdpitch=-26),
         K(0.42, aida(e, c, 0.4, 0.28, 0.2, False)),
@@ -577,7 +586,7 @@ def oto_sosa(h):
         K(0.8, s, hy=s["hy"] + 0.02, cpitch=-7),
         K(1.0, d, hy=y0 - 0.14),
         K(1.23, d),
-    ], fm, (0.04, 0.16), "於兎（操作）の C6。口寄せ・跳ね兎。両手を振り上げて両の掌を足もとの陣へ打ち付け、しゃがんだまま大兎を見上げて溜め、跳ね起きて両手を前へ押し出す。着地の揺れに仰け反り、前を指して決める")
+    ], fm, (0.08, 0.2), "於兎（操作）の C6。口寄せ・跳ね兎。両手を振り上げて両の掌を足もとの陣へ打ち付け、しゃがんだまま大兎を見上げて溜め、跳ね起きて両手を前へ押し出す。着地の揺れに仰け反り、前を指して決める")
 
     # ----- 奥義 口寄せ・百兎走（2 秒。0.6 で走り出し、1.5 で大兎が落ちる） -----
     a = M(P(
@@ -604,7 +613,7 @@ def oto_sosa(h):
     fm = Fumi(tachi, 0.0, 1.6)
     for p, f in (("l", 0.08), ("r", -0.06)):
         (
-            fm.oku(p, 0.18, p=20).oku(p, 0.24, p=56)
+            fm.oku(p, 0.17, p=20).oku(p, 0.22, u=0.02, p=58).oku(p, 0.29, f=f * 0.5, u=0.26, p=60)
             .oku(p, 0.38, f=f, o=0.06, u=0.5, p=50).oku(p, 0.52, f=f, o=0.14, u=0.2, p=36)
             .oku(p, 0.59, f=f, o=0.2, u=0.0, p=50, y=34).oku(p, 1.22, f=f, o=0.2, u=0.0, p=54, y=34)
             .oku(p, 1.27, p=66).oku(p, 1.36, f=f * 1.4, o=0.1, u=0.34, p=46, y=16).oku(p, 1.47, f=f * 1.8, o=0.06, u=0.0, p=6, y=14)
@@ -619,15 +628,18 @@ def oto_sosa(h):
         K(0.46, b, hy=0.34, cpitch=-21),
         K(0.53, c),
         K(0.6, e),
-        K(0.66, e, hy=-0.84, hdpitch=-22),
-        K(0.9, e, hy=-0.8, hdpitch=-28, hpitch=40),
-        K(1.18, e, hy=-0.83, hdpitch=-24, hpitch=44),
+        K(0.66, e, hy=-0.86, hdpitch=-20, hpitch=45),
+        K(0.76, e, hy=-0.74, hdpitch=-30, hpitch=38, cpitch=17),
+        K(0.84, e, hy=-0.84, hdpitch=-22, hpitch=44),
+        K(0.96, e, hy=-0.74, hdpitch=-30, hpitch=38, cpitch=17, hdyaw=8),
+        K(1.04, e, hy=-0.84, hdpitch=-22, hpitch=44, hdyaw=4),
+        K(1.18, e, hy=-0.87, hdpitch=-24, hpitch=46),
         K(1.28, aida(e, g, 0.5, 0.4, 0.35)),
         K(1.36, g),
         K(1.48, d, hy=y0 - 0.26, hpitch=6),
-        K(1.58, d),
-        K(1.8, d, hy=y0 - 0.1, hdroll=8, ru=0.84),
-        K(2.0, d, hy=y0 - 0.13),
+        K(1.6, d),
+        K(1.8, d, hy=y0 - 0.06, hdroll=8, ru=0.86, cpitch=-13),
+        K(2.0, d, hy=y0 - 0.16, cpitch=-5),
     ], fm, (0.18, 0.6), "於兎（操作）の奥義。口寄せ・百兎走。胸の前で巻物を取って高く跳ねながら頭の上へ引き開き、両の掌を足もとの陣へ叩きつける。しゃがんで群れを見送り、跳ね起きて巻物を高く掲げて決める")
 
     return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi]
