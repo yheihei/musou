@@ -4083,6 +4083,10 @@ local Config: Config = {
 			KariSakuyaAto = "KariSakuya",
 			KariSakuyaJo = "KariSakuya",
 			KariSakuyaRen = "KariSakuya",
+			KariSakuyaKo = "KariSakuya",
+			KariOtoKo = "KariOto",
+			KariUkaKo = "KariUka",
+			KariKongaKo = "KariKogaBan2",
 			KariIchiyaInori = "KariIchiya",
 			KariGanziAto = "KariGanzi",
 			KariGanziGen1 = "KariGanzi",
@@ -4134,6 +4138,8 @@ local Config: Config = {
 			-- 伊賀1 の首領のアトザ（Stages.luau の shuryoTsuyosa）。体力 1500 → 1000（2026-12-18 の本人の依頼「アトザのHPを1000に」
 			-- 「伊賀1だけ」）。組は 1 将に 1 つなので、ほかの欄は既定の Binsoku と同じ
 			Iga1Shuryo = { MaxHealth = 1000 / 1500, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
+			-- 分身（甲賀1 の東の陣の狐白の分身。#585「体力は本人より低く」）。体力 600 → 400。ほかの欄は既定の Binsoku と同じ
+			Bunshin = { MaxHealth = 2 / 3, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
 		},
 		-- 組の中で人物ごとに上書きする倍率（書いた項目だけ）。伊賀2 の無限の追手で出し直した咲耶と狐白（Oite の組で出るのは
 		-- この回だけ）は、体力 900 → 700（2026-12-18 の本人の依頼「HP 700にしよっか」。600 × 7/6）。攻撃は組の 1.5 倍のまま。
@@ -13085,7 +13091,8 @@ local Config: Config = {
 		-- 風魔の下忍でなく甲賀の下忍の体で出す）。行のあるクランの仮の役は、軍の型紙（ShikenKarada）より先にこれを借りる。
 		-- 大きくする倍率は同じ。試験の上忍と加勢の上忍（shiken。どの軍にも付く）は今までどおり軍で決める
 		-- 雑賀の行は伊賀4 の雑賀の敵将と鉄砲頭（#399。新しい体ができるまで、雑賀の下忍の体で出す）
-		KariKaradaClan = { Koga = "GeninKoga", Saika = "GeninSaika" },
+		-- 根の国の行は甲賀1 のゴコウ（#586。体ができるまで、根の国の下忍の暗い赤の体で出す）
+		KariKaradaClan = { Koga = "GeninKoga", Saika = "GeninSaika", NeNoKuni = "GeninNeNoKuni" },
 		ShikenKaradaScale = 1.2,
 		-- 部隊の兵の体（Haichi.luau の heiKarada。#383 #384）の型紙を、その部隊の将（仮の役）にも着せるときの見た目の倍率
 		-- （JoninKarada.scaleOf。ShikenKaradaScale の代わり）。群れの中で頭とひと目で分かる大きさにする仮の値
@@ -16767,6 +16774,45 @@ do
 		UtsuTakasa = 0,
 		MukiByo = 0,
 	}
+end
+
+-- 甲賀1「消えた咲耶」（#586。Stages.luau の Koga1）の値。広さ・兵数・難しさは伊賀1 並み（#585 の PM仮）
+do
+	-- 部隊の兵数（Butai 節の Heisu。伊賀1 と同じ帯）。敵軍は下の倍率を掛ける前の値
+	Config.Butai.Heisu.Koga1 = {
+		MikataHonjin = 48,
+		MikataOto = 36,
+		MikataUka = 36,
+		MikataKonga = 36,
+		TekiTaniguchi = 45,
+		TekiHigashiSawa = 30,
+		TekiNishiHayashi = 30,
+		TekiBunshin = 45,
+		TekiGoko = 45,
+		TekiHonjin = 60,
+		TekiKohaku = 45,
+	}
+	Config.Butai.HeisuBairitsu.Koga1 = { Tekigun = 1.5 }
+	-- 咲耶・於兎・宇迦・コンガ・狐白は過去のステージと同じ人物なので、人物の型（Kata 節の Kojin）・はめの見張り（Hamari）・
+	-- 試験用の型の役（Kari の Yaku）の同じ表を使う（表は写さない。AGENTS.md「キャラの型とモーション」）
+	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
+	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
+	local kari = Config.Kata.Kari :: KariKataSection
+	for ko, moto in
+		{
+			KariSakuyaKo = "KariSakuya",
+			KariOtoKo = "KariOto",
+			KariUkaKo = "KariUka",
+			KariKongaKo = "KariKogaBan2",
+			KariKohakuKo = "KariKohaku",
+			KariKohakuBun = "KariKohaku",
+		}
+	do
+		kojin[ko] = kojin[moto]
+		hamari[ko] = hamari[moto]
+		kari.Yaku[ko] = kari.Yaku[moto]
+	end
+	(kari.Stage :: { [string]: boolean }).Koga1 = true
 end
 
 return Config

@@ -758,7 +758,7 @@ function HaichiService.load(stageId: string, partySize: number?): Loaded?
 	end
 	for _, gun in Gun.list do
 		local characterId = if gun == "Mikatagun" then stage.shuryo.mikatagun else stage.shuryo.tekigun
-		local honjin = Haichi.honjinOf(haichi, gun)
+		local honjin = Haichi.shuryoKyotenOf(haichi, stage, gun)
 		if characterId and honjin then
 			table.insert(loaded.shuryo, { gun = gun, characterId = characterId, kyoten = honjin })
 		end

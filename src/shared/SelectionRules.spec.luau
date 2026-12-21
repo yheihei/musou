@@ -72,6 +72,11 @@ end)
 test("ストーリーのクランに属さないキャラクターと、ステージの NPC は選べない", function()
 	expect(SelectionRules.checkCharacter(MEMBER, "Jin", KOGA_TEST, {})).toBe("OtherClan")
 	expect(SelectionRules.checkCharacter(MEMBER, "Torika", KOGA_TEST, {})).toBe("NpcInStage")
+	-- 選べるクランを書いたステージ（sosaClan）は、そのクランの操作キャラクターを選べる。NPC は選べないまま
+	local yurusu = table.clone(KOGA_TEST)
+	yurusu.sosaClan = { "Iga" }
+	expect(SelectionRules.checkCharacter(MEMBER, "Jin", yurusu, {})).toBe(nil)
+	expect(SelectionRules.checkCharacter(MEMBER, "Torika", yurusu, {})).toBe("NpcInStage")
 end)
 
 test("秘計は選んだ順に上限まで選べる", function()

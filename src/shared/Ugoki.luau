@@ -217,6 +217,13 @@ Ugoki.HITO = {
 	KariKohakuSai = "Kohaku",
 	-- 9 段の裏切りで絵巻蔵に現れる狐白（#415）
 	KariKohakuUra = "Kohaku",
+	-- 甲賀1 の咲耶・於兎・宇迦・コンガ・狐白と狐白の分身（同じ人物の別の出会い。#586）
+	KariSakuyaKo = "Sakuya",
+	KariOtoKo = "Oto",
+	KariUkaKo = "Uka",
+	KariKongaKo = "Konga",
+	KariKohakuKo = "Kohaku",
+	KariKohakuBun = "Kohaku",
 	-- 伊賀4 の雑賀の敵将（#463）
 	KariNagisa = "Nagisa",
 	KariIchiya = "Ichiya",

@@ -63,8 +63,19 @@ export type Stage = {
 	-- 区画名（Workspace.Stages の下のフォルダ名）
 	kukaku: string,
 	eventScenes: EventScenes,
-	-- 試験用ステージか。ストーリーに属さず、進行に出さない。出撃前の画面には開発確認用として出す（SHIKEN_ENTRY）
+	-- 試験用ステージか。ストーリーに属さず、進行に出さない。出撃前の画面には並べない（本人 2026-12-17。下の shikenSentaku を除く）
 	shiken: boolean?,
+	-- 試験用ステージのうち、開発確認用の欄を出している間（SHIKEN_ENTRY。Studio）だけ出撃前の画面に並べて選べるステージか
+	-- （#586。本人 2026-12-21「Studio起動時にだけ選べるようにし、公開しても本番環境には出ないように」。本編に入れる前の
+	-- ステージに書く）。試験用ステージ（shiken）にだけ書ける。省くと並べない（出撃は窓口の Shutsugeki から）
+	shikenSentaku: boolean?,
+	-- このステージで選べる操作キャラクターのクラン（#586）。省くとストーリーのクラン（clan）だけ。操作キャラクターのまだ
+	-- いないクランのストーリーで、ほかのクランの操作キャラクターを選べるようにする（sosaClanOf）
+	sosaClan: { ClanId }?,
+	-- 首領がとどまる拠点（#586。拠点 ID）。省いた軍の首領は本陣から出して本陣にとどまる（今までどおり）。書くと、その軍の
+	-- 首領は本陣の代わりにこの拠点から出てとどまる（Haichi.shuryoKyotenOf。開始時にその軍の拠点であること）。倒れた時の
+	-- 勝ち負け・本陣の陥落の決まりは変えない
+	shuryoIbasho: { mikatagun: string?, tekigun: string? }?,
 	-- このステージで、キャラクター ID の人物に着せる本番の体の型紙の ID（assets/karada の型紙。#193 の PM判断 2026-11-21、
 	-- 本人「キャラクターモデルもどんどん本物のモデル置いて」）。体だけをステージ単位で替える（同じ仮の役の ID を使うほかの
 	-- ステージ・出会いの ID・戦闘の能力・装備・モーションの決まりは変えない）。窓口 SetKaradaDaiyaku の代役が先で、型紙を
@@ -552,6 +563,49 @@ local definitions: { [string]: Stage } = {
 			KariTeppo8 = "Teppogashira",
 		},
 	},
+	-- 甲賀1「消えた咲耶」の骨組み（#586。親 #585。配置図は docs/map/koga-1.md）。甲賀の山あいの砦で、狐白に襲われた咲耶を
+	-- 於兎・宇迦・コンガと救いに行く。味方軍は甲賀、敵軍は根の国（名は伏せる。#587）。
+	-- - 本編に入れるまでは試験用ステージで、Studio でだけ出撃前の画面から選べる（shikenSentaku）。進行には入れない
+	-- - 甲賀の操作キャラクターがまだいないので、伊賀の 4 人を選べる（sosaClan。PM仮）
+	-- - 首領の咲耶は本陣（谷の入口）でなく奥の砦にとどまる（shuryoIbasho）。倒れると負け。奥の砦は開始時から敵の陣に
+	--   囲まれて本陣とつながらないので、どの拠点も孤立として扱わない（koritsuNashi。#559 の「狙われて当たった時だけ減らす」）
+	-- - 敵軍の首領は置かない。4 段の狐白（3 段で奥の砦に出る部隊の将）を倒すと勝ち（Dankai.luau）。敵の将は再出撃しない
+	-- - 狐白と狐白の分身は風魔の人物なので、敵軍の連合のクランに風魔を書く（rengo）
+	Koga1 = {
+		id = "Koga1",
+		displayName = "消えた咲耶",
+		clan = "Koga",
+		order = 0,
+		next = nil,
+		tekigun = "NeNoKuni",
+		tekigunFuseru = true,
+		shuryo = {
+			mikatagun = "KariSakuyaKo",
+			tekigun = nil,
+		},
+		shuryoIbasho = { mikatagun = "OkuToride" },
+		npcs = { "KariOtoKo", "KariUkaKo", "KariKongaKo", "KariKohakuKo", "KariKohakuBun", "KariGoko" },
+		kukaku = "Koga1",
+		eventScenes = {},
+		shiken = true,
+		shikenSentaku = true,
+		sosaClan = { "Iga" },
+		rengo = { tekigun = { "Fuma" } },
+		-- 取り込み済みの本番の体を着せる（伊賀2・3 と同じ型紙）。ゴコウは体ができるまで根の国の下忍の体を借りる（書かない）
+		karada = {
+			KariSakuyaKo = "Sakuya",
+			KariOtoKo = "KariOto",
+			KariUkaKo = "KariUka",
+			KariKongaKo = "Konga",
+			KariKohakuKo = "Kohaku",
+			KariKohakuBun = "Kohaku",
+		},
+		tekiSaikiNashi = true,
+		koritsuNashi = true,
+		-- 区画は平らな床だけなので、拠点の範囲を板で見せる（区画ができたら外す。#592）
+		kyotenBan = true,
+		gundan = true,
+	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する
 	Test = {
@@ -738,9 +792,29 @@ function Stages.shikenOf(clan: ClanId): { Stage }
 end
 
 -- 出撃前の画面で、クランのストーリーに 1 枚ずつ送って見せるステージ（#159）。ストーリーの順だけ。
--- 試験用ステージは Studio でも並べない（本人 2026-12-17「外しといて」。出撃は窓口の Shutsugeki から）
+-- 試験用ステージは Studio でも並べない（本人 2026-12-17「外しといて」。出撃は窓口の Shutsugeki から）。
+-- 例外は、選べる試験用ステージ（shikenSentaku。#586）: 開発確認用の欄を出している間（SHIKEN_ENTRY。Studio）だけ、
+-- ストーリーの後に ID の順で並べる
 function Stages.sentakuOf(clan: ClanId): { Stage }
-	return Stages.storyOf(clan)
+	local result = Stages.storyOf(clan)
+	if Stages.SHIKEN_ENTRY then
+		for _, stage in Stages.shikenOf(clan) do
+			if stage.shikenSentaku then
+				table.insert(result, stage)
+			end
+		end
+	end
+	return result
+end
+
+-- 試験用ステージ stage を、今、出撃前の画面から選べるか（#586。選べる試験用ステージで、開発確認用の欄を出している間）
+function Stages.shikenSentakuKa(stage: Stage): boolean
+	return stage.shiken == true and stage.shikenSentaku == true and Stages.SHIKEN_ENTRY
+end
+
+-- ステージ stage で選べる操作キャラクターのクラン（#586）。ステージの sosaClan、省いていればストーリーのクランだけ
+function Stages.sosaClanOf(stage: Stage): { ClanId }
+	return stage.sosaClan or { stage.clan }
 end
 
 -- 次のステージ。ストーリーの最後のステージと存在しない ID では nil

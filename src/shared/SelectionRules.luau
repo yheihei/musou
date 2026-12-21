@@ -7,7 +7,8 @@
 --   ステージがまだ無いストーリーは準備中として選べない
 -- - ステージはリーダーだけが、リーダーの開放済みのステージから選べる。拠点と部隊の配置がまだ無いステージ
 --   （Haichi.isReady。出撃しても空の戦場になる）は準備中として選べず、出撃もできない（#117）
--- - 試験用ステージは選べない（2026-12-17。出撃は窓口の Shutsugeki から）
+-- - 試験用ステージは選べない（2026-12-17。出撃は窓口の Shutsugeki から）。選べる試験用ステージ（Stages の shikenSentaku。
+--   #586）だけ、開発確認用の欄を出している間（Studio）は開放を問わず選べる
 -- - キャラクターはステージを選んだ後に、そのストーリーのクランの操作キャラクターから選べる。
 --   そのステージの首領と NPC、パーティーの他のメンバーが選んだキャラクターは選べない
 -- - 秘計は1枚ずつ選ぶか外す。本人が覚えた秘計から、持ち込みの上限まで、パーティーの他のメンバーと重ならずに選べる。
@@ -62,12 +63,13 @@ function SelectionRules.checkStoryId(clanId: string, unlocked: { string }): Reje
 	if not isClanId(clanId) then
 		return "UnknownStory"
 	end
-	local stages = Stages.storyOf(clanId :: Characters.ClanId)
+	-- ストーリーのステージと、今選べる試験用ステージ（Stages.sentakuOf。#586）。選べる試験用ステージは開放を問わない
+	local stages = Stages.sentakuOf(clanId :: Characters.ClanId)
 	if #stages == 0 then
 		return "StoryNotReady"
 	end
 	for _, stage in stages do
-		if table.find(unlocked, stage.id) then
+		if stage.shiken or table.find(unlocked, stage.id) then
 			return nil
 		end
 	end
@@ -124,9 +126,12 @@ function SelectionRules.checkStageId(stageId: string, unlocked: { string }): Rej
 	if stage.naibu then
 		return "UnknownStage"
 	end
-	-- 試験用ステージは出撃前の画面では選べない（本人 2026-12-17。窓口の Shutsugeki はここを通らない）
+	-- 試験用ステージは出撃前の画面では選べない（本人 2026-12-17。窓口の Shutsugeki はここを通らない）。選べる試験用ステージ
+	-- （Stages の shikenSentaku。#586）だけは、開発確認用の欄を出している間（Studio）、開放を問わず選べる
 	if stage.shiken then
-		return "UnknownStage"
+		if not Stages.shikenSentakuKa(stage) then
+			return "UnknownStage"
+		end
 	elseif not table.find(unlocked, stageId) then
 		return "StageLocked"
 	end
@@ -178,7 +183,14 @@ local function checkCharacterInStage(characterId: string, stage: Stages.Stage): 
 	if table.find(stage.npcs, characterId) then
 		return "NpcInStage"
 	end
-	return checkCharacterInStory(character, stage.clan)
+	-- 選べるクランはステージが決める（Stages.sosaClanOf。#586。省いたステージはストーリーのクランだけ）
+	if not character.playable then
+		return "NotPlayable"
+	end
+	if not table.find(Stages.sosaClanOf(stage), character.clan) then
+		return "OtherClan"
+	end
+	return nil
 end
 
 -- キャラクターの選択。stage は選んでいるステージの定義（選んでいなければ nil）、

@@ -674,6 +674,41 @@ local definitions: { [string]: Teigi } = {
 	-- 倒せない強敵は、後の作業で足す（今は近い条件に替えてある。替えた所は docs/map/iga-3.md）
 	-- - 味方の将は付いてくる人物（tsuiju）にしない（配置の部隊の将。Haichi.luau）。無限の追手も無い
 	-- - 制圧と撃破は番の前に起きても覚えるので、味方の軍団が先に落とした拠点・倒した将は、番が来た時に済んでいる
+	-- 甲賀1「消えた咲耶」（#586。親 #585 の 4 段）
+	Koga1 = {
+		dan = {
+			-- 1 救援: 谷口の陣を落とす → 東の陣の狐白の分身と西の陣のゴコウが、持ち場から攻めに動き出す
+			{
+				id = "Kyuen",
+				mokuhyo = "DankaiKoga1Kyuen",
+				joken = { shurui = "Seiatsu", kyotenList = { "TaniguchiJin" } },
+				koka = { { shurui = "Ugokidasu", butai = { "TekiBunshin", "TekiGoko" } } },
+			},
+			-- 2 囲み: 狐白の分身とゴコウを倒す（順は問わない）→ 砦の門が開く
+			{
+				id = "Kakomi",
+				mokuhyo = "DankaiKoga1Kakomi",
+				joken = { shurui = "JoninZenin", joninList = { "KariKohakuBun", "KariGoko" } },
+				koka = { { shurui = "MonAkeru", mon = "ToridMon" } },
+				gekihaSugu = true,
+			},
+			-- 3 合流: 奥の砦へたどり着く → 砦の中に狐白が出る
+			{
+				id = "Goryu",
+				mokuhyo = "DankaiKoga1Goryu",
+				joken = { shurui = "Totatsu", kyoten = "OkuToride" },
+				koka = { { shurui = "Shutsugen", butai = { "TekiKohaku" } } },
+			},
+			-- 4 決着: 狐白を倒す → 勝ち
+			{
+				id = "Kecchaku",
+				mokuhyo = "DankaiKoga1Kecchaku",
+				joken = { shurui = "JoninGekiha", jonin = "KariKohakuKo" },
+				gekihaSugu = true,
+			},
+		},
+		shori = "TekigunShuryoGekiha",
+	},
 	Iga3 = {
 		dan = {
 			-- 1 開戦: 前線の陣を落とす。済んだ時の効果は無い（#367。前は、西の竹林に於兎、東の沢に宇迦が出た。2 人は開始時から

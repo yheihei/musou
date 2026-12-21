@@ -144,7 +144,7 @@ function ZenmenCharacter.build(context: SectionKit.Context): ZenmenKit.Bubun
 	end
 
 	-- 並べているクランと、その札。本人が選んだキャラクターと、選べるキャラクター（届いた PartyState で決める）
-	local shownClan: Characters.ClanId? = nil
+	local shownClan: string? = nil
 	local cards: { Card } = {}
 	local mineId: string? = nil
 	local selectable: { [string]: boolean } = {}
@@ -193,26 +193,30 @@ function ZenmenCharacter.build(context: SectionKit.Context): ZenmenKit.Bubun
 		end
 	end
 
-	local function showClan(clan: Characters.ClanId)
-		if shownClan == clan then
+	-- 選べるクランの並び clans の操作キャラクターの札を並べる（ステージを選んでいればステージの選べるクラン。#586）
+	local function showClan(clans: { Characters.ClanId })
+		local key = table.concat(clans, "/")
+		if shownClan == key then
 			return
 		end
-		shownClan = clan
+		shownClan = key
 		for _, card in cards do
 			card.button:Destroy()
 		end
 		table.clear(cards)
-		for _, character in Characters.playableOf(clan) do
-			local card = buildCard(character, onPress)
-			card.button.Parent = cardRow
-			table.insert(cards, card)
+		for _, clan in clans do
+			for _, character in Characters.playableOf(clan) do
+				local card = buildCard(character, onPress)
+				card.button.Parent = cardRow
+				table.insert(cards, card)
+			end
 		end
 	end
 
 	local function update(state: RemoteSchema.PartyState)
 		local stage = if state.stage then Stages.get(state.stage) else nil
 		local clan = SelectionRules.shownStory(state.story, stage, state.unlockedStages)
-		showClan(clan)
+		showClan(if stage then Stages.sosaClanOf(stage) else { clan })
 		local me = SectionKit.me(state)
 		local requester: SelectionRules.Requester = {
 			phase = state.phase,

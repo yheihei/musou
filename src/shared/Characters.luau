@@ -719,6 +719,86 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "副",
 	},
+	-- 甲賀1「消えた咲耶」（#586。Stages.luau の Koga1）の出会いの ID。どれも過去のステージに出た人物の別の出会い（honnin）で、
+	-- 体・型・動きは元の人物と同じ表を指す（Config.luau の末尾・Ugoki.HITO・Stages の karada。表は写さない）。
+	-- - KariSakuyaKo は味方軍（甲賀）の首領の咲耶（奥の砦で囲まれている）
+	-- - KariOtoKo・KariUkaKo・KariKongaKo は味方の上忍の於兎・宇迦・コンガ（伊賀3 では敵将）
+	-- - KariKohakuKo は 3 段で奥の砦に出る狐白、KariKohakuBun は東の陣の狐白の分身（名前の表示も「狐白」）。敵軍は根の国で、
+	--   この人物は風魔なので、甲賀1 の敵軍の連合のクラン（Stages.luau の rengo.tekigun）に風魔を書いて部隊の将にしている
+	KariSakuyaKo = {
+		id = "KariSakuyaKo",
+		displayName = "咲耶",
+		honnin = "KariSakuya",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "咲",
+	},
+	KariOtoKo = {
+		id = "KariOtoKo",
+		displayName = "於兎",
+		honnin = "KariOto",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		teBuki = "Makimono",
+		kari = true,
+		initial = "兎",
+	},
+	KariUkaKo = {
+		id = "KariUkaKo",
+		displayName = "宇迦",
+		honnin = "KariUka",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		teBuki = "Gofu",
+		kari = true,
+		initial = "宇",
+	},
+	KariKongaKo = {
+		id = "KariKongaKo",
+		displayName = "コンガ",
+		honnin = "KariKogaBan2",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		teBuki = false,
+		kari = true,
+		initial = "剛",
+	},
+	KariKohakuKo = {
+		id = "KariKohakuKo",
+		displayName = "狐白",
+		honnin = "KariKohaku",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "狐",
+	},
+	KariKohakuBun = {
+		id = "KariKohakuBun",
+		displayName = "狐白",
+		honnin = "KariKohaku",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "東",
+	},
+	-- ゴコウ（#585。NINJAMCP #040 の百足の忍。根の国）。甲賀1 の西の陣の将。名乗らないので名前の表示は「？？？」（PM仮）。
+	-- 体と型は #589・#591 でできるまで仮（根の国の下忍の体を借り、上忍の共通の型で戦う）
+	KariGoko = {
+		id = "KariGoko",
+		displayName = "？？？",
+		clan = "NeNoKuni",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "？",
+	},
 	-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白（狐白の陣の狐白 KariKohakuSai とは別の出会いの ID。体・型・動きは同じ表を指す）
 	KariKohakuUra = {
 		id = "KariKohakuUra",

@@ -372,6 +372,153 @@ local definitions: { [string]: Haichi } = {
 			{ id = "Teki9", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Suigen" },
 		},
 	},
+	-- 甲賀1「消えた咲耶」の骨組み（#586。配置図は docs/map/koga-1.md）。区画 1000 × 1200 の灰箱。南の谷の入口（味方の本陣）から
+	-- 北へ、谷口の陣 → 東西に分かれて沢・林 → 東の陣・西の陣 → 砦前の陣（敵軍の本陣）→ 門 → 奥の砦（味方。咲耶）。
+	-- - 於兎は東、宇迦は西の筋を攻め上がり（戦線 sensen）、コンガは真ん中で谷口の陣を攻めてから近い相手の拠点へ向かう
+	-- - 東の陣の狐白の分身と西の陣のゴコウは持ち場で待ち（mochiba）、1 段が済むと攻めに動き出す（Dankai.luau の Ugokidasu）
+	-- - 砦の門は 2 段が済むまで閉じていて、閉じている間は両軍とも通さない（tojiTomeru。囲む兵は砦の中へ入らず、咲耶の体力と
+	--   砦の耐久は減らない。#559）
+	-- - 狐白は 3 段の効果で奥の砦の中（門の内側）に出る（machi と deruZure。攻略の部隊として咲耶と砦を攻める）
+	Koga1 = {
+		stageId = "Koga1",
+		kyoten = {
+			{ id = "TaniIriguchi", honjin = true, gun = "Mikatagun", name = "谷の入口" },
+			{ id = "TaniguchiJin", honjin = false, gun = "Tekigun", name = "谷口の陣" },
+			{ id = "HigashiSawa", honjin = false, gun = "Tekigun", name = "東の沢" },
+			{ id = "NishiHayashi", honjin = false, gun = "Tekigun", name = "西の林" },
+			{ id = "HigashiJin", honjin = false, gun = "Tekigun", name = "東の陣" },
+			{ id = "NishiJin", honjin = false, gun = "Tekigun", name = "西の陣" },
+			{ id = "ToridMae", honjin = true, gun = "Tekigun", name = "砦前の陣" },
+			{ id = "OkuToride", honjin = false, gun = "Mikatagun", name = "奥の砦" },
+		},
+		tsunagari = {
+			{ kyotenA = "TaniIriguchi", kyotenB = "TaniguchiJin" },
+			{ kyotenA = "TaniguchiJin", kyotenB = "HigashiSawa" },
+			{ kyotenA = "TaniguchiJin", kyotenB = "NishiHayashi" },
+			{ kyotenA = "HigashiSawa", kyotenB = "HigashiJin" },
+			{ kyotenA = "NishiHayashi", kyotenB = "NishiJin" },
+			{ kyotenA = "HigashiJin", kyotenB = "ToridMae" },
+			{ kyotenA = "NishiJin", kyotenB = "ToridMae" },
+			{ kyotenA = "ToridMae", kyotenB = "OkuToride" },
+		},
+		butai = {
+			{ id = "MikataHonjin", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "TaniIriguchi" },
+			{
+				id = "MikataOto",
+				gun = "Mikatagun",
+				jonin = "KariOtoKo",
+				hoshin = "Koryaku",
+				kyoten = "TaniIriguchi",
+				sensen = { "TaniguchiJin", "HigashiSawa", "HigashiJin", "ToridMae" },
+			},
+			{
+				id = "MikataUka",
+				gun = "Mikatagun",
+				jonin = "KariUkaKo",
+				hoshin = "Koryaku",
+				kyoten = "TaniIriguchi",
+				sensen = { "TaniguchiJin", "NishiHayashi", "NishiJin", "ToridMae" },
+			},
+			{
+				id = "MikataKonga",
+				gun = "Mikatagun",
+				jonin = "KariKongaKo",
+				hoshin = "Koryaku",
+				kyoten = "TaniIriguchi",
+				yusen = "TaniguchiJin",
+			},
+			{ id = "TekiTaniguchi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "TaniguchiJin" },
+			{ id = "TekiHigashiSawa", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiSawa" },
+			{ id = "TekiNishiHayashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiHayashi" },
+			{
+				id = "TekiBunshin",
+				gun = "Tekigun",
+				jonin = "KariKohakuBun",
+				hoshin = "Koryaku",
+				kyoten = "HigashiJin",
+				mochiba = true,
+				-- 分身は本人より体力が低い（Config.luau の Stats 節の TsuyosaKumi の Bunshin）
+				tsuyosa = "Bunshin",
+			},
+			{
+				id = "TekiGoko",
+				gun = "Tekigun",
+				jonin = "KariGoko",
+				hoshin = "Koryaku",
+				kyoten = "NishiJin",
+				mochiba = true,
+			},
+			{ id = "TekiHonjin", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "ToridMae" },
+			{
+				id = "TekiKohaku",
+				gun = "Tekigun",
+				jonin = "KariKohakuKo",
+				hoshin = "Koryaku",
+				-- 配置の拠点は自分の軍の砦前の陣（部隊は自分の軍の拠点から始める決まり）。出る場所を北へ 190 ずらして、奥の砦の
+				-- 中（南の縁 z -390 のすぐ内側の z -410）にする
+				kyoten = "ToridMae",
+				machi = true,
+				deruZure = { x = 0, z = -190 },
+			},
+		},
+		-- 奥の砦は開始時から敵の陣に囲まれて、味方の本陣とつながらない
+		koritsuKa = { "OkuToride" },
+		shikenMejirushi = {
+			kukakuSizeX = 1000,
+			kukakuSizeZ = 1200,
+			-- 使用中の灰箱はロビー（原点）・伊賀1（x 3000）・Test（x -3000）・伊賀2（z -5500〜-3500）・伊賀3（z -8500〜-7500）・
+			-- 伊賀4（z -12100〜-10900）。甲賀1 は z -15100〜-13900
+			kariKukaku = { x = 0, z = -14500 },
+			-- 出撃地点は谷の入口（味方の本陣）の北の口。谷口の陣の中心まで 180 で、出てすぐには襲われない
+			shutsugekiChiten = {
+				{ x = -18, z = 400, facing = 0 },
+				{ x = -6, z = 400, facing = 0 },
+				{ x = 6, z = 400, facing = 0 },
+				{ x = 18, z = 400, facing = 0 },
+			},
+			kyoten = {
+				TaniIriguchi = { x = 0, z = 480, sizeX = 110, sizeZ = 110 },
+				TaniguchiJin = { x = 0, z = 220, sizeX = 90, sizeZ = 90 },
+				HigashiSawa = { x = 260, z = 60, sizeX = 80, sizeZ = 80 },
+				NishiHayashi = { x = -260, z = 60, sizeX = 80, sizeZ = 80 },
+				HigashiJin = { x = 300, z = -160, sizeX = 90, sizeZ = 90 },
+				NishiJin = { x = -300, z = -160, sizeX = 90, sizeZ = 90 },
+				ToridMae = { x = 0, z = -220, sizeX = 100, sizeZ = 100 },
+				OkuToride = { x = 0, z = -450, sizeX = 120, sizeZ = 120 },
+			},
+			tsunagari = {
+				{ kyotenA = "TaniIriguchi", kyotenB = "TaniguchiJin", keiyuten = {} },
+				{ kyotenA = "TaniguchiJin", kyotenB = "HigashiSawa", keiyuten = { { x = 150, z = 150 } } },
+				{ kyotenA = "TaniguchiJin", kyotenB = "NishiHayashi", keiyuten = { { x = -150, z = 150 } } },
+				{ kyotenA = "HigashiSawa", kyotenB = "HigashiJin", keiyuten = { { x = 310, z = -50 } } },
+				{ kyotenA = "NishiHayashi", kyotenB = "NishiJin", keiyuten = { { x = -310, z = -50 } } },
+				{ kyotenA = "HigashiJin", kyotenB = "ToridMae", keiyuten = { { x = 150, z = -220 } } },
+				{ kyotenA = "NishiJin", kyotenB = "ToridMae", keiyuten = { { x = -150, z = -220 } } },
+				{ kyotenA = "ToridMae", kyotenB = "OkuToride", keiyuten = {} },
+			},
+			rakusekiChiten = {},
+			daikakeiChiiki = {},
+			-- 味方軍の本陣（谷の入口）の退避地点。本陣の範囲（南の縁は z 535）の南の外に、北を向けて置く
+			taihiChiten = {
+				{ id = "T1", kyoten = "TaniIriguchi", x = 0, z = 570, facing = 0 },
+				{ id = "T2", kyoten = "TaniIriguchi", x = -90, z = 560, facing = 0 },
+				{ id = "T3", kyoten = "TaniIriguchi", x = 90, z = 560, facing = 0 },
+			},
+			-- 砦の門。砦前の陣（北の縁は z -270）と奥の砦（南の縁は z -390）の間の壁に 1 つ。2 段が済むと開く
+			mon = {
+				{
+					id = "ToridMon",
+					x = 0,
+					z = -335,
+					haba = 40,
+					kyotenA = "ToridMae",
+					kyotenB = "OkuToride",
+					aki = false,
+					tojiTomeru = { "Mikatagun", "Tekigun" },
+				},
+			},
+		},
+	},
 	-- 試験用ステージ。南に味方軍の本陣、北に敵軍の本陣を置き、中央・東・西に通常拠点を置く。
 	-- 東は中央とだけつながるので、中央を制圧すると敵軍の東が孤立する。
 	-- 拠点の名前は開始時の軍か位置を短く書く（#181。名前が無いと拠点 ID が再出撃の知らせ「MikataHonjinから ・ 予備兵 60」などに
@@ -2013,6 +2160,13 @@ function Haichi.honjinOf(haichi: Haichi, gun: Gun.Gun): string?
 	return nil
 end
 
+-- 軍 gun の首領が出てとどまる拠点 ID（#586）。ステージの shuryoIbasho に書いた拠点、省いていれば本陣。無ければ nil
+function Haichi.shuryoKyotenOf(haichi: Haichi, stage: Stages.Stage, gun: Gun.Gun): string?
+	local ibasho = stage.shuryoIbasho
+	local kaita = if not ibasho then nil elseif gun == "Mikatagun" then ibasho.mikatagun else ibasho.tekigun
+	return kaita or Haichi.honjinOf(haichi, gun)
+end
+
 -- 開始時の兵力の倍率（#134 の PM判断 2026-10-24。Config.luau の Butai 節の HeisuBairitsu）。ステージ ID と軍で引き、無ければ 1
 function Haichi.bairitsuOf(stageId: string, gun: Gun.Gun): number
 	local stage = Config.Butai.HeisuBairitsu[stageId]
@@ -2438,6 +2592,15 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 		end
 		if count ~= 1 then
 			table.insert(problems, `{gun} の本陣が {count} 個ある（1個にする）`)
+		end
+		-- 首領がとどまる拠点（Stages の shuryoIbasho。#586）は、開始時にその軍の拠点
+		local ibasho = stage.shuryoIbasho
+		local kaita = if not ibasho then nil elseif gun == "Mikatagun" then ibasho.mikatagun else ibasho.tekigun
+		if kaita and (not byId[kaita] or byId[kaita].gun ~= gun) then
+			table.insert(
+				problems,
+				`{gun} の首領がとどまる拠点 {kaita} は開始時の {gun} の拠点でない`
+			)
 		end
 	end
 	for _, kyoten in haichi.kyoten do

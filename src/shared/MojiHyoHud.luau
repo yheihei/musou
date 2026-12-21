@@ -281,6 +281,14 @@ local gyo: { { string } } = {
 	{ "Serifu.Iga4Dan10Mokuhyo", "孫市を討て！", "Defeat Magoichi!" },
 	-- 段階の目標の指示（伊賀3「甲賀の城 総攻め」。#420）。形は伊賀2 と同じ。開発の仮の文。場所と人の名前は名前の表の英語。
 	-- 奥曲輪は Rear Bailey、衝車は Ram と短くした（見張りは MojiHyoIga3.spec）
+	{ "Serifu.DankaiKoga1Kyuen", "谷口の陣を落とせ！", "Capture the Valley Camp!" },
+	{
+		"Serifu.DankaiKoga1Kakomi",
+		"砦を囲む二人の将を撃破せよ！",
+		"Defeat the two officers besieging the fort!",
+	},
+	{ "Serifu.DankaiKoga1Goryu", "咲耶のもとへ急げ！", "Hurry to Sakuya!" },
+	{ "Serifu.DankaiKoga1Kecchaku", "狐白を撃破せよ！", "Defeat Kohaku!" },
 	{ "Serifu.DankaiIga3Kaisen", "前線の陣を落とせ！", "Capture the Forward Camp!" },
 	{
 		"Serifu.DankaiIga3Kishu",

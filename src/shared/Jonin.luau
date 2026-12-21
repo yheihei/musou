@@ -110,7 +110,8 @@ function Jonin.entriesOf(haichi: Haichi.Haichi, stage: Stages.Stage): { Entry }
 		local shuryo = if gun == "Mikatagun" then stage.shuryo.mikatagun else stage.shuryo.tekigun
 		local kumi = stage.shuryoTsuyosa
 		local kaita = if not kumi then nil elseif gun == "Mikatagun" then kumi.mikatagun else kumi.tekigun
-		local honjin = Haichi.honjinOf(haichi, gun)
+		-- 首領は本陣（ステージの shuryoIbasho を書いた軍はその拠点。#586）から出す
+		local honjin = Haichi.shuryoKyotenOf(haichi, stage, gun)
 		if shuryo and honjin then
 			local tsuyosa = kaita or Jonin.kihonTsuyosaOf(shuryo, gun)
 			table.insert(

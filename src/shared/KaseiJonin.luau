@@ -154,7 +154,7 @@ function KaseiJonin.henseiOf(
 		end
 		-- 本陣には首領がいる
 		if stage.shuryo.tekigun then
-			local honjin = Haichi.honjinOf(haichi, "Tekigun")
+			local honjin = Haichi.shuryoKyotenOf(haichi, stage, "Tekigun")
 			if honjin then
 				shoOf[honjin] = (shoOf[honjin] or 0) + 1
 			end
@@ -238,7 +238,7 @@ function KaseiJonin.motoNarabiOf(haichi: Haichi.Haichi, stage: Stages.Stage?): {
 	if stage then
 		for _, gun in { "Mikatagun", "Tekigun" } :: { Gun.Gun } do
 			local shuryo = if gun == "Mikatagun" then stage.shuryo.mikatagun else stage.shuryo.tekigun
-			local honjin = if shuryo then Haichi.honjinOf(haichi, gun) else nil
+			local honjin = if shuryo then Haichi.shuryoKyotenOf(haichi, stage, gun) else nil
 			if honjin then
 				shoOf[honjin] = (shoOf[honjin] or 0) + 1
 			end
