@@ -101,8 +101,31 @@ ffmpeg -v error -y -i <録画>.mp4 -vf "fps=3,scale=320:-1,tile=6x4" -frames:v 1
 - `kata: true` のカットは、黄色い札の字が出たコマ（型の始まり）からの秒。頭は `a: -0.05` にする（その前は錨で止めた姿）
 - 顔のカットは `"crop": "kao"` で上半分に寄せる。構えの姿に変わった後の秒を選ぶ
 - 奥義の `b` は最後の当たりの少し後まで。長いと燃え残りの静かな間が続く
-- 立ち絵は `assets/faces/<id>/tachie.png` をそのまま使う。BGM はステージの曲（`src/shared/Bgm.luau` の Audiostock の番号。wav は `~/Downloads/Fukubukuro_Emotion/`）、締めは `assets/eyecatch/<ステージ>/` の絵
-- 作ったら全体を 0.5 秒おきに並べて見る。札・火・尾など型の見た目が写っているか、字幕が型と合っているか、HUD・拠点の札・Roblox の名前・黄色い札が残っていないか
+- 立ち絵は `assets/faces/<id>/tachie.png` を使う（先に開いて見る。別のキャラがいれば下の「立ち絵に別のキャラがいるとき」）。BGM はステージの曲（`src/shared/Bgm.luau` の Audiostock の番号。wav は `~/Downloads/Fukubukuro_Emotion/`）、締めは `assets/eyecatch/<ステージ>/` の絵
+- 作ったら全体を 0.5 秒おきに並べて見る。札・火・尾など型の見た目が写っているか、字幕が型と合っているか、頭の札・全身・顔・速さのカットに紹介する人物以外のキャラが写っていないか（端に切れた一部も）、HUD・拠点の札・Roblox の名前・黄色い札が残っていないか
+
+### 立ち絵に別のキャラがいるとき
+
+紹介する人物だけを写す（2026-12-21 本人の指示）。瀬織の `tachie.png` は左端に御霊が切れて入っていて、そのまま頭の札に出た。
+
+- 元の `assets/faces/<id>/tachie.png` は変えない。消した写しを `~/Movies/Musou/x_post_<人物>/tachie.png` に作り、`shokai.json` の `tachie` をそこへ向ける
+- 消すのは別のキャラだけ。手に持つ武器、体や技の一部（ろうそく・炎・尾）、腕に止まったハヤテの鷹は残す
+- 紹介する人物と離れているときは、消すキャラの中の 1 点から塗りつぶして透明にする（瀬織は点 (40, 480) で御霊だけが消えた）。つながっているときは、境目を手で切る
+
+```bash
+/opt/homebrew/bin/python3.11 -I - <元の tachie.png> <写し.png> 40 480 <<'E'
+import sys
+from PIL import Image, ImageChops, ImageDraw
+im = Image.open(sys.argv[1]).convert("RGBA")
+a = im.getchannel("A")
+m = a.point(lambda v: 255 if v else 0)
+ImageDraw.floodfill(m, (int(sys.argv[3]), int(sys.argv[4])), 128)
+im.putalpha(ImageChops.multiply(a, m.point(lambda v: 0 if v == 128 else 255)))
+im.save(sys.argv[2])
+E
+```
+
+- 写しを開いて、紹介する人物が欠けていないこと、消したキャラの切れ端が残っていないことを見る
 
 ## 4. X に予約投稿する（頼まれたとき）
 
