@@ -47,6 +47,8 @@ Colors.Character = {
 	Torika = Color3.fromRGB(106, 46, 122),
 	Sekishusai = Color3.fromRGB(43, 138, 150),
 	KanaOni = Color3.fromRGB(190, 100, 45),
+	-- 於兎の桃色（口寄せの兎の色）
+	Oto = Color3.fromRGB(214, 110, 150),
 	Hayate = Color3.fromRGB(52, 140, 90),
 	-- 赤い瞳の瞳術（NINJAMCP）。軍の赤とは別の暗い赤
 	Karma = Color3.fromRGB(140, 30, 60),

@@ -23,18 +23,25 @@
 --   白い帯（Trail）を引く（#210。自分の画面にだけ作る。見た目の値は Ugoki.KISEKI）
 -- - 影縫い（Ugoki.KAGE_WA の DOSA の動き）は、当たる時刻に体の足もとの地面へ暗い輪を置き、広げながら消す（#207。自分の画面に
 --   だけ作る。粒は使わず、透明な台に穴のある円柱の面を付ける。大きさと透明度は Ugoki.kageWaOf）
+-- - 操作キャラクター（全プレイヤーの Character。#596）の攻撃も、骨の動きの表（Ugoki.SOSA）のある人物はここで書く。合図は個体の
+--   MEI・AT の代わりに、ActionService が書く行動の Attribute（Action・ActionStep・ActionStartedAt・ActionDuration）を読む（aizuOf）。
+--   秒は、割る前の時間割（KogekiYotei.timelineOf）と行動の長さの比で表の時間に直すので、攻撃の速さが変わっても当たる姿と判定が合う。
+--   前の行動の公開したモーションが消えかけている間も、攻撃の間は譲らずに書く（MotionController が前のトラックを止めている）
 -- - 確かめる用に、自分の画面の workspace.UgokiKiroku の Attribute に、動きを書き始めた回数を「<キャラクター ID>_<動き>」で、
 --   軌跡を出し始めた回数を「<キャラクター ID>_Kiseki」で、影の輪を出した回数を「<キャラクター ID>_Kage」で書く。
 --   今出ている影の輪は workspace.UgokiKiroku の子の Part（KageWa）
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
 local KataHayasa = require(ReplicatedStorage.Shared.KataHayasa)
+local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local Taiki = require(ReplicatedStorage.Shared.Taiki)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
@@ -361,7 +368,40 @@ local function kageWoSusumeru(now: number)
 	end
 end
 
-local function step(model: Model, characterId: string, serverNow: number, now: number, dt: number)
+-- 体 model の今の動きの合図。動きの名前・動き・始めた時刻（サーバーの時刻）と、動きの表の時間へ直す倍率（個体は nil で、型の速さの
+-- 写しと Ugoki.BAI を使う）。動きが無ければ nil。sosa は操作キャラクターか
+local function aizuOf(model: Model, characterId: string, sosa: boolean): (string?, Ugoki.Clip?, number?, number?)
+	if not sosa then
+		local at = model:GetAttribute(Ugoki.AT)
+		local mei = model:GetAttribute(Ugoki.MEI)
+		local clip = if type(at) == "number" and type(mei) == "string" then Ugoki.clipOf(characterId, mei) else nil
+		if clip then
+			return mei, clip, at, nil
+		end
+		return nil, nil, nil, nil
+	end
+	local action = model:GetAttribute("Action")
+	local at = model:GetAttribute("ActionStartedAt")
+	if type(action) ~= "string" or type(at) ~= "number" then
+		return nil, nil, nil, nil
+	end
+	local step = model:GetAttribute("ActionStep")
+	local dan = if type(step) == "number" then step else nil
+	local clip = Ugoki.actionClipOf(characterId, action, dan)
+	if not clip then
+		return nil, nil, nil, nil
+	end
+	local nagasa = model:GetAttribute("ActionDuration")
+	local timeline = KogekiYotei.timelineOf(characterId, action, dan)
+	local bairitsu = if timeline
+			and type(nagasa) == "number"
+			and nagasa > 0
+		then ActionState.duration(timeline) / nagasa
+		else 1
+	return Ugoki.actionMeiOf(action, dan), clip, at, bairitsu
+end
+
+local function step(model: Model, characterId: string, serverNow: number, now: number, dt: number, sosa: boolean)
 	local entry = entries[model]
 	if not entry then
 		entry = {
@@ -409,15 +449,14 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			and state ~= Enum.HumanoidStateType.Freefall
 			and state ~= Enum.HumanoidStateType.Jumping
 	end
-	local action = actionNoOmomi(current.animator)
-	local yuzuru = action > Config.Taiki.ActionGendo
-
-	-- 型か攻撃の動き
-	local at = model:GetAttribute(Ugoki.AT)
-	local mei = model:GetAttribute(Ugoki.MEI)
-	local clip = if type(at) == "number" and type(mei) == "string" then Ugoki.clipOf(characterId, mei) else nil
+	-- 型か攻撃の動き（倒れた操作キャラクターは、最後の行動の Attribute が残っていても書かない）
+	local mei, clip, at, bairitsu = aizuOf(model, characterId, sosa)
+	if sosa and humanoid.Health <= 0 then
+		mei, clip, at = nil, nil, nil
+	end
+	local yuzuru = not (sosa and clip) and actionNoOmomi(current.animator) > Config.Taiki.ActionGendo
 	local dosaMokuhyo = 0
-	if clip and type(at) == "number" and type(mei) == "string" then
+	if clip and at and mei then
 		if current.at ~= at then
 			-- 次の段へつなぐ動きの姿のまま次の動きが来たら、その姿から続ける（構えへ戻さない）
 			local maeClip = current.clip
@@ -432,15 +471,19 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			current.zenshin = mei ~= Ugoki.KOGEKI
 			kazoeru(characterId, mei)
 		end
-		-- 型の速さの写し（#426）で、実時間を動きの表の時間に直す（サーバーの判定の時刻と同じ写し）
-		local hayasaAtai, tobaiAtai = model:GetAttribute(KataHayasa.HAYASA), model:GetAttribute(KataHayasa.TOBAI)
-		if hayasaAtai ~= current.hayasaAtai or tobaiAtai ~= current.tobaiAtai then
-			current.hayasaAtai, current.tobaiAtai = hayasaAtai, tobaiAtai
-			current.utsushi = KataHayasa.yomu(model)
+		if bairitsu then
+			current.t = (serverNow - at) * bairitsu
+		else
+			-- 型の速さの写し（#426）で、実時間を動きの表の時間に直す（サーバーの判定の時刻と同じ写し）
+			local hayasaAtai, tobaiAtai = model:GetAttribute(KataHayasa.HAYASA), model:GetAttribute(KataHayasa.TOBAI)
+			if hayasaAtai ~= current.hayasaAtai or tobaiAtai ~= current.tobaiAtai then
+				current.hayasaAtai, current.tobaiAtai = hayasaAtai, tobaiAtai
+				current.utsushi = KataHayasa.yomu(model)
+			end
+			-- 攻撃の速さで秒を割る型（Ugoki.BAI）は、割る前の秒で書いた表の時間へ直す
+			local bai = model:GetAttribute(Ugoki.BAI)
+			current.t = KataHayasa.motoOf(current.utsushi, serverNow - at) * (if type(bai) == "number" then bai else 1)
 		end
-		-- 攻撃の速さで秒を割る型（Ugoki.BAI）は、割る前の秒で書いた表の時間へ直す
-		local bai = model:GetAttribute(Ugoki.BAI)
-		current.t = KataHayasa.motoOf(current.utsushi, serverNow - at) * (if type(bai) == "number" then bai else 1)
 		dosaMokuhyo = Ugoki.omomiOf(clip, current.t, current.tsuzuki)
 	else
 		current.at = nil
@@ -463,7 +506,7 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 		now
 	)
 	-- 影縫いの影の輪は、当たる時刻に 1 回の動きに 1 度だけ（遅れて知った動きと、のけぞりなどへ譲っている間は出さない）
-	if clip and type(mei) == "string" and current.at ~= nil and current.kageAt ~= current.at then
+	if clip and mei and current.at ~= nil and current.kageAt ~= current.at then
 		local utsu = clip.utsu
 		if Ugoki.KAGE_WA.DOSA[mei] and utsu and current.t >= utsu then
 			current.kageAt = current.at
@@ -530,7 +573,18 @@ local function subete(models: { Instance }, serverNow: number, now: number, dt: 
 	for _, model in models do
 		local characterId = model:GetAttribute("CharacterId")
 		if model:IsA("Model") and type(characterId) == "string" and Ugoki.hitoOf(characterId) then
-			step(model, characterId, serverNow, now, dt)
+			step(model, characterId, serverNow, now, dt, false)
+		end
+	end
+end
+
+-- 全プレイヤーの Character。自分の分もほかの人の分も、それぞれの画面で書く（Transform は複製されない）
+local function sosaSubete(serverNow: number, now: number, dt: number)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local characterId = if character then character:GetAttribute("CharacterId") else nil
+		if character and character.Parent and type(characterId) == "string" and Ugoki.hitoOf(characterId) then
+			step(character, characterId, serverNow, now, dt, true)
 		end
 	end
 end
@@ -558,6 +612,7 @@ function UgokiController.start()
 		subete(koOf(workspace:FindFirstChild(KOTAI_FOLDER)), serverNow, now, dt)
 		subete(koOf(workspace:FindFirstChild(Tsuiju.FOLDER)), serverNow, now, dt)
 		subete(TachiKarada.list(), serverNow, now, dt)
+		sosaSubete(serverNow, now, dt)
 		kageWoSusumeru(now)
 		katazukeru()
 	end)

@@ -14,6 +14,7 @@
 - 飛び: 1 コマ（1/60 秒）で回った一番大きい角度と、その骨・秒
 - 届かない: 脚が届かず、足が書いた所に着いていないコマの秒
 - 継ぎ目: 続きの型（Config の Tsugi）のある動きの、最後の姿と次の最初の姿のずれ
+操作キャラクターの攻撃（hito_clips.py の SOSA）は、踏み込みを動きの adv から、続きを段の番号から読む（通常 n → n+1 と C(n+1)）
 後ろの ← は目安を外れたもの。目安は見て決める手がかりで、合格の条件ではない
 """
 
@@ -48,6 +49,15 @@ def kata_of(mei):
     return float(f.group(1)) if f else 0.0, t.group(1) if t else None
 
 
+def tsugi_of(name, mei):
+    """人物 name の動き mei から続けて出る動きの名前の並び。1 つ目は同じ組の次の段"""
+    if name not in H.SOSA:
+        tsugi = kata_of(mei)[1]
+        return [tsugi] if tsugi else []
+    m = re.fullmatch(r"Attack(\d)", mei)
+    return [f"{kumi}{int(m.group(1)) + 1}" for kumi in ("Attack", "ChargeKogeki")] if m else []
+
+
 def kaku(a, b):
     return math.degrees(2 * math.acos(min(1.0, abs(sum(x * y for x, y in zip(a, b))))))
 
@@ -59,9 +69,11 @@ def utsu_of(clip):
 def miru(rig, hito, clip, baked, sc):
     pos, world, rots = baked["pos"], baked["world"], baked["rots"]
     n, utsu = len(pos), utsu_of(clip)
-    fumikomi = kata_of(clip.name)[0] if utsu else 0.0
+    fumikomi = clip.susumi(clip.length) * hito.leg * sc if clip.adv else kata_of(clip.name)[0] if utsu else 0.0
 
     def mae(i):
+        if clip.adv:
+            return clip.susumi(i / FPS) * hito.leg * sc
         t0, t1 = (utsu or 0.0) + SUSUMI[0], (utsu or 0.0) + SUSUMI[1]
         return fumikomi * max(0.0, min(1.0, (i / FPS - t0) / (t1 - t0)))
 
@@ -122,24 +134,27 @@ def main():
         raise SystemExit(__doc__)
     name, erabu = args[0], args[1:]
     rig, clips, baked = H.solve(name)
-    sc, hito = 1.0 / hakaru.stud_of(name), Hito(rig)
+    sc, hito = 1.0 / hakaru.stud_of(H.SOSA[name][0] if name in H.SOSA else name), Hito(rig)
     by = {c.name: c for c in clips}
     hyo = [c for c in clips if not c.loop and (not erabu or c.name in erabu)]
     for clip in hyo:
         miru(rig, hito, clip, baked[clip.name], sc)
     for clip in hyo:
-        tsugi = kata_of(clip.name)[1]
-        if tsugi in by:
-            tsugime(clip, by[tsugi], baked, sc)
+        for tsugi in tsugi_of(name, clip.name):
+            if tsugi in by:
+                tsugime(clip, by[tsugi], baked, sc)
     if e:
         # 続きの型をたどって並べる（始めは、ほかの型の続きでない動き）
-        ato = {kata_of(c.name)[1] for c in clips}
-        ima = next((c for c in hyo if c.name not in ato and kata_of(c.name)[1] in by), hyo[0])
+        def tsugi_no(clip):
+            return by.get(next(iter(tsugi_of(name, clip.name)), None))
+
+        ato = {tsugi_no(c) for c in clips}
+        ima = next((c for c in hyo if c not in ato and tsugi_no(c)), hyo[0])
         tsunagi = {"pos": [], "world": []}
         while ima:
             for k in tsunagi:
                 tsunagi[k] += baked[ima.name][k]
-            ima = by.get(kata_of(ima.name)[1])
+            ima = tsugi_no(ima)
         times = [i * 0.1 for i in range(int(len(tsunagi["pos"]) / FPS / 0.1) + 1)]
         hito_e.sheet(rig, tsunagi, times, e, name, cell=170)
         subprocess.run(["magick", e, "-gravity", "south", "-crop", "0x170+0+0", "+repage", "-gravity", "west", "-crop", f"{170 * 12}x170", "+repage", "-append", e], check=True)

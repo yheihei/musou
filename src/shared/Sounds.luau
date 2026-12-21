@@ -146,6 +146,8 @@ local bukishuOto: { [string]: { [string]: string } } = {
 	Katana = { Swing = "KatanaSwing", ChargeKogeki = "KatanaChargeKogeki", Hit = "KatanaHit" },
 	Zanbato = { Swing = "ZanbatoSwing", ChargeKogeki = "ZanbatoChargeKogeki", Hit = "ZanbatoHit" },
 	Doku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
+	-- 巻物（於兎。#596）は、紙を振る軽い風切り。専用の音は無いので、腕で撒く酉花の音を使う
+	Makimono = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
 }
 
 Sounds.bukishuOto = bukishuOto

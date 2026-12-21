@@ -1001,6 +1001,8 @@ function CombatService.start()
 		perform = kintonNoOto,
 		saigoShime = true,
 	})
+	-- 於兎の口寄せ・百兎走（#596）。兎の群れが足もとから外へ走り、大兎の着地で締める。見た目はクライアントの WazaEgaku/KataWaza が描く
+	CombatService.registerOugi("Hyakutoso", { draw = function() end, saigoShime = true })
 
 	DebugCommand.register(
 		"PlaySound",

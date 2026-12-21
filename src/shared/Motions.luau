@@ -240,6 +240,7 @@ Motions.Bukishu = {
 	Katana = emptyBukishu(),
 	Doku = emptyBukishu(),
 	Zanbato = emptyBukishu(),
+	Makimono = emptyBukishu(),
 } :: { [string]: BukishuMotions }
 
 -- 奥義のモーション。キャラクター定義の ougi（忍術の英名）ごとに置く。R15 の体で流す ID を入れる
@@ -248,6 +249,7 @@ Motions.Ougi = {
 	PoisonShuriken = 0,
 	MutoDori = 0,
 	Kinton = 0,
+	Hyakutoso = 0,
 } :: { [string]: number }
 
 -- 骨の体で流す、武器種ごとの行動のモーションと奥義のモーション（項目は Bukishu・Ougi と同じ）。
@@ -314,6 +316,19 @@ do
 		Down = s.Down,
 		GetUp = s.GetUp,
 	}
+	-- 巻物の武器種（於兎。#596）。通常攻撃・チャージ攻撃・奥義は公開したクリップを使わず、骨の動きの表（Ugoki.actionClipOf）を
+	-- UgokiController が流す。ガード・返し・回避・反応だけ、公開済みの写しを使う
+	Motions.BoneBukishu.Makimono = {
+		Attack = { 0, 0, 0, 0, 0, 0 },
+		ChargeKogeki = { 0, 0, 0, 0, 0, 0 },
+		Guard = s.Guard,
+		GuardHit = s.GuardHit,
+		GuardCounter = s.Attack[5], -- id133
+		KinkyuKaihi = s.KinkyuKaihi,
+		Flinch = s.Flinch,
+		Down = s.Down,
+		GetUp = s.GetUp,
+	}
 end
 
 Motions.BoneOugi = {
@@ -321,6 +336,7 @@ Motions.BoneOugi = {
 	PoisonShuriken = 99317155113461, -- id091
 	MutoDori = 134314220315585, -- 石舟斎の C5（下の BoneOugiRenzoku で流す。窓口の差し替えの基準）
 	Kinton = 79297112154727, -- id125
+	Hyakutoso = 0, -- 骨の動きの表（Ugoki.actionClipOf）で流す（#596）
 } :: { [string]: number }
 
 -- 骨の体の写しを公開したクリップの ID（Meshy の番号ごと。2026-10-30 に公開した 20 本で、BoneBukishu.Shuriken と BoneOugi.Katon の
@@ -705,6 +721,18 @@ Motions.MeshySources = {
 			Down = meshy(190, 0.5, 2.4),
 			GetUp = meshy(3, 0, 1.867),
 		},
+		-- 巻物（於兎。#596）。攻撃は骨の動きの表（Ugoki.actionClipOf）なので、取得元は無い
+		Makimono = {
+			Attack = {},
+			ChargeKogeki = {},
+			Guard = meshy(138, 0, 3.5),
+			GuardHit = meshy(140, 0.4, 1.1),
+			GuardCounter = { clip = 133, from = 0, to = 1.07, strip = "xz", utsu = { 0.64 }, kamae = 0.4 },
+			KinkyuKaihi = meshy(384, 0, 1.2),
+			Flinch = meshy(179, 0, 0.8),
+			Down = meshy(190, 0.5, 2.4),
+			GetUp = meshy(3, 0, 1.867),
+		},
 		-- 刀セット（石舟斎）。#141 の本人の感想（2026-11-01「剣道ベースで全面的に直した方がいい」）で、手で作ったクリップにした
 		-- （kensho/meshy-rig/tools/ugoki/sekishusai.py）。両手で柄を持ち（回転斬りと乱れ斬りは片手）、打つコマは判定の時刻（Startup）と同じ
 		Katana = {
@@ -810,6 +838,7 @@ Motions.KamaeClips = {
 Motions.KuchuUde = {
 	Shuriken = { "Left", "Right" },
 	Doku = { "Left", "Right" },
+	Makimono = { "Left", "Right" },
 	Katana = { "Left" },
 } :: { [string]: { string } }
 
@@ -1064,6 +1093,11 @@ do
 			-- 溜め・返し・復帰。腕を横に開いて後ろへ引き、右から前へ払って振り抜く（id133）
 			koma(sources.Doku.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
 		},
+		-- 於兎。巻物を横へ引いて溜め、右から前へ払い返す（酉花と同じクリップ。#596）
+		Makimono = {
+			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.4, 0.1),
+			koma(sources.Makimono.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
+		},
 		-- 石舟斎。両手の刀で受け流して一閃
 		Katana = {
 			-- 受け（fallback。受けて押し下がる GuardHit の前半。受け流す専用のクリップは無い）
@@ -1140,7 +1174,7 @@ do
 end
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
-local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato" }
+local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato", "Makimono" }
 local BUKISHU_ITEMS = {
 	"Attack",
 	"ChargeKogeki",

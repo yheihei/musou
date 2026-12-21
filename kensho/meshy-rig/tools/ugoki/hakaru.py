@@ -68,8 +68,10 @@ FURI_MADO = 0.12
 
 def stud_of(name):
     """人物 name の体の、1 スタッドに当たる GLB の長さ（型紙の Attribute ImportScale の逆数）"""
-    path = os.path.join(REPO, "assets", "karada", f"{name}.rbxmx")
-    if os.path.exists(path):
+    # 甲賀の型紙は、シーンの名前（KariOto など）で置いてある
+    for path in (os.path.join(REPO, "assets", "karada", f"{n}.rbxmx") for n in (name, f"Kari{name}")):
+        if not os.path.exists(path):
+            continue
         with open(path) as f:
             text = f.read()
         for m in re.finditer(r'<BinaryString name="AttributesSerialize">(.*?)</BinaryString>', text, re.S):

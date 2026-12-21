@@ -15,7 +15,7 @@ local Moji = require("./Moji")
 
 -- NeNoKuni（根の国）は敵軍にだけ使うクラン（#587）。ストーリーも操作キャラクターも持たない
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika" | "NeNoKuni"
-export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato"
+export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato" | "Makimono"
 -- 将として倒れた時の見た目の種類（#588。描くのは server/Combat/Vfx.luau の taore）
 export type Taore = "Maruta"
 
@@ -86,6 +86,8 @@ Characters.ougiNames = {
 	PoisonShuriken = "毒手裏剣",
 	MutoDori = "大典太乱舞", -- 公式の刀の名前（NINJAMCP #038）から。周りを半球状に斬り刻む奥義で、公式の忍術の無刀取りは奥義の名前に合わない（本人の 2026-11-03）
 	Kinton = "金遁",
+	-- 於兎の口寄せ（将の於兎の乱舞と同じ名前。公式の忍術の「口寄せ」は 4 人が持つので、本作の ID にする。#596）
+	Hyakutoso = "口寄せ・百兎走",
 } :: { [string]: string }
 
 -- キャラクターを選ぶ前のプレイヤーが使うキャラクター
@@ -129,6 +131,19 @@ local definitions: { [string]: Character } = {
 		bukishu = "Zanbato",
 		buki = "Gyuto",
 		ougi = "Kinton",
+	},
+	-- 甲賀の操作キャラクター（#596）。将として出る同じ人物の ID（honnin）とは分け、体の型紙・顔・軌跡の色・構えは元の人物の行を
+	-- 読む。技（武器種）・能力値・動きの表（Ugoki.SOSA）だけを操作用に持つ
+	Oto = {
+		id = "Oto",
+		displayName = "於兎",
+		honnin = "KariOto",
+		clan = "Koga",
+		playable = true,
+		bukishu = "Makimono",
+		buki = "Makimono",
+		ougi = "Hyakutoso",
+		initial = "兎",
 	},
 	Hayate = {
 		id = "Hayate",

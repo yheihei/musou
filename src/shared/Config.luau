@@ -199,6 +199,7 @@ export type ShapeDef = {
 -- （字は判定の欄 Ji、形は MojiKaku.luau の表、大きさ・置き場所・色は Kata 節の Moji。描くのは NageShurikenController）
 -- Hibashira は当たりの所に立つ火柱（内の穴の無い輪と球だけ。#544）。サーバーの Combat/Vfx.hibashira が中心の地面に目印を置き、
 -- クライアントの Hibashira が判定の半径の内に柱を立てる（色は判定の欄 MitameIro、ほかの値は Kata 節の Hibashira）
+-- Waza はプレイヤーの技ごとの見た目（#596）。サーバーは何も描かず、クライアントの WazaEgaku/KataWaza が WazaMitame 節の層を描く
 export type Mitame =
 	"Shuriken"
 	| "Kiseki"
@@ -212,6 +213,7 @@ export type Mitame =
 	| "Otonami"
 	| "Moji"
 	| "Hibashira"
+	| "Waza"
 
 -- 技の判定1つ。発生（Startup）から Delay 秒後に出て、Repeat 回を Interval 秒ごとに繰り返す
 export type HitDef = {
@@ -313,6 +315,54 @@ export type BukishuSection = {
 	Katana: BukishuDef,
 	Doku: BukishuDef,
 	Zanbato: BukishuDef,
+	Makimono: BukishuDef,
+}
+
+-- プレイヤーの技の見た目の層 1 つ（判定の見た目 Waza。#596）。層は合わせる判定の時刻に出し、判定の範囲の中に収める。
+-- 向きは体の前が 0 度で、Yoko（水平の面）は右が正、Tate（縦の面）は上が正
+export type WazaMitameSoDef = {
+	-- 合わせる判定（ActionState.hits の並びの番号。1 から）
+	Hit: number,
+	-- 種類。Fude は筆の跡の弧の帯、Obi は前へまっすぐ伸びる紙の帯、Kami は体の周りで回って広がる紙の輪、Usagi は前の地面から
+	-- 跳ね上がる兎の粒、Kata は敵将の型の見た目（Kata の種類の描き手。KataEnshutsuDef の Kind）をそのまま使う
+	Shu: "Fude" | "Obi" | "Kami" | "Usagi" | "Kata",
+	Men: ("Yoko" | "Tate")?,
+	Kara: number?,
+	Made: number?,
+	-- 弧の面の傾き（度。正で終わりの側が上がる）と、足もとからの高さ・半径（輪は広がりきった半径）・帯の幅（スタッド）
+	Katamuki: number?,
+	Takasa: number?,
+	Hankei: number?,
+	Haba: number?,
+	-- 帯の先に出す閃光の幅（省くと出さない）
+	Senko: number?,
+	-- 粒の数（Usagi）、Kata の描き手へ渡す数
+	Kazu: number?,
+	-- Kata の種類と、重ねる種類、向きを右へ回す角度（度）、輪の波が広がりきるまでの秒
+	Kata: string?,
+	Kasane: string?,
+	Yaw: number?,
+	NamiByo: number?,
+	-- 色（省くと組の色）
+	Iro: { number }?,
+	Iro2: { number }?,
+	-- 帯が走りきる秒と、その後に消えるまでの秒
+	Nobi: number,
+	Nokori: number,
+}
+
+export type WazaMitameKumiDef = {
+	Iro: { number },
+	Iro2: { number },
+	Attack: { { WazaMitameSoDef } }?,
+	ChargeKogeki: { { WazaMitameSoDef } }?,
+	Ougi: { WazaMitameSoDef }?,
+}
+
+-- Bukishu は武器種ごと（通常攻撃とチャージ攻撃の段ごと）、Ougi は奥義の ID ごと
+export type WazaMitameSection = {
+	Bukishu: { [string]: WazaMitameKumiDef },
+	Ougi: { [string]: WazaMitameKumiDef },
 }
 
 export type ActionSection = {
@@ -3778,6 +3828,7 @@ export type Config = {
 	Combo: ComboSection,
 	Bukishu: BukishuSection,
 	Ougi: OugiSection,
+	WazaMitame: WazaMitameSection,
 	Poison: PoisonSection,
 	Action: ActionSection,
 	Jump: JumpSection,
@@ -4025,6 +4076,8 @@ local Config: Config = {
 			Sekishusai = { MaxHealth = 320, Attack = 13, Defense = 12, WalkSpeed = 23, AttackSpeed = 1.1 },
 			-- 金鬼は重く遅い。攻撃の速さを落とし、威力を上げる
 			KanaOni = { MaxHealth = 360, Attack = 16, Defense = 14, WalkSpeed = 22, AttackSpeed = 0.96 },
+			-- 於兎は巻物で広く薙ぐ。軽く、守りは薄め（#596。仮の値）
+			Oto = { MaxHealth = 280, Attack = 12, Defense = 8, WalkSpeed = 26, AttackSpeed = 1.05 },
 		},
 		-- 上忍と首領（NPC）の基本の能力値。役目で決める
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
@@ -4251,6 +4304,25 @@ local Config: Config = {
 					Id = "Gokui",
 					Stat = "MaxHealth",
 					Multiply = 1.05,
+					Makimono = 5,
+					Zentei = { "Goriki3", "Ganken2", "Hayawaza2" },
+				},
+			},
+			-- 於兎。群れを薙ぐので、極意は攻撃
+			Oto = {
+				{ Id = "Goriki1", Stat = "Attack", Multiply = 1.03, Makimono = 1 },
+				{ Id = "Ganken1", Stat = "MaxHealth", Multiply = 1.04, Makimono = 1 },
+				{ Id = "Kenkyaku1", Stat = "WalkSpeed", Multiply = 1.03, Makimono = 1 },
+				{ Id = "Goriki2", Stat = "Attack", Multiply = 1.03, Makimono = 2, Zentei = { "Goriki1" } },
+				{ Id = "Teppeki1", Stat = "Defense", Add = 2, Makimono = 2, Zentei = { "Ganken1" } },
+				{ Id = "Hayawaza1", Stat = "AttackSpeed", Multiply = 1.03, Makimono = 2, Zentei = { "Kenkyaku1" } },
+				{ Id = "Goriki3", Stat = "Attack", Multiply = 1.04, Makimono = 3, Zentei = { "Goriki2" } },
+				{ Id = "Ganken2", Stat = "MaxHealth", Multiply = 1.06, Makimono = 3, Zentei = { "Teppeki1" } },
+				{ Id = "Hayawaza2", Stat = "AttackSpeed", Multiply = 1.03, Makimono = 3, Zentei = { "Hayawaza1" } },
+				{
+					Id = "Gokui",
+					Stat = "Attack",
+					Multiply = 1.04,
 					Makimono = 5,
 					Zentei = { "Goriki3", "Ganken2", "Hayawaza2" },
 				},
@@ -5324,6 +5396,271 @@ local Config: Config = {
 		},
 		-- 毒の武器種（酉花。#141 の PM判断 2026-11-01 16:07）。手裏剣セットと同じ判定の写しに、C4〜C6 の毒を足す（ファイルの終わりで作る）
 		Doku = nil :: any,
+		-- 巻物（於兎。#596。PM判断 2026-12-22）。開いた紙で広く薙ぎ、転がし、兎を呼ぶ。段の役目は手裏剣・刀・斬馬刀と同じ並び
+		-- （6 段目が締め、C1 突き飛ばし・C2 打ち上げ・C3 追い打ち・C4 周り・C5 連撃・C6 大技）で、威力と範囲は 3 つの間に置く。
+		-- 骨の動きは Ugoki.luau の SOSA、見た目は WazaMitame 節。遊んで確かめる前の仮の値
+		Makimono = {
+			Fumikomi = { Tomari = 1.5, Haba = 1 },
+			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
+			Attack = {
+				-- 1段目 巻物払い。左の腰から右の上へ、開いた巻物で前を薙ぐ
+				{
+					Startup = 0.15,
+					Active = 0.08,
+					Recovery = 0.2,
+					CancelFrom = 0.34,
+					Advance = 2,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 9 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 8,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 2段目 返し払い。右の上から左の下へ、体を返して薙ぎ戻す
+				{
+					Startup = 0.14,
+					Active = 0.08,
+					Recovery = 0.2,
+					CancelFrom = 0.33,
+					Advance = 1.8,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 9 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 8,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 3段目 両手で巻物を前へ繰り出し、紙の帯を突き通す。細く遠い
+				{
+					Startup = 0.16,
+					Active = 0.08,
+					Recovery = 0.22,
+					CancelFrom = 0.36,
+					Advance = 2.2,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 12, Width = 5 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 8,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 4段目 兎跳びの叩きつけ。小さく跳ね、頭の上から前の地面へ巻物を振り下ろす
+				{
+					Startup = 0.2,
+					Active = 0.08,
+					Recovery = 0.24,
+					CancelFrom = 0.42,
+					Advance = 2.5,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 10, Width = 8 },
+							Power = 1.4,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 10,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 5段目 回し払い。低く回りながら、周りを一回り薙ぐ
+				{
+					Startup = 0.18,
+					Active = 0.13,
+					Recovery = 0.22,
+					CancelFrom = 0.42,
+					Advance = 1.5,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 360 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 10,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 6段目 転がし大巻。担いだ巻物を前へ投げ転がし、群れを轢いて吹き飛ばす。連撃の締め
+				{
+					Startup = 0.28,
+					Active = 0.1,
+					Recovery = 0.45,
+					CancelFrom = 0.8,
+					Advance = 2.4,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 12, Width = 11, Height = 16 },
+							Power = 2.4,
+							Reaction = "Knockback",
+							Knockback = 45,
+							Mitame = "Waza",
+						},
+					},
+				},
+			},
+			ChargeKogeki = {
+				-- C1 開き打ち。引き絞った巻物を両手で一気に開き、紙の面で前を突き飛ばす
+				{
+					Startup = 0.32,
+					Active = 0.1,
+					Recovery = 0.42,
+					CancelFrom = 0.82,
+					Advance = 3.5,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 12, Angle = 140 },
+							Power = 2.3,
+							Reaction = "Knockback",
+							Knockback = 45,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C2 掬い上げ。沈んだ所から、巻物を縦に振り上げて打ち上げる
+				{
+					Startup = 0.24,
+					Active = 0.1,
+					Recovery = 0.46,
+					CancelFrom = 0.8,
+					Advance = 2,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 11, Angle = 110, Height = 20 },
+							Power = 1.8,
+							Reaction = "Launch",
+							Knockback = 55,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C3 前へ掬い上げ、巻物から跳ね出る兎が 3 回、浮いた敵を追い打つ
+				{
+					Startup = 0.2,
+					Active = 0.5,
+					Recovery = 0.4,
+					CancelFrom = 1.1,
+					Advance = 2,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 9, Width = 9 },
+							Power = 1.4,
+							Reaction = "Launch",
+							Knockback = 45,
+							Mitame = "Waza",
+						},
+						{
+							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
+							Delay = 0.14,
+							Repeat = 3,
+							Interval = 0.12,
+							Power = 0.6,
+							Reaction = "Launch",
+							Knockback = 20,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C4 巻物を頭の上で回し、広げた紙の輪で周りをまとめて弾き飛ばす。その場で回る
+				{
+					Startup = 0.26,
+					Active = 0.1,
+					Recovery = 0.5,
+					CancelFrom = 0.86,
+					Advance = 0,
+					InPlace = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sphere", Radius = 13 },
+							Power = 2.1,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C5 右・左・真ん中へ巻物を続けて転がし、最後に紙を大きく薙いで吹き飛ばす
+				{
+					Startup = 0.2,
+					Active = 0.6,
+					Recovery = 0.4,
+					CancelFrom = 1.2,
+					Advance = 2,
+					Hits = {
+						{
+							Shape = { Kind = "Line", Length = 24, Width = 6, Speed = 60 },
+							Yaw = 18,
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+							Mitame = "Waza",
+						},
+						{
+							Shape = { Kind = "Line", Length = 24, Width = 6, Speed = 60 },
+							Yaw = -18,
+							Delay = 0.18,
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+							Mitame = "Waza",
+						},
+						{
+							Shape = { Kind = "Line", Length = 24, Width = 6, Speed = 60 },
+							Delay = 0.36,
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+							Mitame = "Waza",
+						},
+						{
+							Shape = { Kind = "Sector", Radius = 12, Angle = 140 },
+							Delay = 0.55,
+							Power = 1.8,
+							Reaction = "Knockback",
+							Knockback = 45,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C6 口寄せ・跳ね兎。開いた巻物の陣から大兎を前へ跳ばし、着地の衝撃で周りも吹き飛ばす
+				{
+					Startup = 0.5,
+					Active = 0.18,
+					Recovery = 0.55,
+					CancelFrom = 1.23,
+					Advance = 1.5,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 14, Width = 13, Height = 24 },
+							Power = 3.4,
+							Reaction = "Knockback",
+							Knockback = 65,
+							Mitame = "Waza",
+						},
+						{
+							Shape = { Kind = "Sphere", Radius = 13 },
+							Delay = 0.08,
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 50,
+							Mitame = "Waza",
+						},
+					},
+				},
+			},
+		},
 	},
 
 	-- 奥義（Q）と奥義ゲージ。ストック1本で1回発動し、発動中は無敵。本数の計算は OugiGauge.luau にある
@@ -5618,6 +5955,221 @@ local Config: Config = {
 					},
 				},
 			},
+			-- 於兎の口寄せ・百兎走（#596。見た目と名前は今の乱舞のまま。PM仮）。両の掌を陣へ叩きつけ、足もとから外へ兎の群れが走り、
+			-- 最後に大兎が落ちて吹き飛ばす。輪は兎の走りに合わせて内から外へ順に当たる
+			Hyakutoso = {
+				Startup = 0.6,
+				Active = 1,
+				Recovery = 0.4,
+				CancelFrom = 2,
+				Advance = 0,
+				Interrupt = true,
+				Hits = {
+					{
+						Shape = { Kind = "Ring", Inner = 0, Radius = 6, Height = 10 },
+						Power = 3.5,
+						Reaction = "Launch",
+						Knockback = 45,
+					},
+					{
+						Shape = { Kind = "Ring", Inner = 6, Radius = 12, Height = 10 },
+						Delay = 0.2,
+						Power = 3.5,
+						Reaction = "Launch",
+						Knockback = 45,
+					},
+					{
+						Shape = { Kind = "Ring", Inner = 12, Radius = 18, Height = 10 },
+						Delay = 0.4,
+						Power = 3.5,
+						Reaction = "Launch",
+						Knockback = 45,
+					},
+					{
+						Shape = { Kind = "Ring", Inner = 18, Radius = 24, Height = 10 },
+						Delay = 0.6,
+						Power = 3.5,
+						Reaction = "Launch",
+						Knockback = 45,
+					},
+					{
+						Shape = { Kind = "Ring", Inner = 0, Radius = 24, Height = 30 },
+						Delay = 0.9,
+						Power = 5.5,
+						Reaction = "Knockback",
+						Knockback = 60,
+						Futtobi = true,
+					},
+				},
+			},
+		},
+	},
+
+	-- プレイヤーの技の見た目（判定の見た目 Waza。#596）。描くのはクライアントの WazaEgaku/KataWaza で、判定には関わらない。
+	-- 種類 Kata は敵将の型の描き手（KataEgaku）をそのまま呼ぶ。色は紙と桃色で、将の於兎の技とそろえる
+	WazaMitame = {
+		Bukishu = {
+			Makimono = {
+				Iro = { 255, 244, 214 },
+				Iro2 = { 255, 150, 190 },
+				Attack = {
+					{ { Hit = 1, Shu = "Kata", Kata = "OtoHarai", Nobi = 0.1, Nokori = 0.16 } },
+					{
+						{
+							Hit = 1,
+							Shu = "Fude",
+							Men = "Yoko",
+							Kara = 62,
+							Made = -62,
+							Katamuki = -12,
+							Takasa = 3.6,
+							Hankei = 7.8,
+							Haba = 2.2,
+							Nobi = 0.1,
+							Nokori = 0.16,
+						},
+					},
+					{
+						{
+							Hit = 1,
+							Shu = "Obi",
+							Takasa = 3,
+							Hankei = 12,
+							Haba = 2.4,
+							Senko = 3.6,
+							Nobi = 0.09,
+							Nokori = 0.18,
+						},
+					},
+					{ { Hit = 1, Shu = "Kata", Kata = "OtoKaeshi", Nobi = 0.1, Nokori = 0.2 } },
+					{
+						{
+							Hit = 1,
+							Shu = "Fude",
+							Men = "Yoko",
+							Kara = -200,
+							Made = 160,
+							Katamuki = 6,
+							Takasa = 2,
+							Hankei = 8.6,
+							Haba = 2.2,
+							Nobi = 0.16,
+							Nokori = 0.18,
+						},
+					},
+					{ { Hit = 1, Shu = "Kata", Kata = "OtoKorogashi", Nobi = 0.2, Nokori = 0.3 } },
+				},
+				ChargeKogeki = {
+					{
+						{
+							Hit = 1,
+							Shu = "Fude",
+							Men = "Yoko",
+							Kara = -66,
+							Made = 66,
+							Takasa = 3.2,
+							Hankei = 10.4,
+							Haba = 3.4,
+							Nobi = 0.1,
+							Nokori = 0.24,
+						},
+						{
+							Hit = 1,
+							Shu = "Obi",
+							Takasa = 3.2,
+							Hankei = 11,
+							Haba = 3.6,
+							Senko = 6,
+							Nobi = 0.08,
+							Nokori = 0.2,
+						},
+					},
+					{
+						{
+							Hit = 1,
+							Shu = "Fude",
+							Men = "Tate",
+							Kara = -12,
+							Made = 100,
+							Takasa = 1.4,
+							Hankei = 8.6,
+							Haba = 3.2,
+							Senko = 5,
+							Nobi = 0.13,
+							Nokori = 0.26,
+						},
+					},
+					{
+						{
+							Hit = 1,
+							Shu = "Fude",
+							Men = "Tate",
+							Kara = -10,
+							Made = 85,
+							Takasa = 1.4,
+							Hankei = 7.6,
+							Haba = 2.6,
+							Nobi = 0.11,
+							Nokori = 0.2,
+						},
+						{ Hit = 2, Shu = "Usagi", Hankei = 6, Haba = 6, Kazu = 4, Nobi = 0.1, Nokori = 0.7 },
+						{ Hit = 3, Shu = "Usagi", Hankei = 6, Haba = 6, Kazu = 4, Nobi = 0.1, Nokori = 0.7 },
+						{ Hit = 4, Shu = "Usagi", Hankei = 6, Haba = 6, Kazu = 6, Senko = 5, Nobi = 0.1, Nokori = 0.7 },
+					},
+					{ { Hit = 1, Shu = "Kami", Takasa = 2.4, Hankei = 12, Haba = 2.6, Nobi = 0.18, Nokori = 0.3 } },
+					{
+						{ Hit = 1, Shu = "Kata", Kata = "OtoKorogashi", Yaw = 18, Nobi = 0.3, Nokori = 0.25 },
+						{ Hit = 2, Shu = "Kata", Kata = "OtoKorogashi", Yaw = -18, Nobi = 0.3, Nokori = 0.25 },
+						{ Hit = 3, Shu = "Kata", Kata = "OtoKorogashi", Nobi = 0.3, Nokori = 0.25 },
+						{
+							Hit = 4,
+							Shu = "Fude",
+							Men = "Yoko",
+							Kara = -68,
+							Made = 68,
+							Katamuki = 10,
+							Takasa = 3.4,
+							Hankei = 10.4,
+							Haba = 3.2,
+							Senko = 5,
+							Nobi = 0.12,
+							Nokori = 0.24,
+						},
+					},
+					{
+						{
+							Hit = 1,
+							Shu = "Kata",
+							Kata = "OtoHaneUsagi",
+							Iro = { 255, 150, 190 },
+							Iro2 = { 255, 255, 255 },
+							Nobi = 0.2,
+							Nokori = 0.35,
+						},
+						{ Hit = 2, Shu = "Kami", Takasa = 1, Hankei = 12, Haba = 1.8, Nobi = 0.2, Nokori = 0.3 },
+					},
+				},
+			},
+		},
+		Ougi = {
+			Hyakutoso = {
+				Iro = { 255, 150, 190 },
+				Iro2 = { 255, 255, 255 },
+				-- 立体の兎は敵将の 14 匹より減らす（1 人で何度も出すので、スマホの重さを抑える）
+				Ougi = {
+					{
+						Hit = 1,
+						Shu = "Kata",
+						Kata = "OtoUsagi",
+						Kasane = "OtoArashi",
+						Kazu = 10,
+						Hankei = 23,
+						NamiByo = 0.9,
+						Nobi = 0.8,
+						Nokori = 0.3,
+					},
+				},
+			},
 		},
 	},
 
@@ -5757,7 +6309,7 @@ local Config: Config = {
 			-- 刃は煙玉の炸裂、酉花は毒の煙、金鬼は地面の衝撃の輪。石舟斎は斬撃の弧だけ
 			Koka = { Shuriken = "Kemuri", Doku = "Kemuri", Katana = "Shogeki", Zanbato = "Shogeki" },
 			-- 最初に当てた1体で鳴らす低い打撃（空振りでは鳴らさない）。金鬼は命中の音が同じ素材なので重ねない
-			MeichuOto = { Shuriken = "ZanbatoHit", Doku = "ZanbatoHit", Katana = "ZanbatoHit" },
+			MeichuOto = { Shuriken = "ZanbatoHit", Doku = "ZanbatoHit", Katana = "ZanbatoHit", Makimono = "ZanbatoHit" },
 			Ko = {
 				-- 刃。頭の上から前の地面へ煙玉を叩きつける縦の弧（id127）
 				Shuriken = {
@@ -5783,6 +6335,19 @@ local Config: Config = {
 						Takasa = -0.5,
 						Kaeshi = true,
 						Hade = { Mawashi = 25 },
+					},
+				},
+				-- 巻物。頭の上から前の地面へ投げつける縦の弧（id127。手裏剣セットの返しの動きを使う）
+				Makimono = {
+					{
+						Hit = 1,
+						Men = "Tate",
+						Ugoki = "Harai",
+						Kara = 65,
+						Made = -15,
+						Takasa = -0.5,
+						Kaeshi = true,
+						Hade = { Mawashi = -20 },
 					},
 				},
 				-- 石舟斎。低い回転斬りが前を右から左へ通る所だけの水平の払い（1114）
@@ -5902,6 +6467,22 @@ local Config: Config = {
 					AuraIro = { 175, 245, 130 },
 					AuraFukurami = 0,
 				},
+				-- 巻物。紙の白い芯に桃色の、太めの弧
+				Makimono = {
+					Saki = 0.03,
+					Hirogari = 0.05,
+					Nokori = 0.18,
+					Haba = 1.8,
+					Shin = 0.7,
+					Toumei = 0.35,
+					ShinToumei = 0.05,
+					Iro = { 255, 150, 190 },
+					ShinIro = { 255, 244, 214 },
+					Akarusa = 2.4,
+					Kiseki = { Nokori = 0.2, Akarusa = 1.6 },
+					AuraIro = { 255, 200, 220 },
+					AuraFukurami = 0,
+				},
 				-- 石舟斎。白く細い弧を速く広げてすぐ消す（細く切れる斬撃）
 				Katana = {
 					Saki = 0.02,
@@ -5991,6 +6572,7 @@ local Config: Config = {
 				Doku = { Iro = { 150, 255, 110 }, Toumei = 0.3, Nokori = 0.12 },
 				Katana = { Iro = { 255, 255, 255 }, Toumei = 0.2, Nokori = 0.08 },
 				Zanbato = { Iro = { 255, 170, 90 }, Toumei = 0.25, Nokori = 0.12 },
+				Makimono = { Iro = { 255, 190, 215 }, Toumei = 0.25, Nokori = 0.1 },
 			},
 			-- 最初に当てた1体で重ねる音。刃だけ低い炸裂を足す（ほかは武器種の命中の音だけ。4 人とも違う音になる）
 			MeichuOto = { Shuriken = "ZanbatoHit" },
@@ -6055,6 +6637,11 @@ local Config: Config = {
 				GuardCounter = { [1] = true },
 			},
 			Zanbato = {
+				Attack = { [6] = true },
+				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+				GuardCounter = { [1] = true },
+			},
+			Makimono = {
 				Attack = { [6] = true },
 				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
 				GuardCounter = { [1] = true },
@@ -7005,6 +7592,12 @@ local Config: Config = {
 					Shime = { Iro = { 95, 215, 85 }, ShinIro = { 240, 255, 225 }, AuraIro = { 205, 150, 255 } },
 					Kaeshi = { Iro = { 165, 80, 245 }, ShinIro = { 235, 255, 215 }, AuraIro = { 215, 170, 255 } },
 				},
+				-- 巻物は紙の白と桃色
+				Makimono = {
+					Ren = { Iro = { 255, 170, 200 }, ShinIro = { 255, 244, 214 }, AuraIro = { 255, 205, 225 } },
+					Shime = { Iro = { 255, 130, 180 }, ShinIro = { 255, 250, 235 }, AuraIro = { 255, 190, 215 } },
+					Kaeshi = { Iro = { 255, 140, 190 }, ShinIro = { 255, 250, 235 }, AuraIro = { 255, 200, 220 } },
+				},
 			},
 		},
 		Waza = {
@@ -7071,6 +7664,14 @@ local Config: Config = {
 				},
 				-- ガードカウンター（段は GuardCounter.STEP）。溜めた構えから右の拳を顎の高さで前へ突き出す（Motions の id200 の4発目）
 				-- のに合わせ、前の扇（140 度の中に縮める）を内から外へ一気に広げる衝撃
+				GuardCounter = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
+					},
+				},
+			},
+			-- 巻物（#596）。技の見た目は WazaMitame 節が描くので、弧はガードカウンターだけ
+			Makimono = {
 				GuardCounter = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
@@ -15363,7 +15964,7 @@ local Config: Config = {
 		HitInterval = 0.06, -- 1人の攻撃の命中の音を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
 		-- 武器種ごとの HitInterval（#138。表に無い武器種は HitInterval）。長い素材ほど広げて、同時に重なる数（素材の長さ ÷ 間隔）を
 		-- 刃の Hit（0.45 秒 ÷ 0.06 秒 = 7.5）より増やさない。斬馬刀は1振りで群れを薙ぐので、さらに間を空けて1発ずつ重く聞かせる
-		HitIntervalBukishu = { Katana = 0.07, Zanbato = 0.2, Doku = 0.1 },
+		HitIntervalBukishu = { Katana = 0.07, Zanbato = 0.2, Doku = 0.1, Makimono = 0.1 },
 		-- 振りかぶりの長い武器種の振り音（Swing・ChargeKogeki）を、最初の判定のこの秒数前に鳴らす（#141。読み直しの指摘。行動の始めに
 		-- 鳴らすと、金鬼の1段目で音が判定の 0.5 秒前に来た）。表に無い武器種（発生の短い刃・酉花）は行動の始めのまま。
 		-- 音を聞いて合わせる前の仮の値

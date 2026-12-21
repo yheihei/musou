@@ -242,9 +242,13 @@ local function assembleKazari(template: Model, moto: string): Model
 end
 
 -- キャラクター characterId の骨の体（組んだもの。出現には写しを使う）。組んでいる途中なら組み終わるまで待つ。
+-- 自分の型紙が無い操作キャラクターは、同じ人物の最初の ID（honnin）の型紙で組む（#596。於兎は将の於兎の体）。
 -- 型紙が無いか組めなかったら nil（R15 の体で出す）
 function KaradaService.bodyOf(characterId: string): Model?
 	local id = daiyaku[characterId] or characterId
+	if not pending[id] and not bodies[id] then
+		id = Characters.honninOf(id)
+	end
 	local started = os.clock()
 	while pending[id] and os.clock() - started < WAIT_TIMEOUT do
 		task.wait()

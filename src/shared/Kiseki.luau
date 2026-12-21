@@ -30,6 +30,7 @@ local GuardCounter = require("./GuardCounter")
 local Karada = require("./Karada")
 local KogekiYotei = require("./KogekiYotei")
 local Motions = require("./Motions")
+local Ugoki = require("./Ugoki")
 
 local Kiseki = {}
 
@@ -112,6 +113,12 @@ Kiseki.TEASHI = {
 			[1] = { "RightHand" }, -- 受けた構えから右の拳を前へ突き出す
 		},
 	},
+	-- 巻物（#596）。技の見た目は WazaEgaku の描き手が描くので、手足の軌跡は返しだけ
+	Makimono = {
+		GuardCounter = {
+			[1] = { "RightHand" }, -- 右から前へ払って返す
+		},
+	},
 	Katana = {
 		Attack = {
 			[1] = { "RightHand" }, -- 正面打ち
@@ -178,7 +185,7 @@ function Kiseki.teashiOf(bukishu: string?, action: string, step: number?): { Tea
 end
 
 -- 体 body のキャラクター characterId が、行動 action（段 step）で手足を動かすモーションを流すか。窓口の SetMotion の差し替え
--- tests を含め、MotionController と同じ選び方（Motions.chooseAction）で流すものがあれば true。false の体には軌跡を引かず、
+-- tests を含め、MotionController と同じ選び方（骨の動きの表 Ugoki.actionClipOf か Motions.chooseAction）で流すものがあれば true。false の体には軌跡を引かず、
 -- サーバーが仮の板を出す（サーバーの CombatService とクライアントの KisekiController が同じ値で決め、二重に出さない）。
 -- 軌跡を引く手足が表 TEASHI に無い技は、モーションがあってもクライアントが何も描かないので false にして仮の板を出す
 -- （2026-10-31 の読み直し。表に無い技で、板も軌跡も出なくなっていた）
@@ -192,6 +199,9 @@ function Kiseki.ugokuOf(
 	local character = Characters.get(characterId)
 	if not character or not Kiseki.teashiOf(character.bukishu, action, step) then
 		return false
+	end
+	if body == "Bone" and Ugoki.actionClipOf(characterId, action, step) then
+		return true
 	end
 	local content = Motions.chooseAction(tests, characterId, action, step, body)
 	return content ~= nil

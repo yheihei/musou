@@ -66,6 +66,8 @@ function JoninKarada.yakushaKaradaOf(characterId: string): { string }
 	end
 	add(characterId)
 	add(JoninKarada.kariKaradaOf(characterId, "Tekigun"))
+	-- 自分の型紙を持たない操作キャラクターは、同じ人物の型紙（KaradaService.bodyOf と同じ。#596）
+	add(Characters.honninOf(characterId))
 	return result
 end
 

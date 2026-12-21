@@ -276,6 +276,9 @@ function Vfx.mitame(
 	elseif mitame == "Bakuen" then
 		-- 刃の C4 の爆煙（#579）は、クライアントの WazaEgakuController（WazaEgaku/Bakuen）が行動の Attribute から描く
 		return true
+	elseif mitame == "Waza" then
+		-- Config の WazaMitame 節の層で描く技（#596）も、クライアントの WazaEgakuController（WazaEgaku/KataWaza）が描く
+		return true
 	elseif mitame == "Shogeki" then
 		return Vfx.shogeki(shape, origin)
 	elseif mitame == "Funshutsu" then

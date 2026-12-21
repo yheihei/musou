@@ -20,6 +20,9 @@
 --   （2026-12-05。#294〜#298。型は Kata 節の Kojin。動きの名前は型 ID と同じ）
 -- - 伊賀4 の雑賀の敵将（凪紗ほか。#463）も同じ作り。判定の無い型（影分身・忍びいろは・猫の目・鬼火・狙撃・祝詞）の動きは
 --   utsu を持たない
+-- - 操作キャラクターの攻撃も、公開したモーションの無い武器種はこの動きで出す（2026-12-22。#596）。表は SOSA（人物の HITO と
+--   キャラクターの ID で分ける）で、合図は MEI・AT ではなく、ActionService が書く行動の Attribute（Action・ActionStep・
+--   ActionStartedAt・ActionDuration）をそのまま読む（actionClipOf）。将の型の動き（HYO）には混ぜない
 -- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
 
 local UgokiAnne = require("./UgokiAnne")
@@ -37,6 +40,7 @@ local UgokiMagoichi = require("./UgokiMagoichi")
 local UgokiNagisa = require("./UgokiNagisa")
 local UgokiOen = require("./UgokiOen")
 local UgokiOto = require("./UgokiOto")
+local UgokiOtoSosa = require("./UgokiOtoSosa")
 local UgokiRei = require("./UgokiRei")
 local UgokiSakuya = require("./UgokiSakuya")
 local UgokiSeori = require("./UgokiSeori")
@@ -237,7 +241,15 @@ Ugoki.HITO = {
 	Aun = "Aun",
 	Atoza = "Atoza",
 	Hayate = "Hayate",
+	-- 操作キャラクター（#596）。構えだけをここから読み、攻撃は SOSA から読む
+	Oto = "Oto",
 } :: { [string]: string }
+
+-- 操作キャラクターの攻撃の動き（キャラクター ID ごと。#596）。動きの名前は actionMeiOf（Attack1〜6・ChargeKogeki1〜6・Ougi）。
+-- 秒は攻撃の速さで割る前の Config.luau の Bukishu 節・Ougi 節と同じ長さで書いてある
+Ugoki.SOSA = {
+	Oto = UgokiOtoSosa,
+} :: { [string]: { [string]: Clip } }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
 -- （#194 の本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」「無双乱舞を撃ってこない」）。
@@ -374,6 +386,21 @@ function Ugoki.clipOf(characterId: string, mei: string): Clip?
 	local hito = Ugoki.HITO[characterId]
 	local hyo = if hito then Ugoki.HYO[hito] else nil
 	return if hyo then hyo[mei] else nil
+end
+
+-- 操作キャラクターの行動 action（段 step）の動きの名前。段で分かれる行動は、名前の後ろに段を付ける
+function Ugoki.actionMeiOf(action: string, step: number?): string
+	return if step and (action == "Attack" or action == "ChargeKogeki") then `{action}{step}` else action
+end
+
+-- 操作キャラクター characterId の、行動 action（段 step）の動き。その段の動きがまだ無ければ 1 段目の動きで代える（棒立ちにしない）。
+-- 骨の表で動かさないキャラクターと、攻撃でない行動（ガード・回避・被弾など）は nil（公開したモーションのまま）
+function Ugoki.actionClipOf(characterId: string, action: string, step: number?): Clip?
+	local hyo = Ugoki.SOSA[characterId]
+	if not hyo then
+		return nil
+	end
+	return hyo[Ugoki.actionMeiOf(action, step)] or (if step then hyo[Ugoki.actionMeiOf(action, 1)] else nil)
 end
 
 -- キャラクター characterId が型 kataId で流す動きの名前。無ければ nil

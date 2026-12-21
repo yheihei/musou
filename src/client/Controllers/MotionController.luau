@@ -30,6 +30,8 @@
 --   KaradaService が倒れたときに持ち上げる（#139 の PM判断 2026-10-29 17:45 の「既存のダウン素材を通す段階で限定対処」）
 -- - ほかのプレイヤーのモーションはその人のクライアントが流して複製されるが、このクライアントが読み込むまで動かない。その人が
 --   使うキャラクターが決まったら（Player の Attribute の CharacterId）、そのキャラクターの行動のモーションを先に読み込む
+-- - 骨の動きの表（Ugoki.SOSA。#596）で動かす行動は、前の行動のトラックを止めるだけで何も流さない。同じ判定（Ugoki.actionClipOf）で
+--   UgokiController が全員の画面の骨へ書く
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -41,6 +43,7 @@ local GuardCounterEnshutsu = require(ReplicatedStorage.Shared.GuardCounterEnshut
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
+local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 
 local MotionController = {}
 
@@ -192,6 +195,13 @@ local function play(rig: Rig)
 		if renzoku then
 			rig.current = previous
 			playRenzoku(rig, action, renzoku, duration, elapsed)
+			return
+		end
+		-- 骨の表（Ugoki.SOSA）で動かす行動は、前の行動のトラックだけ止めて UgokiController に任せる（#596）
+		if body == "Bone" and Ugoki.actionClipOf(characterId, action, step) then
+			if previous then
+				previous:Stop(FADE_TIME)
+			end
 			return
 		end
 		content, source = Motions.chooseAction(MotionPlayer.tests(), characterId, action, step, body)
