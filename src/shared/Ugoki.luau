@@ -241,7 +241,7 @@ Ugoki.HITO = {
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
 -- （#194 の本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」「無双乱舞を撃ってこない」）。
--- 終わりの 12 は付いてくる 4 人（令・結・餡音・紫苑）の通常の 2 段とチャージ（Kata 節の MikataKojin。#207・#208 の
+-- 終わりの 13 は付いてくる 4 人（令・結・餡音・紫苑）の通常の 2 段（紫苑は 3 段）とチャージ（Kata 節の MikataKojin。#207・#208 の
 -- 本人の試遊 2026-11-29「モーションもしょぼい」「扇子をつかって花吹雪で攻撃する感じ」）。動きの名前は型 ID と同じ
 Ugoki.KATA = {
 	KariSakuyaNage = "Nage",
@@ -272,6 +272,7 @@ Ugoki.KATA = {
 	AnneKagenui = "AnneKagenui",
 	ShionKaki = "ShionKaki",
 	ShionKaeshi = "ShionKaeshi",
+	ShionKosa = "ShionKosa",
 	ShionAzami = "ShionAzami",
 	-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）。通常の 3 段・チャージ・乱舞。型は Kata 節の Kojin、動きの名前は型 ID と同じ
 	OtoHarai = "OtoHarai",

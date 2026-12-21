@@ -11853,20 +11853,23 @@ local Config: Config = {
 					},
 				},
 			},
-			-- 紫苑: 鉤爪。右、左と掻き、チャージは回りながら周りを掻き払う（野アザミ）
+			-- 紫苑: 鉤爪。右薙・左薙・両腕を交差させて左右へ開く薙ぎの 3 段。チャージは回りながら周りを掻き払う（野アザミ）。
+			-- 通常は #602（わいへい 2026-12-22「通常は右薙、左薙、クロスして薙ぎみたいに」）で 2 段から 3 段にした。段の秒と型の間隔
+			-- （Interval と IntervalRandom の半分）を合わせた時間あたりの威力は、2 段の時と同じ（2.0 ÷ 2.8 秒 → 2.7 ÷ 3.8 秒）
 			KariShion = {
 				ShionKaki = {
 					Tosoku = true,
 					Maai = 7,
 					Weight = 5,
-					YobiDosa = 0.25,
+					YobiDosa = 0.3,
 					Active = 0.1,
 					Recovery = 0.2,
+					Fumikomi = 1,
 					Tsugi = "ShionKaeshi",
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 8, Width = 8 },
-							Power = 0.9,
+							Power = 0.8,
 							Reaction = "Flinch",
 							Knockback = 6,
 						},
@@ -11876,12 +11879,31 @@ local Config: Config = {
 					Tosoku = true,
 					Maai = 9,
 					Weight = 0,
-					YobiDosa = 0.2,
+					YobiDosa = 0.3,
 					Active = 0.1,
-					Recovery = 0.35,
+					Recovery = 0.2,
+					Fumikomi = 1,
+					Tsugi = "ShionKosa",
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 8, Width = 9 },
+							Shape = { Kind = "Box", Range = 8, Width = 8 },
+							Power = 0.8,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				ShionKosa = {
+					Tosoku = true,
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.5,
+					Fumikomi = 1.5,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 10 },
 							Power = 1.1,
 							Reaction = "Flinch",
 							Knockback = 8,

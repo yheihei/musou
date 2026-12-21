@@ -1393,153 +1393,6 @@ def anne(h):
     return [kogeki, tsuki, harai, kagenui, k]
 
 
-# ===== 紫苑（伊賀・鉤爪・人見知り）=====
-def shion(h):
-    M = h.mukeru
-    # 立ち: 背を丸めて膝を寄せ、両手の鉤爪を胸の前に縮め、顔を伏せて少しそらす
-    tsume = ((0, -0.3, 1), (0, -1, -0.3))
-    tachi = M(dict(
-        hy=-0.08, hpitch=4, cpitch=14, hyaw=12, hdpitch=12, hdyaw=-12,
-        ro=-0.24, ru=-0.36, rf=0.44, relb=25, relbz=0.0,
-        lo=-0.24, lu=-0.44, lf=0.4, lelb=25, lelbz=0.0,
-        lgo=-0.03, rgo=-0.03, lgy=-8, rgy=-8,
-    ), r=tsume, l=tsume)
-    # 攻撃（0.9 秒、0.3 で当たる）。縮めた姿から右の鉤爪を引き、踏み込んで斜めに掻き下ろし、続けて左で掻き、すぐ飛び退いて縮こまる
-    ageta = ((0, 0.4, 1), (0, -0.7, 0.7))
-    kaita = ((-0.6, -0.7, 0.3), (-0.3, 0.2, -1))
-    hiku = M(P(
-        tachi, cyaw=-46, hyaw=-8, hy=-0.2, hdpitch=4, hdyaw=0,
-        ro=0.62, ru=0.45, rf=0.1, relb=80, relbz=0.4,
-        lo=-0.3, lu=-0.3, lf=0.5,
-    ), r=ageta)
-    kaku = M(P(
-        tachi, cyaw=46, hyaw=14, hy=-0.24, hz=0.22, hpitch=18, hdpitch=0, hdyaw=0,
-        ro=-0.6, ru=-0.5, rf=0.75, relb=50, relbz=0.0,
-        lo=0.6, lu=0.42, lf=0.2, lelb=80, lelbz=0.3,
-        lgf=0.36, lgo=0.02, lgy=0, rgp=30,
-    ), r=kaita, l=ageta)
-    futatsume = M(P(
-        kaku, cyaw=-42, hyaw=-4, hy=-0.22,
-        ro=0.3, ru=-0.6, rf=0.1,
-        lo=-0.6, lu=-0.5, lf=0.75, lelb=50, lelbz=0.0,
-    ), l=kaita, r=((0, -1, 0.2), (-1, 0, 0)))
-    shirizoku = P(tachi, hz=-0.05, hy=-0.12, hdpitch=16, cpitch=18)
-    kogeki = Clip("Kogeki", 0.9, [
-        K(0.0, tachi),
-        K(0.13, hiku),
-        K(0.3, kaku),
-        K(0.46, futatsume),
-        K(0.66, shirizoku),
-        K(0.9, tachi),
-    ], utsu=0.3, fps=30, furi=(0.13, 0.55), memo="紫苑の攻撃。縮めた姿から右の鉤爪を引き、踏み込んで斜めに掻き下ろし、続けて左で掻き、すぐ飛び退いて縮こまる")
-    # ----- 型（#207・#209 の本人の依頼 2026-11-29「シオンの武器は爪にして。モーションもそれ用に変えてね」）-----
-    # 両手の甲に鉤爪（Buki.luau の Kagizume。爪の伸びる向き = 指の向き）。手の向きは (爪の先の向き, 掌の向く向き)。
-    # 秒・当たりは #207 のまま、1 本の動きの中で左右の爪を続けて振って手数を見せる。秒が 1/30 の倍数でないので 60 コマ/秒で書き出す。
-    # 2026-12-02（#207 の本人の試遊「シオンのモーションが縮こまっていてかっこわるかった」）に、大きく振る型の共通の部品
-    # （furi_no_karada・furi_no_kagi）で作り直した。前は背を丸めて沈んだまま掻き、どの型も終わりに飛び退いて縮こまっていた。
-    # 縮こまるのは構え（Kamae）だけにして、型の間は背を伸ばして顔を上げ、振り抜いた姿を開いたまま残す
-    orosu = ((-0.2, -0.6, 0.77), (-0.1, -0.75, -0.65))  # 掻き下ろした爪（先は前・下）
-    takaku = ((0.15, 0.85, 0.5), (0, -0.5, 0.85))  # 高く引いた爪（先は上・前、掌は前）
-    # 1 段目（ShionKaki。0.55 秒、0.25 で当たる）。伸び上がって右の爪を頭の横へ高く引き、左足を大きく踏み込んで右で斜めに掻き下ろし、
-    # 入れ替わりに高く上げた左でもう一度掻き下ろして、掻き下ろした姿を残す
-    kk0, ka0, kn0 = furi_no_karada(tachi, 1, "l")
-    ka_hiku = M(P(
-        kk0, ro=0.66, ru=0.6, rf=0.0, relb=85, relbz=0.4,
-        lo=-0.15, lu=-0.2, lf=0.72, lelb=40, lelbz=0.0,
-    ), r=takaku, l=tsume)
-    ka_kaku = M(P(
-        ka0, ro=-0.2, ru=-0.12, rf=0.94, relb=60, relbz=0.0,
-        lo=0.66, lu=0.6, lf=0.0, lelb=85, lelbz=0.4,
-    ), r=orosu, l=takaku)
-    ka_ni = M(P(
-        kn0, hyaw=-6, cyaw=-34, hdyaw=8,
-        ro=0.62, ru=-0.46, rf=-0.16, relb=40, relbz=0.6,
-        lo=-0.2, lu=-0.14, lf=0.94, lelb=60, lelbz=0.0,
-    ), r=((0.6, -0.5, -0.6), (-0.7, -0.1, -0.7)), l=orosu)
-    kaki = Clip("ShionKaki", 0.55, furi_no_kagi(
-        0.55, 0.25, tachi, ka_hiku, ka_kaku, ka_ni, tame=dict(ru=0.64, cyaw=-50), nokoshi=dict(lu=-0.24, hpitch=13),
-    ), utsu=0.25, fps=60, furi=(0.1, 0.46), memo="紫苑の通常 1 段目（ShionKaki）。伸び上がって右の爪を頭の横へ高く引き、左足を大きく踏み込んで右で斜めに掻き下ろし、入れ替わりに高く上げた左でもう一度掻き下ろして残す")
-
-    # 2 段目（ShionKaeshi。0.65 秒、0.2 で当たる）。両の爪を腰の前で交差させて深く沈み、右足を踏み越えて両手で掻き上げ、
-    # つま先まで伸び上がって両腕を頭の上の左右へ大きく開き、開いた姿を残す
-    kk1, ka1, kn1 = furi_no_karada(tachi, 0, "r", nobi=-0.26)
-    kosa = ((-0.6, -0.6, 0.5), (0, -0.6, -0.8))  # 腰の前で交差させた爪
-    kk_tame = M(P(
-        kk1, hpitch=16, cpitch=8, hdpitch=4, hz=0.0,
-        ro=-0.42, ru=-0.55, rf=0.5, relb=30, relbz=0.0,
-        lo=-0.42, lu=-0.6, lf=0.45, lelb=30, lelbz=0.0,
-    ), r=kosa, l=kosa)
-    kk_kaku = M(P(
-        ka1, hpitch=5, cpitch=-2, hdpitch=-4,
-        ro=0.32, ru=0.3, rf=0.88, relb=60, relbz=0.0,
-        lo=0.32, lu=0.3, lf=0.88, lelb=60, lelbz=0.0,
-    ), r=((0.2, 0.6, 0.77), (0, -0.75, 0.65)), l=((0.2, 0.6, 0.77), (0, -0.75, 0.65)))
-    kk_hiraku = M(P(
-        kn1, hy=tachi["hy"] + 0.08, hpitch=-3, cpitch=-9, hdpitch=-8,
-        ro=0.8, ru=0.52, rf=0.12, relb=75, relbz=0.3,
-        lo=0.8, lu=0.52, lf=0.12, lelb=75, lelbz=0.3,
-        lgp=30, rgp=24,
-    ), r=((0.75, 0.65, 0.0), (0, 0, 1)), l=((0.75, 0.65, 0.0), (0, 0, 1)))
-    kaeshi = Clip("ShionKaeshi", 0.65, furi_no_kagi(
-        0.65, 0.2, tachi, kk_tame, kk_kaku, kk_hiraku, tame=dict(hy=tachi["hy"] - 0.3),
-        nokoshi=dict(ru=0.44, lu=0.44, hy=tachi["hy"] + 0.04),
-    ), utsu=0.2, fps=60, furi=(0.08, 0.38), memo="紫苑の通常 2 段目（ShionKaeshi）。両の爪を腰の前で交差させて深く沈み、右足を踏み越えて両手で掻き上げ、つま先まで伸び上がって両腕を頭の上の左右へ大きく開いて残す")
-
-    # チャージ（ShionAzami。1.25 秒、0.55 で当たる）。野アザミ。小さく縮んでから飛びかかり、両の爪を頭の上から掻き下ろして
-    # 着地し、伸び上がりながら両腕を左右へ伸ばして（右を上・左を下の斜めから、逆の斜めへ入れ替えて）ひと回りして周りを掻き払い、
-    # 足を開いて両の爪を左右へ広げた姿を残す
-    daku = ((-1, 0.3, 0), (0, 0, -1))
-    az_chijimu = M(P(
-        tachi, hyaw=0, cyaw=0, hy=-0.42, hpitch=14, cpitch=22, hdpitch=18, hdyaw=0,
-        ro=-0.5, ru=-0.3, rf=0.42, relb=30, relbz=0.0,
-        lo=-0.5, lu=-0.4, lf=0.4, lelb=30, lelbz=0.0,
-        lgo=0.1, rgo=0.1,
-    ), r=daku, l=daku)
-    az_tobu = M(P(
-        tachi, hyaw=0, cyaw=0, hy=0.3, hz=0.1, hpitch=-8, cpitch=-10, hdpitch=-10, hdyaw=0,
-        ro=0.3, ru=0.9, rf=0.25, relb=75, relbz=0.2,
-        lo=0.3, lu=0.9, lf=0.25, lelb=75, lelbz=0.2,
-        lgu=0.42, rgu=0.36, lgf=0.1, rgf=-0.12, lgp=30, rgp=40,
-    ), r=((0, 0.8, 0.6), (0, -0.6, 0.8)), l=((0, 0.8, 0.6), (0, -0.6, 0.8)))
-    az_orosu = M(P(
-        tachi, hyaw=0, cyaw=0, hy=-0.44, hz=0.2, hpitch=22, cpitch=10, hdpitch=0, hdyaw=0,
-        ro=0.4, ru=-0.55, rf=0.72, relb=50, relbz=0.2,
-        lo=0.4, lu=-0.55, lf=0.72, lelb=50, lelbz=0.2,
-        lgo=0.16, rgo=0.16, lgf=0.16, rgf=0.1,
-    ), r=((0.2, -0.8, 0.56), (0, -0.56, -0.8)), l=((0.2, -0.8, 0.56), (0, -0.56, -0.8)))
-
-    def az_mawaru(spin, takasa, ude):
-        # 回る姿。両腕を左右へ伸ばし、右を ude だけ上、左を同じだけ下へ傾ける（ude を途中で逆にすると、爪の跡が斜めに交わる）
-        soto = (1.0 - ude * ude - 0.14 * 0.14) ** 0.5 * 0.97
-        return M(P(
-            tachi, hyaw=0, cyaw=0, hy=takasa, hz=0.1, hpitch=6, cpitch=0, hdpitch=-2, hdyaw=0, spin=spin,
-            ro=soto, ru=ude, rf=0.14, relb=80, relbz=0.4,
-            lo=soto, lu=-ude, lf=0.14, lelb=80, lelbz=0.4,
-            lgo=0.2, rgo=0.2, lgp=20, rgp=20, lgy=10, rgy=10,
-        ), r=((soto, ude, 0.2), (0, -1, 0)), l=((soto, -ude, 0.2), (0, -1, 0)))
-
-    az_kime = M(P(
-        tachi, hyaw=0, cyaw=0, hy=-0.2, hz=0.06, hpitch=8, cpitch=-2, hdpitch=-2, hdyaw=0, spin=360,
-        ro=0.84, ru=-0.36, rf=0.3, relb=60, relbz=0.4,
-        lo=0.84, lu=-0.36, lf=0.3, lelb=60, lelbz=0.4,
-        lgo=0.24, rgo=0.24, lgy=14, rgy=14,
-    ), r=((0.8, -0.5, 0.33), (0, -0.55, -0.83)), l=((0.8, -0.5, 0.33), (0, -0.55, -0.83)))
-    azami = Clip("ShionAzami", 1.25, [
-        K(0.0, tachi),
-        K(0.16, az_chijimu),
-        K(0.26, az_chijimu, hy=-0.46),
-        K(0.42, az_tobu),
-        K(0.55, az_orosu),
-        K(0.65, az_orosu, hy=-0.42),
-        K(0.8, az_mawaru(190, -0.26, 0.3)),
-        K(0.95, az_mawaru(360, -0.12, -0.3)),
-        K(1.02, az_kime),
-        K(1.13, az_kime, hy=-0.22),
-        K(1.25, mawaru(tachi, 360)),
-    ], utsu=0.55, fps=60, furi=(0.4, 1.0), memo="紫苑のチャージ（ShionAzami）。野アザミ。小さく縮んでから飛びかかり、両の爪を頭の上から掻き下ろして着地し、伸び上がりながら両腕を斜めに伸ばしてひと回りして周りを掻き払い、両の爪を左右へ広げた姿を残す")
-    return [kogeki, kaki, kaeshi, azami, kamae(tachi, "紫苑の構え。背を丸めて膝を寄せ、両手の鉤爪を胸の前に縮め、顔を伏せて少しそらす", length=2.8, iki=0.01, naka=dict(hdyaw=-6, hdpitch=9))]
-
-
 HITO = {
     "Sakuya": sakuya,
     "Kohaku": kohaku,
@@ -1547,7 +1400,6 @@ HITO = {
     "Rei": rei,
     "Yui": yui,
     "Anne": anne,
-    "Shion": shion,
 }
 
 # 伊賀3 の甲賀の敵将 5 人（#294〜#298。於兎・宇迦・おえん・コンガ・イズナ）のキーは、人物ごとの別のファイル hito_<id>.py に書く
@@ -1564,6 +1416,9 @@ def _koga(mod):
 
     return yobu
 
+
+# 伊賀の紫苑（#602 で作り直した）のキーも、KOGA と同じ形の別のファイル hito_shion.py に書く
+HITO["Shion"] = _koga("shion")
 
 for _name, _mod in KOGA.items():
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"hito_{_mod}.py")):
