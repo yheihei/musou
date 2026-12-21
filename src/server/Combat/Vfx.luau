@@ -935,6 +935,69 @@ end
 -- 火花は部品を動かさず部品ごとの秒で消し（Debris。背面の Studio でも消える）、煙玉と衝撃は今までと同じく TweenService で
 -- 広げて Debris でも消す（背面の Studio では広がらない）。秒と大きさは見た目の値で、画面で確かめた値ではない
 
+-- 将が倒れた時に、倒れる体の代わりに出す見た目（#588。Characters.luau の taore の種類 → 描く関数）。position は体の芯、
+-- muki は体の向き。種類を足す時はここに行を足す（人物の ID・ステージの ID では分けない）
+local TAORE: { [string]: (position: Vector3, muki: CFrame) -> () } =
+	{
+		-- 変わり身の丸太: 共通の煙（Vfx.smoke）の中から丸太が落ちて、前へ少し転がり、薄れて消える。丸太は体の向きに対して横向き。
+		-- 見た目だけの固定の部品を Tween で動かす（当たり判定なし。体を消した後なので、台は丸太そのもの = 出る所にある。#428）
+		Maruta = function(position: Vector3, muki: CFrame)
+			local nagasa, futosa = 4.2, 1.5
+			local ochiru, korogaru, nokosu, usureru = 0.35, 0.9, 1.6, 0.6
+			Vfx.smoke(position)
+			local yuka = jimenOf(position) + futosa / 2
+			local _, yaw = muki:ToOrientation()
+			local moto = CFrame.new(position.X, yuka, position.Z) * CFrame.Angles(0, yaw, 0)
+			local model = matome("TaoreMaruta", ochiru + korogaru + nokosu + usureru + 0.5)
+			local maruta = Instance.new("Part")
+			maruta.Name = "Maruta"
+			maruta.Shape = Enum.PartType.Cylinder
+			maruta.Size = Vector3.new(nagasa, futosa, futosa)
+			maruta.Material = Enum.Material.Wood
+			maruta.Color = Color3.fromRGB(156, 99, 53)
+			maruta.CFrame = moto * CFrame.new(0, math.max(position.Y - yuka, 0) + 1.5, 0) * CFrame.Angles(-1.2, 0, 0.5)
+			mitameBuhin(maruta)
+			maruta.Parent = model
+			model.Parent = workspace
+			local chakuchi = moto * CFrame.Angles(-2.2, 0, 0)
+			-- 転がる距離は、回る角度 × 半径（滑って見えないように）
+			local kaku = 2.4
+			local tomaru = moto * CFrame.new(0, 0, -kaku * futosa / 2) * CFrame.Angles(-2.2 - kaku, 0, 0)
+			TweenService:Create(
+				maruta,
+				TweenInfo.new(ochiru, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ CFrame = chakuchi }
+			):Play()
+			task.delay(ochiru, function()
+				if maruta.Parent == nil then
+					return
+				end
+				TweenService:Create(
+					maruta,
+					TweenInfo.new(korogaru, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ CFrame = tomaru }
+				):Play()
+			end)
+			task.delay(ochiru + korogaru + nokosu, function()
+				if maruta.Parent == nil then
+					return
+				end
+				TweenService:Create(maruta, TweenInfo.new(usureru), { Transparency = 1 }):Play()
+			end)
+		end,
+	}
+
+-- 将が倒れた時の見た目 shurui（Characters.luau の taore）を、体の芯 position と向き muki に出す。出したら true。種類が nil か
+-- 表に無ければ何もせず false（呼ぶ側は今までどおり体を倒す）
+function Vfx.taore(shurui: string?, position: Vector3, muki: CFrame): boolean
+	local egaku = if shurui then TAORE[shurui] else nil
+	if not egaku then
+		return false
+	end
+	egaku(position, muki)
+	return true
+end
+
 -- 今の見た目が派手な版か（workspace の Attribute の KisekiHade が false でなければ派手な版）
 function Vfx.hade(): boolean
 	return HibanaHade.hadeOf(workspace:GetAttribute(HibanaHade.ATTRIBUTE))

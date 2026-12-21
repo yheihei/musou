@@ -16,6 +16,8 @@ local Moji = require("./Moji")
 -- NeNoKuni（根の国）は敵軍にだけ使うクラン（#587）。ストーリーも操作キャラクターも持たない
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika" | "NeNoKuni"
 export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato"
+-- 将として倒れた時の見た目の種類（#588。描くのは server/Combat/Vfx.luau の taore）
+export type Taore = "Maruta"
 
 export type Character = {
 	id: string,
@@ -58,6 +60,10 @@ export type Character = {
 	-- 来る隊の頭・影分身など）。敵軍の上忍と首領のうち、true でない人物にだけ、強さの組の既定（Config.luau の Stats 節の
 	-- TsuyosaKihon）を掛ける（Jonin.kihonTsuyosaOf）。書かない人物は名前のある将
 	yaku: boolean?,
+	-- 将として倒れた時の見た目（#588。Taore の種類の名前）。書くと、倒れる体を寝かせて残す代わりに、その見た目を出して体を
+	-- すぐ消す（Maruta は煙と丸太。変わり身）。撃破の数え方・知らせ・段の進みは変えない（JoninKotaiService が見た目だけ
+	-- 差し替える）。出会いの ID ごとに書くので、同じ人物の別の出会いは変わらない。省くと今までどおり倒れる
+	taore: Taore?,
 }
 
 local Characters = {}
@@ -787,6 +793,8 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "東",
+		-- 分身は、倒すと煙を残して丸太に変わる（#588。狐白の忍術は変わり身）
+		taore = "Maruta",
 	},
 	-- ゴコウ（#585。NINJAMCP #040 の百足の忍。根の国）。甲賀1 の西の陣の将。名乗らないので名前の表示は「？？？」（PM仮）。
 	-- 体と型は #589・#591 でできるまで仮（根の国の下忍の体を借り、上忍の共通の型で戦う）
@@ -1108,6 +1116,12 @@ end
 function Characters.shuryoKakuKa(id: string): boolean
 	local character = definitions[id]
 	return character ~= nil and character.shuryoKaku == true
+end
+
+-- キャラクター id が将として倒れた時の見た目（定義の taore。#588）。書いていない人物と定義表に無い ID は nil（ふつうに倒れる）
+function Characters.taoreOf(id: string): Taore?
+	local character = definitions[id]
+	return if character then character.taore else nil
 end
 
 -- キャラクター id が名前の無い役で呼ぶ人物か（定義の yaku。定義表に無い ID は false）

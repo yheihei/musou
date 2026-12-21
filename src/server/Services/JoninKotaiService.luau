@@ -4127,6 +4127,12 @@ local function onDefeated(id: string)
 	kotai.barRate = 0
 	Appearance.setHealthBar(kotai.model, 0)
 	kotai.humanoid.Health = 0
+	-- 倒れた時の見た目を持つ人物（Characters.luau の taore。#588。変わり身の丸太）は、体を寝かせて残さず、見た目を出して体を
+	-- すぐ消す。撃破の数え方と段の進みは JoninService.defeated を受ける側のままで、ここは見た目だけ
+	if Vfx.taore(Characters.taoreOf(id), kotai.root.Position, kotai.root.CFrame) then
+		despawn(id)
+		return
+	end
 	if kotai.hone then
 		Hanno.nekasu(kotai.body, os.clock())
 	end
