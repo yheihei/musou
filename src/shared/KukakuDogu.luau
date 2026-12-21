@@ -69,7 +69,8 @@ export type Settei = { stage: string, version: string, chizu: string, zu: Zu?, s
 -- 流す環境。haichi は Shared.Haichi のステージの構成、mon は Config.Mon、mejirushi は Shared.Mejirushi（名前とタグ）。
 -- isServer はサーバーか（テストプレイのクライアントでは流さない）。jin は Shared.<ステージ>Jin（建物の部品の並び）、kumitate は
 -- Shared.Iga2ShinShiroKumitate、chikei は Shared.<ステージ>Chikei（地面の高さ）、chikeiShirushi は Terrain の塗った印
--- （Attribute の CHIKEI_MARK の値。地形が無ければ nil）
+-- （Attribute の CHIKEI_MARK の値。地形が無ければ nil）、chikeiJotai は地形を描く進み具合（Attribute の CHIKEI_JOTAI の値。描き終えたら
+-- "done"。印は描き始めに付くので、描きかけかどうかはこちらで見る）
 export type Env = {
 	placeId: number,
 	isRunning: boolean,
@@ -81,6 +82,7 @@ export type Env = {
 	kumitate: any,
 	chikei: any,
 	chikeiShirushi: string?,
+	chikeiJotai: string?,
 	mon: { Takasa: number, Atsusa: number, KabeColor: { number } }?,
 	mejirushi: { STAGES: string, FOLDER: string, BOUNDS: string, TAG: string, LOBBY: string }?,
 	addTag: (instance: any, tag: string) -> (),
@@ -110,6 +112,7 @@ function KukakuDogu.new(api: Api, settei: Settei)
 	D.HOKAN = `{NAMAE}Hokan`
 	-- この区画の地形の塗った印（Terrain の Attribute。景色の道具が書く）。ほかの区画・ロビーとの離れを測るときに数えない
 	D.CHIKEI_MARK = `{STAGE}KeshikiChikei`
+	D.CHIKEI_JOTAI = `{STAGE}KeshikiJotai`
 
 	-- 照らす地図（道具の写しか、地形の設定表 chikei の拠点・門）
 	function D.zuOf(chikei: any): Zu
@@ -604,6 +607,11 @@ function KukakuDogu.new(api: Api, settei: Settei)
 				lines,
 				`WARN: no terrain mark {D.CHIKEI_MARK}. jin stands at the heights of terrain {chikeiHan} (run {KESHIKI_DOGU} place, then check in the playtest)`
 			)
+		elseif env.chikeiJotai ~= "done" then
+			table.insert(
+				lines,
+				`WARN: the terrain is not finished ({D.CHIKEI_JOTAI} = {tostring(env.chikeiJotai)}). wait until it is "done", or run {KESHIKI_DOGU} place again`
+			)
 		end
 		if old then
 			table.insert(
@@ -720,6 +728,7 @@ function KukakuDogu.new(api: Api, settei: Settei)
 			kumitate = yomu("Iga2ShinShiroKumitate"),
 			chikei = yomu(`{STAGE}Chikei`),
 			chikeiShirushi = ba.Terrain:GetAttribute(D.CHIKEI_MARK),
+			chikeiJotai = ba.Terrain:GetAttribute(D.CHIKEI_JOTAI),
 			mon = if config then config.Mon else nil,
 			mejirushi = yomu("Mejirushi"),
 			chikeiHani = chikeiHani,
