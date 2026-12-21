@@ -32,11 +32,36 @@ test(
 test("存在しないステージと、リーダーが開放していないステージは選べない", function()
 	expect(SelectionRules.checkStage(LEADER, "Nowhere", { "Iga1", "Nowhere" })).toBe("UnknownStage")
 	expect(SelectionRules.checkStage(LEADER, "Iga1", {})).toBe("StageLocked")
-end)
-
-test("ロビー以外の拒否はリーダーかどうかより先に返す", function()
+	-- ロビー以外の拒否は、リーダーかどうかより先に返す
 	expect(SelectionRules.checkStage(at(MEMBER, { phase = "Battle" }), "Nowhere", {})).toBe("NotLobby")
 end)
+
+test(
+	"選べる試験用ステージは、本番では並ばず、開放済みと送られても選べない",
+	function()
+		-- 起動の入口が Studio か本番かで決める欄。確かめる前に値を取り、Studio の側（既定）へ戻してから比べる
+		local function kekka(isStudio: boolean)
+			Stages.kimeruShikenEntry(isStudio)
+			local narabu = false
+			for _, stage in Stages.sentakuOf("Koga") do
+				narabu = narabu or stage.id == "Koga1"
+			end
+			local kotowari = {
+				stage = SelectionRules.checkStage(LEADER, "Koga1", { "Koga1" }) or "ok",
+				shutsugeki = SelectionRules.checkShutsugeki(LEADER, "Koga1", { "Koga1" }, true) or "ok",
+				nokosu = SelectionRules.keepsStage("Koga1", { "Koga1" }),
+			}
+			Stages.kimeruShikenEntry(true)
+			return narabu, kotowari
+		end
+		local honbanNarabu, honban = kekka(false)
+		expect(honbanNarabu).toBe(false)
+		expect(honban).toEqual({ stage = "UnknownStage", shutsugeki = "UnknownStage", nokosu = false })
+		local studioNarabu, studio = kekka(true)
+		expect(studioNarabu).toBe(true)
+		expect(studio).toEqual({ stage = "ok", shutsugeki = "ok", nokosu = true })
+	end
+)
 
 test("リーダーが開放したステージの無いストーリーは、未開放として選べない", function()
 	expect(SelectionRules.checkStory(LEADER, "Iga", {})).toBe("StoryLocked")

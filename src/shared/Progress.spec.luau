@@ -65,11 +65,17 @@ test("ストーリーの最後のステージのクリアは、次を開放し�
 	expect(next.unlocked).toEqual(data.unlocked)
 end)
 
-test("定義表に無いステージのクリアは記録しない", function()
+test("定義表に無いステージと試験用ステージは、開放にもクリアにも入れない", function()
 	local data = Progress.new(CATALOG)
 	local next, newly = Progress.recordClear(data, "Saika9", CATALOG)
 	expect(next).toEqual(data)
 	expect(newly).toEqual({})
+	-- 本物の定義表の、選べる試験用ステージ（shikenSentaku）
+	local honmono = Progress.new()
+	expect(Progress.isUnlocked(honmono, "Koga1")).toBe(false)
+	local kachi, hiraku = Progress.recordClear(honmono, "Koga1")
+	expect(kachi).toEqual(honmono)
+	expect(hiraku).toEqual({})
 end)
 
 test("合成は開放済みとクリア済みの和集合で、版は新しい方", function()
