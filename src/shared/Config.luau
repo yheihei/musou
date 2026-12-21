@@ -334,6 +334,8 @@ export type WazaMitameSoDef = {
 	Takasa: number?,
 	Hankei: number?,
 	Haba: number?,
+	-- 当たりの前に頭の上で回す輪の半径（Kami。省くと出さない）
+	Mae: number?,
 	-- 帯の先に出す閃光の幅（省くと出さない）
 	Senko: number?,
 	-- 粒の数（Usagi）、Kata の描き手へ渡す数
@@ -6047,8 +6049,8 @@ local Config: Config = {
 							Hit = 1,
 							Shu = "Fude",
 							Men = "Yoko",
-							Kara = -200,
-							Made = 160,
+							Kara = -50,
+							Made = -410,
 							Katamuki = 6,
 							Takasa = 2,
 							Hankei = 8.6,
@@ -6116,7 +6118,18 @@ local Config: Config = {
 						{ Hit = 3, Shu = "Usagi", Hankei = 6, Haba = 6, Kazu = 4, Nobi = 0.1, Nokori = 0.7 },
 						{ Hit = 4, Shu = "Usagi", Hankei = 6, Haba = 6, Kazu = 6, Senko = 5, Nobi = 0.1, Nokori = 0.7 },
 					},
-					{ { Hit = 1, Shu = "Kami", Takasa = 2.4, Hankei = 12, Haba = 2.6, Nobi = 0.18, Nokori = 0.3 } },
+					{
+						{
+							Hit = 1,
+							Shu = "Kami",
+							Takasa = 2.4,
+							Hankei = 12,
+							Haba = 2.6,
+							Mae = 2.6,
+							Nobi = 0.18,
+							Nokori = 0.3,
+						},
+					},
 					{
 						{ Hit = 1, Shu = "Kata", Kata = "OtoKorogashi", Yaw = 18, Nobi = 0.3, Nokori = 0.25 },
 						{ Hit = 2, Shu = "Kata", Kata = "OtoKorogashi", Yaw = -18, Nobi = 0.3, Nokori = 0.25 },
@@ -6125,8 +6138,8 @@ local Config: Config = {
 							Hit = 4,
 							Shu = "Fude",
 							Men = "Yoko",
-							Kara = -68,
-							Made = 68,
+							Kara = 68,
+							Made = -68,
 							Katamuki = 10,
 							Takasa = 3.4,
 							Hankei = 10.4,

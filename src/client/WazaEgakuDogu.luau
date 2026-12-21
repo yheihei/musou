@@ -34,6 +34,8 @@ export type Bamen = {
 	characterId: string,
 	definition: Characters.Character,
 	action: string,
+	-- 段の番号（段の無い行動は nil）
+	step: number?,
 	timeline: ActionState.Timeline,
 }
 
@@ -214,5 +216,8 @@ end
 
 -- 型の描き手と同じ道具（札・輪・火柱）。コントローラーが読み込みの後に入れる
 WazaEgakuDogu.dogu = (nil :: any) :: Dogu
+
+-- 敵将の型の描き手（KataEgaku）を種類で引く。コントローラーが入れる（#596。WazaEgaku/KataWaza が使う）
+WazaEgakuDogu.kataNoEgakite = (nil :: any) :: (kind: string) -> KataEgakuDogu.Egakite?
 
 return WazaEgakuDogu

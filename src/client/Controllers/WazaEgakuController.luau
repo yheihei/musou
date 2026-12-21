@@ -1,5 +1,6 @@
 --!strict
--- プレイヤーの技の見た目（src/client/WazaEgaku の描き手。刃の C4 の爆煙と火遁 #579、酉花の毒の C4 #581 と毒手裏剣 #580）を、行動の Attribute（Action・ActionStep・
+-- プレイヤーの技の見た目（src/client/WazaEgaku の描き手。刃の C4 の爆煙と火遁 #579、酉花の毒の C4 #581 と毒手裏剣 #580、
+-- 武器種と奥義ごとの層 KataWaza #596）を、行動の Attribute（Action・ActionStep・
 -- ActionDuration・ActionStartedAt）とサーバーの時間軸（GetServerTimeNow）から、自分とほかのプレイヤーの分を自分の画面で描く。
 -- 判定と命中はサーバーだけが決め、ここは見た目だけ。描き手は条件（joken）で選ぶ（人物 ID の分岐は書かない）。
 --
@@ -25,6 +26,7 @@ local EGAKITE: { Egakite } = {
 	require(script.Parent.Parent.WazaEgaku.Bakuen) :: Egakite,
 	require(script.Parent.Parent.WazaEgaku.Katon) :: Egakite,
 	require(script.Parent.Parent.WazaEgaku.DokuShuriken) :: Egakite,
+	require(script.Parent.Parent.WazaEgaku.KataWaza) :: Egakite,
 }
 
 type Ima = {
@@ -71,12 +73,8 @@ local function shiru(character: Model, player: Player, hajime: number, now: numb
 	end
 	local step = character:GetAttribute("ActionStep")
 	local duration = character:GetAttribute("ActionDuration")
-	local timeline = KogekiYotei.of(
-		id,
-		action,
-		if type(step) == "number" then step else nil,
-		if type(duration) == "number" then duration else nil
-	)
+	local dan = if type(step) == "number" then step else nil
+	local timeline = KogekiYotei.of(id, action, dan, if type(duration) == "number" then duration else nil)
 	if not timeline then
 		return
 	end
@@ -86,6 +84,7 @@ local function shiru(character: Model, player: Player, hajime: number, now: numb
 		characterId = id,
 		definition = definition,
 		action = action,
+		step = dan,
 		timeline = timeline,
 	}
 	for _, egakite in EGAKITE do
@@ -160,6 +159,7 @@ end
 
 function WazaEgakuController.start()
 	WazaEgakuDogu.dogu = KataEnshutsuController.DOGU
+	WazaEgakuDogu.kataNoEgakite = KataEnshutsuController.egakiteWo
 	WazaEgakuDogu.folderOf()
 	RunService.Heartbeat:Connect(update)
 end

@@ -410,16 +410,16 @@ def oto_sosa(h):
         ro=0.52, ru=0.7, rf=0.26, relb=78, relbz=0.2, lo=0.46, lu=-0.54, lf=0.0, lelb=85, lelbz=0.7,
     ), r=((0.3, 0.9, 0.2), (-0.9, 0.3, 0)), l=KOSHI_KOBUSHI)
     fm = Fumi(ha, 2.0, 0.7).fumu("r", 0.02, 0.17, 0.34, y=8, takasa=0.13, keru=48).kakato("l", 0.18, 40).kakato("r", 0.2, 24)
-    for i, (t0, t1) in enumerate(((0.21, 0.31), (0.41, 0.5), (0.53, 0.64))):
+    for i, (t0, t1) in enumerate(((0.28, 0.385), (0.4, 0.505), (0.525, 0.64))):
         for p, f, o in (("l", -0.16, 0.06), ("r", 0.16, 0.06)):
-            fm.oku(p, t0, p=36).oku(p, (t0 + t1) / 2, f=f, o=o, u=0.14 + 0.04 * i, p=46).oku(p, t1, f=f, o=o, u=0.0, p=14)
+            fm.oku(p, t0, p=44).oku(p, (t0 + t1) / 2, f=f, o=o, u=0.14 + 0.04 * i, p=46).oku(p, t1, f=f, o=o, u=0.0, p=14)
     c3 = waza("ChargeKogeki3", 1.1, 0.2, [
         K(0.0, ha),
         K(0.08, a),
         K(0.12, aida(a, b, 0.55, 0.32, 0.14)),
         K(0.16, aida(a, b, 0.92, 0.72, 0.5)),
         K(0.2, b),
-        K(0.245, c),
+        K(0.245, c, hy=-0.08),
         K(0.29, haneru(False, 0.4)),
         K(0.34, haneru(True, 0.4)),
         K(0.41, haneru(False, 0.7)),

@@ -395,6 +395,9 @@ local function egakiteWo(kind: string): KataEgakuDogu.Egakite?
 	return nil
 end
 
+-- プレイヤーの技の見た目（WazaEgaku/KataWaza。#596）も、同じ描き手を種類で引く
+KataEnshutsuController.egakiteWo = egakiteWo
+
 -- 狐白: 当たりごとの斬撃の弧
 local function zangeki(def: Def, root: BasePart, ashimoto: number, hankei: number, ban: number, kazu: number)
 	local ko = KataEnshutsu.koOf(def, ban, kazu)
