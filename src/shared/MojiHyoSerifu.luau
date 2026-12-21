@@ -964,7 +964,7 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga3KongaDeru",
-		"頭領の命とあらば拳を振るう。…気は進まんがな",
+		"頭領の命だから拳を振るうけど…気が進まないんだよ〜",
 		"The chief orders, my fists obey. ...Not gladly, though.",
 	},
 	{
@@ -1136,18 +1136,22 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.TaihiKonga1",
-		"ぐっ…いい腕だ。気の乗らん拳では、勝てんか",
+		"いたた…いい腕だね。気の乗らない拳じゃ勝てないや",
 		"Ngh... You're good. Half-hearted fists won't do.",
 	},
-	{ "Serifu.TaihiKonga2", "分身も尽きた。…ここは下がる", "My doubles are spent. ...Falling back." },
+	{
+		"Serifu.TaihiKonga2",
+		"分身も尽きちゃった…僕は下がるよ",
+		"My doubles are spent. ...Falling back.",
+	},
 	{
 		"Serifu.SaigoKonga1",
-		"教え子たちに、合わせる顔がないな…",
+		"教え子たちに、合わせる顔がないよ…",
 		"How can I face my students now...",
 	},
 	{
 		"Serifu.SaigoKonga2",
-		"頭領を…頼む。あの人を、止めてやってくれ",
+		"頭領、あんな人じゃないんだけどなあ…止めてあげて",
 		"The chief... I beg you. Please, stop him.",
 	},
 	{
