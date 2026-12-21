@@ -345,6 +345,8 @@ export type WazaMitameSoDef = {
 	Kasane: string?,
 	Yaw: number?,
 	NamiByo: number?,
+	-- Kata の描き手が体の後ろへずらして置く物の離れ（スタッド。負なら前。省くと描き手の値）
+	Ushiro: number?,
 	-- 色（省くと組の色）
 	Iro: { number }?,
 	Iro2: { number }?,
@@ -1477,6 +1479,8 @@ export type KataEnshutsuDef = {
 	IroNami: { { number } }?,
 	-- 上に重ねる見た目の種類（#552）。Kind の見た目はそのままで、この種類の描き手（KataEgaku）も同じ時刻に呼ぶ
 	Kasane: string?,
+	-- 体の後ろへずらして置く物の離れ（スタッド。負なら前。省くと描き手の値。今は於兎の乱舞の大兎）
+	Ushiro: number?,
 }
 
 export type KataDef = {
@@ -6015,7 +6019,21 @@ local Config: Config = {
 				Iro = { 255, 244, 214 },
 				Iro2 = { 255, 150, 190 },
 				Attack = {
-					{ { Hit = 1, Shu = "Kata", Kata = "OtoHarai", Nobi = 0.1, Nokori = 0.16 } },
+					{
+						{
+							Hit = 1,
+							Shu = "Fude",
+							Men = "Yoko",
+							Kara = -62,
+							Made = 62,
+							Katamuki = 12,
+							Takasa = 3.2,
+							Hankei = 7.8,
+							Haba = 2.2,
+							Nobi = 0.1,
+							Nokori = 0.16,
+						},
+					},
 					{
 						{
 							Hit = 1,
@@ -6043,7 +6061,21 @@ local Config: Config = {
 							Nokori = 0.18,
 						},
 					},
-					{ { Hit = 1, Shu = "Kata", Kata = "OtoKaeshi", Nobi = 0.1, Nokori = 0.2 } },
+					{
+						{
+							Hit = 1,
+							Shu = "Fude",
+							Men = "Tate",
+							Kara = 105,
+							Made = -12,
+							Takasa = 1.6,
+							Hankei = 7.6,
+							Haba = 2.6,
+							Senko = 5,
+							Nobi = 0.1,
+							Nokori = 0.2,
+						},
+					},
 					{
 						{
 							Hit = 1,
@@ -6178,6 +6210,8 @@ local Config: Config = {
 						Kazu = 10,
 						Hankei = 23,
 						NamiByo = 0.9,
+						-- 締めの大兎は体の前へ落とす（後ろだと、普段のカメラと体の間に立って体を隠す）
+						Ushiro = -9,
 						Nobi = 0.8,
 						Nokori = 0.3,
 					},

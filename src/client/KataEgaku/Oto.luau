@@ -969,7 +969,7 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 	-- 大兎
 	local ousagi = if junbi and junbi.ousagi then junbi.ousagi else usagiWoTsukuru(dogu)
 	local okisa = OUSAGI_OKISA
-	local tatsu = Vector3.new(here.X, ashimoto + 0.75 * okisa, here.Z) - muki * OUSAGI_USHIRO
+	local tatsu = Vector3.new(here.X, ashimoto + 0.75 * okisa, here.Z) - muki * (def.Ushiro or OUSAGI_USHIRO)
 	local ochiru = active - OUSAGI_OCHIRU
 	local ochita = false
 	dogu.tasu({

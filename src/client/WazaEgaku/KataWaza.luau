@@ -27,6 +27,10 @@ type Bamen = WazaEgakuDogu.Bamen
 
 -- 筆の帯: 光・濃いときの透明度・操作キャラの手前に重なる時の透明度・手前と見る幅の半分・1 本の弧の開きの上限（度）・先の細り
 local HIKARI = 0.45
+-- かすれた筆の下に敷く、絵の無い紙の色の帯: 幅の割合・透明度・光（明るい景色の前でも、払った跡が線でなく面で見えるように）
+local SHITAJI_HABA = 0.62
+local SHITAJI_TOUMEI = 0.4
+local SHITAJI_HIKARI = 0.15
 local TOUMEI = 0.1
 local TEMAE = 0.7
 local TEMAE_HABA = 2
@@ -116,7 +120,7 @@ local function sakiNoSenko(so: So, ichi: Vector3, iro: Color3, tsubuIro: Color3)
 end
 
 -- 帯の並びを、Nobi 秒で端から端へ走らせ、Nokori 秒で薄れさせる。list の a〜b は、その帯が全体の走りの中で受け持つ割合
-type Suji = { obi: KataKazari.Obi, a: number, b: number, okure: number, mannaka: Vector3 }
+type Suji = { obi: KataKazari.Obi, a: number, b: number, okure: number, mannaka: Vector3, toumei: number }
 local function hashiraseru(so: So, list: { Suji }, owari: (() -> ())?)
 	local dogu = WazaEgakuDogu.dogu
 	local def = so :: any
@@ -129,8 +133,8 @@ local function hashiraseru(so: So, list: { Suji }, owari: (() -> ())?)
 			if not kosa then
 				return
 			end
-			local toumei = dogu.toumeiOf(TOUMEI, kosa)
 			for _, suji in list do
+				local toumei = dogu.toumeiOf(suji.toumei, kosa)
 				local susumi = math.clamp((t / so.Nobi - suji.okure) * HASHIRI, 0, 1)
 				local made = math.clamp((susumi - suji.a) / (suji.b - suji.a), 0, 1)
 				local usui = toumei + math.max(TEMAE - toumei, 0) * dogu.temaeOf(suji.mannaka, TEMAE_HABA)
@@ -176,13 +180,21 @@ local function fude(so: So, kami: Color3, momo: Color3): Egaki
 				{
 					{ hankei = hankei, haba = haba, okure = 0, kara = kami, made = momo },
 					{
+						hankei = hankei,
+						haba = haba * SHITAJI_HABA,
+						okure = 0,
+						kara = kami,
+						made = kami,
+						shitaji = true,
+					},
+					{
 						hankei = hankei * SOE_HANKEI,
 						haba = haba * SOE_HABA,
 						okure = SOE_OKURE,
 						kara = momo,
 						made = momo,
 					},
-				}
+				} :: { { hankei: number, haba: number, okure: number, kara: Color3, made: Color3, shitaji: boolean? } }
 			do
 				local obi = KataKazari.koObi(
 					dogu,
@@ -192,15 +204,22 @@ local function fude(so: So, kami: Color3, momo: Color3): Egaki
 					hiraki / hon,
 					item.haba * hosoruOf(a),
 					item.haba * hosoruOf(b),
-					KataKazari.E.KASURE,
+					if item.shitaji then "" else KataKazari.E.KASURE,
 					item.kara,
-					HIKARI
+					if item.shitaji then SHITAJI_HIKARI else HIKARI
 				)
 				obi.beam.FaceCamera = true
 				if index == 1 then
 					obi.beam.Color = ColorSequence.new(kami:Lerp(momo, a), kami:Lerp(momo, b))
 				end
-				table.insert(list, { obi = obi, a = a, b = b, okure = item.okure, mannaka = mannaka })
+				table.insert(list, {
+					obi = obi,
+					a = a,
+					b = b,
+					okure = item.okure,
+					mannaka = mannaka,
+					toumei = if item.shitaji then SHITAJI_TOUMEI else TOUMEI,
+				})
 			end
 		end
 		local saki = (base * CFrame.Angles(0, hajime + hiraki, 0) * CFrame.new(0, 0, -hankei)).Position
@@ -223,12 +242,19 @@ local function obiSo(so: So, kami: Color3, momo: Color3): Egaki
 		local list: { Suji } = {}
 		-- 真ん中は少し持ち上がり、左右の細い帯は外へふくらんで先で寄る
 		for index, fukurami in
-			{ Vector3.new(0, OBI_AGARU, 0), Vector3.new(OBI_FUKURAMI, 0, 0), Vector3.new(-OBI_FUKURAMI, 0, 0) }
+			{
+				Vector3.new(0, OBI_AGARU, 0),
+				Vector3.new(OBI_FUKURAMI, 0, 0),
+				Vector3.new(-OBI_FUKURAMI, 0, 0),
+				Vector3.new(0, OBI_AGARU, 0),
+			}
 		do
-			local futoi = index == 1
+			local shitaji = index == 4
+			local futoi = index == 1 or shitaji
 			local iro = if futoi then kami else momo
-			local w = if futoi then haba else haba * SOE_HABA
-			local obi = KataKazari.obi(dogu, a, b, w * 0.7, w, KataKazari.E.KASURE, iro, HIKARI)
+			local w = if shitaji then haba * SHITAJI_HABA elseif futoi then haba else haba * SOE_HABA
+			local image = if shitaji then "" else KataKazari.E.KASURE
+			local obi = KataKazari.obi(dogu, a, b, w * 0.7, w, image, iro, if shitaji then SHITAJI_HIKARI else HIKARI)
 			local moto, saki = obi.beam.Attachment0, obi.beam.Attachment1
 			if moto and saki then
 				-- Beam の曲がりは、Attachment の X 軸の向きへふくらむ
@@ -241,10 +267,17 @@ local function obiSo(so: So, kami: Color3, momo: Color3): Egaki
 				obi.beam.CurveSize1 = hairu.Magnitude
 				obi.beam.Segments = 10
 			end
-			if futoi then
+			if index == 1 then
 				obi.beam.Color = ColorSequence.new(kami, momo)
 			end
-			table.insert(list, { obi = obi, a = 0, b = 1, okure = if futoi then 0 else SOE_OKURE, mannaka = mannaka })
+			table.insert(list, {
+				obi = obi,
+				a = 0,
+				b = 1,
+				okure = if futoi then 0 else SOE_OKURE,
+				mannaka = mannaka,
+				toumei = if shitaji then SHITAJI_TOUMEI else TOUMEI,
+			})
 		end
 		hashiraseru(so, list, function()
 			sakiNoSenko(so, b, momo, kami)
@@ -393,6 +426,7 @@ local function kataSo(so: So, hit: Config.HitDef, at: number, kumi: Kumi, bamen:
 			Gamen = 0,
 			GamenByo = 0,
 			Yure = 0,
+			Ushiro = so.Ushiro,
 		},
 		kata = kata,
 		timeline = timeline,
