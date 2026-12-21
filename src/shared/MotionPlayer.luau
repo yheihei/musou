@@ -101,6 +101,11 @@ function MotionPlayer.setTests(tests: { [string]: Motions.MotionTest })
 	end
 end
 
+-- 終わりの姿で残すときに止める位置。トラックの終わりちょうどへ置くと、くり返しにしてあるので頭へ回ってしまう
+local function holdPosition(track: AnimationTrack, segment: Motions.Segment): number
+	return math.max(math.min(segment.stop, track.Length - HOLD_MARGIN), segment.start)
+end
+
 -- 区間の終わりの予定を入れる。今の位置から区間の終わりまでを速さ speed で流す。
 -- くり返すなら頭へ戻して次の予定を入れ、hold なら終わりの姿で止め、ほかは止める
 local function scheduleEnd(
@@ -112,10 +117,7 @@ local function scheduleEnd(
 )
 	local looped = options.looped == true
 	local hold = options.hold == true and not looped
-	local target = segment.stop
-	if hold then
-		target = math.max(math.min(target, track.Length - HOLD_MARGIN), segment.start)
-	end
+	local target = if hold then holdPosition(track, segment) else segment.stop
 	local wait = (target - track.TimePosition) / speed - EARLY
 	task.delay(math.max(wait, 0), function()
 		if plays[track] ~= token or not track.IsPlaying then
@@ -222,10 +224,13 @@ local function apply(track: AnimationTrack, token: number, options: Options, pla
 		return
 	end
 	local elapsed = clock()
+	local hold = options.hold == true and not looped
 	if not segment.whole or elapsed > 0 then
-		track.TimePosition = Motions.segmentPosition(segment, elapsed)
+		local position = Motions.segmentPosition(segment, elapsed)
+		-- 終わりを過ぎた経過を渡されたら、止める位置から始める
+		track.TimePosition = if hold then math.min(position, holdPosition(track, segment)) else position
 	end
-	if not segment.whole or (options.hold == true and not looped) then
+	if not segment.whole or hold then
 		scheduleEnd(track, token, segment, options, segment.speed)
 	end
 end

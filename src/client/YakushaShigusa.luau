@@ -6,7 +6,8 @@
 --   人物ごとの立ち姿（TachiKarada の入口で書く UgokiController など）は譲る。寝姿は地面へ沈むので、サーバーの Hanno と同じ
 --   割合（Config.luau の EnemyReaction 節の TaoreAge）だけ体を上げる
 -- - 起き上がりは、下忍の起き上がりのモーション（BoneGenin の GetUp）へつなぎ、体の高さを戻す
--- - 腕と目の光は、立ち姿が骨へ書かれた後に合わせるので、始めた時につなぐ PreSimulation で書く（起動時につなぐコントローラーより後）
+-- - 腕と目の光は、立ち姿が骨へ書かれた後（コントローラーの PreSimulation の後）に合わせるので、描く前（PreRender）に書く。PreSimulation の
+--   中では、後からつないでも先に呼ばれて、立ち姿に上書きされる（2026-12-22 の Studio で腕が動かなかった）
 -- - 骨の体だけ。骨の無い体（R15）には何もしない
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,17 +24,22 @@ local YakushaShigusa = {}
 -- 倒れた姿の、体が起き上がるときに重ねて移る秒数
 local OKIRU_FADE = 0.15
 local OKIRU_END_FADE = 0.3
--- 目の光の玉の直径・頭の骨から見た両目の真ん中の位置と左右の幅・色（瞳術の目の光。KusariController）。値は 0.90 倍の頭の
--- 骨の体（狐白・咲耶ほか）の目に合わせた仮の値。体を替えたら測り直す
-local ME_SIZE = 0.2
+-- 目の光の玉の直径・両目の真ん中の位置と左右の幅・色（瞳術の目の光。KusariController）。面（飾りの部品 MEN）を着けた体は面から、
+-- 着けていない体は頭の骨から見た位置。面の値は狐白の面で測った（2026-12-22）。頭の骨の値は 0.90 倍の頭の体に合わせた仮の値
+local ME_SIZE = 0.24
+local MEN = "Men"
+local ME_ICHI_MEN = Vector3.new(0, -0.11, -0.04)
 local ME_ICHI = Vector3.new(0, 0.5, -0.62)
-local ME_YOKO = 0.3
+local ME_YOKO = 0.31
+-- 目の光が周りを照らす距離（スタッド）と明るさ。そばの人まで染めない
+local ME_HANI = 1.6
+local ME_AKARUSA = 1
 local ME_IRO = Color3.fromRGB(255, 25, 50)
 -- 目の光の出入りにかける秒数と、脈の速さ（回/秒）
 local ME_DEIRI = 0.25
 local ME_MYAKU = 2
 -- 手を取る高さ（二人の肩の高さの真ん中から下げるスタッド）
-local TE_SAGE = 0.55
+local TE_SAGE = 0.4
 
 export type Taore = {
 	track: AnimationTrack,
@@ -126,6 +132,9 @@ function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number): 
 	if not atama then
 		return function() end
 	end
+	local buhin = model:FindFirstChild(MEN, true)
+	local men = if buhin and buhin:IsA("BasePart") then buhin else nil
+	local ichi = if men then ME_ICHI_MEN else ME_ICHI
 	local tama: { Part } = {}
 	for _ = 1, 2 do
 		local part = Instance.new("Part")
@@ -141,7 +150,7 @@ function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number): 
 		part.CanTouch = false
 		local light = Instance.new("PointLight")
 		light.Color = ME_IRO
-		light.Range = 5
+		light.Range = ME_HANI
 		light.Brightness = 0
 		light.Parent = part
 		part.Parent = parent
@@ -158,7 +167,7 @@ function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number): 
 			part:Destroy()
 		end
 	end
-	connection = RunService.PreSimulation:Connect(function()
+	connection = RunService.PreRender:Connect(function()
 		local t = os.clock() - hajime
 		if t >= time or not model:IsDescendantOf(workspace) then
 			yameru()
@@ -166,26 +175,32 @@ function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number): 
 		end
 		local tsuyosa = math.clamp(math.min(t, time - t) / ME_DEIRI, 0, 1)
 		local myaku = 1 + 0.25 * math.sin(2 * math.pi * ME_MYAKU * t) ^ 2
-		local sekai = atama.TransformedWorldCFrame
+		local sekai = if men then men.CFrame else atama.TransformedWorldCFrame
 		for index, part in tama do
 			local yoko = if index == 1 then -ME_YOKO else ME_YOKO
 			part.Size = Vector3.one * math.max(ME_SIZE * tsuyosa * myaku, 0.05)
-			part.CFrame = sekai * CFrame.new(ME_ICHI + Vector3.new(yoko, 0, 0))
+			part.CFrame = sekai * CFrame.new(ichi + Vector3.new(yoko, 0, 0))
 			local light = part:FindFirstChildOfClass("PointLight")
 			if light then
-				light.Brightness = 3 * tsuyosa * myaku
+				light.Brightness = ME_AKARUSA * tsuyosa * myaku
 			end
 		end
 	end)
 	return yameru
 end
 
--- 体 model の、位置 saki に近い側の腕の骨（上腕・前腕）
+-- 体 model の、位置 saki に肩が近い側の腕の骨（上腕・前腕）
 local function chikaiUde(model: Model, saki: Vector3): (Bone?, Bone?)
-	local root = model.PrimaryPart
-	local migi = root ~= nil and root.CFrame:PointToObjectSpace(saki).X >= 0
-	local side = if migi then "Right" else "Left"
-	return boneOf(model, `{side}Arm`), boneOf(model, `{side}ForeArm`)
+	local hidari, migi = boneOf(model, "LeftArm"), boneOf(model, "RightArm")
+	if not hidari or not migi then
+		return nil, nil
+	end
+	local migika = (migi.TransformedWorldCFrame.Position - saki).Magnitude
+		< (hidari.TransformedWorldCFrame.Position - saki).Magnitude
+	if migika then
+		return migi, boneOf(model, "RightForeArm")
+	end
+	return hidari, boneOf(model, "LeftForeArm")
 end
 
 -- 骨 hone から先を、重み omomi だけ位置 saki の方へまっすぐ向ける
@@ -201,15 +216,15 @@ local function mukeru(hone: Bone, saki: Vector3, omomi: number)
 	end
 end
 
--- 体 model が相手 aite の手を取る。二人の近い側の腕を、time 秒で二人の間の 1 点へ伸ばし、止めるまで続ける。止める関数を返す
+-- 体 model が相手 aite の手を取る。model の左腕（武器は右手に持つ）と、それに近い側の相手の腕を、time 秒で二人の間の 1 点へ伸ばし、
+-- 止めるまで続ける。止める関数を返す
 function YakushaShigusa.tsukamu(model: Model, aite: Model, time: number): () -> ()
-	local rootA, rootB = model.PrimaryPart, aite.PrimaryPart
-	if not rootA or not rootB then
+	local udeA, hijiA = boneOf(model, "LeftArm"), boneOf(model, "LeftForeArm")
+	if not udeA or not hijiA then
 		return function() end
 	end
-	local udeA, hijiA = chikaiUde(model, rootB.Position)
-	local udeB, hijiB = chikaiUde(aite, rootA.Position)
-	if not udeA or not hijiA or not udeB or not hijiB then
+	local udeB, hijiB = chikaiUde(aite, udeA.TransformedWorldCFrame.Position)
+	if not udeB or not hijiB then
 		return function() end
 	end
 	local hajime = os.clock()
@@ -220,7 +235,7 @@ function YakushaShigusa.tsukamu(model: Model, aite: Model, time: number): () -> 
 			connection = nil
 		end
 	end
-	connection = RunService.PreSimulation:Connect(function()
+	connection = RunService.PreRender:Connect(function()
 		if not model:IsDescendantOf(workspace) or not aite:IsDescendantOf(workspace) then
 			yameru()
 			return
