@@ -605,7 +605,7 @@ local definitions: { [string]: Stage } = {
 		},
 		tekiSaikiNashi = true,
 		koritsuNashi = true,
-		-- 区画は平らな床だけなので、拠点の範囲を板で見せる（区画ができたら外す。#592）
+		-- 拠点の範囲の薄い板と、拠点の名前・耐久の名札（この欄を外すと名札も出ない。建物のある伊賀1〜4 と同じく出す。#592）
 		kyotenBan = true,
 		gundan = true,
 	},

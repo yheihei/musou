@@ -16091,7 +16091,7 @@ local Config: Config = {
 		-- 置く区画（Workspace.Stages の下の名前）。区画の Keshiki.Mori*（木）・Keshiki.Takezaba（竹束）・Jin の Jin* の
 		-- Maku（陣幕）と SakuNuki（木の柵）・Jin の下の建物（Tatemono）を読む。Jin は区画の直下か Keshiki の下。
 		-- 伊賀1 は 2026-12-15 に足した（本人「当たりを置く」。陣を伊賀4 と同じ作りにしたので、建物をすり抜けないように）
-		Kukaku = { "Iga4", "Iga1" },
+		Kukaku = { "Iga4", "Iga1", "Koga1" },
 		-- 陣幕・木の柵で両軍の個体も止めるか。false ならプレイヤーだけを止める（木と竹束は両方とも止める）
 		KabeKotai = true,
 		-- 当たりの高さ（スタッド。部品の下の端から。跳んでも、打ち上げられて飛んでも越えない高さ。打ち上げの体の中心は地面から
@@ -16835,6 +16835,85 @@ do
 		kari.Yaku[ko] = kari.Yaku[moto]
 	end
 	(kari.Stage :: { [string]: boolean }).Koga1 = true
+	-- 景色（#592。Keshiki 節の行）。朝霧の杉山: 日の出から 1 時間の低い日が、淡い緑がかった白い霧の中にぼんやり差し、砦の門は
+	-- 霧の奥の影で見える。伊賀1〜4（夜明け前の青紫・夜の火の赤・昼から夕焼け・重い曇りから西日）と違い、明るく彩度の低い
+	-- 緑の白。段が進むほど霧が薄くなり、勝つと霧が晴れて、青い空と朝日の杉山になる。値は見た目の仮
+	-- - 霧の濃さは、出撃地点から砦の門（735 先）が空に溶けない 0.2 から（伊賀4 の行の見積もりと同じ考え。0.3 で 500 先までなら
+	--   輪郭が残る = 0.3 × 500 ÷ 735）
+	Config.Keshiki.Koga1 = {
+		-- 高い草の上でも敵の型の外周を読めるよう、縁だけを足す（伊賀4 と同じ。#535）
+		Yocho = { Kara = 0, Made = 0, Futosa = 1, Akarusa = 1, Fuchi = 1 },
+		Hajime = {
+			ClockTime = 7,
+			GeographicLatitude = 35,
+			Brightness = 2.1,
+			ExposureCompensation = 0.25,
+			Ambient = { 104, 116, 110 },
+			OutdoorAmbient = { 160, 176, 168 },
+			EnvironmentDiffuseScale = 0.8,
+			EnvironmentSpecularScale = 0.45,
+			Kiri = {
+				Density = 0.2,
+				Offset = 0.22,
+				Color = { 214, 226, 218 },
+				Decay = { 176, 192, 184 },
+				Glare = 0.35,
+				Haze = 2,
+			},
+			Iro = { Brightness = 0.02, Contrast = 0.06, Saturation = -0.08, TintColor = { 240, 250, 242 } },
+			Bloom = { Intensity = 0.6, Size = 28, Threshold = 1.15 },
+			SunRays = { Intensity = 0.06, Spread = 0.7 },
+			Kumo = { Cover = 0.72, Density = 0.5, Color = { 226, 234, 230 } },
+		},
+		Owari = {
+			ClockTime = 8.6,
+			GeographicLatitude = 35,
+			Brightness = 3,
+			ExposureCompensation = 0.2,
+			Ambient = { 108, 112, 104 },
+			OutdoorAmbient = { 172, 176, 164 },
+			EnvironmentDiffuseScale = 0.95,
+			EnvironmentSpecularScale = 0.65,
+			Kiri = {
+				Density = 0.12,
+				Offset = 0.28,
+				Color = { 206, 222, 226 },
+				Decay = { 170, 190, 186 },
+				Glare = 0.5,
+				Haze = 1.1,
+			},
+			Iro = { Brightness = 0.03, Contrast = 0.1, Saturation = 0.12, TintColor = { 255, 252, 240 } },
+			Bloom = { Intensity = 0.7, Size = 28, Threshold = 1.08 },
+			SunRays = { Intensity = 0.14, Spread = 0.7 },
+			Kumo = { Cover = 0.45, Density = 0.4, Color = { 255, 250, 240 } },
+		},
+		JikanSusumi = 0,
+		KattaByo = 12,
+		Kirikae = 1.2,
+		SusumiMoto = "Dan",
+		DanSusumi = { Kyuen = 0, Kakomi = 0.15, Goryu = 0.32, Kecchaku = 0.45 },
+		SusumiByo = 30,
+		Tadayoi = {
+			-- 杉の間を流れる朝霧。足元を隠さない薄さで、砦の山から谷へ（北から南へ）下りる。霧が晴れるほど減る
+			{
+				Name = "Kiri",
+				Texture = "rbxasset://textures/particles/smoke_main.dds",
+				Rate = 2,
+				RateOwari = 0.4,
+				Haba = 150,
+				Takasa = 8,
+				Ue = -5,
+				Iro = { 224, 234, 228 },
+				Okisa = { 28, 44 },
+				Toumei = { 0.92, 1 },
+				Jumyo = { 14, 20 },
+				Hayasa = { 0.5, 1.5 },
+				Kaze = { 0, 0, 0.7 },
+				Hikari = 0,
+				Kaiten = 8,
+			},
+		},
+	}
 end
 
 return Config
