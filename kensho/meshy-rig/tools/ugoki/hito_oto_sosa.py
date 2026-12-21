@@ -279,8 +279,8 @@ def oto_sosa(h):
         sugu, hy=y0 - 0.2, hz=0.16, hyaw=6, hpitch=12, cyaw=14, cpitch=4, hdyaw=-4, hdpitch=-8,
         ro=-0.1, ru=-0.3, rf=0.86, relb=45, relbz=0.0, **ushiro,
     ), r=((0, 0.1, 1), (-1, 0, 0)), l=SOTO_SHITA)
-    fm = Fumi(ha, 2.4, 0.38).fumu("r", 0.02, 0.11, -0.2, o=0.04, y=30, takasa=0.06, p=8, keru=24).fumu("l", 0.1, 0.27, 0.56, o=0.02, y=6, takasa=0.3, keru=30).kakato("r", 0.17, 30).fumu("r", 0.23, 0.39, -0.42, y=20, takasa=0.09, p=56, keru=62)
-    fm.fumu("r", 0.64, 0.78, -0.2, y=20, takasa=0.07, p=24, keru=60)
+    fm = Fumi(ha, 2.4, 0.38).fumu("r", 0.02, 0.11, -0.2, o=0.04, y=30, takasa=0.13, p=8, keru=24).fumu("l", 0.1, 0.27, 0.56, o=0.02, y=6, takasa=0.3, keru=30).kakato("r", 0.17, 30).fumu("r", 0.23, 0.39, -0.42, y=20, takasa=0.15, p=56, keru=62)
+    fm.fumu("r", 0.64, 0.78, -0.2, y=20, takasa=0.13, p=24, keru=60)
     a6 = waza("Attack6", 0.83, 0.28, [
         K(0.0, ha),
         K(0.06, aida(ha, a, 0.55, 0.45, 0.5)),
@@ -317,10 +317,10 @@ def oto_sosa(h):
     ), r=((0.2, 0.6, 0.76), (-0.95, 0, 0.2)), l=SOTO_SHITA)
     fm = (
         Fumi(tachi, 3.5, 0.42)
-        .fumu("r", 0.02, 0.13, 0.3, y=8, takasa=0.1, keru=30).fumu("l", 0.12, 0.25, 0.44, y=6, takasa=0.14, keru=50)
-        .fumu("r", 0.21, 0.35, 0.56, y=6, takasa=0.16, keru=52).fumu("l", 0.33, 0.47, -0.34, y=12, takasa=0.07, p=44, keru=56)
+        .fumu("r", 0.02, 0.13, 0.3, y=8, takasa=0.15, keru=30).fumu("l", 0.12, 0.25, 0.44, y=6, takasa=0.14, keru=50)
+        .fumu("r", 0.21, 0.35, 0.56, y=6, takasa=0.16, keru=52).fumu("l", 0.33, 0.47, -0.34, y=12, takasa=0.13, p=44, keru=56)
     )
-    fm.fumu("l", 0.68, 0.8, -0.14, y=10, takasa=0.06, p=14, keru=50)
+    fm.fumu("l", 0.68, 0.8, -0.14, y=10, takasa=0.12, p=14, keru=50)
     c1 = waza("ChargeKogeki1", 0.84, 0.32, [
         K(0.0, tachi),
         K(0.05, aida(tachi, a, 0.5, 0.4, 0.4, False)),
