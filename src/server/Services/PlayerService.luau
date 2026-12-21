@@ -45,7 +45,10 @@ local PlayerService = {}
 
 -- 出現位置の周りは先に読み込ませない（RequestStreamAroundAsync を使わない）。先に読み込ませた地形は、遠景の粗い形で
 -- 描かれたまま残り、急な山の脇で面が持ち上がって体が埋まって見える（草も出ない。データと当たりは正しい）。体が着いて
--- から読み込む分は細かく描かれる。着いた所が読み込まれるまでは StreamingIntegrityMode が体を止める
+-- から読み込む分は細かく描かれる。着いた所が読み込まれるまでは StreamingIntegrityMode が体を止める。
+-- 体が着いてからでも、クライアントのカメラがまだ遠く（ロビー）にいる間に届いた地形は同じ粗い形で残る（甲賀1 で 12 回中
+-- 6 回。#592）。体を動かす前に行き先をプレイヤーの Attribute の SpawnSaki に書き、クライアントのカメラを先に行かせる
+-- （SpawnCameraController）
 
 -- 立たせる位置と向き。onGround なら cframe の高さが足場の高さ（再出撃の足場の検査で選んだ面）で、
 -- 地面はその上下 Stage 節の SaishutsugekiAshibaStep の間だけを探す（真上の屋根や柵の上に立たせない）。
@@ -63,6 +66,8 @@ local DOWN_CHECK_INTERVAL = 0.5
 
 -- spawnAt で出現し直した体に、立たせた向き（水平、長さ 1 の Vector3）を書く Attribute
 local SPAWN_FACING_ATTRIBUTE = "SpawnFacing"
+-- 出現し直している間だけ、立たせる位置と向き（CFrame）を書くプレイヤーの Attribute
+local SPAWN_SAKI_ATTRIBUTE = "SpawnSaki"
 
 -- 今の姿（spawnAt で出現し直している間は、これから出現する姿）のキャラクター ID。
 -- CharacterId の変化の通知は遅れて届くことがあるので、これと同じなら出現し直さない
@@ -243,6 +248,7 @@ local function endSpawn(player: Player, token: number)
 	if spawnTokens[player] == token then
 		spawning[player] = nil
 		downSince[player] = nil
+		player:SetAttribute(SPAWN_SAKI_ATTRIBUTE, nil)
 	end
 end
 
@@ -299,6 +305,15 @@ local function spawnAtNow(
 		player:SetAttribute("CharacterId", characterId)
 	end
 	onField[player] = true
+	local look = cframe.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	local facing = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+	local saki = Vector3.new(position.X, groundOf(spot) or position.Y, position.Z)
+	local mae = player.Character
+	if not mae or (mae:GetPivot().Position - saki).Magnitude > Config.CameraView.SakiDistance then
+		player:SetAttribute(SPAWN_SAKI_ATTRIBUTE, CFrame.lookAt(saki, saki + facing))
+		task.wait(Config.CameraView.SakiMachi)
+	end
 	local loaded, loadError = pcall(function()
 		loadCharacter(player, token)
 	end)
@@ -316,9 +331,6 @@ local function spawnAtNow(
 			child:Destroy()
 		end
 	end
-	local look = cframe.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
-	local facing = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
 	character:PivotTo(CFrame.lookAt(position, position + facing))
 	-- クライアントは、この向きでカメラを体の後ろへ戻す（SpawnCameraController）
 	character:SetAttribute(SPAWN_FACING_ATTRIBUTE, facing)

@@ -7724,6 +7724,10 @@ local Config: Config = {
 		-- 出撃地点や再出撃の拠点に出現し直したときに、カメラを体の後ろへ戻して見下ろす角度（度）。
 		-- Roblox 標準のカメラが出現したときに付く角度と同じ（SpawnCameraController）
 		SpawnPitch = 15,
+		-- カメラからこの距離（スタッド）より先へ出現し直すときは、体が届くより先にカメラを行かせる（SpawnCameraController。#592）
+		SakiDistance = 1000,
+		-- そのとき、サーバーが行き先を知らせてから体を出すまで待つ秒数。待たないと、行き先と体が同じ時に届く
+		SakiMachi = 0.4,
 		-- 戦闘の間、カメラの注視点を体の真上へ寄せる高さ（スタッド。Humanoid.CameraOffset の Y。#159 の本人の決定
 		-- 2026-11-24「D 注視点を上へ」。どのステージも共通）。体が画面の下へ下がり、その分だけ奥（上部の HUD の下）が見える。
 		-- 上へ寄せるだけなので、振り向いても画面は揺れない。ロビー・イベントシーン・決着・リザルトでは 0（ChushiController）
@@ -16835,41 +16839,41 @@ do
 		kari.Yaku[ko] = kari.Yaku[moto]
 	end
 	(kari.Stage :: { [string]: boolean }).Koga1 = true
-	-- 景色（#592。Keshiki 節の行）。朝霧の杉山: 日の出から 1 時間の低い日が、淡い緑がかった白い霧の中にぼんやり差し、砦の門は
-	-- 霧の奥の影で見える。伊賀1〜4（夜明け前の青紫・夜の火の赤・昼から夕焼け・重い曇りから西日）と違い、明るく彩度の低い
+	-- 景色（#592。Keshiki 節の行）。朝霧の杉山: 朝の日が、淡い緑がかった白い霧の中にぼんやり差し、砦の門は
+	-- 霧の奥の影で見える（7 時台の前半は谷が丸ごと山の影に入って暗いので、7.8 時から）。伊賀1〜4（夜明け前の青紫・夜の火の赤・昼から夕焼け・重い曇りから西日）と違い、明るく彩度の低い
 	-- 緑の白。段が進むほど霧が薄くなり、勝つと霧が晴れて、青い空と朝日の杉山になる。値は見た目の仮
-	-- - 霧の濃さは、出撃地点から砦の門（735 先）が空に溶けない 0.2 から（伊賀4 の行の見積もりと同じ考え。0.3 で 500 先までなら
-	--   輪郭が残る = 0.3 × 500 ÷ 735）
+	-- - 霧の濃さは 0.3 から（500 先まで輪郭が残る。伊賀4 の行の見積もり。0.2 では霧が見えなかった）
+	-- - 勝った後は、白い服と面が光で飛ばないよう、明るさとにじみを抑える（勝った後のシーンで於兎と狐白が寄って映る）
 	Config.Keshiki.Koga1 = {
 		-- 高い草の上でも敵の型の外周を読めるよう、縁だけを足す（伊賀4 と同じ。#535）
 		Yocho = { Kara = 0, Made = 0, Futosa = 1, Akarusa = 1, Fuchi = 1 },
 		Hajime = {
-			ClockTime = 7,
+			ClockTime = 7.8,
 			GeographicLatitude = 35,
-			Brightness = 2.1,
-			ExposureCompensation = 0.25,
-			Ambient = { 104, 116, 110 },
-			OutdoorAmbient = { 160, 176, 168 },
+			Brightness = 2.3,
+			ExposureCompensation = 0.45,
+			Ambient = { 124, 138, 130 },
+			OutdoorAmbient = { 190, 206, 196 },
 			EnvironmentDiffuseScale = 0.8,
 			EnvironmentSpecularScale = 0.45,
 			Kiri = {
-				Density = 0.2,
-				Offset = 0.22,
-				Color = { 214, 226, 218 },
-				Decay = { 176, 192, 184 },
+				Density = 0.3,
+				Offset = 0.12,
+				Color = { 228, 238, 230 },
+				Decay = { 206, 220, 212 },
 				Glare = 0.35,
-				Haze = 2,
+				Haze = 2.4,
 			},
-			Iro = { Brightness = 0.02, Contrast = 0.06, Saturation = -0.08, TintColor = { 240, 250, 242 } },
+			Iro = { Brightness = 0.02, Contrast = 0.04, Saturation = -0.08, TintColor = { 240, 250, 242 } },
 			Bloom = { Intensity = 0.6, Size = 28, Threshold = 1.15 },
 			SunRays = { Intensity = 0.06, Spread = 0.7 },
 			Kumo = { Cover = 0.72, Density = 0.5, Color = { 226, 234, 230 } },
 		},
 		Owari = {
-			ClockTime = 8.6,
+			ClockTime = 9.2,
 			GeographicLatitude = 35,
-			Brightness = 3,
-			ExposureCompensation = 0.2,
+			Brightness = 2.2,
+			ExposureCompensation = 0.05,
 			Ambient = { 108, 112, 104 },
 			OutdoorAmbient = { 172, 176, 164 },
 			EnvironmentDiffuseScale = 0.95,
@@ -16883,7 +16887,7 @@ do
 				Haze = 1.1,
 			},
 			Iro = { Brightness = 0.03, Contrast = 0.1, Saturation = 0.12, TintColor = { 255, 252, 240 } },
-			Bloom = { Intensity = 0.7, Size = 28, Threshold = 1.08 },
+			Bloom = { Intensity = 0.35, Size = 28, Threshold = 1.4 },
 			SunRays = { Intensity = 0.14, Spread = 0.7 },
 			Kumo = { Cover = 0.45, Density = 0.4, Color = { 255, 250, 240 } },
 		},
