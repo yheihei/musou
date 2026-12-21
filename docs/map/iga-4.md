@@ -97,7 +97,7 @@ z  600 └───────────────────────�
 
 ## 地形（#400）
 
-形は `src/shared/Iga4Chikei.luau`、描く道具は `tools/place/iga4_keshiki.luau`。描き方と林の組み立ては伊賀1・伊賀3 と同じ共通の部品（`Chikei.luau`・`Hayashi.luau`）。
+形は `src/shared/Iga4Chikei.luau`（設定の表。計算は甲賀1 と共通の器 `YamaChikei.luau`。#592）、描く道具は `tools/place/iga4_keshiki.luau`。描き方と林の組み立ては伊賀1・伊賀3 と同じ共通の部品（`Chikei.luau`・`Hayashi.luau`）。
 
 伊賀1・伊賀3 と違い、区画の中にも Terrain を描く（床の下から詰める。床の Part は Terrain の下に隠れる）。歩く面は Terrain の上面になる。体・出撃地点・再出撃・門の床は、地面の高さの共通の口（`Ground.luau`。Terrain に当たる）で決まるので、ゲームの側は変えていない。
 
@@ -154,11 +154,11 @@ z  600 └───────────────────────�
 
 ### 地形と林を置く道具
 
-`tools/place/iga4_keshiki.luau`（check / place / chikei / buhin / remove と `DAN`）。先に区画（下の「区画を置く道具」）を置く。
+`tools/place/iga4_keshiki.luau`（check / place / chikei / buhin / remove と `DAN`）。道具は版と設定だけを持ち、中身は甲賀1 と共通の部品 `src/shared/KeshikiDogu.luau`（#592）。先に区画（下の「区画を置く道具」）を置く。
 
 1. Rojo で `src/shared` が同期された編集中のプレース（Edit）で、中身を `MODE = "check"` のまま流す → 描く範囲と消す範囲・塊とマスの数・木と部品の数・歩く面の見張り・見え方（450 以内と 1000 以内）が返る
 2. `MODE = "place"` で流す → `Workspace.Stages.Iga4.Keshiki`（林 `Mori1`…・`Takezaba`・`Sawa`・`MienaiKabe`）をすぐ置き、地形を少しずつ描く。Terrain の Attribute `Iga4KeshikiJotai` が `done` になれば済み（印 `Iga4KeshikiChikei` = `2026-12-11.2`）。前の Keshiki は `ServerStorage.Iga4KeshikiHokan.<日時>` へ移す（消さない）
-3. 描く前に消す範囲は、今の範囲と前の版の範囲（z -1664 まで）を包む箱。範囲を北で縮めたので、前の版の遠い峰を残さない
+3. 描く前に消す範囲は、今の範囲と、前に塗った範囲（Terrain の Attribute `Iga4KeshikiChikeiHani`）を包む箱。範囲を縮めた版を流しても、前の版の峰を残さない
 4. 地形だけ描き直すのは `chikei`、Keshiki だけは `buhin`。外すのは `remove`（Keshiki を控えへ移し、この範囲の地形を消して印を外す。区画は平らな床へ戻る）
 5. 控えへ移るのは Keshiki だけ。地形は Terrain なので控えへ移せない。前の地形へ戻すには、その版の `src/shared` と道具（2026-12-08.1 は `09690b68`）を流し直す（塗った印 `Iga4KeshikiChikei` の版を見る）
 
@@ -204,7 +204,7 @@ z  600 └───────────────────────�
 - 勝った後は西南西の高さ約 25 度（夕焼けの前。伊賀3 の橙にしない）。本山の上から南の平野を振り返ると、日と光の筋が正面に来る
 - 色は、彩度を落とした青緑（濡れた杉と硝煙）から、雨上がりの淡い金へ。伊賀3 は暖かい白から橙
 
-### 遠景（`Iga4Enkei.luau`）
+### 遠景（`Iga4Enkei.luau`。並びの計算は甲賀1 と共通の器 `YamaEnkei.luau`）
 
 - 地形の読み込みは操作キャラから 1024 までで、連合の本陣から北を見ると本山の背の峰（頂 400〜480）が読み込まれず、稜線は仰角 3〜14 度で止まる（全部読み込まれていれば 15〜18 度）
 - 山並みの身代わり 85（版 2026-12-09.2。#401 の PM判断 2026-12-09 13:09・17:10）: 角を上へ回した箱（yaw・pitch・roll）を重ねて、ぎざぎざの稜線にする（12-08.1 の楕円の体 22 は、なめらかな緑の丸い丘に見えた）。層は 3 つで、遠い層ほど霧の奥の色（Kiri.Decay の青灰）へ寄せて明るく・彩度を低くする
@@ -586,7 +586,7 @@ z  600 └───────────────────────�
 
 ## 区画を置く道具
 
-`tools/place/iga4_kukaku.luau`（check / place / remove・TAMESHI・DAN。伊賀3 の道具と同じ形）。床・外周の壁・範囲の目印と、建物（上の `Jin`）を `Workspace.Stages.Iga4` に置く。拠点・つながり・出撃地点の目印と門の壁と扉・祭壇の灯は、今までどおりコードが構成から作る。置き直すときは、前の区画の `Keshiki`（地形と林の道具が置いた物）を新しい区画へ引き継ぐ。
+`tools/place/iga4_kukaku.luau`（check / place / remove・TAMESHI・DAN。伊賀3 の道具と同じ形）。道具は版と設定だけを持ち、中身は甲賀1 と共通の部品 `src/shared/KukakuDogu.luau`（#592）。床・外周の壁・範囲の目印と、建物（上の `Jin`）を `Workspace.Stages.Iga4` に置く。拠点・つながり・出撃地点の目印と門の壁と扉・祭壇の灯は、今までどおりコードが構成から作る。置き直すときは、前の区画の `Keshiki`（地形と林の道具が置いた物）を新しい区画へ引き継ぐ。
 
 1. Rojo で `src/shared` が同期された編集中のプレース（Edit）で、道具の中身を `MODE = "check"` のまま流す → 返り値（ASCII）
    - `floor 1, outer walls 4, bounds 1, kukaku 1000 x 1200 center (0, -11500), kyoten 19 mon 7 match docs/map/iga-4.md and are inside, nearest …`
