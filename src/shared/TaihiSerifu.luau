@@ -17,9 +17,9 @@
 -- - 文を本人の指定で絞った組（shibori。岩爺・咲耶は一時退避も最終離脱も「一時撤退する...」の 1 本）は、続けて同じ文が
 --   出る（指定どおり）。狐白（#230）は 2 本ずつで、予備兵なしの一時退避でも 2 本とも選べる。一時退避と最終離脱が同じ文でも
 --   ID は分ける（下の順番待ちの整理が ID で種類を見分ける。同じ ID にすると、最終離脱に期限が付き、一時退避が前へ割り込む）
--- - ステージで黙らせる人物（Stages.luau の mugon）は、組があっても出さない（erabu の mugon）。今は黙らせる人物を置いた
---   ステージが無い（伊賀2 の新しい配置の最初の出会いの咲耶・狐白は、#229 の PM判断 2026-12-01 で外した。本人の「元気なく
---   『一時撤退する...』って言わせてね」が新しい）。仕組みは残す。退避・撤退の札は Stages.luau の tettaiFudaNashi で別に止める
+-- - ステージで黙らせる人物（Stages.luau の mugon）は、組があっても出さない（erabu の mugon）。今は甲賀1 の狐白の分身
+--   だけ（#590。伊賀2 の新しい配置の最初の出会いの咲耶・狐白は、#229 の PM判断 2026-12-01 で外した。本人の「元気なく
+--   『一時撤退する...』って言わせてね」が新しい）。退避・撤退の札は Stages.luau の tettaiFudaNashi で別に止める
 -- - 最終離脱は上忍ごとに 1 回だけ。出し直しで言い直す組（組の欄 iinaosu。人物の組だけに立てる）の上忍は、退場した後に
 --   出し直されたら（無限の追手。GundanService.dashinaosu）、次に倒れた時にまた言う（wasureruSaigo。#229 の受け入れ条件
 --   「無限の追手の咲耶も同じに言う」。追手は最初の出会いと同じ ID）。欄を立てていない組（名の無い上忍）は、出し直されても
@@ -86,6 +86,10 @@ export type Kumi = {
 	-- 出し直しで言い直す組か（#229 の PM判断 2026-12-01 20:15）。立てた組の上忍は、退場した後に出し直されたら、次に倒れた時に
 	-- また最終離脱の台詞を言う（wasureruSaigo）。省くと、出し直されても最終離脱は 1 回だけ
 	iinaosu: boolean?,
+	-- 倒れた時に 1 度だけ言う組か（#590 のゴコウ）。立てた組の上忍は、兵が残っていて一時退避が先でも最終離脱の行（saigo）を言い、
+	-- その兵が尽きて最終離脱へ移っても黙る（同じ人が 2 度捨て台詞を言わない）。最終離脱の行を使うのは、一時退避の行だと、
+	-- 順番を待つ間に最終離脱へ移った時に捨てられる（SerifuMujun）ため。一時退避の行（taihi）は空でよい。再出撃しない将の組にだけ立てる
+	ichido: boolean?,
 }
 
 export type Kikkake = "Taihi" | "Saigo"
@@ -350,6 +354,30 @@ local KUMI: { [string]: Kumi } = {
 		saigo = { { id = "SaigoKuon1", hyojo = "Kumon" } },
 		shibori = true,
 	},
+	-- 甲賀1 の西の陣のゴコウ（#590。親 #585 の表の「西のゴコウを倒す」。ノリノリの悪ガキ）。倒れた時に 1 度だけ言う
+	Goko = {
+		taihi = {},
+		saigo = { { id = "SaigoGoko1", hyojo = "Yorokobi" } },
+		shibori = true,
+		ichido = true,
+	},
+	-- 甲賀1 の味方の将（#590。ステージの組 STAGE_KUMI_OF で引く）。伊賀3 の敵将の組（Oto・Uka・Konga）は不本意に戦う文なので替える。
+	-- 1 行ずつなので絞った組。再出撃する将だが、戻れるとは限らない時（予備兵なし）にも選ぶ文なので、戻るとは約束しない
+	OtoKoga1 = {
+		taihi = { { id = "TaihiKoga1Oto", hyojo = "Ikari" } },
+		saigo = { { id = "SaigoKoga1Oto", hyojo = "Kumon" } },
+		shibori = true,
+	},
+	UkaKoga1 = {
+		taihi = { { id = "TaihiKoga1Uka", hyojo = "Kumon" } },
+		saigo = { { id = "SaigoKoga1Uka", hyojo = "Kumon" } },
+		shibori = true,
+	},
+	KongaKoga1 = {
+		taihi = { { id = "TaihiKoga1Konga", hyojo = "Kumon" } },
+		saigo = { { id = "SaigoKoga1Konga", hyojo = "Kumon" } },
+		shibori = true,
+	},
 }
 
 -- 上忍の人物の ID（Characters.honninOf。別の出会いとして ID を分けた役は最初の出会いの ID）から引く組。引くのは kumiNameOf
@@ -408,6 +436,8 @@ local KUMI_OF: { [string]: string } = {
 	-- 書かなくても伊賀2 と同じ人物の組になる（伊賀4 だけは下のステージの組）。雑賀の敵将は久遠だけ人物の組（#484。久遠が
 	-- 話すのは伊賀4 だけ）。ほかの雑賀の敵将と鉄砲頭の組はまだ無い
 	KariKuon = "Kuon",
+	-- 甲賀1 のゴコウ（#590）。狐白（KariKohakuKo）は人物で引く。分身（KariKohakuBun）はステージで黙らせる（Stages.luau の mugon）
+	KariGoko = "Goko",
 }
 
 -- ステージ ID から引く、そのステージだけ人物の組を替える表（人物の ID → 組の名前。#252 の do 2。12/03 17:10 の PM判断
@@ -434,6 +464,12 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 		KariYui = "YuiIga3",
 		KariAnne = "AnneIga3",
 		KariShion = "ShionIga3",
+	},
+	-- 甲賀1 の味方の於兎・宇迦・コンガ（#590）。最初の出会い（伊賀3 の敵将）の ID で書く
+	Koga1 = {
+		KariOto = "OtoKoga1",
+		KariUka = "UkaKoga1",
+		KariKogaBan2 = "KongaKoga1",
 	},
 }
 
@@ -545,7 +581,7 @@ function TaihiSerifu.erabu(
 		return nil
 	end
 	local kumi = KUMI[kumiName]
-	if kikkake == "Saigo" then
+	if kikkake == "Saigo" or kumi.ichido then
 		local key = `{kumiName}/Saigo`
 		local line = pick(kumi.saigo, nil, state.kumiMae[key], rand)
 		state.saigo[characterId] = true
@@ -793,8 +829,8 @@ end
 function TaihiSerifu.check(): { string }
 	local problems = {}
 	for name, kumi in KUMI do
-		local taihiMin = if kumi.shibori then 1 else 3
-		local fukaMin = if kumi.shibori then 1 else 2
+		local taihiMin = if kumi.ichido then 0 elseif kumi.shibori then 1 else 3
+		local fukaMin = if kumi.ichido then 0 elseif kumi.shibori then 1 else 2
 		if #kumi.taihi < taihiMin then
 			table.insert(problems, `組 {name} の一時退避が{taihiMin}本より少ない`)
 		end

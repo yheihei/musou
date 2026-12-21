@@ -586,7 +586,10 @@ local definitions: { [string]: Stage } = {
 		shuryoIbasho = { mikatagun = "OkuToride" },
 		npcs = { "KariOtoKo", "KariUkaKo", "KariKongaKo", "KariKohakuKo", "KariKohakuBun", "KariGoko" },
 		kukaku = "Koga1",
-		eventScenes = {},
+		-- 勝った後のシーン（#590。狐白が咲耶を連れて煙に消える）。開始と負けのシーンは無い（開始は戦闘中の台詞、負けは締めの一言）
+		eventScenes = { victory = "Koga1Kachi" },
+		-- 狐白の分身は、倒れても狐白本人の退避・撃破の台詞を言わない（出会いの ID で見る。本人の KariKohakuKo は言う。#590）
+		mugon = { "KariKohakuBun" },
 		shiken = true,
 		shikenSentaku = true,
 		sosaClan = { "Iga" },

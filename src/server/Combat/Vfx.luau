@@ -32,6 +32,7 @@ local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HibashiraMitame = require(ReplicatedStorage.Shared.HibashiraMitame)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
+local KemuriDama = require(ReplicatedStorage.Shared.KemuriDama)
 local YochoMitame = require(ReplicatedStorage.Shared.YochoMitame)
 local Saegiri = require(script.Parent.Saegiri)
 
@@ -91,16 +92,6 @@ local SLASH_WIDTH = 0.25
 local SLASH_FORWARD = 2
 local SLASH_TILT = 40
 local SLASH_LIFETIME = 0.15
--- 煙玉の玉の数・色・広がり（スタッド）・はじめと終わりの大きさ（スタッド）・浮かせる高さの上限（スタッド）・透明度・残す秒数
--- （空待ちで下忍の個体を視界の中に出すときの見た目。#76）
-local SMOKE_COUNT = 6
-local SMOKE_COLOR = Color3.fromRGB(215, 215, 222)
-local SMOKE_SPREAD = 1.5
-local SMOKE_START_SIZE = 2.5
-local SMOKE_END_SIZE = 6.5
-local SMOKE_RISE = 2
-local SMOKE_TRANSPARENCY = 0.2
-local SMOKE_LIFETIME = 0.6
 -- 踏ん張りの色・足元の輪の厚みと広げる幅（スタッド）・火花の板の長さと太さ（スタッド）・体の縁から攻撃元の側へ出す距離
 -- （スタッド）・残す秒数（のけぞらない状態の上忍・首領が、地上で通常の当たりを受けて耐えたときの見た目。#99）
 local FUNBARI_COLOR = Color3.fromRGB(255, 205, 90)
@@ -643,30 +634,9 @@ function Vfx.slash(position: Vector3, look: Vector3)
 end
 
 -- 煙玉の仮エフェクト（空待ちで、下忍の個体を視界の中に出すとき。#76）。position（体の中ほど）の周りに灰色の玉を出し、
--- 膨らませながら消す。見た目だけで、当たり判定は持たない
+-- 膨らませながら消す。見た目は KemuriDama（イベントシーンの役者が煙に消える手順と同じ。#590）
 function Vfx.smoke(position: Vector3)
-	for index = 1, SMOKE_COUNT do
-		local angle = (index / SMOKE_COUNT + math.random() * 0.1) * math.pi * 2
-		local offset = Vector3.new(math.cos(angle), 0, math.sin(angle)) * SMOKE_SPREAD * math.random()
-		local part = Instance.new("Part")
-		part.Shape = Enum.PartType.Ball
-		part.Size = Vector3.one * SMOKE_START_SIZE
-		part.CFrame = CFrame.new(position + offset + Vector3.new(0, math.random() * SMOKE_RISE, 0))
-		part.Color = SMOKE_COLOR
-		part.Material = Enum.Material.SmoothPlastic
-		part.Transparency = SMOKE_TRANSPARENCY
-		part.CastShadow = false
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Parent = workspace
-		Debris:AddItem(part, SMOKE_LIFETIME)
-		TweenService:Create(part, TweenInfo.new(SMOKE_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = Vector3.one * SMOKE_END_SIZE,
-			Transparency = 1,
-		}):Play()
-	end
+	KemuriDama.dasu(position)
 end
 
 -- 鬼火の火の玉（#413。久遠の鬼火。KataOkiService が動かして消す）。位置 position に、大きさ ookisa・色 iro の光る玉を置いて返す。
@@ -839,7 +809,7 @@ local function kemuriMae(shape: HitShape.Shape, origin: HitShape.Origin): boolea
 		part.Shape = Enum.PartType.Ball
 		part.Size = Vector3.one * KEMURI_START_SIZE
 		part.CFrame = at(KEMURI_START_RATIO, KEMURI_START_LIFT)
-		part.Color = SMOKE_COLOR
+		part.Color = KemuriDama.IRO
 		part.Material = Enum.Material.SmoothPlastic
 		part.Transparency = KEMURI_TRANSPARENCY
 		mitameBuhin(part)

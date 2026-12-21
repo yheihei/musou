@@ -30,6 +30,8 @@
 -- - フェーズがイベントシーンでなくなったら（長さが過ぎたか全員がスキップした）、すぐに片付けて元に戻す。
 --   台本を終えてもフェーズが変わらなければ、シーンの長さに END_TIMEOUT 秒を足した時刻で元に戻す
 -- - 途中で人が抜けても、写した役者で最後まで進める
+-- - 倒れた姿・起き上がり・目の光・手を取る（Appear の taoreta・Okiru・MeHikari・Tsukamu。#590）は YakushaShigusa が動かす。
+--   倒れた姿は上空で待たせる間に作っておき、起き上がるか、下がると終わる
 -- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -42,6 +44,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Ground = require(ReplicatedStorage.Shared.Ground)
+local KemuriDama = require(ReplicatedStorage.Shared.KemuriDama)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
@@ -52,6 +55,7 @@ local KaoSakiyomi = require(script.Parent.Parent.KaoSakiyomi)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
 local Ui = require(script.Parent.Parent.Ui)
+local YakushaShigusa = require(script.Parent.Parent.YakushaShigusa)
 local Washa = require(ReplicatedStorage.Shared.Washa)
 local HUDController = require(script.Parent.HUDController)
 local InputController = require(script.Parent.InputController)
@@ -102,8 +106,14 @@ type Actor = {
 	home: CFrame,
 	idleId: string?,
 	walkId: string?,
+	runId: string?,
 	idle: AnimationTrack?,
 	walk: AnimationTrack?,
+	run: AnimationTrack?,
+	-- 倒れた姿（Appear の taoreta。#590）。起き上がったか、下がったら nil
+	taore: YakushaShigusa.Taore?,
+	-- 続いている仕草（目の光・手を取る腕）を止める関数
+	shigusa: { () -> () },
 	tween: Tween?,
 	-- 体が見える状態になるまで消しておく名札
 	nafuda: { BillboardGui },
@@ -437,8 +447,12 @@ local function createActor(characterId: string): Actor?
 		home = root.CFrame,
 		idleId = Motions.locomotionContentOf("Idle", animationIdOf(model, "idle")),
 		walkId = Motions.locomotionContentOf("Walk", animationIdOf(model, "walk")),
+		runId = Motions.locomotionContentOf("Run", animationIdOf(model, "run")),
 		idle = nil,
 		walk = nil,
+		run = nil,
+		taore = nil,
+		shigusa = {},
 		tween = nil,
 		nafuda = nafuda,
 		yometa = false,
@@ -484,6 +498,7 @@ local function machiaseru(playback: Playback, name: string)
 	if not actor.idle then
 		actor.idle = loadTrack(actor.model, actor.idleId, Enum.AnimationPriority.Idle)
 		actor.walk = loadTrack(actor.model, actor.walkId, Enum.AnimationPriority.Movement)
+		actor.run = loadTrack(actor.model, actor.runId, Enum.AnimationPriority.Movement)
 	end
 	if actor.idle then
 		-- 初めて流す待機は溶かし込まない（#521）
@@ -491,25 +506,51 @@ local function machiaseru(playback: Playback, name: string)
 	end
 end
 
-local function appear(playback: Playback, name: string)
+-- 役者 actor の続いている仕草（目の光・手を取る腕・倒れた姿）を終える
+local function shigusaYameru(actor: Actor)
+	for _, yameru in actor.shigusa do
+		yameru()
+	end
+	table.clear(actor.shigusa)
+	if actor.taore then
+		actor.taore.track:Stop(0)
+		actor.taore = nil
+	end
+end
+
+local function appear(playback: Playback, step: EventScenes.Step)
+	local name = step.yakusha or ""
 	local actor = playback.actors[name]
 	local setting = playback.setting
 	local mark = if setting then setting.yakusha[name] else nil
 	if not actor or not mark then
 		return
 	end
-	local position = mark.Position
-	actor.model:PivotTo(CFrame.lookAt(position, position + flatten(mark.LookVector)))
+	local basho = CFrame.lookAt(mark.Position, mark.Position + flatten(mark.LookVector))
+		* CFrame.new(step.x or 0, 0, -(step.z or 0))
+	local position = basho.Position
+	actor.model:PivotTo(basho * CFrame.Angles(0, math.rad(step.muki or 0), 0))
 	Ground.placeCharacter(actor.model, position.X, position.Z, position.Y + GROUND_SEARCH)
 	actor.home = actor.root.CFrame
 	actor.deta = true
+	if step.taoreta then
+		actor.taore = actor.taore or YakushaShigusa.taoreru(actor.model)
+		if actor.taore then
+			actor.root.CFrame = actor.home + Vector3.yAxis * YakushaShigusa.taoreAge(liftOf(actor))
+		end
+	end
 end
 
-local function exit(playback: Playback, name: string)
+local function exit(playback: Playback, step: EventScenes.Step)
+	local name = step.yakusha or ""
 	local actor = playback.actors[name]
 	if not actor then
 		return
 	end
+	if step.kemuri and actor.deta then
+		KemuriDama.dasu(actor.root.Position, playback.folder)
+	end
+	shigusaYameru(actor)
 	if actor.tween then
 		actor.tween:Cancel()
 	end
@@ -534,6 +575,7 @@ local function mieruMatsu(playback: Playback, actors: { Actor }, jogen: number):
 			yometa = true
 			for _, actor in actors do
 				yometa = yometa and actor.yometa and os.clock() - actor.ireta >= Config.EventSceneMachi.Ireru
+				yometa = yometa and (actor.taore == nil or actor.taore.kimatta())
 			end
 			-- 読み終える前に描いたコマは、体が写っているとは限らないので数えない
 			byoga = 0
@@ -551,7 +593,7 @@ local function mieruMatsu(playback: Playback, actors: { Actor }, jogen: number):
 	return mieru, byoga
 end
 
--- 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる
+-- 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる（hashiru なら走らせる）
 local function move(playback: Playback, step: EventScenes.Step)
 	local actor = playback.actors[step.yakusha or ""]
 	if not actor or not actor.deta then
@@ -573,7 +615,7 @@ local function move(playback: Playback, step: EventScenes.Step)
 		{ CFrame = CFrame.lookAt(destination, destination + facing) }
 	)
 	actor.tween = tween
-	local walk = actor.walk
+	local walk = if step.hashiru then actor.run or actor.walk else actor.walk
 	if walk then
 		walk:Play()
 	end
@@ -637,15 +679,41 @@ local function say(playback: Playback, step: EventScenes.Step)
 	)
 end
 
+-- 出ている役者の仕草の手順（Okiru・MeHikari・Tsukamu。#590）
+local function shigusa(playback: Playback, step: EventScenes.Step)
+	local actor = playback.actors[step.yakusha or ""]
+	if not actor or not actor.deta then
+		return
+	end
+	local time = step.time or 0
+	if step.kind == "Okiru" then
+		if actor.taore then
+			actor.tween = YakushaShigusa.okiru(actor.model, actor.taore, actor.home, time)
+			actor.taore = nil
+		end
+	elseif step.kind == "MeHikari" then
+		table.insert(actor.shigusa, YakushaShigusa.meHikari(actor.model, playback.folder, time))
+	elseif step.kind == "Tsukamu" then
+		local aite = playback.actors[step.aite or ""]
+		if aite and aite.deta then
+			local yameru = YakushaShigusa.tsukamu(actor.model, aite.model, time)
+			table.insert(actor.shigusa, yameru)
+			table.insert(aite.shigusa, yameru)
+		end
+	end
+end
+
 local function execute(playback: Playback, step: EventScenes.Step)
 	if step.kind == "Camera" then
 		moveCamera(playback, step)
 	elseif step.kind == "Appear" then
-		appear(playback, step.yakusha or "")
+		appear(playback, step)
 	elseif step.kind == "Exit" then
-		exit(playback, step.yakusha or "")
+		exit(playback, step)
 	elseif step.kind == "Move" then
 		move(playback, step)
+	elseif step.kind == "Okiru" or step.kind == "MeHikari" or step.kind == "Tsukamu" then
+		shigusa(playback, step)
 	elseif step.kind == "Serifu" then
 		say(playback, step)
 	elseif step.kind == "Anten" then
@@ -667,6 +735,7 @@ end
 -- シーンの役者を片付ける（残していた前のシーンの役者も）
 local function katazukeru(playback: Playback)
 	for _, actor in playback.actors do
+		shigusaYameru(actor)
 		actor.model:Destroy()
 	end
 	playback.folder:Destroy()
@@ -756,6 +825,10 @@ local function run(playback: Playback)
 			if actor then
 				playback.actors[name] = actor
 				machiaseru(playback, name)
+				-- 倒れた姿で出る役者は、上空で待つ間に姿を作っておく
+				if EventScenes.taoreteDeru(playback.scene, name) then
+					actor.taore = YakushaShigusa.taoreru(actor.model)
+				end
 			end
 		end
 	end

@@ -9,7 +9,8 @@
 -- - 1つの変化に複数の台詞が合えば、表の順にすべて出す（画面は順番待ちで1本ずつ出す）
 -- - 倒れた上忍本人の台詞はここに置かない。一時退避と最終離脱で分けて TaihiSerifu.luau が選ぶ（#125 の PM判断 2026-11-05 21:22）
 -- - 直接の最終撃破で討ち取りの台詞が出る撃破では、その撃破の Gekiha の台詞を出さずに出したことにする（dasu。判断は
---   Uchitori.habuku。#125 の PM判断 2026-11-05 22:59）
+--   Uchitori.habuku。#125 の PM判断 2026-11-05 22:59）。habukanai を true にした行だけは、その撃破でも出す（#590。倒した時に
+--   分かることを言う物語の行。甲賀1 の、分身が丸太だったと気付く 2 行）
 -- - ステージの定義に senkyoSerifu（Stages.luau）があるステージは、そのステージの表を引く
 --   （伊賀1・敗北確認と伊賀1・軍団の帳簿（試作）は伊賀第1ステージの台詞を出す）。表の台詞がそのステージにも出せるかは
 --   check で確かめる
@@ -140,6 +141,8 @@ export type Entry = {
 	shoGaDeruToki: boolean?,
 	-- true なら、本人の台本（docs/story）にまだ無い仮の行（本人未承認の案。台本との照合から外す）
 	kari: boolean?,
+	-- true なら、討ち取りの台詞が出る直接の最終撃破でも省かない行（Gekiha。#590。dasu）
+	habukanai: boolean?,
 	-- true なら、敵将 jonin の登場の台詞（#560。きっかけは Shutsugen か Soguu）。順番待ちの先頭寄りへ入り（TaihiSerifu.ichi）、
 	-- 出る前にその将が倒れたら（一時退避も）捨てる（SerifuMujun の Taoreta）
 	-- true なら、開始の会話の途中（開始の行を送り終える前）に発火したとき、開始の行を送り終えた後へ回す行（人物紹介・
@@ -589,6 +592,63 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Tsujo",
 		},
 	},
+	-- 甲賀1「消えた咲耶」（#590。文は親 #585 の「台詞」の表のまま。Serifu.luau）
+	-- - 開始の 4 行 → 谷口の陣に味方の隊が近づいた時（初めて敵に当たる所）にコンガ
+	-- - 西の陣のゴコウに初めて近づいた時にゴコウと宇迦。ゴコウが倒れた時の一言は本人の台詞なので TaihiSerifu.luau の組 Goko
+	-- - 東の陣の狐白の分身を倒した時に於兎と宇迦（討ち取りの台詞が出る撃破でも省かない。habukanai）。分身は黙らせる人物
+	--   （Stages.luau の mugon）なので、狐白本人の退避・撃破の台詞は出ない
+	-- - 3 段（合流）が済んで砦の中に狐白が出る時に、咲耶が 2 行と狐白が 1 行
+	-- - 於兎・宇迦・コンガは味方の将（NPC）の ID で書く。操作キャラクターの於兎・宇迦で出撃していても、将の台詞として出る
+	Koga1 = {
+		{ id = "Koga1Kaishi1", kikkake = "Kaishi", speaker = "KariKongaKo", hyojo = "Kumon" },
+		{ id = "Koga1Kaishi2", kikkake = "Kaishi", speaker = "KariOtoKo", hyojo = "Odoroki" },
+		{ id = "Koga1Kaishi3", kikkake = "Kaishi", speaker = "KariUkaKo", hyojo = "Tsujo" },
+		{ id = "Koga1Kaishi4", kikkake = "Kaishi", speaker = "KariKongaKo", hyojo = "Kumon" },
+		{
+			id = "Koga1Teki",
+			kikkake = "Sekkin",
+			gun = "Tekigun",
+			kyoten = "TaniguchiJin",
+			kaishiGo = true,
+			speaker = "KariKongaKo",
+			hyojo = "Tsujo",
+		},
+		{
+			id = "Koga1Goko1",
+			toujo = true,
+			kikkake = "Soguu",
+			jonin = "KariGoko",
+			speaker = "KariGoko",
+			hyojo = "Yorokobi",
+		},
+		{
+			id = "Koga1Goko2",
+			toujo = true,
+			kikkake = "Soguu",
+			jonin = "KariGoko",
+			speaker = "KariUkaKo",
+			hyojo = "Odoroki",
+		},
+		{
+			id = "Koga1Bunshin1",
+			kikkake = "Gekiha",
+			jonin = "KariKohakuBun",
+			habukanai = true,
+			speaker = "KariOtoKo",
+			hyojo = "Odoroki",
+		},
+		{
+			id = "Koga1Bunshin2",
+			kikkake = "Gekiha",
+			jonin = "KariKohakuBun",
+			habukanai = true,
+			speaker = "KariUkaKo",
+			hyojo = "Tsujo",
+		},
+		{ id = "Koga1Goryu1", kikkake = "Dankai", dan = "Goryu", speaker = "KariSakuyaKo", hyojo = "Yorokobi" },
+		{ id = "Koga1Goryu2", kikkake = "Dankai", dan = "Goryu", speaker = "KariSakuyaKo", hyojo = "Kumon" },
+		{ id = "Koga1Goryu3", kikkake = "Dankai", dan = "Goryu", speaker = "KariKohakuKo", hyojo = "Tsujo" },
+	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）
 	-- 伊賀3「甲賀の城 総攻め」（#252 の PM判断 2026-12-04 13:20。案の表を仮の文として入れた。文は Serifu.luau）。
@@ -729,7 +789,8 @@ local definitions: { [string]: { Entry } } = {
 			kikkake = "Shutsugen",
 			jonin = "KariKogaBan2",
 			speaker = "KariKogaBan2",
-			hyojo = "Ikari",
+			-- 気が進まない困り顔（5 種の中で近い Kumon。#590。前は Ikari）
+			hyojo = "Kumon",
 			kari = true,
 		},
 		{
@@ -1102,7 +1163,8 @@ function SenkyoSerifu.pick(
 end
 
 -- pick で選んだ台詞 picked を出したことにして（played を書き換える）、送る台詞を返す。habuku なら（直接の最終撃破で討ち取りの
--- 台詞が出る撃破の Gekiha。Uchitori.habuku）どれも送らない。出したことにするので、省いた台詞は後の撃破でも出ない
+-- 台詞が出る撃破の Gekiha。Uchitori.habuku）、省かない印の行（habukanai。#590）のほかは送らない。出したことにするので、
+-- 省いた台詞は後の撃破でも出ない
 -- 繰り返し出す行（kurikaeshi。#232）は played に書かない（次に出せるかは KurikaeshiSerifu.luau が決める）
 function SenkyoSerifu.dasu(picked: { Entry }, played: { [string]: boolean }, habuku: boolean?): { Entry }
 	for _, entry in picked do
@@ -1110,7 +1172,16 @@ function SenkyoSerifu.dasu(picked: { Entry }, played: { [string]: boolean }, hab
 			played[entry.id] = true
 		end
 	end
-	return if habuku then {} else picked
+	if not habuku then
+		return picked
+	end
+	local nokori = {}
+	for _, entry in picked do
+		if entry.habukanai then
+			table.insert(nokori, entry)
+		end
+	end
+	return nokori
 end
 
 -- 選んだ行 entry を、開始の行を送り終えた後へ回すか。kaishiGo の印のある行で、開始の段階がまだ済んでいない
@@ -1293,6 +1364,9 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 				problems,
 				`{where} は繰り返し出す行なのに、物語の行（Serifu.luau の monogatariIds）になっている`
 			)
+		end
+		if entry.habukanai and entry.kikkake ~= "Gekiha" then
+			table.insert(problems, `{where} の habukanai は、撃破（Gekiha）の行にしか書けない`)
 		end
 		if entry.hito ~= nil and not tsuiju[entry.hito] then
 			table.insert(

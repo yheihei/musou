@@ -340,9 +340,11 @@ local function handle(henka: SenkyoSerifu.Henka, patrol: boolean?)
 	if habuku and jonin then
 		local ids = {}
 		for _, entry in picked do
-			table.insert(ids, entry.id)
+			if not table.find(dasu, entry) then
+				table.insert(ids, entry.id)
+			end
 		end
-		local list = table.concat(ids, "・")
+		local list = if #ids > 0 then table.concat(ids, "・") else "（省く行は無い）"
 		log(`{describe(henka)} は討ち取りの台詞が出る直接の最終撃破なので、{list} を省いた`)
 		table.insert(habuitaKiroku, { at = os.clock(), jonin = jonin, ids = ids })
 		while #habuitaKiroku > TAIHI_KIROKU_MAX do

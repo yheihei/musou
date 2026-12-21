@@ -130,6 +130,15 @@ Ketchaku.stageShime = {
 			},
 		},
 	},
+	-- 甲賀1 は敵軍の首領がいない（狐白は部隊の将）ので、負けの一言はコンガが言う（#590。親の表に無い開発の文）。負けの理由の
+	-- どれでも同じ 1 行、時間切れは別の 1 行。勝った時は勝った後のシーン（EventScenes.luau の Koga1Kachi）で語る
+	Koga1 = {
+		MikatagunShuryoGekiha = { speaker = "KariKongaKo", id = "Koga1Make", hyojo = "Kumon" },
+		MikatagunHonjinKanraku = { speaker = "KariKongaKo", id = "Koga1Make", hyojo = "Kumon" },
+		HeiryokuZero = { speaker = "KariKongaKo", id = "Koga1Make", hyojo = "Kumon" },
+		SoloShibo = { speaker = "KariKongaKo", id = "Koga1Make", hyojo = "Kumon" },
+		TimeUp = { speaker = "KariKongaKo", id = "Koga1Jikan", hyojo = "Kumon" },
+	},
 } :: { [string]: { [RemoteSchema.ResultReason]: StageShime } }
 
 -- 表示の文は符号（Moji.fugo）で組む。サーバーが Remote の今の欄（title・sub）で送り、クライアントが今の言語で解く（#392）

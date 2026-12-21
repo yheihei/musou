@@ -10,9 +10,12 @@
 -- | 手順 | 中身 | 次の手順を待たせる秒数 |
 -- |---|---|---|
 -- | Camera | 目印のショット（shot）へカメラを動かす。time 秒かけて動かし、省くと切り替える | 0 |
--- | Appear | 役者（yakusha）を目印の立ち位置に出す | 0 |
--- | Exit | 役者を下げる | 0 |
--- | Move | 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる | 0 |
+-- | Appear | 役者（yakusha）を目印の立ち位置に出す。x・z（立ち位置から見て右・前のスタッド）でずらし、muki（度。左回り）で回し、taoreta を true にすると仰向けに倒れた姿で出す（#590） | 0 |
+-- | Exit | 役者を下げる。kemuri を true にすると、煙に消える（#590） | 0 |
+-- | Move | 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる。hashiru を true にすると走る（#590） | 0 |
+-- | Okiru | 倒れた姿で出した役者を、time 秒で起き上がらせる（#590） | 0 |
+-- | MeHikari | 役者の両目を time 秒だけ赤く光らせる（#590） | 0 |
+-- | Tsukamu | 役者が相手（aite）の手を取る。二人の近い側の腕を time 秒で互いの間へ伸ばし、どちらかが下がるまで続ける（#590） | 0 |
 -- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text。出す文は hyojiOf が今の言語の表から引く） | 文を送るまで（Serifu.lineTime。どの言語でも台本の文の長さ） |
 -- | Wait | 待つ。sento を true にすると、戦闘の画面で流す開始の会話（KaishiKaiwa.luau の Sento）でも同じ秒数を空ける | time |
 -- | Narukami | 鷹ナルカミを役者（yakusha）の腕に止める（dousa = Tomaru）か、太陽の方へ飛び立たせる（Tobitatsu）。#184 | 0 |
@@ -35,18 +38,39 @@ local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 
-export type StepKind = "Camera" | "Appear" | "Exit" | "Move" | "Serifu" | "Wait" | "Narukami" | "Anten"
+export type StepKind =
+	"Camera"
+	| "Appear"
+	| "Exit"
+	| "Move"
+	| "Serifu"
+	| "Wait"
+	| "Narukami"
+	| "Anten"
+	| "Okiru"
+	| "MeHikari"
+	| "Tsukamu"
 
 export type Step = {
 	kind: StepKind,
 	-- Camera のショットの名前（目印の Camera の下のパーツの名前）
 	shot: string?,
-	-- Appear・Exit・Move の役者の名前
+	-- Appear・Exit・Move・Okiru・MeHikari・Tsukamu の役者の名前
 	yakusha: string?,
-	-- Move で歩く先。役者の立ち位置から見て右へ x、前へ z スタッド
+	-- Move で歩く先と、Appear でずらす先。役者の立ち位置から見て右へ x、前へ z スタッド
 	x: number?,
 	z: number?,
-	-- Camera と Move にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数
+	-- Appear で立ち位置の向きから左へ回す角度（度）
+	muki: number?,
+	-- Appear で、仰向けに倒れた姿で出すか（骨の体だけ。Okiru で起き上がる）
+	taoreta: boolean?,
+	-- Exit で、煙に消えるか
+	kemuri: boolean?,
+	-- Move で、歩く代わりに走るか
+	hashiru: boolean?,
+	-- Tsukamu で手を取る相手の役者の名前
+	aite: string?,
+	-- Camera・Move・Okiru・Tsukamu にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数、MeHikari で光る秒数
 	time: number?,
 	-- Serifu の話者（役者の名前）・表情・文
 	speaker: string?,
@@ -120,7 +144,22 @@ local PLAYER_PREFIX = "Player"
 -- 台本の無いシーンの長さ（秒）
 local DEFAULT_DURATION = 5
 
-EventScenes.stepKinds = { "Camera", "Appear", "Exit", "Move", "Serifu", "Wait", "Narukami", "Anten" } :: { StepKind }
+EventScenes.stepKinds = {
+	"Camera",
+	"Appear",
+	"Exit",
+	"Move",
+	"Serifu",
+	"Wait",
+	"Narukami",
+	"Anten",
+	"Okiru",
+	"MeHikari",
+	"Tsukamu",
+} :: { StepKind }
+
+-- 秒数（time）が要る、出ている役者の動作の手順（#590）
+local SHIGUSA: { [string]: boolean } = { Okiru = true, MeHikari = true, Tsukamu = true }
 
 local definitions: { [string]: EventScene } = {
 	-- 伊賀第1ステージの開始（#184。本人の台本 docs/story/iga-1.md の S 行）。目印と蔵が置かれるまでカメラと役者は拠点のそばに出す
@@ -397,6 +436,70 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Wait", time = 1.5 },
 		},
 	},
+	-- 甲賀第1ステージの勝った後のシーン（#590。文は親 #585 の「台詞」の表のまま。Stages.luau の victory）。奥の砦で倒れた狐白に
+	-- 咲耶が駆け寄る → 狐白の目が赤く光って起き上がり、咲耶の手をつかんで二人とも煙に消える → 残った於兎とコンガ。
+	-- 目印は無いので、カメラと役者は奥の砦のそば。立ち位置は出る順に画面の左から 7 スタッドおき（EventSceneService）なので、
+	-- Appear の x・z で寄せる（役者の右 = 画面の左）。画面の左から、コンガ・於兎・狐白・咲耶
+	Koga1Kachi = {
+		id = "Koga1Kachi",
+		shotBasho = { Toride = "OkuToride" },
+		yakushaBasho = {
+			KariKongaKo = "OkuToride",
+			KariOtoKo = "OkuToride",
+			KariKohakuKo = "OkuToride",
+			KariSakuyaKo = "OkuToride",
+		},
+		sentoBgm = true,
+		yori = 1 / 3,
+		steps = {
+			{ kind = "Camera", shot = "Toride" },
+			{ kind = "Appear", yakusha = "KariKongaKo", x = -2, z = -2, muki = 35 },
+			{ kind = "Appear", yakusha = "KariOtoKo", x = 1.5, z = -0.5, muki = 35 },
+			{ kind = "Appear", yakusha = "KariKohakuKo", x = 3, muki = 90, taoreta = true },
+			{ kind = "Appear", yakusha = "KariSakuyaKo", x = -6, muki = -90 },
+			{ kind = "Wait", time = 0.8 },
+			{ kind = "Move", yakusha = "KariSakuyaKo", x = 0, z = 12, time = 1, hashiru = true },
+			{ kind = "Wait", time = 1 },
+			{
+				kind = "Serifu",
+				id = "K01",
+				speaker = "KariSakuyaKo",
+				hyojo = "Odoroki",
+				text = "狐白！ しっかりして！",
+			},
+			{ kind = "MeHikari", yakusha = "KariKohakuKo", time = 4 },
+			{ kind = "Wait", time = 0.8 },
+			{
+				kind = "Serifu",
+				id = "K02",
+				speaker = "KariKohakuKo",
+				hyojo = "Tsujo",
+				text = "…かかったわね",
+			},
+			{ kind = "Okiru", yakusha = "KariKohakuKo", time = 0.7 },
+			{ kind = "Wait", time = 0.7 },
+			{ kind = "Tsukamu", yakusha = "KariKohakuKo", aite = "KariSakuyaKo", time = 0.25 },
+			{ kind = "Wait", time = 0.8 },
+			{ kind = "Exit", yakusha = "KariKohakuKo", kemuri = true },
+			{ kind = "Exit", yakusha = "KariSakuyaKo", kemuri = true },
+			{ kind = "Wait", time = 1 },
+			{
+				kind = "Serifu",
+				id = "K03",
+				speaker = "KariOtoKo",
+				hyojo = "Odoroki",
+				text = "咲耶！？ うそ…",
+			},
+			{
+				kind = "Serifu",
+				id = "K04",
+				speaker = "KariKongaKo",
+				hyojo = "Kumon",
+				text = "…頭領に知らせなきゃ。急ごう",
+			},
+			{ kind = "Wait", time = 0.5 },
+		},
+	},
 	-- 試験用のシーン。試験用ステージ（Test）の区画で、カメラの切り替えと移動、役者の出し入れと移動、
 	-- NPC と出撃したプレイヤーの台詞を確かめる。目印の位置は Haichi.luau の試験用ステージにある
 	Shiken = {
@@ -474,7 +577,13 @@ end
 local function spanOf(step: Step): number
 	if step.kind == "Serifu" then
 		return Serifu.lineTime(step.text or "")
-	elseif step.kind == "Wait" or step.kind == "Camera" or step.kind == "Move" or step.kind == "Anten" then
+	elseif
+		step.kind == "Wait"
+		or step.kind == "Camera"
+		or step.kind == "Move"
+		or step.kind == "Anten"
+		or SHIGUSA[step.kind]
+	then
 		return math.max(step.time or 0, 0)
 	end
 	return 0
@@ -558,6 +667,16 @@ function EventScenes.yakushaOf(scene: EventScene, joken: Joken?): { string }
 	return result
 end
 
+-- 役者 name が最初に出る手順が、倒れた姿（taoreta。#590）か
+function EventScenes.taoreteDeru(scene: EventScene, name: string): boolean
+	for _, step in scene.steps or {} do
+		if step.kind == "Appear" and step.yakusha == name then
+			return step.taoreta == true
+		end
+	end
+	return false
+end
+
 -- 台本が使うカメラのショットの名前（初めて使う順）
 function EventScenes.shotsOf(scene: EventScene): { string }
 	local result = {}
@@ -589,6 +708,8 @@ end
 function EventScenes.check(scene: EventScene): { string }
 	local problems = {}
 	local appeared: { [string]: boolean } = {}
+	-- 倒れた姿で出て、まだ起き上がっていない役者
+	local taoreteiru: { [string]: boolean } = {}
 	for index, step in scene.steps or {} do
 		local where = `{scene.id} の {index} 番目の {step.kind}`
 		if scene.senjo and step.kind ~= "Serifu" and step.kind ~= "Wait" then
@@ -619,6 +740,41 @@ function EventScenes.check(scene: EventScene): { string }
 			end
 			if step.kind == "Move" and (step.x == nil or step.z == nil or (step.time or 0) <= 0) then
 				table.insert(problems, `{where} に歩く先か秒数が無い`)
+			end
+			if step.taoreta and step.kind ~= "Appear" then
+				table.insert(problems, `{where} の taoreta は、出す手順（Appear）にしか書けない`)
+			end
+			if step.kemuri and step.kind ~= "Exit" then
+				table.insert(problems, `{where} の kemuri は、下げる手順（Exit）にしか書けない`)
+			end
+			if step.hashiru and step.kind ~= "Move" then
+				table.insert(problems, `{where} の hashiru は、歩かせる手順（Move）にしか書けない`)
+			end
+			if name and (step.kind == "Exit" or (step.kind == "Appear" and not step.taoreta)) then
+				taoreteiru[name] = nil
+			elseif name and step.kind == "Appear" then
+				taoreteiru[name] = true
+			end
+		elseif SHIGUSA[step.kind] then
+			local name = step.yakusha
+			if not name then
+				table.insert(problems, `{where} に役者が無い`)
+			elseif not appeared[name] then
+				table.insert(problems, `{where} の役者 {name} は出ていない`)
+			elseif step.kind == "Okiru" then
+				if not taoreteiru[name] then
+					table.insert(problems, `{where} の役者 {name} は倒れた姿で出ていない`)
+				end
+				taoreteiru[name] = nil
+			end
+			if step.kind == "Tsukamu" then
+				local aite = step.aite
+				if not aite or not appeared[aite] or aite == name then
+					table.insert(problems, `{where} の相手 {tostring(aite)} は出ていない`)
+				end
+			end
+			if (step.time or 0) <= 0 then
+				table.insert(problems, `{where} に秒数が無い`)
 			end
 		elseif step.kind == "Serifu" then
 			if not step.speaker or not step.text or #step.text == 0 then

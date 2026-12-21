@@ -572,6 +572,69 @@ local gyo: { { string } } = {
 		"ならば受けて立つ。雑賀の総大将、孫市！",
 		"Then I accept. Face me, Magoichi, commander of Saika!",
 	},
+	-- 甲賀1「消えた咲耶」（#590。戦闘中・負けの一言・勝った後のシーン。訳の意図は docs/i18n/serifu-koga1.md）
+	{
+		"Serifu.Koga1Kaishi1",
+		"咲耶の砦が、知らない軍に襲われてるんだ。みんな、急ごう！",
+		"Sakuya's fort is under attack by an army we don't know. Everyone, let's hurry!",
+	},
+	{
+		"Serifu.Koga1Kaishi2",
+		"狐白が遊びに来てるだけじゃなかったの！？ 宇迦、どっちが先に着くか勝負ね！",
+		"Kohaku wasn't just visiting!? Uka, let's race to see who gets there first!",
+	},
+	{
+		"Serifu.Koga1Kaishi3",
+		"こんな時まで張り合うの…？ いいわ、受けて立つ",
+		"You want to compete even now...? Fine, you're on.",
+	},
+	{
+		"Serifu.Koga1Kaishi4",
+		"競うのは構わないけど…隊を置いていかないでよ〜",
+		"I don't mind a race... just don't leave your squads behind~",
+	},
+	{
+		"Serifu.Koga1Teki",
+		"あの暗い赤…見たことない装束だなあ。どこの忍だろう",
+		"That dark red... I've never seen those outfits. Whose ninja are they, I wonder?",
+	},
+	{ "Serifu.Koga1Bunshin1", "丸太！？ 偽物だったの！", "A log!? It was a fake!" },
+	{
+		"Serifu.Koga1Bunshin2",
+		"変わり身…。なら本物は、砦の中ね",
+		"A substitute... Then the real one is inside the fort.",
+	},
+	{
+		"Serifu.Koga1Goko1",
+		"ヒャハッ、来た来た！ 遊ぼうぜ、甲賀！",
+		"Hyahah, here they come! Let's play, Koga!",
+	},
+	{ "Serifu.Koga1Goko2", "え？ 誰？", "Huh? Who are you?" },
+	{ "Serifu.Koga1Goryu1", "みんな！ 来てくれたんだね！", "Everyone! You came for me!" },
+	{
+		"Serifu.Koga1Goryu2",
+		"狐白、どうしちゃったの…？ いつもの狐白じゃない！",
+		"Kohaku, what happened to you...? This isn't the Kohaku I know!",
+	},
+	{ "Serifu.Koga1Goryu3", "…咲耶。来て", "...Sakuya. Come." },
+	{
+		"Serifu.Koga1Make",
+		"もうもたないよ…。みんな、いったん退こう！",
+		"We can't hold out any longer... Everyone, let's fall back for now!",
+	},
+	{
+		"Serifu.Koga1Jikan",
+		"時間をかけすぎちゃった…。みんな、いったん退こう",
+		"We took too long... Everyone, let's fall back for now.",
+	},
+	{ "Serifu.Koga1Kachi.K01", "狐白！ しっかりして！", "Kohaku! Hang in there!" },
+	{ "Serifu.Koga1Kachi.K02", "…かかったわね", "...Got you." },
+	{ "Serifu.Koga1Kachi.K03", "咲耶！？ うそ…", "Sakuya!? No way..." },
+	{
+		"Serifu.Koga1Kachi.K04",
+		"…頭領に知らせなきゃ。急ごう",
+		"...We have to tell the chief. Let's hurry.",
+	},
 	-- 伊賀4 の勝利の会話・勝った後のシーン・エンディング（#415。EventScenes.luau の Iga4KachiKaiwa・Iga4Kachi・Iga4Ending）
 	{
 		"Serifu.Iga4KachiKaiwa.K01",
@@ -861,6 +924,42 @@ local gyo: { { string } } = {
 		"Serifu.SaigoKuon1",
 		"ぐぬぬ…今日のところは、勘弁してやるのじゃ…",
 		"Grr... I shall let you off for today, I suppose...",
+	},
+	-- 甲賀1 のゴコウと、味方の於兎・宇迦・コンガ（#590）
+	{
+		"Serifu.SaigoGoko1",
+		"ちぇっ、いいとこだったのに！ ま、足止めは済んだし、狐白先生に任せるか！",
+		"Tch, just as it got fun! Well, I stalled them enough. Your turn, Master Kohaku!",
+	},
+	{
+		"Serifu.TaihiKoga1Oto",
+		"もう、しつこいんだから！ 兎たち、いったん下がるよ！",
+		"Ugh, they just won't quit! Rabbits, we're falling back for now!",
+	},
+	{
+		"Serifu.SaigoKoga1Oto",
+		"くやしい…！ 咲耶のこと、お願いね！",
+		"This is so frustrating...! Take care of Sakuya for me!",
+	},
+	{
+		"Serifu.TaihiKoga1Uka",
+		"…少し読み違えたわ。狐たち、一度下がるわよ",
+		"...I misread this a little. Foxes, we fall back for now.",
+	},
+	{
+		"Serifu.SaigoKoga1Uka",
+		"ここまでのようね…。咲耶を、必ず助けて",
+		"This is as far as I go... Please, save Sakuya.",
+	},
+	{
+		"Serifu.TaihiKoga1Konga",
+		"いたた…ごめん、僕の隊は少し下がるよ",
+		"Ow... Sorry, my squad is falling back a little.",
+	},
+	{
+		"Serifu.SaigoKoga1Konga",
+		"ごめん、僕はもう動けないや…。咲耶を頼んだよ",
+		"Sorry, I can't move anymore... Please look after Sakuya.",
 	},
 
 	-- ===== 伊賀3「甲賀の城 総攻め」（Iga3。#421。対訳表は docs/i18n/serifu-iga3.md）=====
