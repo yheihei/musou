@@ -20,6 +20,7 @@
 local Characters = require("./Characters")
 local Haichi = require("./Haichi")
 local Hikei = require("./Hikei")
+local KawariJonin = require("./KawariJonin")
 local RemoteSchema = require("./RemoteSchema")
 local Stages = require("./Stages")
 
@@ -171,17 +172,25 @@ local function checkCharacterInStory(character: Characters.Character, clan: Char
 	return nil
 end
 
--- ステージで選べるキャラクターか。選べなければ理由を返す（他のメンバーとの重なりは見ない）
+-- ステージで選べるキャラクターか。選べなければ理由を返す（他のメンバーとの重なりは見ない）。
+-- 首領・NPC と同じ人物か（Characters.honninOf。#595）で見る。味方軍の隊を率いる将と同じ人物は選べて、出撃すると名前の無い上忍が
+-- その隊を率いる（KawariJonin.luau）。敵軍の将やほかの NPC と同じ人物は選べない
 local function checkCharacterInStage(characterId: string, stage: Stages.Stage): Reject?
 	local character = Characters.get(characterId)
 	if not character then
 		return "UnknownCharacter"
 	end
-	if characterId == stage.shuryo.mikatagun or characterId == stage.shuryo.tekigun then
-		return "Shuryo"
+	local honnin = Characters.honninOf(characterId)
+	for _, id in { stage.shuryo.mikatagun or "", stage.shuryo.tekigun or "" } do
+		if Characters.honninOf(id) == honnin then
+			return "Shuryo"
+		end
 	end
-	if table.find(stage.npcs, characterId) then
-		return "NpcInStage"
+	local haichi = Haichi.get(stage.id)
+	for _, id in stage.npcs do
+		if Characters.honninOf(id) == honnin and not KawariJonin.kawareruKa(haichi, id) then
+			return "NpcInStage"
+		end
 	end
 	-- 選べるクランはステージが決める（Stages.sosaClanOf。#586。省いたステージはストーリーのクランだけ）
 	if not character.playable then

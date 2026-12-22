@@ -21,7 +21,7 @@ README.md に見当たらない節は、`e3f910f` の版にある。
 | 決まり | コード | 拒否の理由 |
 |---|---|---|
 | ストーリーのクランに属する操作キャラクターだけ選べる | `SelectionRules.luau` の `checkCharacterInStory` | `NotPlayable`・`OtherClan` |
-| そのステージの両軍の首領と NPC は選べない | `SelectionRules.luau` の `checkCharacterInStage`（`Stages.luau` の `shuryo`・`npcs`） | `Shuryo`・`NpcInStage` |
+| そのステージの両軍の首領と NPC と同じ人物は選べない。味方軍の隊を率いる将は選べる（#595） | `SelectionRules.luau` の `checkCharacterInStage`（`Stages.luau` の `shuryo`・`npcs`、`KawariJonin.luau`） | `Shuryo`・`NpcInStage` |
 | パーティーの他のメンバーが選んだキャラクターは選べない | `SelectionRules.luau` の `checkCharacter` | `CharacterTaken` |
 | 出撃するメンバー全員がキャラクターを選ぶまで出撃できない | `SelectionRules.luau` の `checkShutsugeki`、`StageService.luau` の `membersReady` | `MembersNotReady` |
 | パーティーは4人まで | `Config.luau` の `Party.MaxMembers` | ― |

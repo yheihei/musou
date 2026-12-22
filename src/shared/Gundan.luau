@@ -119,6 +119,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
 local KaseiJonin = require("./KaseiJonin")
+local KawariJonin = require("./KawariJonin")
 local Kyoten = require("./Kyoten")
 local Stages = require("./Stages")
 
@@ -949,14 +950,20 @@ end
 -- ステージ ID から、配置（Haichi.luau）と首領（Stages.luau）を引いて開始時の帳簿を作る。配置が無ければ nil。
 -- partySize（出撃したときの人数）を渡すと、その人数ぶんの加勢の上忍の部隊（#134。KaseiJonin.haichiOf）を足した配置から作り、
 -- 加勢の上忍も配置の上忍と同じ上忍の軍団（兵数は Haichi.heisuOf、予備兵は Config.luau の KaseiJonin 節の YobiheiRate）になる。省くと配置の表だけ
-function Gundan.forStage(stageId: string, params: Params?, partySize: number?): (State?, { string })
+-- kawari（StartInfo の kawari。#595）を渡すと、代わりの上忍が率いる顔ぶれから作る
+function Gundan.forStage(
+	stageId: string,
+	params: Params?,
+	partySize: number?,
+	kawari: KawariJonin.Hyo?
+): (State?, { string })
 	local haichi = Haichi.get(stageId)
 	if not haichi then
 		return nil, { `ステージ {stageId} の配置が無い` }
 	end
 	local stage = Stages.get(stageId)
 	if partySize then
-		haichi = KaseiJonin.haichiOf(haichi, partySize, nil, stage)
+		haichi = KaseiJonin.haichiOf(haichi, partySize, nil, stage, kawari)
 	end
 	local shuryo: Shuryo = if stage then { Mikatagun = stage.shuryo.mikatagun, Tekigun = stage.shuryo.tekigun } else {}
 	return Gundan.fromHaichi(haichi, shuryo, params, partySize)

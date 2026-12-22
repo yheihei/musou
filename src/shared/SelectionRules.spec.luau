@@ -104,6 +104,21 @@ test("ストーリーのクランに属さないキャラクターと、ステ�
 	expect(SelectionRules.checkCharacter(MEMBER, "Torika", yurusu, {})).toBe("NpcInStage")
 end)
 
+test(
+	"味方の隊を率いる将と同じ人物は選べ、敵の将・首領と同じ人物は選べない",
+	function()
+		-- 操作の於兎（Oto）は、将の於兎（KariOtoKo は味方の隊、KariOto は敵の隊を率いる）と同じ人物
+		local mikata = Stages.get("Koga1") :: Stages.Stage
+		expect(SelectionRules.checkCharacter(MEMBER, "Oto", mikata, {})).toBe(nil)
+		local teki = table.clone(Stages.get("Iga3") :: Stages.Stage)
+		teki.sosaClan = { "Iga", "Koga" }
+		expect(SelectionRules.checkCharacter(MEMBER, "Oto", teki, {})).toBe("NpcInStage")
+		local shuryo = table.clone(mikata)
+		shuryo.shuryo = { mikatagun = "KariOtoKo", tekigun = nil }
+		expect(SelectionRules.checkCharacter(MEMBER, "Oto", shuryo, {})).toBe("Shuryo")
+	end
+)
+
 test("秘計は選んだ順に上限まで選べる", function()
 	local reject, mine = SelectionRules.applyHikei(MEMBER, "Kishinka", true, {}, {}, ALL_HIKEI)
 	expect(reject).toBe(nil)

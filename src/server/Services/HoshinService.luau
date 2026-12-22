@@ -1948,7 +1948,7 @@ end
 local function onStarted(info: StageService.StartInfo)
 	clear()
 	-- 出撃したときの人数ぶんの加勢の上忍の部隊（#134）も、配置の部隊と同じく方針で動かす
-	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize)
+	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize, nil, info.kawari)
 	if not haichi then
 		return
 	end

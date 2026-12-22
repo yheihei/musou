@@ -1360,7 +1360,7 @@ local function onStarted(info: StageService.StartInfo)
 		return
 	end
 	-- 部隊の並びに、出撃したときの人数ぶんの加勢の上忍の部隊を足す（#134。KaseiJonin.luau）
-	local loaded = HaichiService.load(info.stageId, info.partySize)
+	local loaded = HaichiService.load(info.stageId, info.partySize, info.kawari)
 	if not loaded then
 		return
 	end

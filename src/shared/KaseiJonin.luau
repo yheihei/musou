@@ -21,6 +21,7 @@
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
+local KawariJonin = require("./KawariJonin")
 local PartySize = require("./PartySize")
 local Stages = require("./Stages")
 
@@ -190,13 +191,16 @@ end
 
 -- 配置 haichi に、人数 partySize の加勢の上忍の部隊を足した配置。足す部隊が無く、渡した配置に加勢の部隊も無ければ、渡した配置を
 -- そのまま返す。足すときは、部隊の並びだけを写して後ろへ足した新しい表を返し（拠点・つながり・持ち込み・目印は同じ表を引く）、
--- 渡した配置とその部隊の並びは書き換えない
+-- 渡した配置とその部隊の並びは書き換えない。
+-- kawari（StartInfo の kawari。#595）を渡すと、操作キャラクターに選ばれた味方の将を、代わりの上忍に代える（KawariJonin.luau）
 function KaseiJonin.haichiOf(
 	haichi: Haichi.Haichi,
 	partySize: number,
 	params: Params?,
-	stage: Stages.Stage?
+	stage: Stages.Stage?,
+	kawari: KawariJonin.Hyo?
 ): Haichi.Haichi
+	haichi = KawariJonin.haichiOf(haichi, kawari)
 	local hensei = KaseiJonin.henseiOf(haichi, partySize, params, stage)
 	local moto = motoButaiOf(haichi)
 	if #hensei == 0 and #moto == #haichi.butai then
@@ -211,12 +215,18 @@ function KaseiJonin.haichiOf(
 end
 
 -- ステージ stageId の、人数 partySize で出撃したときの配置（Haichi.get に加勢の上忍の部隊を足したもの）。配置が無ければ nil
-function KaseiJonin.haichiOfStage(stageId: string, partySize: number, params: Params?): Haichi.Haichi?
+-- （kawari は haichiOf と同じ）
+function KaseiJonin.haichiOfStage(
+	stageId: string,
+	partySize: number,
+	params: Params?,
+	kawari: KawariJonin.Hyo?
+): Haichi.Haichi?
 	local haichi = Haichi.get(stageId)
 	if not haichi then
 		return nil
 	end
-	return KaseiJonin.haichiOf(haichi, partySize, params, Stages.get(stageId))
+	return KaseiJonin.haichiOf(haichi, partySize, params, Stages.get(stageId), kawari)
 end
 
 -- ステージ stageId に人数 partySize で足す上忍の編成（henseiOf にステージの配置と定義を渡したもの）。配置が無ければ空

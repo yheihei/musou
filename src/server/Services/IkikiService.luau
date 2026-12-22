@@ -395,7 +395,7 @@ end
 
 local function onStarted(info: StageService.StartInfo)
 	clear()
-	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize)
+	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize, nil, info.kawari)
 	local now = os.clock()
 	for _, shogun in Ikiki.listOf(haichi) do
 		local item: Item = {

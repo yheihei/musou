@@ -394,6 +394,10 @@ local KUMI_OF: { [string]: string } = {
 	KaseiJonin1 = "Fuma",
 	KaseiJonin2 = "Fuma",
 	KaseiJonin3 = "Fuma",
+	-- 操作キャラクターに選ばれた味方の将の代わりに隊を率いる、名の無い上忍（#595）。名の無い味方の将の台詞（伊賀の組）を使う
+	-- （甲賀の組は、城を守る敵将の台詞）
+	KawariKoga1 = "Iga",
+	KawariKoga2 = "Iga",
 	-- 伊賀2 の岩爺・咲耶・狐白は人物の組（#229・#230）。人物で引くので、七の砦の 2 度目（KariGanziAto・KariSakuyaAto・
 	-- KariKohakuAto）・十一の砦の罠（KariGanziGen1〜3）・無限の追手（最初の出会いと同じ ID）は書かなくても同じ組になる
 	KariGanzi = "Ganzi",

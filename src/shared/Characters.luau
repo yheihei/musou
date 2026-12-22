@@ -811,6 +811,28 @@ local definitions: { [string]: Character } = {
 		-- 分身は、倒すと煙を残して丸太に変わる（#588。狐白の忍術は変わり身）
 		taore = "Maruta",
 	},
+	-- 操作キャラクターに選ばれた味方の将の代わりに、その隊を率いる名前の無い上忍（#595。KawariJonin.luau）。役で呼び、体はクランの
+	-- 下忍の型紙を借りる。ステージの NPC の表（Stages.luau の npcs）と配置の表（Haichi.luau）には書かない
+	KawariKoga1 = {
+		id = "KawariKoga1",
+		displayName = "一番隊頭",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "一",
+		yaku = true,
+	},
+	KawariKoga2 = {
+		id = "KawariKoga2",
+		displayName = "二番隊頭",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "二",
+		yaku = true,
+	},
 	-- ゴコウ（#585。NINJAMCP #040 の百足の忍。根の国）。甲賀1 の西の陣の将。名乗らないので名前の表示は「？？？」（PM仮）。
 	-- 体と型は #589・#591 でできるまで仮（根の国の下忍の体を借り、上忍の共通の型で戦う）
 	KariGoko = {

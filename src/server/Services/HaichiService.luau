@@ -35,6 +35,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
+local KawariJonin = require(ReplicatedStorage.Shared.KawariJonin)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -664,7 +665,8 @@ end
 -- ステージの配置を読み込む。構成か区画が無ければ警告を出して nil。
 -- partySize（出撃したときの人数。StartInfo の partySize）を渡すと、部隊の並びに加勢の上忍の部隊（#134。KaseiJonin.haichiOf）を
 -- 足す。省くと配置の表の部隊だけ（拠点とつながりだけを読む呼び出しと、拠点の所属の拠点兵を決める KyotenService は省く）
-function HaichiService.load(stageId: string, partySize: number?): Loaded?
+-- kawari（StartInfo の kawari。#595）を渡すと、選ばれた味方の将の部隊を代わりの上忍が率いる
+function HaichiService.load(stageId: string, partySize: number?, kawari: KawariJonin.Hyo?): Loaded?
 	local stage = Stages.get(stageId)
 	local haichi = Haichi.get(stageId)
 	if not stage or not haichi then
@@ -700,7 +702,7 @@ function HaichiService.load(stageId: string, partySize: number?): Loaded?
 		tsunagari = {},
 		heitanTsunagari = {},
 		butai = table.clone(
-			if partySize then KaseiJonin.haichiOf(haichi, partySize, nil, stage).butai else haichi.butai
+			if partySize then KaseiJonin.haichiOf(haichi, partySize, nil, stage, kawari).butai else haichi.butai
 		),
 		shuryo = {},
 		warnings = warnings,

@@ -158,7 +158,7 @@ end
 
 local function onStarted(info: StageService.StartInfo)
 	clear()
-	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize)
+	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize, nil, info.kawari)
 	local list = EngunMon.listOf(haichi)
 	if #list == 0 then
 		return

@@ -1624,7 +1624,7 @@ local function onStarted(info: StageService.StartInfo)
 		end
 	end
 	-- 顔ぶれに、出撃したときの人数ぶんの加勢の上忍を足す（#134。KaseiJonin.luau。配置の表は書き換えない）
-	for _, entry in Jonin.entriesOf(KaseiJonin.haichiOf(haichi, info.partySize, nil, stage), stage) do
+	for _, entry in Jonin.entriesOf(KaseiJonin.haichiOf(haichi, info.partySize, nil, stage, info.kawari), stage) do
 		local position = centers[entry.kyoten]
 		if not position then
 			warn(`JoninService: {entry.id} のいる拠点 {entry.kyoten} の目印が無いので出さない`)

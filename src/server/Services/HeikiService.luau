@@ -963,7 +963,7 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	-- 壊しに来る隊（HoshinService と同じ、出撃した人数ぶんの加勢の上忍を足した配置から）
 	partySize = info.partySize
-	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize)
+	local haichi = KaseiJonin.haichiOfStage(info.stageId, info.partySize, nil, info.kawari)
 	for _, butai in if haichi then haichi.butai else {} do
 		local heikiId = butai.heiki
 		if heikiId and butai.gun ~= MOCHINUSHI then

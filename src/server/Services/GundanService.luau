@@ -112,6 +112,7 @@ local Hikei = require(ReplicatedStorage.Shared.Hikei)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KaseiJonin = require(ReplicatedStorage.Shared.KaseiJonin)
+local KawariJonin = require(ReplicatedStorage.Shared.KawariJonin)
 local RaishuNotice = require(ReplicatedStorage.Shared.RaishuNotice)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -160,6 +161,8 @@ local SHIRASE_MAX = 40
 -- 帳簿を使うステージに出撃している間の帳簿。使わないステージとロビーでは nil
 local state: Gundan.State? = nil
 local stageId: string? = nil
+-- 操作キャラクターに選ばれた味方の将の代わり（StartInfo の kawari。#595）
+local kawari: KawariJonin.Hyo? = nil
 -- 帳簿を作った時刻（os.clock。窓口の記録の時刻を出撃からの秒数で出す）
 local startedAt = 0
 -- 出撃したステージの拠点 ID から引く、拠点の名前（Haichi.luau の name。無ければ拠点 ID）
@@ -1401,7 +1404,7 @@ local function onStarted(info: StageService.StartInfo)
 		return
 	end
 	-- 出撃したときの人数ぶんの加勢の上忍（#134）も、配置の上忍と同じく上忍の軍団として帳簿に入れる
-	local created, problems = Gundan.forStage(info.stageId, nil, info.partySize)
+	local created, problems = Gundan.forStage(info.stageId, nil, info.partySize, info.kawari)
 	if not created then
 		for _, problem in problems do
 			addMondai(problem)
@@ -1413,6 +1416,7 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	state = created
 	stageId = info.stageId
+	kawari = info.kawari
 	startedAt = os.clock()
 	ZoenService.clear(startedAt)
 	table.insert(setteiRireki, { jikoku = 0, seiatsuSaisetsuzoku = saisetsuzokuEnabled() })
@@ -2085,7 +2089,7 @@ function GundanService.dasuMachi(butaiId: string, partySize: number?): boolean
 	if not current or not haichi then
 		return false
 	end
-	local problem = Gundan.dasuMachi(current, haichi, butaiId, nil, partySize)
+	local problem = Gundan.dasuMachi(current, KawariJonin.haichiOf(haichi, kawari), butaiId, nil, partySize)
 	if problem then
 		addMondai(problem)
 		return false

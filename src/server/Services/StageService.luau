@@ -71,6 +71,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
+local KawariJonin = require(ReplicatedStorage.Shared.KawariJonin)
 local Makuake = require(ReplicatedStorage.Shared.Makuake)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Progress = require(ReplicatedStorage.Shared.Progress)
@@ -130,6 +131,8 @@ export type StartInfo = {
 	count: number,
 	-- 人数による調整に使う人数。出撃したときのメンバーの数（窓口で上書きしていればその数）
 	partySize: number,
+	-- 操作キャラクターに選ばれた味方の将 → 代わりに隊を率いる名前の無い上忍（KawariJonin.luau。#595）。いなければ空
+	kawari: KawariJonin.Hyo,
 }
 
 local StageService = {}
@@ -741,7 +744,9 @@ function StageService.shutsugeki(
 		kaishiSento = kaishiSento,
 	}
 	session = current
+	local sosa: { string } = {}
 	for _, member in members do
+		table.insert(sosa, SelectionService.getCharacter(member) or PlayerService.getCharacterId(member))
 		PlayerService.resetForShutsugeki(member)
 		-- 覚えた特技の補正を、出撃するキャラクター（選んでいなければ今のキャラクター）で固定する。
 		-- 体力の最大は出現したときに当てるので、出撃地点へ出現し直させる前に固定する
@@ -752,9 +757,13 @@ function StageService.shutsugeki(
 		-- 移している間に全員が抜けた
 		return nil
 	end
-	startedEvent:Fire(
-		{ stageId = stage.id, members = members, count = #members, partySize = current.partySize } :: StartInfo
-	)
+	startedEvent:Fire({
+		stageId = stage.id,
+		members = members,
+		count = #members,
+		partySize = current.partySize,
+		kawari = KawariJonin.hyoOf(Haichi.get(stage.id), sosa),
+	} :: StartInfo)
 	-- started を受ける処理（拠点・部隊・目印・区画の範囲など）が一通り済んだ次のフレームで、戦場の準備の合図を立てる（#352）
 	task.delay(0, function()
 		if session == current then
