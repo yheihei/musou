@@ -2,12 +2,11 @@
 -- 出撃前の画面（巻物。#603）の、下の帯。左に戻る（最初の段は閉じる）、中に組の席、右に決定（出撃の段では出さない）。
 --
 -- - 席は組の人数の枠（NinzuHyoji.wakuOf）。メンバーは選んだキャラクターの顔（原画のまま）で、本人の席は白い枠、リーダーの席は
---   王冠。募集の組のリーダーは、「+」の席を押すとそこまで席を開け、空いた席を押すとそこから閉じる（Remotes.SetKumiJogen）。
---   募集の組でなければ、いる人の席だけを出す
+--   王冠。見せるだけで、押せない（人数を変えるのは人数の面だけ。本人 2026-12-22。#607）。1 人の時は席を出さない
 -- - 決定は、今の段で選ぶものが決まるまで暗い。押せない間は送らない
 -- - 知らせ（拒否の理由など）は席の場所に出し、出している間は席を隠す
 -- - ゲームパッドでは、戻るは B、決定は Y。戻るは選ばせない
--- - 確認用に、席の Attribute の Jotai（Junbi・Sentaku・Aki・Toji）で読める
+-- - 確認用に、席の Attribute の Jotai（Junbi・Sentaku・Aki）で読める
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,11 +15,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local NinzuHyoji = require(ReplicatedStorage.Shared.NinzuHyoji)
-local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local MenuHint = require(script.Parent.Parent.MenuHint)
 local Ui = require(script.Parent.Parent.Ui)
 local MakiKit = require(script.Parent.MakiKit)
-local SectionKit = require(script.Parent.SectionKit)
 
 local MakiObi = {}
 
@@ -34,7 +31,7 @@ local NAMAE_AIDA = 24
 local AIDA = 16
 
 type Seki = {
-	button: TextButton,
+	frame: Frame,
 	stroke: UIStroke,
 	kao: ImageLabel,
 	kanmuri: ImageLabel,
@@ -63,7 +60,7 @@ export type Bubun = {
 	kesu: () -> (),
 }
 
-function MakiObi.build(context: SectionKit.Context): Bubun
+function MakiObi.build(): Bubun
 	local modoru, modoruStroke = MakiKit.botan({
 		Name = "Modoru",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -111,20 +108,15 @@ function MakiObi.build(context: SectionKit.Context): Bubun
 		BackgroundTransparency = 1,
 	}, { modoru, kettei, sekiRow, shirase })
 
-	-- 席を押した時に変える人数（届いた様子で決める。押しても変わらない席は nil）
-	local kaeruNinzu: { [number]: number } = {}
 	local sekis: { Seki } = {}
 	for index = 1, Config.Party.MaxMembers do
-		local button, stroke = MakiKit.botan({
-			Name = `Seki{index}`,
-			Font = Ui.Font.Heavy,
-			Parent = sekiRow,
-		})
+		local stroke = MakiKit.fuchi(2, IRO.Moji)
+		local seki = MakiKit.nuri({ Name = `Seki{index}`, Parent = sekiRow }, { stroke })
 		local kao: ImageLabel = Ui.create("ImageLabel", {
 			Name = "Kao",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
-			Parent = button,
+			Parent = seki,
 		})
 		local kanmuri: ImageLabel = Ui.create("ImageLabel", {
 			Name = "Kanmuri",
@@ -134,7 +126,7 @@ function MakiObi.build(context: SectionKit.Context): Bubun
 			Rotation = -14,
 			BackgroundTransparency = 1,
 			Image = MakiKit.KANMURI,
-			Parent = button,
+			Parent = seki,
 		})
 		local namae = Ui.text({
 			Name = "Namae",
@@ -143,16 +135,9 @@ function MakiObi.build(context: SectionKit.Context): Bubun
 			TextColor3 = IRO.Usu,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Parent = button,
+			Parent = seki,
 		})
-		button.Activated:Connect(function()
-			local ninzu = kaeruNinzu[index]
-			if ninzu then
-				SoundPlayer.playUi("Confirm")
-				context.send("SetKumiJogen", ninzu)
-			end
-		end)
-		table.insert(sekis, { button = button, stroke = stroke, kao = kao, kanmuri = kanmuri, namae = namae })
+		table.insert(sekis, { frame = seki, stroke = stroke, kao = kao, kanmuri = kanmuri, namae = namae })
 	end
 
 	local sekiDasu = true
@@ -163,51 +148,35 @@ function MakiObi.build(context: SectionKit.Context): Bubun
 	local function egakuSeki(v: MakiKit.Egaku, hidari: number, migi: number, chuo: number?)
 		local s = v.s
 		local state = v.state
-		local jogen = state.jogen
-		local kazu = if jogen then #sekis else math.min(#state.members, #sekis)
-		local waku = NinzuHyoji.wakuOf(jogen or #state.members, state.members, #sekis)
+		local waku = NinzuHyoji.wakuOf(state.jogen, state.members)
+		local kazu = math.min(#waku, #sekis)
 		local aida = s.seatG + (if s.pc then NAMAE_AIDA else 0)
 		local haba = kazu * s.seat + math.max(kazu - 1, 0) * aida
 		-- 画面の真ん中に置く。帰還のボタンを出している間だけ、左へ寄せる
 		local x = if chuo then math.clamp(chuo - haba / 2, hidari, math.max(migi - haba, hidari)) else hidari
 		local y = (s.fh - s.seat - (if s.pc then NAMAE_TAKASA else 0)) / 2
-		table.clear(kaeruNinzu)
 		for index, seki in sekis do
 			local jotai = waku[index]
 			local member = state.members[index]
-			seki.button.Visible = index <= kazu
-			MakiKit.oku(seki.button, x + (index - 1) * (s.seat + aida), y, s.seat, s.seat)
-			if v.leader and jogen and not member then
-				kaeruNinzu[index] = if jotai == "Aki" then index - 1 else index
-			end
-			local oseru = kaeruNinzu[index] ~= nil
+			seki.frame.Visible = index <= kazu
+			MakiKit.oku(seki.frame, x + (index - 1) * (s.seat + aida), y, s.seat, s.seat)
 			local jibun = member ~= nil and member.userId == Players.LocalPlayer.UserId
-			seki.button.Active = oseru
-			seki.button.Selectable = oseru
-			seki.button.AutoButtonColor = oseru
 			local chara = if member then member.character else nil
-			seki.button.BackgroundColor3 = if chara
+			seki.frame.BackgroundColor3 = if chara
 				then Color3.fromHex(KaoGraphic.jiOf(chara))
 				else if member then IRO.Erabi:Lerp(IRO.Fuda, 0.6) else IRO.Men
-			seki.button.BackgroundTransparency = if member then 0 elseif jotai == "Aki" then 0.4 else 0.75
+			seki.frame.BackgroundTransparency = if member then 0 else 0.4
 			seki.stroke.Thickness = if jibun then 3 else 2
-			seki.stroke.Color = if jibun
-				then IRO.Kami
-				elseif member then IRO.Waku
-				elseif jotai == "Aki" then IRO.Moji
-				else IRO.TomariMoji
+			seki.stroke.Color = if jibun then IRO.Kami elseif member then IRO.Waku else IRO.Moji
 			seki.kao.Image = if chara then KaoGraphic.imageOf(chara, "Tsujo") or "" else ""
 			seki.kao.ImageTransparency = if member and member.waiting then 0.6 else 0
 			seki.kanmuri.Visible = member ~= nil and member.userId == state.leader and #state.members > 1
 			seki.kanmuri.Size = UDim2.fromOffset(s.seat * 0.4, s.seat * 0.325)
-			seki.button.Text = if jotai == "Toji" and v.leader and jogen then "+" else ""
-			seki.button.TextSize = if s.pc then 24 else 18
-			seki.button.TextColor3 = IRO.Usu
 			seki.namae.Visible = s.pc and member ~= nil
 			seki.namae.Text = if member then member.name else ""
 			seki.namae.Position = UDim2.new(0.5, 0, 1, 4)
 			seki.namae.Size = UDim2.new(1, NAMAE_AIDA + s.seatG - 6, 0, NAMAE_TAKASA)
-			seki.button:SetAttribute("Jotai", jotai)
+			seki.frame:SetAttribute("Jotai", jotai)
 		end
 	end
 

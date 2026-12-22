@@ -3,8 +3,8 @@
 -- 窓口の SetNinzuSoroi。PartyState の soroi）が有効な間だけ使う。検査が無効な間は、どの関数も今までの表示のままを返す。
 --
 -- - 設定人数（リーダーが選ぶ組の上限）・現在の人数（在籍）・準備できた人数を、別の数として数える（kazuOf。欄の Attribute）
--- - 人数の欄には、設定できる最大の人数ぶんの枠を並べる（wakuOf）。在籍の人が入った枠、空いている枠、閉じた枠で、
---   設定人数を増やすと閉じた枠が空きになって人が入れることを、配置で見せる
+-- - 出撃前の画面の下の帯には、設定人数ぶんの枠を並べる（wakuOf）。在籍の人が入った枠と、空いている枠で、あと何人入れるかを
+--   配置で見せる。1 人の時は枠を出さない（#607）
 -- - 在籍の人数が設定人数と同じ組は満員（maninOf。人数の欄の Attribute）。募集エリアの札の満員は検査の旗と別で、
 --   Boshu.manin が決める（#191 の PM判断 2026-11-13）
 -- - 設定人数に足りない間は、あと何人を待っているかを出す（fusokuOf・machiText。出撃の面の待ちの文は SentakuMaki.machiOf）
@@ -34,8 +34,8 @@ export type Kazu = {
 	junbi: number,
 }
 
--- 枠の様子。Junbi は準備できた人、Sentaku はまだ選んでいる人、Aki は空き（人が入れる）、Toji は閉じている（設定人数を増やすと空く）
-export type Waku = "Junbi" | "Sentaku" | "Aki" | "Toji"
+-- 枠の様子。Junbi は準備できた人、Sentaku はまだ選んでいる人、Aki は空き（人が入れる）
+export type Waku = "Junbi" | "Sentaku" | "Aki"
 
 -- 準備できたか。出撃の検査（SelectionRules.checkShutsugeki の ready）と同じで、待機中の人は準備できた人に数える
 function NinzuHyoji.junbiOf(member: Member): boolean
@@ -52,18 +52,17 @@ function NinzuHyoji.kazuOf(jogen: number, members: { Member }): Kazu
 	return { settei = jogen, genzai = #members, junbi = junbi }
 end
 
--- 枠の並び。saidai は設定できる最大の人数（Config.Party.MaxMembers）。メンバーは入った順に前の枠から入る
-function NinzuHyoji.wakuOf(jogen: number, members: { Member }, saidai: number): { Waku }
+-- 枠の並び。jogen は設定人数（決めていない組は nil で、いる人の枠だけ）。メンバーは入った順に前の枠から入る。
+-- 1 人の時は、人数を見せる相手がいないので空
+function NinzuHyoji.wakuOf(jogen: number?, members: { Member }): { Waku }
+	local kazu = math.max(jogen or 0, #members)
 	local waku: { Waku } = {}
-	for index = 1, saidai do
+	if kazu <= 1 then
+		return waku
+	end
+	for index = 1, kazu do
 		local member = members[index]
-		if member then
-			table.insert(waku, if NinzuHyoji.junbiOf(member) then "Junbi" else "Sentaku")
-		elseif index <= jogen then
-			table.insert(waku, "Aki")
-		else
-			table.insert(waku, "Toji")
-		end
+		table.insert(waku, if not member then "Aki" elseif NinzuHyoji.junbiOf(member) then "Junbi" else "Sentaku")
 	end
 	return waku
 end

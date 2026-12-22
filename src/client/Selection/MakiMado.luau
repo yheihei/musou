@@ -115,7 +115,7 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 	for _, item in men do
 		item.soto.Parent = makimono
 	end
-	local obi = MakiObi.build(context)
+	local obi = MakiObi.build()
 	local scaler: UIScale = Ui.create("UIScale", { Name = "Bairitsu" })
 	local root = MakiKit.nuri({ Name = "Maki", BackgroundTransparency = 1 }, { scaler, makimono, obi.frame, kikanWaku })
 	local screen = Ui.screenGui("Selection", Ui.Layer.Selection, { maku, root })
