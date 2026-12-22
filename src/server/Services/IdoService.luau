@@ -10,6 +10,7 @@
 --   使い切ったとき、送ってから IdoKigen 秒たっても残っているとき）
 -- - 送る前に、送る人の記録（PlayerStore）の書き込みが済むのを Config.Ido.HozonMachi 秒まで待つ。過ぎても書けていなければ
 --   送らずに、移動の失敗と同じ動きへ落とす（組は残して IdoShippai を返す。#192 の PM判断 2026-11-12 01:54）
+-- - 出撃は、一枚絵の幕の障子が閉まり切るまで送らない（ShutsugekiIdo.makuMachi。本人 2026-12-22「待たせる」。#606）
 -- - 戦闘のサーバーかどうかと、入った人の切符は SentoHantei が決めて読む（本番は予約サーバーの印、Studio は最初に入った人の
 --   出撃の切符。本番の公開サーバーは出撃の切符を読まない。帰還の切符からは、選択の控えだけを受け取る。#603）
 -- - 戦闘のサーバーかどうかは workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く。切符からの出撃の進みも
@@ -325,18 +326,31 @@ local function okuru(
 			return if okuri.kobetsu and kirokuOf(members[1]) == "YomikomiChu" then "Yomikomi" else "Hozon"
 		end
 		local kekka, riyu = hozon()
+		-- 書けたと分かった時刻（幕だけを待つ秒は、保存の待ちに数えない）
+		local kimatta = os.clock()
 		local shiraseta: IdoHyoji.TsuchiDan? = nil
-		while kekka == "Matsu" and not okuri.owari do
-			-- 待つときだけ知らせる（済んでいれば、すぐ接続へ進む）。待つ間に読み込みと保存が入れ替わったら、知らせ直す
+		-- 出撃は、書けていても一枚絵の幕が閉まり切るまで待つ（#606）。待つ間に始まった書き込みも見るよう、同じ所で待つ
+		while
+			not okuri.owari
+			and (
+				kekka == "Matsu"
+				or kekka == "Kaketa" and ShutsugekiIdo.makuMachi(okuri.shurui == "Shutsugeki", os.clock() - hajime)
+			)
+		do
+			-- 待つときだけ知らせる（待たない帰還は、すぐ接続へ進む）。待つ間に読み込みと保存が入れ替わったら、知らせ直す
 			local dan = machiDan()
 			if dan ~= shiraseta then
 				shiraseta = dan
 				shiraseru(okuri, dan)
 			end
 			task.wait(0.1)
+			local mae = kekka
 			kekka, riyu = hozon()
+			if mae == "Matsu" then
+				kimatta = os.clock()
+			end
 		end
-		hozonMatta = os.clock() - hajime
+		hozonMatta = kimatta - hajime
 		hozonKekka = kekka
 		okuri.hozon = hozonMatta
 		if okuri.owari then

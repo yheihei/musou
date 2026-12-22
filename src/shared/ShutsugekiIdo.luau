@@ -337,6 +337,13 @@ function ShutsugekiIdo.shutsugekiMachi(kippu: Kippu?, shutsugekiMita: boolean, j
 	return keika < Config.Ido.ErabiKigen
 end
 
+-- 出撃の一枚絵の幕（ShutsujinMaku）の障子が閉まり切るまで、移動の呼び出しを待つか（#606）。keika は待ち始めてからの秒で、
+-- 記録の書き込みの待ちと同時に数える。帰還に幕は無いので待たない
+function ShutsugekiIdo.makuMachi(shutsugeki: boolean, keika: number): boolean
+	local maku = Config.Shutsujin
+	return shutsugeki and keika < maku.Shimeru + maku.ShimeruByo + maku.Tame
+end
+
 -- 送る前の、記録の書き込みの待ち（#192 の PM判断 2026-11-12 01:54）。kakikomiChu は送る人の誰かの記録に書いていない変更が
 -- 残っているか（書いている最中も）、shippai はその中に保存に失敗した変更があるか、keika は待ち始めてからの秒。
 -- 書けたら送る。上限（Config.Ido.HozonMachi）が来ても書けていなければ、送らない（着いた先が古い記録で始めるのを避ける）

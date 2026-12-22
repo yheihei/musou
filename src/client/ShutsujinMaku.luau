@@ -9,7 +9,7 @@
 --   ここは閉まるまで「待って」を出す。下に何も出ていなければ（移れずに終わった）、ここで障子を開いて元の画面へ戻す
 -- - 音は「ドン」と三味線の「ベベン」で 1 本（Sounds の Shutsujin）。ドンは絵が止まるコマ、ベで朱の帯、ベンで題字を出す
 -- - ステージで分けない。絵の無いステージは、麻の葉の地に題字だけを出す
--- - 移動を待たせない。移る出撃では、移動の待ちの間に流れ、途中で移動画面に替わることがある
+-- - サーバーを移る出撃では、障子が閉まり切るまでサーバーが移動を待つ（ShutsugekiIdo.makuMachi。#606）
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
