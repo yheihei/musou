@@ -15,7 +15,7 @@ local Moji = require("./Moji")
 
 -- NeNoKuni（根の国）は敵軍にだけ使うクラン（#587）。ストーリーも操作キャラクターも持たない
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika" | "NeNoKuni"
-export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato" | "Makimono"
+export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato" | "Makimono" | "Gofu"
 -- 将として倒れた時の見た目の種類（#588。描くのは server/Combat/Vfx.luau の taore）
 export type Taore = "Maruta"
 
@@ -88,6 +88,8 @@ Characters.ougiNames = {
 	Kinton = "金遁",
 	-- 於兎の口寄せ（将の於兎の乱舞と同じ名前。公式の忍術の「口寄せ」は 4 人が持つので、本作の ID にする。#596）
 	Hyakutoso = "口寄せ・百兎走",
+	-- 宇迦の九尾の焔（将の宇迦の乱舞と同じ名前。PM仮。#597）
+	KyubiNoHomura = "九尾の焔",
 } :: { [string]: string }
 
 -- キャラクターを選ぶ前のプレイヤーが使うキャラクター
@@ -132,7 +134,7 @@ local definitions: { [string]: Character } = {
 		buki = "Gyuto",
 		ougi = "Kinton",
 	},
-	-- 甲賀の操作キャラクター（#596）。将として出る同じ人物の ID（honnin）とは分け、体の型紙・顔・軌跡の色・構えは元の人物の行を
+	-- 甲賀の操作キャラクター（#596・#597）。将として出る同じ人物の ID（honnin）とは分け、体の型紙・顔・軌跡の色・構えは元の人物の行を
 	-- 読む。技（武器種）・能力値・動きの表（Ugoki.SOSA）だけを操作用に持つ
 	Oto = {
 		id = "Oto",
@@ -144,6 +146,17 @@ local definitions: { [string]: Character } = {
 		buki = "Makimono",
 		ougi = "Hyakutoso",
 		initial = "兎",
+	},
+	Uka = {
+		id = "Uka",
+		displayName = "宇迦",
+		honnin = "KariUka",
+		clan = "Koga",
+		playable = true,
+		bukishu = "Gofu",
+		buki = "Gofu",
+		ougi = "KyubiNoHomura",
+		initial = "宇",
 	},
 	Hayate = {
 		id = "Hayate",

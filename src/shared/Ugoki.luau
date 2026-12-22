@@ -46,6 +46,7 @@ local UgokiSakuya = require("./UgokiSakuya")
 local UgokiSeori = require("./UgokiSeori")
 local UgokiShion = require("./UgokiShion")
 local UgokiUka = require("./UgokiUka")
+local UgokiUkaSosa = require("./UgokiUkaSosa")
 local UgokiYui = require("./UgokiYui")
 
 local Ugoki = {}
@@ -241,14 +242,16 @@ Ugoki.HITO = {
 	Aun = "Aun",
 	Atoza = "Atoza",
 	Hayate = "Hayate",
-	-- 操作キャラクター（#596）。構えだけをここから読み、攻撃は SOSA から読む
+	-- 操作キャラクター（#596・#597）。構えだけをここから読み、攻撃は SOSA から読む
 	Oto = "Oto",
+	Uka = "Uka",
 } :: { [string]: string }
 
 -- 操作キャラクターの攻撃の動き（キャラクター ID ごと。#596）。動きの名前は actionMeiOf（Attack1〜6・ChargeKogeki1〜6・Ougi）。
 -- 秒は攻撃の速さで割る前の Config.luau の Bukishu 節・Ougi 節と同じ長さで書いてある
 Ugoki.SOSA = {
 	Oto = UgokiOtoSosa,
+	Uka = UgokiUkaSosa,
 } :: { [string]: { [string]: Clip } }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞

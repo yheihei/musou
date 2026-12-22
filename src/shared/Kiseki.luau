@@ -119,6 +119,12 @@ Kiseki.TEASHI = {
 			[1] = { "RightHand" }, -- 右から前へ払って返す
 		},
 	},
+	-- 護符（#597）。巻物と同じく、手の軌跡は返しだけ
+	Gofu = {
+		GuardCounter = {
+			[1] = { "RightHand" }, -- 右から前へ払って返す
+		},
+	},
 	Katana = {
 		Attack = {
 			[1] = { "RightHand" }, -- 正面打ち

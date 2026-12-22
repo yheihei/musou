@@ -243,6 +243,7 @@ Buki.bukishuOf = {
 	Oodenta = "Katana",
 	Gyuto = "Zanbato",
 	Makimono = "Makimono",
+	Gofu = "Gofu",
 } :: { [string]: string }
 
 -- 棍棒の握り（Grip）から先までの距離（スタッド。assets/weapons/Club の Grip から Bo4 の端まで）
