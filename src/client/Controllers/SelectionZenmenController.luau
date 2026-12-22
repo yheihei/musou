@@ -4,9 +4,11 @@
 -- 先回りして変えない。拒否の理由は SelectionRejected で届き、下の帯の知らせに出す。
 -- 窓と面は src/client/Selection の Maki で始まるモジュール。段の進み方と配置の計算は ReplicatedStorage.Shared.SentakuMaki。
 --
--- - 段は「戦場 → キャラ → 忍計 → 出撃」。今の段だけを大きく開き、決定で次へ進む。済んだ段は畳んだ面を押すと戻れ、一度出撃まで
---   進んだ後は、直した段の決定で出撃へ直接戻る。戦場はリーダーだけが選び、リーダーでない人はキャラから始まる
--- - 段は本人の画面だけが持つ（サーバーへ送らない）。画面を開いた時に、前回の選択が残っていれば出撃の段から始める。開いてから
+-- - 段は「人数 → 戦場 → キャラ → 忍計 → 出撃」。今の段だけを大きく開き、決定で次へ進む。済んだ段は畳んだ面を押すと戻れ、
+--   一度出撃まで進んだ後は、直した段の決定で出撃へ直接戻る。人数の段は募集の組のリーダーにだけあり（#604）、戦場はリーダーだけが
+--   選ぶ。リーダーでない人はキャラから始まる
+-- - 段は本人の画面だけが持つ（サーバーへ送らない）。画面を開いた時に、前回の選択が残っていれば出撃の段から始める（人数の段が
+--   ある人は、いつも人数から始め、選択が残っていれば決定で出撃へ進む）。開いてから
 --   まだ何も押していない間に届いた選択（保存や切符から戻った分）でも、始める段を決め直す
 -- - タイトル画面（TitleController）を出している間と、切符からの出撃を待つ間（IdoClient.machi）は出さない
 --   （後ろのボタンをゲームパッドで選べないように）
@@ -216,7 +218,7 @@ function SelectionZenmenController.start()
 		if SentakuMaki.hirakeruKa(dan, saki, yosu) then
 			SoundPlayer.playUi("Confirm")
 			utsuru(saki)
-		elseif saki < SentakuMaki.saishoOf(yosu.leader) then
+		elseif saki < SentakuMaki.saishoOf(yosu) then
 			SoundPlayer.playUi("Cancel")
 			showMessage(RejectMessage.of("NotLeader"))
 		end
@@ -276,7 +278,7 @@ function SelectionZenmenController.start()
 		if not state or not dan then
 			return
 		end
-		local saki = SentakuMaki.maeOf(dan, SectionKit.isLeader(state))
+		local saki = SentakuMaki.maeOf(dan, MakiMado.yosuOf(state))
 		-- 巻物を出していない間（出撃を中止した後）は、段が無いので閉じる
 		SoundPlayer.playUi("Cancel")
 		if saki and not gamen.kakushi() then

@@ -1,13 +1,14 @@
 --!strict
 -- 出撃前の画面（巻物。#603）の、段の進み方と置き場所の計算。Roblox の API は使わない。
--- 画面は左から「戦場・キャラ・忍計・出撃」の 4 つの面が並ぶ巻物で、今の段だけを大きく開く。済んだ段は選んだ絵を残して畳み、
+-- 画面は左から「人数・戦場・キャラ・忍計・出撃」の面が並ぶ巻物で、今の段だけを大きく開く。済んだ段は選んだ絵を残して畳み、
 -- 先の段は巻いたまま見せる。出撃の段では、戦場・キャラ・忍計の 3 つを並べて開き、右の面を出撃のボタンにする。
 -- 画面は安全な範囲（Roblox のトップバーとノッチを除いた範囲）に置き、基準の大きさで組んだ配置を 1 つの倍率で拡大・縮小する。
 --
 -- - 大きい画面（Pc）: 基準 1366 × 710。小さい画面（Tab）: 基準 740 × 360。Pc を縮めると文字か押せる部品が下限を割る画面は Tab
 --   （スマホ横・タブレット・小さい窓）。画面の比が基準と違う分は、上限まで巻物を広げて使う
--- - 段は初めは 1 から順に進む（リーダーでない人は 2 から）。一度出撃まで進んだら（todoku が 4）、畳んだ面を押して 1 つだけ直し、
---   決定で出撃へ直接戻る
+-- - 人数の段は、募集の組のリーダーにだけある（#604）。無い人の画面には人数の面を出さない
+-- - 段は最初の段から順に進む（募集の組のリーダーは人数、ほかのリーダーは戦場、リーダーでない人はキャラから）。一度出撃まで
+--   進んだら（todoku が出撃）、畳んだ面を押して 1 つだけ直し、決定で出撃へ直接戻る
 
 local Config = require("./Config")
 local Moji = require("./Moji")
@@ -17,11 +18,12 @@ local RejectMessage = require("./RejectMessage")
 local SentakuMaki = {}
 
 -- 段の番号
-SentakuMaki.SENJO = 1
-SentakuMaki.CHARA = 2
-SentakuMaki.NINKEI = 3
-SentakuMaki.SHUTSUGEKI = 4
-SentakuMaki.KAZU = 4
+SentakuMaki.NINZU = 1
+SentakuMaki.SENJO = 2
+SentakuMaki.CHARA = 3
+SentakuMaki.NINKEI = 4
+SentakuMaki.SHUTSUGEKI = 5
+SentakuMaki.KAZU = 5
 
 -- 今の段と、着いたことのあるいちばん先の段
 export type Dan = {
@@ -32,45 +34,55 @@ export type Dan = {
 -- 段の進み方を決める、届いた選択の様子
 export type Yosu = {
 	leader: boolean,
+	-- 人数の段があるか（募集の組のリーダーだけ）
+	ninzu: boolean,
 	-- ステージが決まっているか
 	stage: boolean,
 	-- 本人がキャラクターを選んでいるか
 	chara: boolean,
 }
 
--- 最初の段。戦場はリーダーだけが選ぶ
-function SentakuMaki.saishoOf(leader: boolean): number
-	return if leader then SentakuMaki.SENJO else SentakuMaki.CHARA
+-- 最初の段。人数は募集の組のリーダー、戦場はリーダーだけが選ぶ
+function SentakuMaki.saishoOf(yosu: Yosu): number
+	if yosu.ninzu then
+		return SentakuMaki.NINZU
+	end
+	return if yosu.leader then SentakuMaki.SENJO else SentakuMaki.CHARA
 end
 
--- 画面を開いた時の段。前回の選択が残っていれば出撃から、無ければ最初の段から
+-- 画面を開いた時の段。前回の選択が残っていれば出撃から、無ければ最初の段から。人数は組を作るたびに選ぶので、人数の段がある人は
+-- いつも人数から始める（前回の選択が残っていれば、決定で出撃へ直接進む）
 function SentakuMaki.hajimeOf(yosu: Yosu): Dan
-	local dan = if yosu.stage and yosu.chara then SentakuMaki.SHUTSUGEKI else SentakuMaki.saishoOf(yosu.leader)
-	return { ima = dan, todoku = dan }
+	local saisho = SentakuMaki.saishoOf(yosu)
+	local todoku = if yosu.stage and yosu.chara then SentakuMaki.SHUTSUGEKI else saisho
+	return { ima = if yosu.ninzu then saisho else todoku, todoku = todoku }
 end
 
 -- 決定で進む先。今の段で選ぶものが決まっていないか、出撃の段なら nil
 function SentakuMaki.tsugiOf(dan: Dan, yosu: Yosu): number?
-	if dan.ima >= SentakuMaki.SHUTSUGEKI or not yosu.stage then
+	if dan.ima >= SentakuMaki.SHUTSUGEKI or (dan.ima >= SentakuMaki.SENJO and not yosu.stage) then
 		return nil
 	end
 	if dan.ima == SentakuMaki.CHARA and not yosu.chara then
 		return nil
 	end
 	if dan.todoku >= SentakuMaki.SHUTSUGEKI then
+		if not yosu.stage then
+			return SentakuMaki.SENJO
+		end
 		return if yosu.chara then SentakuMaki.SHUTSUGEKI else SentakuMaki.CHARA
 	end
 	return dan.ima + 1
 end
 
 -- 戻る先。最初の段なら nil（閉じる）
-function SentakuMaki.maeOf(dan: Dan, leader: boolean): number?
-	return if dan.ima > SentakuMaki.saishoOf(leader) then dan.ima - 1 else nil
+function SentakuMaki.maeOf(dan: Dan, yosu: Yosu): number?
+	return if dan.ima > SentakuMaki.saishoOf(yosu) then dan.ima - 1 else nil
 end
 
 -- 面 saki を押して、その段へ移れるか
 function SentakuMaki.hirakeruKa(dan: Dan, saki: number, yosu: Yosu): boolean
-	if saki == dan.ima or saki > dan.todoku or saki < SentakuMaki.saishoOf(yosu.leader) then
+	if saki == dan.ima or saki > dan.todoku or saki < SentakuMaki.saishoOf(yosu) then
 		return false
 	end
 	return saki <= SentakuMaki.CHARA or yosu.chara
@@ -89,9 +101,9 @@ function SentakuMaki.awaseru(dan: Dan, yosu: Yosu): Dan
 		ima = SentakuMaki.CHARA
 	end
 	if yosu.leader and not yosu.stage then
-		ima = SentakuMaki.SENJO
+		ima = math.min(ima, SentakuMaki.SENJO)
 	end
-	ima = math.max(ima, SentakuMaki.saishoOf(yosu.leader))
+	ima = math.max(ima, SentakuMaki.saishoOf(yosu))
 	return { ima = ima, todoku = math.max(dan.todoku, ima) }
 end
 
@@ -156,7 +168,7 @@ end
 -- 配置の型ごとの寸法（ピクセル）。承認された見本（#603 のキャンバス）の値
 export type Sunpo = {
 	pc: boolean,
-	-- 巻物の左端・上端・幅・高さと、畳んだ面の幅、出撃の段の 4 つの面の幅
+	-- 巻物の左端・上端・幅・高さと、畳んだ面の幅、出撃の段の面の幅（人数の面は畳んだ幅。無ければ 0）
 	x: number,
 	y: number,
 	w: number,
@@ -229,7 +241,7 @@ local PC: { [string]: any } = {
 	x = 40,
 	y = 14,
 	c = 104,
-	fin = { 470, 290, 250, 276 },
+	fin = { 0, 470, 290, 250, 276 },
 	tagX = 22,
 	tagW = 54,
 	tagH = 128,
@@ -285,7 +297,7 @@ local TAB: { [string]: any } = {
 	x = 10,
 	y = 12,
 	c = 56,
-	fin = { 250, 150, 140, 180 },
+	fin = { 0, 250, 150, 140, 180 },
 	tagX = 9,
 	tagW = 34,
 	tagH = 58,
@@ -340,14 +352,20 @@ local TAB: { [string]: any } = {
 local OBI_SHITA = 8
 local OBI_AIDA = { Pc = 14, Tab = 10 }
 local FUDA_SHITA = { Pc = 30, Tab = 44 }
+-- 人数の面がある時の、小さい画面の畳んだ面の幅。面が 1 つ増える分だけ細くして、開いた面の幅を残す
+local TAB_C_NINZU = 50
 -- 基準の高さの巻物より高い時に、立ち絵を大きくする上限
 local TACHIE_MAX = 1.35
 
--- 組む大きさに合わせた寸法。高さが余る分は巻物を高くし、立ち絵と忍計の札を大きくする
-function SentakuMaki.sunpoOf(haichi: Haichi): Sunpo
+-- 組む大きさに合わせた寸法。高さが余る分は巻物を高くし、立ち絵と忍計の札を大きくする。ninzu は人数の面があるか
+function SentakuMaki.sunpoOf(haichi: Haichi, ninzu: boolean): Sunpo
 	local kihon = if haichi.kata == "Pc" then PC else TAB
 	local kijun = if haichi.kata == "Pc" then SentakuMaki.PC else SentakuMaki.TAB
 	local s: { [string]: any } = table.clone(kihon)
+	if ninzu and haichi.kata == "Tab" then
+		s.tagX -= (s.c - TAB_C_NINZU) / 2
+		s.c = TAB_C_NINZU
+	end
 	s.w = haichi.width - s.x * 2
 	s.fy = haichi.height - OBI_SHITA - s.fh
 	s.h = s.fy - OBI_AIDA[haichi.kata] - s.y
@@ -356,30 +374,35 @@ function SentakuMaki.sunpoOf(haichi: Haichi): Sunpo
 	for _, key in { "tS", "tO", "tF" } do
 		s[key] = math.floor(s[key] * bai)
 	end
-	-- 出撃の段の 4 つの面は、巻物の幅を基準の割合で分ける
+	-- 出撃の段の戦場・キャラ・忍計・出撃の面は、巻物の幅（人数の面を除く）を基準の割合で分ける
 	local kei = 0
 	for _, haba in kihon.fin do
 		kei += haba
 	end
 	local fin: { number } = {}
-	local nokori = s.w
-	for index = SentakuMaki.KAZU, 2, -1 do
-		fin[index] = math.floor(kihon.fin[index] * s.w / kei)
+	fin[SentakuMaki.NINZU] = if ninzu then s.c else 0
+	local haba = s.w - fin[SentakuMaki.NINZU]
+	local nokori = haba
+	for index = SentakuMaki.KAZU, SentakuMaki.CHARA, -1 do
+		fin[index] = math.floor(kihon.fin[index] * haba / kei)
 		nokori -= fin[index]
 	end
-	fin[1] = nokori
+	fin[SentakuMaki.SENJO] = nokori
 	s.fin = fin
 	return s :: any
 end
 
--- 4 つの面の、巻物の左端からの場所と幅
+-- 面の、巻物の左端からの場所と幅。人数の面が無ければ、その幅は 0
 function SentakuMaki.menOf(s: Sunpo, ima: number): { Rect }
 	local list: { Rect } = {}
+	local ninzu = s.fin[SentakuMaki.NINZU] > 0
+	local kazu = if ninzu then SentakuMaki.KAZU else SentakuMaki.KAZU - 1
 	local x = 0
 	for index = 1, SentakuMaki.KAZU do
-		local haba = if ima == SentakuMaki.SHUTSUGEKI
-			then s.fin[index]
-			elseif index == ima then s.w - s.c * (SentakuMaki.KAZU - 1)
+		local haba = if index == SentakuMaki.NINZU and not ninzu
+			then 0
+			elseif ima == SentakuMaki.SHUTSUGEKI then s.fin[index]
+			elseif index == ima then s.w - s.c * (kazu - 1)
 			else s.c
 		list[index] = rect(x, 0, haba, s.h)
 		x += haba

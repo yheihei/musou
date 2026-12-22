@@ -208,14 +208,15 @@
 
 ## 巻物の画面（#603）
 
-#603（本人 2026-12-22 の採用案）から、出撃前の画面は「戦場・キャラ・忍計・出撃」の 4 段の巻物の 1 つだけである（`SelectionZenmenController.luau` と `src/client/Selection` の `Maki` で始まるモジュール）。
+#603（本人 2026-12-22 の採用案）から、出撃前の画面は「人数・戦場・キャラ・忍計・出撃」の巻物の 1 つだけである（人数の段は #604）（`SelectionZenmenController.luau` と `src/client/Selection` の `Maki` で始まるモジュール）。
 前の全画面の配置（3 列とタブ。#185）の `SelectionV2.*` の行と、`Selection.Ninzu.Title`・`Selection.Stage.Title`・`Selection.Stage.LeaderFallback`・`Selection.Stage.Closed.StageLocked`・`Selection.Stage.Closed.StageNotReady`・`Selection.Character.Title`・`Selection.Shutsugeki.Waiting` は、文字の表から消した。
 下の表は、巻物の画面で足した文である。英語は Studio のシミュレータの PC・スマホの幅で表示し、字の切れが無いことを確かめた（2026-12-22）。
 
 | ID | 画面 | 日本語 | 英訳 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Selection.Maki.Senjo` | 段の題（1 つ目） | 戦場 | Battle | なし | `src/client/Selection/MakiMado.luau` | 訳案 | 仮訳 |
-| `Selection.Maki.Chara` | 段の題（2 つ目） | キャラ | Ninja | なし | `src/client/Selection/MakiMado.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Ninzu` | 段の題（1 つ目。募集の組のリーダーだけ） | 人数 | Party | なし | `src/client/Selection/MakiMado.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Senjo` | 段の題（2 つ目） | 戦場 | Battle | なし | `src/client/Selection/MakiMado.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Chara` | 段の題（3 つ目） | キャラ | Ninja | なし | `src/client/Selection/MakiMado.luau` | 訳案 | 仮訳 |
 | `Selection.Maki.Teki` | 戦場の面の敵の軍の印 | 敵 | Enemy | なし | `src/client/Selection/MakiStage.luau` | 訳案 | 仮訳、後ろに敵の軍の名前が続く |
 | `Selection.Maki.NazoNoGun` | 名を伏せる敵の軍 | 謎の軍 | Unknown Forces | なし | `src/client/Selection/MakiStage.luau` | 訳案 | 仮訳 |
 | `Selection.Maki.Kachi` | クリアしたステージの札の丸い印 | 勝 | WIN | なし | `src/client/Selection/MakiStage.luau` | 訳案 | 仮訳、印の中に収める |
@@ -227,8 +228,8 @@
 | 今までの行 | 出す所 |
 |---|---|
 | `Selection.Iriguchi.Hiraku`（出撃の準備） | `SelectionZenmenController.luau` |
-| `Selection.Hikei.Title`（忍計。3 つ目の段の題） | `MakiMado.luau` |
-| `Selection.Shutsugeki.Button`（出撃。4 つ目の段の題と出撃の面） | `MakiMado.luau`・`MakiShutsugeki.luau` |
+| `Selection.Hikei.Title`（忍計。4 つ目の段の題） | `MakiMado.luau` |
+| `Selection.Shutsugeki.Button`（出撃。5 つ目の段の題と出撃の面） | `MakiMado.luau`・`MakiShutsugeki.luau` |
 | `Selection.Stage.Closed.StoryNotReady`・`StoryLocked`、`Selection.Stage.HintUnsaved` | `MakiStage.luau` |
 | `Selection.Character.Reason.*`（選べない理由の 5 つ）、`Hud.OugiLabel`（奥義） | `MakiChara.luau` |
 | `Selection.Shutsugeki.HikeiNashi`・`WaitLeader`・`SoroiMachi`、`SelectionRules` の待ちの文 | `MakiShutsugeki.luau`・`SentakuMaki.machiOf` |

@@ -11,6 +11,7 @@ local gyo: { { string } } = {
 	-- 閉じた後の入口のボタン
 	{ "Selection.Iriguchi.Hiraku", "出撃の準備", "Prepare to Deploy" },
 	-- 巻物の段の題（忍計は Selection.Hikei.Title、出撃は Selection.Shutsugeki.Button）
+	{ "Selection.Maki.Ninzu", "人数", "Party" },
 	{ "Selection.Maki.Senjo", "戦場", "Battle" },
 	{ "Selection.Maki.Chara", "キャラ", "Ninja" },
 	-- 戦場の面: 敵の軍の印、名を伏せる敵の軍、勝った戦の印

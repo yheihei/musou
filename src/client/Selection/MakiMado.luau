@@ -1,5 +1,6 @@
 --!strict
--- 出撃前の画面（巻物。#603）の、全体の窓。左から「戦場・キャラ・忍計・出撃」の 4 つの面が並ぶ巻物と、下の帯。
+-- 出撃前の画面（巻物。#603）の、全体の窓。左から「人数・戦場・キャラ・忍計・出撃」の面が並ぶ巻物と、下の帯。
+-- 人数の面は、募集の組のリーダーにだけ出す（#604）。
 -- 幕で画面を覆い、選んだ戦の絵を薄く敷く。中身は安全な範囲（Roblox のトップバーとノッチを除いた範囲）に、基準の大きさで組んだ
 -- 配置を 1 つの倍率（UIScale）で拡大・縮小して置く。配置と段の進み方の計算は SentakuMaki。
 --
@@ -19,6 +20,7 @@ local KikanSection = require(script.Parent.KikanSection)
 local MakiChara = require(script.Parent.MakiChara)
 local MakiKit = require(script.Parent.MakiKit)
 local MakiNinkei = require(script.Parent.MakiNinkei)
+local MakiNinzu = require(script.Parent.MakiNinzu)
 local MakiObi = require(script.Parent.MakiObi)
 local MakiShutsugeki = require(script.Parent.MakiShutsugeki)
 local MakiStage = require(script.Parent.MakiStage)
@@ -52,8 +54,10 @@ export type Mado = {
 -- 届いた選択から、段の進み方を決める様子を作る
 function MakiMado.yosuOf(state: RemoteSchema.PartyState): SentakuMaki.Yosu
 	local me = SectionKit.me(state)
+	local leader = SectionKit.isLeader(state)
 	return {
-		leader = SectionKit.isLeader(state),
+		leader = leader,
+		ninzu = leader and state.jogen ~= nil,
 		stage = state.stage ~= nil,
 		chara = me ~= nil and me.character ~= nil,
 	}
@@ -89,6 +93,7 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 	local men: { MakiKit.Men } = {}
 	for index, item in
 		{
+			{ "Ninzu", "Selection.Maki.Ninzu" },
 			{ "Senjo", "Selection.Maki.Senjo" },
 			{ "Chara", "Selection.Maki.Chara" },
 			{ "Ninkei", "Selection.Hikei.Title" },
@@ -100,10 +105,11 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 		end)
 	end
 	local bubun = {
-		MakiStage.build(context, men[1].naka),
-		MakiChara.build(context, men[2].naka),
-		MakiNinkei.build(context, men[3].naka),
-		MakiShutsugeki.build(context, men[4].naka),
+		MakiNinzu.build(context, men[SentakuMaki.NINZU].naka),
+		MakiStage.build(context, men[SentakuMaki.SENJO].naka),
+		MakiChara.build(context, men[SentakuMaki.CHARA].naka),
+		MakiNinkei.build(context, men[SentakuMaki.NINKEI].naka),
+		MakiShutsugeki.build(context, men[SentakuMaki.SHUTSUGEKI].naka),
 	}
 	local makimono = MakiKit.nuri({ Name = "Men", ZIndex = 2, BackgroundTransparency = 1 })
 	for _, item in men do
@@ -120,7 +126,8 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 	local function egaku(state: RemoteSchema.PartyState, dan: SentakuMaki.Dan, ugoku: boolean)
 		local size = Ui.safeAreaSize()
 		local h = SentakuMaki.haichiOf(size.X, size.Y, Ui.isTouchInput())
-		local s = SentakuMaki.sunpoOf(h)
+		local yosu = MakiMado.yosuOf(state)
+		local s = SentakuMaki.sunpoOf(h, yosu.ninzu)
 		scaler.Scale = h.scale
 		root.Size = UDim2.fromOffset(h.width, h.height)
 		root.Position = UDim2.fromOffset(
@@ -137,7 +144,6 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 		kikan.update(state)
 		local kotei = kikan.frame:GetAttribute(KikanSection.KOTEI_ATTRIBUTE) == true
 
-		local yosu = MakiMado.yosuOf(state)
 		local shutsugeki = dan.ima == SentakuMaki.SHUTSUGEKI
 		makimono.Visible = not kotei
 		MakiKit.oku(makimono, s.x, s.y, s.w, s.h)
@@ -165,6 +171,7 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 			bubun[index].egaku(v)
 			item.egaku(v, rects[index], SentakuMaki.hirakeruKa(dan, index, yosu))
 		end
+		men[SentakuMaki.NINZU].soto.Visible = yosu.ninzu
 		-- 出撃の段の出撃の面は、面そのものがボタン。題の札と畳んだ面を押す所は出さない
 		if shutsugeki then
 			men[SentakuMaki.SHUTSUGEKI].osu.Visible = false
@@ -175,10 +182,11 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 		MakiKit.oku(obi.frame, s.x, s.fy, s.w, s.fh)
 		local kikanHaba = if kikan.frame.Visible and not kotei then KIKAN_HABA[h.kata] else 0
 		obi.egaku(kihon, {
-			modoreru = SentakuMaki.maeOf(dan, yosu.leader) ~= nil and not kotei,
+			modoreru = SentakuMaki.maeOf(dan, yosu) ~= nil and not kotei,
 			ketteiDasu = not shutsugeki and not kotei,
 			susumeru = SentakuMaki.tsugiOf(dan, yosu) ~= nil,
-			sekiDasu = not kotei,
+			-- 人数の面を開いている間は、同じ席を面の中に出している
+			sekiDasu = not kotei and dan.ima ~= SentakuMaki.NINZU,
 			kikan = kikanHaba,
 		})
 		if kotei then
