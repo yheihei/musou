@@ -270,10 +270,11 @@ end
 local function aketa(now: number)
 	kazoeOwari()
 	pcall(kiroku, now)
-	if shojiKa() then
-		pcall(SoundPlayer.playUi, "ShojiHiraku")
-	end
 	if Anten.mietaOf(state) then
+		-- 戦場が見えない明け方（着いた後の待ちが上限を過ぎて、移動の覆いの下で明けたなど）では鳴らさない
+		if shojiKa() then
+			pcall(SoundPlayer.playUi, "ShojiHiraku")
+		end
 		pcall(function()
 			mietaEvent:Fire()
 		end)
