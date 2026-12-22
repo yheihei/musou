@@ -39,6 +39,8 @@ export type Mado = {
 	kettei: TextButton,
 	-- 届いた選択と段を描く。ugoku は段が移ったところか
 	egaku: (state: RemoteSchema.PartyState, dan: SentakuMaki.Dan, ugoku: boolean) -> (),
+	-- 巻物を隠しているか（出撃を中止した後）。段が見えないので、段は動かさない
+	kakushi: () -> boolean,
 	-- 段 dan で、ゲームパッドが最初に選ぶボタン
 	saisho: (dan: number) -> GuiObject?,
 	shirase: (text: string, seconds: number?) -> (),
@@ -193,6 +195,9 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 		modoru = obi.modoru,
 		kettei = obi.kettei,
 		egaku = egaku,
+		kakushi = function(): boolean
+			return not makimono.Visible
+		end,
 		saisho = function(dan: number): GuiObject?
 			-- 巻物を隠している間（出撃を中止した後）に選べるのは、「公開ロビーへ戻る」だけ
 			return if makimono.Visible then bubun[dan].saisho() else kikan.firstButton()

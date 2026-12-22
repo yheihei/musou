@@ -228,7 +228,7 @@ function SelectionZenmenController.start()
 		if not state or not dan then
 			return
 		end
-		if dan.ima == SentakuMaki.SHUTSUGEKI then
+		if dan.ima == SentakuMaki.SHUTSUGEKI or gamen.kakushi() then
 			focusTo(gamen.saisho(dan.ima))
 			return
 		end
@@ -278,9 +278,8 @@ function SelectionZenmenController.start()
 		end
 		local saki = SentakuMaki.maeOf(dan, SectionKit.isLeader(state))
 		-- 巻物を出していない間（出撃を中止した後）は、段が無いので閉じる
-		local tojikomi = gamen.saisho(dan.ima) == nil
 		SoundPlayer.playUi("Cancel")
-		if saki and not tojikomi then
+		if saki and not gamen.kakushi() then
 			InputLog.note(`戻る（{naniDe}）`)
 			utsuru(saki)
 		else

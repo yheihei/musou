@@ -72,7 +72,7 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 		TextSize = Ui.TextSize.Body,
 		TextColor3 = Ui.Color.Accent,
 		TextWrapped = true,
-		Text = IdoHyoji.chushiBun(),
+		Text = "",
 		Visible = false,
 	})
 	-- 出撃を中止した後に常設する、本人の最後の帰還が移れなかった理由（押し直しはすぐ上のボタン）
@@ -166,6 +166,7 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 		frame.Visible = IdoHyoji.modoruDasu(sento, state.phase)
 		kobetsu = KobetsuKikan.dasu(sento, state.phase, workspace:GetAttribute(ShutsugekiIdo.TOCHAKU_ATTRIBUTE))
 		chushiBun.Visible = kobetsu
+		chushiBun.Text = IdoHyoji.chushiBun()
 		-- 小さい画面は欄が低いので、文字を小さくして帯を低くする
 		chushiBun.TextSize = if Ui.isSmallScreen() then Ui.TextSize.Small else Ui.TextSize.Body
 		frame:SetAttribute(KikanSection.KOTEI_ATTRIBUTE, kobetsu)
