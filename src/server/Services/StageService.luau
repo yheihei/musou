@@ -33,7 +33,8 @@
 --   新しく開放したステージを StageResult のメンバーごとに書く
 -- - 巻物と熟練度は渡さない（#150・#151 の 2026-11-16 の PM判断）。StageResult の character・makimono・jukurendo・newlyLearned は
 --   形を保ち、今のキャラクターと 0 と空を書く。特技の補正の固定（TokugiService.lock）は呼ぶが、能力値には足されない
--- - リザルトのフェーズでリーダーが Remotes.ReturnToLobby を送ると、ストーリー以外の選択を外して全員をロビーへ戻す
+-- - リザルトのフェーズでリーダーが Remotes.ReturnToLobby を送ると、選択を残して全員をロビーへ戻す。
+--   勝って次のステージがまだなら、次を選んでおく（SelectionService.modoru。#603）
 -- - 戦闘のサーバーのロビーのフェーズ（帰還に失敗して残ったとき）でリーダーが Remotes.ReturnToLobby を送ると、
 --   再戦なしで公開ロビーへの帰還をやり直す（modoruKokai。#187）
 -- - リザルトのフェーズでリーダーが Remotes.Retry を送ると、ステージと選択を残して全員をロビーへ戻す。
@@ -914,7 +915,19 @@ function StageService.modoruKokai(player: Player): boolean
 	return okuru(player, PartyService.getActivePlayers(), function() end)
 end
 
--- リザルトからロビーへ戻る。リーダーがリザルトのフェーズで送ったときだけ受け付け、ストーリー以外の選択を外して全員をロビーへ戻す。
+-- 今のリザルトで勝ったステージ。負けたか、リザルトでなければ nil
+local function kattaStage(): string?
+	local current = session
+	return if current and current.result and current.result.victory then current.stageId else nil
+end
+
+-- 戦の後の出撃前の画面で選んでおくステージ（帰還の切符に載せる。IdoService。#603）
+function StageService.tsugiStage(): string?
+	return SelectionService.tsugiStage(kattaStage())
+end
+
+-- リザルトからロビーへ戻る。リーダーがリザルトのフェーズで送ったときだけ受け付け、選択を残して全員をロビーへ戻す（勝ったら次の
+-- ステージを選んでおく。#603）。
 -- 奥義ゲージは入室したときと同じに戻す（大きい画面はロビーでも左下の枠を出すので、前の戦闘の本数が残って見えた。#144）。
 -- 帰還を別のサーバーへ送る受け持ちがあれば先に任せる（戦闘のサーバーからの帰還。#187）。koko が true なら任せずに
 -- このサーバーのロビーへ戻す（送れなかったときのやり直し）
@@ -935,9 +948,10 @@ function StageService.returnToLobby(player: Player, koko: boolean?): boolean
 		end
 	end
 	local members = StageService.getMembers()
+	local katta = kattaStage()
 	session = nil
-	SelectionService.clear()
 	transition("ReturnToLobby")
+	SelectionService.modoru(katta)
 	for _, member in members do
 		PlayerService.resetOugi(member)
 		task.spawn(PlayerService.spawnInLobby, member)

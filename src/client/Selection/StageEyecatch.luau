@@ -14,6 +14,28 @@ local IMAGES: { [string]: string } = {
 	MountainStorm = "rbxassetid://78013124479407", -- 2026-12-10 に upload_image で登録（1672×941）
 }
 
+-- 絵のどこを見せるか（0〜1。0 が左・上の端）。Hiraku は出撃前の画面の大きく開いた面、Hosoi は細く畳んだ面、Fuda は小さい札
+export type Mie = "Hiraku" | "Hosoi" | "Fuda"
+local MIE: { [string]: { [Mie]: Vector2 } } = {
+	Invasion = { Hosoi = Vector2.new(0.8, 0.5), Fuda = Vector2.new(0.86, 0.3) },
+	BurningCastle = { Hosoi = Vector2.new(0.33, 0.5), Fuda = Vector2.new(0.3, 0.38) },
+	Siege = { Hosoi = Vector2.new(0.24, 0.5), Fuda = Vector2.new(0.2, 0.45) },
+	MountainStorm = { Hosoi = Vector2.new(0.21, 0.5), Fuda = Vector2.new(0.2, 0.38) },
+}
+local MIE_KIHON: { [Mie]: Vector2 } =
+	{ Hiraku = Vector2.new(0.5, 0.3), Hosoi = Vector2.new(0.5, 0.5), Fuda = Vector2.new(0.5, 0.4) }
+
+-- 絵の画像 ID。登録が無ければ nil
+function StageEyecatch.imageOf(style: string?): string?
+	return if style then IMAGES[style] else nil
+end
+
+-- 絵のどこを見せるか
+function StageEyecatch.mieOf(style: string?, mie: Mie): Vector2
+	local hyo = if style then MIE[style] else nil
+	return if hyo and hyo[mie] then hyo[mie] else MIE_KIHON[mie]
+end
+
 local function color(hex: string): Color3
 	return Color3.fromHex(hex)
 end

@@ -10,51 +10,38 @@ local gyo: { { string } } = {
 	{ "Selection.Kikan.Jibun", "自分だけが戻ります", "Only you will return" },
 	-- 閉じた後の入口のボタン
 	{ "Selection.Iriguchi.Hiraku", "出撃の準備", "Prepare to Deploy" },
-	-- 窓の閉じる（LobbyWindow）
+	-- 巻物の段の題（忍計は Selection.Hikei.Title、出撃は Selection.Shutsugeki.Button）
+	{ "Selection.Maki.Senjo", "戦場", "Battle" },
+	{ "Selection.Maki.Chara", "キャラ", "Ninja" },
+	-- 戦場の面: 敵の軍の印、名を伏せる敵の軍、勝った戦の印
+	{ "Selection.Maki.Teki", "敵", "Enemy" },
+	{ "Selection.Maki.NazoNoGun", "謎の軍", "Unknown Forces" },
+	{ "Selection.Maki.Kachi", "勝", "WIN" },
+	-- 下の帯
+	{ "Selection.Maki.Modoru", "戻る", "Back" },
+	{ "Selection.Maki.Kettei", "決定", "Confirm" },
+	-- 閉じる（出撃前の画面の下の帯と、窓の LobbyWindow）
 	{ "LobbyWindow.Close", "閉じる", "Close" },
-	-- タブ（小さい画面）。3 つ目は選んだ秘計の数を添える
-	{ "SelectionV2.Tab.NinzuStage", "人数・ステージ", "Party & Stage" },
-	{ "SelectionV2.Tab.Character", "キャラクター", "Character" },
-	{ "SelectionV2.Tab.Hikei", "忍計 {n}/{max}", "Stratagems {n}/{max}" },
-	-- 人数の欄
-	{ "Selection.Ninzu.Title", "人数", "Party Size" },
-	{ "SelectionV2.Ninzu.LeaderFuda", "リーダー", "Leader" },
-	{ "Selection.Shutsugeki.Waiting", "待機中", "Waiting" },
-	{ "SelectionV2.Ninzu.Soe", "{character}　忍計 {n}", "{character}  Stratagems {n}" },
+	-- 出撃の面: 忍計を渡せない人に添える文
 	{ "Selection.Shutsugeki.HikeiNashi", "忍計なし", "No stratagem" },
-	-- ストーリーとステージの欄
-	{ "Selection.Stage.Title", "ストーリーとステージ", "Story & Stage" },
+	-- 戦場の面: まだ選べないクラン、進行を保存できていない間の文
 	{ "Selection.Stage.Closed.StoryNotReady", "準備中", "Coming soon" },
 	{ "Selection.Stage.Closed.StoryLocked", "未開放", "Locked" },
-	{ "Selection.Stage.Closed.StageLocked", "未開放", "Locked" },
-	{ "Selection.Stage.Closed.StageNotReady", "準備中", "Coming soon" },
-	{ "SelectionV2.Stage.Ord", "第{order}ステージ", "Stage {order}" },
-	{ "Selection.Stage.LeaderFallback", "リーダー", "Leader" },
-	{
-		"SelectionV2.Stage.HintMember",
-		"人数とステージはリーダーの {leader} が決める",
-		"Leader {leader} sets the party size and stage",
-	},
 	{
 		"Selection.Stage.HintUnsaved",
 		"クリアの記録を保存できていない",
 		"Your stage clears aren't saved yet",
 	},
-	{ "SelectionV2.Stage.ShikenOrd", "開発確認用", "Dev Test" },
-	-- キャラクターの欄
-	{ "Selection.Character.Title", "キャラクター", "Character" },
+	-- キャラの面: 選べない人に添える理由
 	{ "Selection.Character.Reason.Shuryo", "首領", "Commander" },
 	{ "Selection.Character.Reason.NpcInStage", "NPC で登場", "NPC here" },
 	{ "Selection.Character.Reason.OtherClan", "別のクラン", "Other clan" },
 	{ "Selection.Character.Reason.NotPlayable", "選べない", "Unavailable" },
 	{ "Selection.Character.Reason.UnknownCharacter", "選べない", "Unavailable" },
-	-- 秘計の欄の見出し
+	-- 忍計の段の題
 	{ "Selection.Hikei.Title", "忍計", "Stratagems" },
-	-- 下の帯
-	{ "SelectionV2.Obi.Cancel", "キャンセル", "Cancel" },
+	-- 出撃の段の題と待ちの文
 	{ "Selection.Shutsugeki.Button", "出撃", "Deploy" },
-	{ "SelectionV2.Obi.NinzuChip", "{n}人", "Party {n}" },
-	{ "SelectionV2.Obi.HikeiChip", "忍計 {n}", "Stratagems {n}" },
 	{ "Selection.Shutsugeki.WaitLeader", "リーダーの出撃を待つ", "Waiting for the leader to deploy" },
 	{ "Selection.Shutsugeki.SoroiMachi", "あと{n}人を待っています", "Waiting for {n} more" },
 	-- 拒否の理由（RemoteSchema.RejectReason → RejectMessage.of。キーは Reject.<理由>）

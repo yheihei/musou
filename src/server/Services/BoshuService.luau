@@ -26,7 +26,7 @@
 -- - 退出（BoshuService.taishutsu。出撃前の画面を閉じる操作の受け口。#185 の PM判断 2026-11-12）は、組から抜けさせて
 --   （リーダーなら次に早く入った人が引き継ぐ。PartyDaicho.nukeru）、入り直し待ちにする。退出したときのエリアの余白の外へ
 --   一度出るまで、どのエリアの組にも入れない。出てから入り直せば、また組に入る。
---   クライアントからは Remotes.TaishutsuKumi（出撃前の画面の × と最上位の戻る。引数なし。本人だけ抜ける）、窓口は TaishutsuKumi。
+--   クライアントからは Remotes.TaishutsuKumi（出撃前の画面の閉じると最初の段の B。引数なし。本人だけ抜ける）、窓口は TaishutsuKumi。
 --   Remote は、組がロビーのフェーズのときだけ受ける（出撃を受け付けた後の組からは抜けさせない）。組にいない人の分は何もしない（連打）
 
 local HttpService = game:GetService("HttpService")

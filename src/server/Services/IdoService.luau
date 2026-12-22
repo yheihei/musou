@@ -11,7 +11,7 @@
 -- - 送る前に、送る人の記録（PlayerStore）の書き込みが済むのを Config.Ido.HozonMachi 秒まで待つ。過ぎても書けていなければ
 --   送らずに、移動の失敗と同じ動きへ落とす（組は残して IdoShippai を返す。#192 の PM判断 2026-11-12 01:54）
 -- - 戦闘のサーバーかどうかと、入った人の切符は SentoHantei が決めて読む（本番は予約サーバーの印、Studio は最初に入った人の
---   出撃の切符。本番の公開サーバーは切符を読まない）
+--   出撃の切符。本番の公開サーバーは出撃の切符を読まない。帰還の切符からは、選択の控えだけを受け取る。#603）
 -- - 戦闘のサーバーかどうかは workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く。切符からの出撃の進みも
 --   Attribute（TOCHAKU_ATTRIBUTE）に置き、クライアント（IdoClient）が覆いを外すのに使う
 -- - 募集の組（#188）の出撃は、人数を問わず同じ経路で送る（#190）。送れなかったら同じサーバーの中へは落とさず、
@@ -374,8 +374,8 @@ local function isIdoChu(members: { Player }): boolean
 	return false
 end
 
--- 出撃の切符を作る。窓口で確認用の切符を決めていたら、来ない人を足すか、存在しないステージにする
-local function kippuOf(stageId: string, members: { Player }, leader: number?): ShutsugekiIdo.Kippu
+-- 切符に載せる、メンバーの今の選択
+local function memberListOf(members: { Player }): { ShutsugekiIdo.Member }
 	local list: { ShutsugekiIdo.Member } = {}
 	for _, member in members do
 		table.insert(list, {
@@ -384,6 +384,21 @@ local function kippuOf(stageId: string, members: { Player }, leader: number?): S
 			hikei = SelectionService.getHikei(member),
 		})
 	end
+	return list
+end
+
+-- 帰還の切符から、その人の選択の控えを渡す（#603）。切符はクライアントが作り変えられるが、控えは次に組へ入った時に選択の決まりを
+-- 通して戻すだけなので、公開サーバーでも読む
+local function modosuHikae(player: Player, kippu: ShutsugekiIdo.Kippu)
+	local member = ShutsugekiIdo.memberOf(kippu, player.UserId)
+	if kippu.shurui == "Kikan" and member then
+		SelectionService.setHikae(player, { stage = kippu.stage, chara = member.chara, hikei = member.hikei })
+	end
+end
+
+-- 出撃の切符を作る。窓口で確認用の切符を決めていたら、来ない人を足すか、存在しないステージにする
+local function kippuOf(stageId: string, members: { Player }, leader: number?): ShutsugekiIdo.Kippu
+	local list = memberListOf(members)
 	if nise == "Member" and #list < Config.Party.MaxMembers then
 		table.insert(list, { id = 1, chara = nil, hikei = {} })
 	end
@@ -452,7 +467,7 @@ local function okuruKikan(player: Player, members: { Player }, koko: () -> ()): 
 		end
 	end
 	local options = Instance.new("TeleportOptions")
-	options:SetTeleportData(ShutsugekiIdo.kikanKippu() :: any)
+	options:SetTeleportData(ShutsugekiIdo.kikanKippu(StageService.tsugiStage(), memberListOf(members)) :: any)
 	okuru(members, kikanSakiOverride or game.PlaceId, options, koko, "Kikan", "ImaLobby")
 	return true
 end
@@ -501,7 +516,15 @@ local function okuruKobetsu(yokyu: Player, taisho: Player): KobetsuKikan.Uketsuk
 	-- 読み込めなかった記録があれば、読み直しを始める（済むまでは読み込みの途中として待つ）
 	PlayerStore.yominaosu(taisho)
 	local options = Instance.new("TeleportOptions")
-	options:SetTeleportData(ShutsugekiIdo.kikanKippu() :: any)
+	-- 選び直す前に中止していれば、出撃の切符の選択をそのまま持ち帰る
+	local kippu = if current then current.kippu else nil
+	local erabi = if kippu then ShutsugekiIdo.memberOf(kippu, taisho.UserId) else nil
+	options:SetTeleportData(
+		ShutsugekiIdo.kikanKippu(
+			if kippu then kippu.stage else SelectionService.getStage(),
+			if erabi then { erabi } else memberListOf({ taisho })
+		) :: any
+	)
 	-- 番号は okuru が決める（次の番号）。okuru は記録の待ちを同じ呼び出しの中で始め、すぐ終わることもあるので、先に残す
 	kiroku.ban = okutta + 1
 	okuru({ taisho }, kikanSakiOverride or game.PlaceId, options, function() end, "Kikan", "ImaLobby", true)
@@ -574,14 +597,9 @@ local function erabu(kippu: ShutsugekiIdo.Kippu, tsuita: { Player }): SelectionR
 				return reject
 			end
 		end
-		local mine = SelectionService.getHikei(player)
-		for _, id in member.hikei do
-			if not table.find(mine, id) then
-				local reject = SelectionService.selectHikei(player, id, true)
-				if reject then
-					return reject
-				end
-			end
+		local kotowari = SelectionService.sashikaeHikei(player, member.hikei)
+		if kotowari then
+			return kotowari
 		end
 	end
 	-- 待っている間の出撃は、ここからの呼び出しだけを通す。例外は断られたのと同じに扱い、選び直しの期限（ErabiKigen）で
@@ -714,11 +732,19 @@ end
 
 local function onPlayerAdded(player: Player)
 	if not SentoHantei.yomuServer() then
-		-- 本番の公開サーバーは切符を読まない
+		-- 本番の公開サーバーは出撃の切符を読まない。帰還の切符の控えだけを受け取る
+		local data = player:GetJoinData()
+		local kikan = if data.SourceGameId == game.GameId then ShutsugekiIdo.yomu(data.TeleportData) else nil
+		if kikan then
+			modosuHikae(player, kikan)
+		end
 		return
 	end
 	local kippu = SentoHantei.miru(player)
 	kippuShurui[player.UserId] = if kippu then kippu.shurui else "Nashi"
+	if kippu then
+		modosuHikae(player, kippu)
+	end
 	local current = tochaku
 	if current then
 		-- 最初に着いた人の切符と照らす（遅れて着いた人、入り直した人、別の切符の人）

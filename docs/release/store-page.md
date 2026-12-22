@@ -120,7 +120,7 @@ Some 3D models and animations were made with Meshy.
 | 説明の文 | 根拠 | どこまで |
 |---|---|---|
 | Cut through hundreds of enemies | 伊賀1 の自動の通しで、ソロの撃破が 443 と 533、4 人の合計が 1303（[#134](https://github.com/yheihei/musou/issues/134#issuecomment-6886245691)、2026-11-14）。同時に出る敵味方の下忍は最大 160 体（`Config.luau:7419`） | Studio |
-| a team of up to four | `Config.luau:3848`（`MaxMembers = 4`）。人数の上限は初め 1 人で、リーダーが出撃前の画面で 4 人まで増やす（`src/client/Selection/ZenmenNinzu.luau`、#191）。同じ #134 で 4 クライアントの通し | Studio。本番で 2 人以上が戦場へ移る所は未確認（[checklist.md](checklist.md)、#78・#137） |
+| a team of up to four | `Config.luau:3848`（`MaxMembers = 4`）。人数の上限は初め 1 人で、リーダーが出撃前の画面で 4 人まで増やす（`src/client/Selection/MakiObi.luau`、#191）。同じ #134 で 4 クライアントの通し | Studio。本番で 2 人以上が戦場へ移る所は未確認（[checklist.md](checklist.md)、#78・#137） |
 | PvE | プレイヤーの攻撃は敵軍にだけ当たる（`src/server/Services/CombatService.luau` の頭） | コード |
 | capture bases | `docs/design.md`「拠点・兵站線・支配エリア」、`KyotenService.luau` | Studio |
 | six charge attacks・block and counter・Ougi の間は無敵 | README「遊び方」、`Combo.luau`・`GuardCounter.luau`・`CombatService.luau` | コード |

@@ -31,9 +31,10 @@ export type Member = {
 export type Kippu = {
 	v: number,
 	shurui: Shurui,
-	-- ここから下は出撃の切符だけ
+	-- 出撃の切符は出撃するステージとメンバー。帰還の切符は、戦の前に選んでいたものの控え（#603。無くてもよい）
 	stage: string?,
 	members: { Member }?,
+	-- ここから下は出撃の切符だけ
 	-- 送った組のリーダーの UserId（着いたサーバーでもリーダーにする）。メンバーの中の人。無ければ着いた順で決まる
 	leader: number?,
 	-- 試行の名前（送るたびに送る側が新しく作る。同じ試行で送った人の切符は同じ値）。着いたサーバーが、最初に着いた人の切符と
@@ -75,18 +76,34 @@ ShutsugekiIdo.SENTO_ATTRIBUTE = "SentoServer"
 -- もう出撃せず、着いた人は出撃前の画面の「公開ロビーへ戻る」で帰る
 ShutsugekiIdo.TOCHAKU_ATTRIBUTE = "ShutsugekiTochaku"
 
--- 出撃の切符を作る。members は出撃する順。leader は組のリーダーの UserId、shiko は試行の名前
-function ShutsugekiIdo.shutsugekiKippu(stageId: string, members: { Member }, leader: number?, shiko: string?): Kippu
+local function utsusu(members: { Member }): { Member }
 	local list: { Member } = {}
 	for _, member in members do
 		table.insert(list, { id = member.id, chara = member.chara, hikei = table.clone(member.hikei) })
 	end
-	return { v = VERSION, shurui = "Shutsugeki", stage = stageId, members = list, leader = leader, shiko = shiko }
+	return list
 end
 
--- 帰還の切符を作る
-function ShutsugekiIdo.kikanKippu(): Kippu
-	return { v = VERSION, shurui = "Kikan" }
+-- 出撃の切符を作る。members は出撃する順。leader は組のリーダーの UserId、shiko は試行の名前
+function ShutsugekiIdo.shutsugekiKippu(stageId: string, members: { Member }, leader: number?, shiko: string?): Kippu
+	return {
+		v = VERSION,
+		shurui = "Shutsugeki",
+		stage = stageId,
+		members = utsusu(members),
+		leader = leader,
+		shiko = shiko,
+	}
+end
+
+-- 帰還の切符を作る。stage と members は、帰る人の選択の控え（帰った先で出撃前の画面に戻す。#603）
+function ShutsugekiIdo.kikanKippu(stageId: string?, members: { Member }?): Kippu
+	return {
+		v = VERSION,
+		shurui = "Kikan",
+		stage = stageId,
+		members = if members and #members > 0 then utsusu(members) else nil,
+	}
 end
 
 -- 試行の名前の形（英数字とハイフン。GUID が入る長さまで）
@@ -146,10 +163,15 @@ function ShutsugekiIdo.yomu(data: unknown): Kippu?
 	if raw.v ~= VERSION then
 		return nil
 	end
-	if raw.shurui == "Kikan" then
+	local kikan = raw.shurui == "Kikan"
+	if kikan and raw.members == nil then
+		-- 控えの無い帰還の切符（前の版のサーバーからも）
 		return ShutsugekiIdo.kikanKippu()
 	end
-	if raw.shurui ~= "Shutsugeki" or not RemoteSchema.isId(raw.stage) then
+	if not kikan and raw.shurui ~= "Shutsugeki" then
+		return nil
+	end
+	if not RemoteSchema.isId(raw.stage) and not (kikan and raw.stage == nil) then
 		return nil
 	end
 	if not isArray(raw.members, Config.Party.MaxMembers) or #(raw.members :: { unknown }) == 0 then
@@ -164,6 +186,9 @@ function ShutsugekiIdo.yomu(data: unknown): Kippu?
 		end
 		seen[member.id] = true
 		table.insert(members, member)
+	end
+	if kikan then
+		return ShutsugekiIdo.kikanKippu(raw.stage :: string?, members)
 	end
 	-- リーダーはメンバーの中の人だけ。そうでなければ切符ごと読まない
 	if raw.leader ~= nil and (not isUserId(raw.leader) or not seen[raw.leader :: number]) then

@@ -156,8 +156,10 @@ function MenuHint.build(items: { Item }, alignment: Enum.HorizontalAlignment?): 
 end
 
 -- ボタンに操作の表記を添える。ゲームパッドのときは文言の右にボタンの絵（取れなければ表記の文字）を出し、
--- ほかの入力の種類では文言だけにする。入力の種類か言語が変わったら出し直す。文言は文字の表のキー（item.text）で引く
-function MenuHint.decorate(button: TextButton, item: Item)
+-- ほかの入力の種類では文言だけにする。入力の種類か言語が変わったら出し直す。文言は文字の表のキー（item.text）で引く。
+-- 返すのは、文言のキーを替える関数
+function MenuHint.decorate(button: TextButton, item: Item): (key: string) -> ()
+	local moji = item.text
 	local glyph = Ui.create("ImageLabel", {
 		Name = "Glyph",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -173,12 +175,18 @@ function MenuHint.decorate(button: TextButton, item: Item)
 		local image = if kind == "Gamepad" and keyCode then Ui.glyph(keyCode) else nil
 		glyph.Image = image or ""
 		glyph.Visible = image ~= nil
-		local text = Moji.get(item.text)
+		local text = Moji.get(moji)
 		button.Text = if kind == "Gamepad" and not image then `{text}　{item.binding.labels.Gamepad}` else text
 	end
 	Ui.onInputKindChanged(refresh)
 	GengoKanri.onKawatta(refresh)
 	refresh()
+	return function(key: string)
+		if key ~= moji then
+			moji = key
+			refresh()
+		end
+	end
 end
 
 return MenuHint

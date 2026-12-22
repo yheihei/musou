@@ -143,6 +143,21 @@ KaoGraphic.genga = genga
 KaoGraphic.definitions = definitions
 KaoGraphic.tachie = tachie
 
+-- 公式原画（kao.png）の地の色（16 進）。出撃前の画面（#603）の、キャラクターの面と席の地に敷く。操作キャラクターを足したら
+-- ここにも足す。無ければ JI_KIHON
+local ji: { [string]: string } = {
+	Jin = "8c2323",
+	KanaOni = "b4602a",
+	Sekishusai = "2c7f8f",
+	Torika = "673a7c",
+	KariOto = "a9822b",
+}
+local JI_KIHON = "4a4438"
+
+function KaoGraphic.jiOf(characterId: string): string
+	return ji[characterId] or ji[Characters.honninOf(characterId)] or JI_KIHON
+end
+
 -- キャラクターの表情の画像のアセット ID。公式原画を登録していれば表情に関わらずその1枚、無ければ旧の生成画像の
 -- その表情。どちらも無ければ nil。
 -- 同じ人物の別の出会いとして ID を分けた仮の役（Characters.luau の honnin。伊賀2 の新しい配置の七の砦の岩爺・咲耶・狐白）は、

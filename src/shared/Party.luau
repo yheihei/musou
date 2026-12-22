@@ -125,8 +125,10 @@ export type Extra = {
 	story: RemoteSchema.ClanId?,
 	stage: string?,
 	unlockedStages: { string }?,
+	clearedStages: { string }?,
 	characterOf: ((userId: number) -> string?)?,
 	hikeiOf: ((userId: number) -> { string })?,
+	hikeiKariOf: ((userId: number) -> boolean)?,
 	hikeiFusokuOf: ((userId: number) -> ("Nokori" | "Oboe")?)?,
 }
 
@@ -142,6 +144,7 @@ function Party.toState(party: Party, extra: Extra?): RemoteSchema.PartyState
 			waiting = member.waiting,
 			character = if given.characterOf then given.characterOf(member.userId) else nil,
 			hikei = if given.hikeiOf then given.hikeiOf(member.userId) else {},
+			hikeiKari = if given.hikeiKariOf and given.hikeiKariOf(member.userId) then true else nil,
 			hikeiFusoku = if given.hikeiFusokuOf then given.hikeiFusokuOf(member.userId) else nil,
 		})
 	end
@@ -151,6 +154,7 @@ function Party.toState(party: Party, extra: Extra?): RemoteSchema.PartyState
 		story = given.story,
 		stage = given.stage,
 		unlockedStages = given.unlockedStages or {},
+		clearedStages = given.clearedStages or {},
 		members = members,
 	}
 end

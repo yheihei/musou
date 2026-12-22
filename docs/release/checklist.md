@@ -18,7 +18,7 @@
 | 項目 | 確かめ方 | 結果 |
 |---|---|---|
 | 開発確認用の欄を出すか（`Stages.SHIKEN_ENTRY`） | サーバーとクライアントの入口が、ほかのモジュールを読む前に `Stages.kimeruShikenEntry(RunService:IsStudio())` を呼ぶ（`src/server/init.server.luau`・`src/client/init.client.luau` の頭）。値は `Stages.shikenEntryOf` で Studio なら true、本番は `Stages.SHIKEN_HONBAN` | コード: 本番は false（`SHIKEN_HONBAN = false`） |
-| 試験用ステージを画面に並べない | 出撃前の画面のステージの欄（`src/client/Selection/ZenmenStage.luau`）は `SHIKEN_ENTRY` の間だけ試験用ステージを並べる | コード: 本番は並ばない。Studio（2026-12-12）では `SelectStage yhei_hei Test` の後に「はじめる」を押し、[開発確認用・試験用ステージの札](../shots/442/studio-test.jpg)を確認 |
+| 試験用ステージを画面に並べない | 出撃前の画面の戦場の面（`src/client/Selection/MakiStage.luau`）は `SHIKEN_ENTRY` の間だけ、`shikenSentaku` の試験用ステージを並べる | コード: 本番は並ばない。Studio（2026-12-12）では `SelectStage yhei_hei Test` の後に「はじめる」を押し、[開発確認用・試験用ステージの札](../shots/442/studio-test.jpg)を確認 |
 | 試験用ステージを選べない | `SelectionRules.checkStageId` が `SHIKEN_ENTRY` でなければ試験用ステージを `UnknownStage` で断る。切符で着いた戦闘のサーバーも、同じ選択の口（`IdoService` の `erabu` → `SelectionService.selectStage`）を通る | コード: 本番は断る |
 | 内部の試験用ステージ（`Iga1Gundan`・`Iga1Haiboku`。`naibu`） | `checkStageId` が `naibu` を欄を出している間も断る。出撃できるのは窓口の `Shutsugeki` だけ | コード: 画面と Remote からは出撃できない |
 | 試験用ステージ `Test` | `shiken`。上の 2 行と同じく、本番では並ばず選べない | コード: 本番は選べない |

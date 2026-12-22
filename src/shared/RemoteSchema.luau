@@ -143,8 +143,10 @@ export type MemberState = {
 	-- 出撃中に入り、ロビーで待っているか
 	waiting: boolean,
 	character: CharacterId?,
-	-- 選んだ順の秘計
+	-- 選んだ順の秘計。まだ手を付けていない人は、今のまま出撃すると配られる枚
 	hikei: { HikeiId },
+	-- 上の hikei が、まだ手を付けていない人の仮の枚か（#603。仮のときだけ true。ほかの人も選べる）
+	hikeiKari: boolean?,
 	-- 今のまま出撃すると秘計が 0 枚になるときの理由（Hikei.fusokuOf。#97）。0 枚にならなければ nil
 	hikeiFusoku: ("Nokori" | "Oboe")?,
 }
@@ -160,6 +162,8 @@ export type PartyState = {
 	stage: StageId?,
 	-- リーダーが開放済みのステージ
 	unlockedStages: { StageId },
+	-- リーダーがクリア済みのステージ
+	clearedStages: { StageId },
 	members: { MemberState },
 	-- 募集の組の人数の上限（#191）。主のパーティー（1サーバー1パーティー）には無い
 	jogen: number?,

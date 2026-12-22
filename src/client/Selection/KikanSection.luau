@@ -1,6 +1,6 @@
 --!strict
 -- 出撃前の画面の「公開ロビーへ戻る」。戦闘のサーバーのロビーに残った人（公開ロビーへの帰還に失敗した後など）にだけ、
--- 欄のいちばん上に出す（#187 の PM判断 2026-11-12）。公開ロビーでは出さない。
+-- 下の帯に出す（#187 の PM判断 2026-11-12。置き場所は MakiMado）。公開ロビーでは出さない。
 -- 押すと Remotes.ReturnToLobby を送り、再戦なしで帰還をやり直す。受け付けるかはサーバーが決める（StageService.modoruKokai）。
 --
 -- - 出すかは、サーバーが置いた値（workspace の Attribute の戦闘のサーバーかと、PartyState のフェーズ）で決める（IdoHyoji.modoruDasu）
@@ -10,11 +10,11 @@
 --   重ねない。サーバーも同じ秒だけ受け付けない。IdoHyoji.modoruMachi）
 -- - 覆い・連打のまとめ・失敗の文は、リザルトの帰還と同じ経路（画面の send が IdoClient.osu("Kikan") を通す）。
 --   失敗したら覆いが外れて、このボタンは残る
--- - ゲームパッドの欄の進み（ステップ）のいちばん上に、出している間だけ入る（B で前の欄へ戻っていくと届く）。
---   画面を開いたときに最初に選ぶボタンにはしない（A の連打で帰還を送らないように）
+-- - ゲームパッドでは、十字キーで下の帯へ移すと届く。画面を開いたときに最初に選ぶボタンにはしない（A の連打で帰還を
+--   送らないように。出撃を中止した後だけは、ほかに選べるものが無いので最初に選ぶ）
 -- - 着いたサーバーが出撃を中止した後（workspace の Attribute の ShutsugekiTochaku が Chushi。#190 の PM判断 2026-11-14）は、
 --   中止の理由と今いる場所（Chushi）、本人だけの帰還のボタン、最後の帰還が移れなかった理由（Shippai）を常設する。
---   その間は欄の Attribute の Kotei を true にし、タブの配置では窓（ZenmenMado）が欄を左に常設する（どのタブでも見えるように）
+--   その間は欄の Attribute の Kotei を true にし、窓（MakiMado）が巻物の代わりに真ん中へ常設する
 --   （消える失敗の文に頼らない。画面を閉じて開き直しても、サーバーが置いた値と最後に終わった試行から出し直す）。
 --   ボタンはリーダーでなくても押せて、Remotes.KobetsuKikan を送る。移るのは本人だけで、人数によらずすぐ下にそう書く
 --   （IdoHyoji.modoruJibunSetsumei）。受け付けるかはサーバーが決める（IdoService。決まりは KobetsuKikan）。
@@ -30,25 +30,27 @@ local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ShutsugekiIdo = require(ReplicatedStorage.Shared.ShutsugekiIdo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local MakiKit = require(script.Parent.MakiKit)
 local SectionKit = require(script.Parent.SectionKit)
 local IdoClient = require(script.Parent.Parent.IdoClient)
 local Ui = require(script.Parent.Parent.Ui)
 
 local KikanSection = {}
 
--- 画面が、この欄をスクロールしない帯へ移すかを読む、欄の Attribute（boolean）
+-- 画面が、この欄を真ん中に常設するかを読む、欄の Attribute（boolean）
 KikanSection.KOTEI_ATTRIBUTE = "Kotei"
 
 -- ボタンの高さ（ピクセル。指で押せる下限の Config.SmallScreen.MinTouchSize 以上）
-local BUTTON_HEIGHT = 44
+local BUTTON_HEIGHT = 48
 
 function KikanSection.build(context: SectionKit.Context): SectionKit.Section
-	local button = Ui.button({
+	local button, stroke = MakiKit.botan({
 		Name = "ModoruKokai",
 		LayoutOrder = 1,
 		Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT),
 		MojiBun = IdoHyoji.modoruText,
 	})
+	stroke.Color = MakiKit.IRO.Waku
 	-- ボタンのすぐ下の 1 行（押せない理由か、一緒に移る人）。狭い画面では折り返す
 	local setsumei = Ui.text({
 		Name = "Setsumei",
@@ -195,21 +197,10 @@ function KikanSection.build(context: SectionKit.Context): SectionKit.Section
 	return {
 		frame = frame :: Frame,
 		update = update,
-		-- 画面を開いたときに最初に選ぶボタンにはしない
+		-- 出撃を中止した後に、ゲームパッドで選ぶボタン（ほかに選べるものが無い）。それ以外の間は、窓（MakiMado）が呼ばない
 		firstButton = function(): GuiObject?
-			return nil
+			return if kobetsu then button else nil
 		end,
-		steps = {
-			{
-				name = "Kikan",
-				focus = function(): GuiObject?
-					return if SectionKit.isVisible(button) then button else nil
-				end,
-				owns = function(object: GuiObject): boolean
-					return object == button or object:IsDescendantOf(button)
-				end,
-			},
-		},
 	}
 end
 

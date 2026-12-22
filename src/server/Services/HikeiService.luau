@@ -578,8 +578,19 @@ function HikeiService.useAt(
 	return ok, failure
 end
 
+-- ステージ stageId に使える場所のある秘計（表の順）。場所はプレースの目印から数えるので、一度読んだら覚える
+local haifuKioku: { [string]: { string } } = {}
+local function haifuOf(stageId: string): { string }
+	local found = haifuKioku[stageId]
+	if not found then
+		found = Hikei.tsukaeruOf(Hikei.selectable(), HaichiService.hikeiBashoOf(stageId))
+		haifuKioku[stageId] = found
+	end
+	return found
+end
+
 -- 出撃したら、前のステージの効果を解除し、ロビーで選んだ秘計を持ち込みとして決めて、使用記録を空にする。
--- 1枚も選んでいない人には、その人が覚えた秘計のうち、誰も選んでいない秘計を配る。
+-- 1枚も選んでいない人には、その人が覚えた秘計のうち、このステージで使えて、誰も選んでいない秘計を配る（出撃前の画面に見せた枚と同じ）。
 -- 敵軍の上忍と首領の持ち込みは配置の構成から決める
 local function onStarted(info: StageService.StartInfo)
 	shutsugekiKai += 1
@@ -588,9 +599,16 @@ local function onStarted(info: StageService.StartInfo)
 	table.clear(nuketaName)
 	local selections = {}
 	local learned = {}
+	local yoi = haifuOf(info.stageId)
 	for index, member in info.members do
 		selections[index] = SelectionService.getHikei(member)
-		learned[index] = JukurendoService.getLearned(member)
+		local mine: { string } = {}
+		for _, id in JukurendoService.getLearned(member) do
+			if table.find(yoi, id) then
+				table.insert(mine, id)
+			end
+		end
+		learned[index] = mine
 	end
 	-- このステージに使える場所の無い秘計は渡さない（#359。落石地点の無いステージの落石、大火計地域の無いステージの大火計）。
 	-- 残った秘計を詰めた一覧が持ち込みになり、枚の番号（Remotes.Action の番号と Attribute の並び）も詰まる。ロビーで選んだ
@@ -928,6 +946,7 @@ function HikeiService.start()
 		HikeiService.useByPlayer(player, slot)
 	end)
 	StageService.started:Connect(onStarted)
+	SelectionService.setHaifu(haifuOf)
 	-- 決着の瞬間に秘計の効果を終える（決着の演出の間に当たらない。#126）。finished でも呼ぶが、終えた効果は残っていない
 	StageService.ketchaku:Connect(finishAll)
 	StageService.finished:Connect(finishAll)

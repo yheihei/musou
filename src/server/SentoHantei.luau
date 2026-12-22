@@ -6,7 +6,8 @@
 -- - 本番は予約サーバーの印（PrivateServerId があり、持ち主がいない）で、読み込んだときに決まる
 -- - Studio のテストは PrivateServerId がいつも空なので、最初に入った人が出撃の切符を持っているかで決める。
 --   入室を扱うサービスは、入った人を miru に通してから isSento を読む
--- - 本番の公開サーバーは切符を読まない（切符はクライアントが作り変えられる）
+-- - 本番の公開サーバーは出撃の切符を読まない（切符はクライアントが作り変えられる）。帰還の切符の選択の控えだけは、IdoService が
+--   受け取って選択と同じ検査に通す（#603）
 -- - 結果は workspace の Attribute（ShutsugekiIdo.SENTO_ATTRIBUTE）にも置く
 
 local Players = game:GetService("Players")

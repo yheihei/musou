@@ -4,6 +4,7 @@
 -- 選べなくなった選択を外す決まりだけを持つ。Roblox の API は使わない。持つのは src/server/Services/SelectionService
 
 local Characters = require("./Characters")
+local Hikei = require("./Hikei")
 local SelectionRules = require("./SelectionRules")
 local Stages = require("./Stages")
 
@@ -14,8 +15,17 @@ export type Sentaku = {
 	stage: string?,
 	-- メンバーの UserId から引く、選んだキャラクター
 	characters: { [number]: string },
-	-- メンバーの UserId から引く、選んだ順の秘計
+	-- メンバーの UserId から引く、選んだ順の秘計。まだ手を付けていない人の分は無い（出撃で配る枚を仮に見せる。tefudaOf）。
+	-- 全部外した人は空の一覧
 	hikei: { [number]: { string } },
+}
+
+-- 前回の選択の控え（#603）。戦の後と、組を抜けて入り直した時に戻す
+export type Hikae = {
+	-- リーダーだった時に選んでいたステージ
+	stage: string?,
+	chara: string?,
+	hikei: { string },
 }
 
 local Sentaku = {}
@@ -98,12 +108,32 @@ end
 
 -- 秘計の選択を next にする。変わったら true
 function Sentaku.setHikei(sentaku: Sentaku, userId: number, next: { string }): boolean
-	local mine = sentaku.hikei[userId] or {}
-	if table.concat(next, ",") == table.concat(mine, ",") then
+	local mine = sentaku.hikei[userId]
+	if mine and table.concat(next, ",") == table.concat(mine, ",") then
 		return false
 	end
-	sentaku.hikei[userId] = if #next > 0 then table.clone(next) else nil
+	sentaku.hikei[userId] = table.clone(next)
 	return true
+end
+
+-- 今のまま出撃した時の、メンバーごとの秘計と、まだ手を付けていない（仮の）人か。members は出撃する順の UserId、learned は同じ順の、
+-- 配ってよい秘計。配り方は出撃の時（Hikei.assignMochikomi）と同じ。仮の枚は押さえず、ほかの人が選んだら配り直す。
+-- 全部外した人は、選び直している途中なので空のまま返す
+function Sentaku.tefudaOf(sentaku: Sentaku, members: { number }, learned: { { string } }): ({ { string } }, { boolean })
+	local selections: { { string } } = {}
+	for index, userId in members do
+		selections[index] = sentaku.hikei[userId] or {}
+	end
+	local tefuda = Hikei.assignMochikomi(selections, learned)
+	local kari: { boolean } = {}
+	for index, userId in members do
+		local mine = sentaku.hikei[userId]
+		if mine then
+			tefuda[index] = table.clone(mine)
+		end
+		kari[index] = mine == nil
+	end
+	return tefuda, kari
 end
 
 -- 覚えていない秘計の選択を外す。変わったら true
@@ -125,11 +155,25 @@ function Sentaku.keepLearned(sentaku: Sentaku, userId: number, learned: { string
 	return true
 end
 
--- ステージ・キャラクター・秘計の選択を外す。続けて同じストーリーを遊べるよう、ストーリーは残す
-function Sentaku.clear(sentaku: Sentaku)
-	sentaku.stage = nil
-	table.clear(sentaku.characters)
-	table.clear(sentaku.hikei)
+-- まだ何も選んでいない組に、最初から選んでおくステージ（#603）。出撃前の画面に出すストーリーの、選べるステージのいちばん先。
+-- 試験用ステージは選ばない。選べるステージが無ければ nil
+function Sentaku.hajimeStageOf(story: Characters.ClanId?, unlocked: { string }): string?
+	local found: string? = nil
+	for _, stage in Stages.storyOf(SelectionRules.shownStory(story, nil, unlocked)) do
+		if SelectionRules.checkStageId(stage.id, unlocked) == nil then
+			found = stage.id
+		end
+	end
+	return found
+end
+
+-- 勝った後に選んでおくステージ（#603）。次のステージが選べて、まだクリアしていなければ次、ほかは同じステージ
+function Sentaku.tsugiStageOf(stageId: string, cleared: { string }, unlocked: { string }): string
+	local tsugi = Stages.nextOf(stageId)
+	if tsugi and not table.find(cleared, tsugi.id) and SelectionRules.checkStageId(tsugi.id, unlocked) == nil then
+		return tsugi.id
+	end
+	return stageId
 end
 
 -- リーダーが開放していないステージの選択と、開放したステージの無いストーリーの選択を外す
