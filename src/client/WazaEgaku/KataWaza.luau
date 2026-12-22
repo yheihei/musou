@@ -536,6 +536,7 @@ local function honooSo(so: So, kami: Color3, momo: Color3): Egaki
 		atari = function(root: BasePart, ashimoto: number)
 			local dogu = WazaEgakuDogu.dogu
 			local base = mukiCf(root, ashimoto, so.Takasa or 0.3, so.Yaw or 0)
+			dai.Position = base.Position
 			local kara, made = so.Kara or 0, so.Made or 0
 			local kazu = math.max(so.Kazu or 12, 1)
 			local hankei = so.Hankei or 10
