@@ -262,9 +262,12 @@ src/
     SumiobiHyoji  撃破の節目と自分の秘計の発動の、画面の上寄りを横切る墨帯のカットイン
     DaiEnshutsuKanri  HUD の大演出（節目の墨帯・自分の秘計の枚の光と墨帯・拠点の制圧の知らせの払い）を同時に1件にし、危機の間は端に縮める順番
     HudIsho     戦闘の HUD の共通の意匠（暗い半透明の帯・薄い金属の縁・斜めの切り込み・白から薄い金への太字）
-    AntenClient  戦場へ出るときの暗転（組み上がる途中の戦場を黒で隠し、組み上がったらフェードで明ける。#352）
-    KuroMaku    画面を覆う黒い幕の部品（見出しと状態の 1 行と 3 つの点。移動の覆いと暗転が同じ形で使う）
+    AntenClient  戦場へ出るときの暗転（組み上がる途中の戦場を幕で隠し、組み上がったら明ける。出撃は障子が開き、再出撃は黒のフェード。#352・#605）
+    KuroMaku    画面を覆う幕の部品（見出しと状態の 1 行と 3 つの点。地は黒か障子。移動の覆いと暗転が同じ形で使う）
+    ShutsujinMaku  出撃が決まったときの一枚絵の幕（絵と題字を出し、三味線の後に障子が閉まる。#605）
+    ShojiE      画面いっぱいの障子の絵（左右から閉まる・開く）
 assets/
+  oto/      計算で作った効果音の道具（出撃の幕の太鼓・三味線・障子）
   weapons/  武器の仮のモデル（Rojo の JSON モデル）。ReplicatedStorage.Weapons に置く
   karada/   骨の体の型紙（rbxmx。tools/karada/build.luau で書き出す）。ServerStorage.Karada に置く
 .lune/      Lune のスクリプト（test.luau がテストの実行、lib/testkit.luau が test と expect）

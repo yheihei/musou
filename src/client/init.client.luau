@@ -25,6 +25,7 @@ do
 	local kippu = IdoClient.kippu()
 	AntenClient.hayai(kippu ~= nil and kippu.shurui == "Shutsugeki")
 end
+local ShutsujinMaku = require(script:WaitForChild("ShutsujinMaku"))
 local InputLog = require(script:WaitForChild("InputLog"))
 local KaoSakiyomi = require(script:WaitForChild("KaoSakiyomi"))
 local PartyClient = require(script:WaitForChild("PartyClient"))
@@ -93,6 +94,23 @@ local AuraController = require(Controllers:WaitForChild("AuraController"))
 
 -- 入室直後の PartyState と特技と秘計の熟練度の記録を受け取るため、画面より先に始める
 PartyClient.start()
+-- 出撃が決まったら、一枚絵の幕を流す（#605。ShutsujinMaku）。移動の覆いと暗転は、何が流れるかを知らない
+do
+	local function stage(): string?
+		local party = PartyClient.get()
+		return if party then party.stage else nil
+	end
+	IdoClient.shutsujin = function()
+		ShutsujinMaku.ido(stage())
+	end
+	AntenClient.shutsujin = function()
+		ShutsujinMaku.phase(stage())
+	end
+	PartyClient.changed:Connect(function()
+		ShutsujinMaku.yomu(stage())
+	end)
+	ShutsujinMaku.yomu(stage())
+end
 -- 戦場へ出るときの暗転（#352）。自分のフェーズと体の出現を見て黒にし、組み上がったらフェードで明ける。
 -- 着いた後の準備が戦場に出ないまま終わったら（出撃の中止・あきらめ・期限）、起動したときに置いた黒を明ける
 AntenClient.start()

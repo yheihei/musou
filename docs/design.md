@@ -1155,7 +1155,7 @@ M3 で足す画面。
 |---|---|
 | マップ | Claude が Studio MCP で地形と和風の建物の下地を作り、開発者が仕上げる。プレースに保存し、Git では管理しない |
 | 顔グラフィック | NINJAMCP の公式原画を切り抜く |
-| BGM・効果音 | Roblox の Creator Store にある、ゲームで使ってよい素材 |
+| BGM・効果音 | Roblox の Creator Store にある、ゲームで使ってよい素材。出撃の幕の太鼓・三味線・障子は計算で作った音（`assets/oto`。#605） |
 | 武器・小物 | Studio の生成 AI、Creator Store、または Meshy |
 | モーション | 待機と移動は Roblox 公式の Ninja パック。攻撃・ガード・被弾・ダウンは Meshy のモーションライブラリ（fal 経由） |
 | 本番のキャラクター（M2） | Meshy を fal の API 経由で使い、ややローポリで作る |

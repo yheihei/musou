@@ -19,6 +19,9 @@
 --   （init.client が IdoClient.changed からつなぐ。ここは移動の事情を知らない）
 -- - 明け始めて戦場が見えるようになったとき（Anten.mietaOf。条件がそろうか上限の秒で明けたとき）は、mieta を発火する
 --   （#358）。誰が聞いて何に使うかは知らない（init.client がつなぐ）。聞く側の失敗で、明ける処理を止めない
+-- - 出撃（着いた・自分のフェーズが変わった）の幕は閉まった障子で、明けるときに左右へ開く（#605）。再出撃は黒のまま
+-- - 自分のフェーズがロビーからロビー以外に変わったときは、黒にする前に shutsujin を呼ぶ（一枚絵の幕。init.client がつなぐ。
+--   先に出して、閉まった障子が一瞬見えないようにする）。その間、文は出さない（Config.luau の Shutsujin 節の MojiMachi）
 -- - 確認用に、LocalPlayer の Attribute の AntenGamen（明けるたびの 1 行。Anten.keisokuBun）と AntenJotai（今の段階と
 --   足りない条件）を書き、明けるたびに出力へ [AntenKeisoku] を出す
 
@@ -34,6 +37,7 @@ local IdoHyoji = require(ReplicatedStorage.Shared.IdoHyoji)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local KuroMaku = require(script.Parent.KuroMaku)
 local PartyClient = require(script.Parent.PartyClient)
 local Ui = require(script.Parent.Ui)
@@ -44,6 +48,9 @@ local mietaEvent = Instance.new("BindableEvent")
 -- 黒が明け始めて、戦場が見えるようになったときに発火する（#358。ロビーへ戻って明けた・戦場に出ないまま明けた、では出さない）
 AntenClient.mieta = mietaEvent.Event
 
+-- 自分のフェーズがロビーからロビー以外に変わった（黒にする前に呼ぶ。init.client が入れる）
+AntenClient.shutsujin = nil :: (() -> ())?
+
 -- 別の時計（hoken）が上限の秒に足して待つ秒（毎フレームの側が先に明ける）
 local HOKEN_YOYU = 1
 -- 明けるフェードの間に渡す条件（フェードの終わりは時刻だけで決まる）
@@ -51,6 +58,8 @@ local KARA: Anten.Joken = { sento = false, aizu = false, karada = false, yomikom
 
 local state = Anten.new()
 local gamen: KuroMaku.Maku? = nil
+-- 幕の地（黒か障子）を合わせた暗転の番号
+local sugataBan = 0
 local ugoki: RBXScriptConnection? = nil
 -- 自分が戦場にいたか（前に PartyState が届いたとき）
 local sentoMae = false
@@ -181,6 +190,11 @@ local function susumu(now: number): Anten.State
 	return Anten.toki(state, now, joken)
 end
 
+-- 幕を障子にするか。出撃だけで、戦闘中の再出撃は黒のまま
+local function shojiKa(): boolean
+	return state.kikkake ~= "Shutsugen"
+end
+
 -- 幕を今の状態に合わせる。黒にした最初の 1 回だけ作り、後は出し入れする
 local function egaku(now: number)
 	local current = gamen
@@ -201,20 +215,31 @@ local function egaku(now: number)
 			"Anten",
 			Ui.Layer.Anten,
 			IdoHyoji.midashi("Shutsugeki"),
-			IdoHyoji.jotai("Junbi", "Shutsugeki", 0)
+			IdoHyoji.jotai("Junbi", "Shutsugeki", 0),
+			true
 		)
 		gamen = current
 	end
 	local kurosa = Anten.kurosa(state, now)
+	local shoji = shojiKa()
 	current.screen.Enabled = true
 	-- 下の画面のボタンは、黒い間だけ押させない（明け始めたら、戦闘の操作ボタンをすぐ押せる）
 	current.maku.Active = state.dan == "Kuro"
-	current.maku.BackgroundTransparency = 1 - kurosa
-	current.midashi.TextTransparency = 1 - kurosa
-	current.jotai.TextTransparency = 1 - (1 - KuroMaku.JOTAI_TOMEI) * kurosa
-	for index, ten in current.ten do
-		ten.BackgroundTransparency = 1 - (1 - KuroMaku.tenTomei(index, now)) * kurosa
+	if sugataBan ~= state.ban then
+		sugataBan = state.ban
+		KuroMaku.sugata(current, shoji)
 	end
+	if not shoji then
+		current.maku.BackgroundTransparency = 1 - kurosa
+		KuroMaku.mojiKosa(current, kurosa, now)
+		return
+	end
+	current.shoji.oku(1 - KuroMaku.hirakiOf(1 - kurosa))
+	-- 文は、一枚絵の幕の後も待つときだけ出し、開き始めたらすぐ消す
+	local deru = if state.kikkake == "Phase"
+		then math.clamp((now - state.kuroAt - Config.Shutsujin.MojiMachi) / 0.2, 0, 1)
+		else 1
+	KuroMaku.mojiKosa(current, deru * math.clamp(1 - (1 - kurosa) * 6, 0, 1), now)
 end
 
 -- 幕を描けなかったときの備え。出していない段階なのに幕が残らないよう、止めるだけを試す
@@ -245,6 +270,9 @@ end
 local function aketa(now: number)
 	kazoeOwari()
 	pcall(kiroku, now)
+	if shojiKa() then
+		pcall(SoundPlayer.playUi, "ShojiHiraku")
+	end
 	if Anten.mietaOf(state) then
 		pcall(function()
 			mietaEvent:Fire()
@@ -372,6 +400,11 @@ function AntenClient.dashiteiru(): boolean
 	return state.dan ~= "Nashi"
 end
 
+-- 幕が閉まっている間か（明け始めたら false）
+function AntenClient.kuroKa(): boolean
+	return state.dan == "Kuro"
+end
+
 -- 出撃の切符を持って着いた人は、起動したときから黒を置く（移動の覆いの下。覆いが外れても継ぎ目なくつながる）。
 -- ほかの読み込みより先に呼ぶので、ここの失敗でクライアントの開始を止めない
 function AntenClient.hayai(shutsugekiKippu: boolean)
@@ -391,6 +424,10 @@ function AntenClient.start()
 		local mae = sentoMae
 		sentoMae = ima
 		if ima and not mae then
+			local shutsujin = AntenClient.shutsujin
+			if shutsujin then
+				pcall(shutsujin)
+			end
 			AntenClient.kuraku("Phase")
 		end
 	end)

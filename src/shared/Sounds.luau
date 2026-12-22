@@ -5,7 +5,7 @@
 -- - M1 は仮の効果音。M2 で開発者が選び直す（#138）。差し替えはこの表の ID を直すだけで済む
 -- - ガード以降の場面（#138 で足した）も仮の効果音。Creator Store の名前・説明・タグから選んだ。まだ誰も聞いていない
 -- - 素材は、Roblox が Pro Sound Effects と契約して Creator Store で配布しているものだけを使う。天気の音（#404）だけは、
---   Creator Store の作成者が Roblox（公式。creator id 1）の音を使う（roblox）
+--   Creator Store の作成者が Roblox（公式。creator id 1）の音を使う（roblox）。出撃の幕（#605）は、計算で作った音（jisaku）
 -- - 名前（name）は Creator Store の名前のまま書く（同じ名前で ID の違う素材があるので、ID で見分ける）
 -- - 拠点の制圧の音は kyotenSceneFor が、拠点の軍の変化と自分の軍から決める
 -- - 素材の途中から鳴らす効果音は、鳴らし始めの位置を Config.luau の Sound 節の Hajime に置く（hajimeOf。SoundPlayer が使う）
@@ -65,6 +65,17 @@ local function roblox(id: number, name: string, duration: number): Definition
 	}
 end
 
+-- 素材を使わずに計算で作った音（作り方は assets/oto の中）
+local function jisaku(id: number, name: string, duration: number): Definition
+	return {
+		id = id,
+		name = name,
+		duration = duration,
+		source = "自作（計算で合成。assets/oto）",
+		license = "このゲームのために作った音",
+	}
+end
+
 local definitions: { [string]: Definition } = {
 	-- 攻撃の空振り（通常攻撃を出したとき）
 	Swing = proSoundEffects(9126013776, "Swish Med High End Sharp Swords Fast Punches (SFX)", 0.44),
@@ -103,6 +114,11 @@ local definitions: { [string]: Definition } = {
 	HikeiHatsudo = proSoundEffects(9114631053, "Gong Whoosh 2 (SFX)", 3.63),
 	-- 画面のカーソル移動。ゲームパッドやキーの操作で、選んでいる部品が移ったとき（スイッチを押す音）
 	Cursor = proSoundEffects(9119717523, "Switch Click On Or Off Toggle Button 2 (SFX)", 0.23),
+	-- 出撃の一枚絵の幕（#605。本人 2026-12-22「ベベンみたいな三味線の音」）。太鼓の一打と三味線の「ベベン」で 1 本
+	Shutsujin = jisaku(85540085274529, "shutsujin don beben", 2.7),
+	-- 障子が閉まる音（0.4 秒で戸が当たる）と、開く音
+	ShojiShimaru = jisaku(71746882305880, "shoji shimaru", 1.2),
+	ShojiHiraku = jisaku(120257580497495, "shoji hiraku", 1.2),
 	-- 武器種ごとの攻撃の音（#138）。名前と説明から選んだ。まだ誰も聞いていない
 	-- 刀の振り（鋭く空気を切る）
 	KatanaSwing = proSoundEffects(9119750447, "Sword Swishes 9 (SFX)", 0.6),

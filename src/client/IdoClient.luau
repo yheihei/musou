@@ -13,6 +13,8 @@
 -- - Roblox の移動画面には、止まった絵の覆い（見出しと「サーバーへ接続しています」）を TeleportService:SetTeleportGui で
 --   引き継ぐ。移動はサーバーが始めるので、移る向き（戦闘のサーバーなら帰還、そうでなければ出撃）で前もって渡しておく。
 --   着いた側は GetArrivingTeleportGui で受け取り、動く覆いを出してから捨てる（中のスクリプトは動かないので、点は止まる）
+-- - 出撃の覆いの地は閉まった障子で、帰還は黒（#605）。移動画面にも同じ障子を引き継ぐので、閉まったままサーバーを移り、着いた
+--   戦場で開く（開くのは AntenClient）
 -- - 覆いは画面の入力を止めるが、Roblox のメニューは塞がない。覆いの間は、出撃・帰還・選択を送らない（busy）
 -- - 期限は覆いと操作の止めを外すだけで、送り直さない
 -- - 移れなかった理由と今いる場所の文は、画面の上に浮かせて出す（IdoShirase.Bun）。出撃前の画面を出している間は、その画面が
@@ -84,6 +86,9 @@ local function han(): string
 	return `{IdoHyoji.HAN}/{game.PlaceVersion}`
 end
 
+-- サーバーを移る出撃が決まった（障子の覆いを出す前に呼ぶ。一枚絵の幕。#605。init.client が入れる）
+IdoClient.shutsujin = nil :: (() -> ())?
+
 -- 覆いの間が始まったか終わったとき、試行が終わったとき（出撃前の画面とリザルトが、出し直しと押し直しに使う）に発火する
 IdoClient.changed = changed.Event
 
@@ -134,7 +139,7 @@ end
 -- 覆いの部品を作る（形は KuroMaku。戦場へ出るときの暗転と同じ）。parent が nil なら、どこにも置かない
 -- （Roblox の移動画面に引き継ぐ絵）
 local function buildOoi(parent: Instance?, shurui: IdoHyoji.Shurui, jotai: string): Ooi
-	return KuroMaku.build(parent, "IdoOoi", Ui.Layer.Ido, IdoHyoji.midashi(shurui), jotai)
+	return KuroMaku.build(parent, "IdoOoi", Ui.Layer.Ido, IdoHyoji.midashi(shurui), jotai, shurui == "Shutsugeki")
 end
 
 -- Roblox の移動画面に引き継ぐ覆いを渡しておく。移動のたびに渡し直す必要があるので、知らせが届くたびにも呼ぶ
@@ -321,7 +326,11 @@ local function egaku()
 	end
 	current.midashi.Text = IdoHyoji.midashi(shurui)
 	current.jotai.Text = IdoHyoji.jotai(dan, shurui, state.kaisu)
-	current.maku.BackgroundTransparency = if dan == "Oshita" then Config.Ido.UketsukeTomei else 0
+	-- 押した直後は薄い黒（すぐ断られることがある）、出撃が決まったら閉まった障子、帰還は黒
+	KuroMaku.sugata(current, shurui == "Shutsugeki" and dan ~= "Oshita")
+	if dan == "Oshita" then
+		current.maku.BackgroundTransparency = Config.Ido.UketsukeTomei
+	end
 	if not ugoki then
 		ugoki = RunService.Heartbeat:Connect(onFrame)
 	end
@@ -333,6 +342,13 @@ function apply(next: IdoHyoji.State)
 		return
 	end
 	state = next
+	if IdoHyoji.kakusu(next) and not IdoHyoji.kakusu(mae) and next.shurui == "Shutsugeki" and next.dan ~= "Junbi" then
+		-- 出撃が決まった（着いた側の準備の覆いでは呼ばない）。覆いより先に、一枚絵の幕を出す
+		local shutsujin = IdoClient.shutsujin
+		if shutsujin then
+			pcall(shutsujin)
+		end
+	end
 	egaku()
 	if next.dan == "Setsuzoku" and (mae.dan ~= "Setsuzoku" or mae.ban ~= next.ban) then
 		mochikosu()
