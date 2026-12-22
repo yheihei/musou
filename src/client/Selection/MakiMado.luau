@@ -45,6 +45,8 @@ export type Mado = {
 	kakushi: () -> boolean,
 	-- 段 dan で、ゲームパッドが最初に選ぶボタン
 	saisho: (dan: number) -> GuiObject?,
+	-- 段 dan で選んだ札から決定へ、フォーカスの枠を飛ばして見せる
+	nerau: (dan: number) -> (),
 	shirase: (text: string, seconds: number?) -> (),
 	kesu: () -> (),
 	-- 「公開ロビーへ戻る」の様子が変わった時に呼ぶ関数を入れる
@@ -209,6 +211,9 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 		saisho = function(dan: number): GuiObject?
 			-- 巻物を隠している間（出撃を中止した後）に選べるのは、「公開ロビーへ戻る」だけ
 			return if makimono.Visible then bubun[dan].saisho() else kikan.firstButton()
+		end,
+		nerau = function(dan: number)
+			obi.nerau(bubun[dan].saisho())
 		end,
 		shirase = obi.shirase,
 		kesu = obi.kesu,

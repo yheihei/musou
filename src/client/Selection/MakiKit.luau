@@ -47,6 +47,8 @@ MakiKit.IRO = {
 	Men = iro("0c0a08"),
 	-- 朱（今の段・決定・出撃）と、その縁
 	Shu = iro("c7301c"),
+	-- フォーカスのある決定の朱（#608）
+	ShuAkari = iro("e8452b"),
 	ShuFuchi = iro("f0a08e"),
 	-- 選んだものの枠と塗り
 	Kin = iro("ffc83c"),

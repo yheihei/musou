@@ -23,6 +23,9 @@
 --   下の帯の決定。Y（ShutsugekiHe）は決定、B（Modoru）は戻る。出撃の段では Y で出撃の面を選ぶ（押すのは A）。段が移ったら、
 --   その段のボタンを選び直す。タイトル画面を閉じた直後は Ui.MENU_SWITCH_GUARD 秒あけ、A を離してから選ぶ
 --   （連打と長押しで最初のボタンを押さないように）
+-- - 人数・ステージ・キャラクターを本人が選んだら、その選択が届いたところで決定へフォーカスを移す（OKURU。本人 2026-12-23。#608）。
+--   マウスで選んだ人も Enter で決定できる。断られた時・段が移った時・待つ間に別のボタンへ動かした時は移さない。
+--   ゲームパッドのほかは札へフォーカスを移さず、段が移って決定を押せなければ外す。タッチは枠の動きだけを見せる
 -- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす。
 --   画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など）は、出さず鳴らさない
 -- - 拒否の理由と、サーバーを移れなかった理由と今いる場所の文（IdoClient.shippai）は、下の帯の知らせに出す
@@ -72,6 +75,20 @@ local MARGIN = 16
 local HEADER_HEIGHT = 40
 local SMALL_HEADER_HEIGHT = 36
 
+-- 選んだら決定へフォーカスを移す選択（Remotes の名前）と、届いた選択がその値になったか
+local OKURU: { [string]: (state: RemoteSchema.PartyState, atai: unknown) -> boolean } = {
+	SetKumiJogen = function(state, atai)
+		return state.jogen == atai
+	end,
+	SelectStage = function(state, atai)
+		return state.stage == atai
+	end,
+	SelectCharacter = function(state, atai)
+		local me = SectionKit.me(state)
+		return me ~= nil and me.character == atai
+	end,
+}
+
 -- 押した入力の KeyCode の名前（記録用）
 local function keyNameOf(input: InputObject?): string
 	return if input then input.KeyCode.Name else "?"
@@ -105,6 +122,8 @@ function SelectionZenmenController.start()
 	-- 今の段（画面を出していない間は nil）と、画面を開いてから本人が何か押したか
 	local dan: SentakuMaki.Dan? = nil
 	local osita = false
+	-- 選んだ札を押した時（後で決める）
+	local okuruMachi: (remoteName: string, atai: unknown) -> () = function() end
 
 	local context: SectionKit.Context = {
 		send = function(remoteName: string, ...: any)
@@ -122,6 +141,7 @@ function SelectionZenmenController.start()
 			local remote = remotes:FindFirstChild(remoteName)
 			if remote and remote:IsA("RemoteEvent") then
 				remote:FireServer(...)
+				okuruMachi(remoteName, (...))
 			end
 		end,
 		notify = function(text: string)
@@ -184,15 +204,62 @@ function SelectionZenmenController.start()
 
 	-- ゲームパッドで選ぶボタンを移す。ゲームパッドで、この画面のボタンを選んでいるか何も選んでいないときだけ。
 	-- 入室直後（Ui.canSelectNow でない間）は選ばない（Studio が落ちるのを避ける）
+	-- ゲームパッドのほかは札を選ばず、押せる決定を選んでいる時だけ残す（マウスで選んだ人の Enter）
 	local function focusTo(button: GuiObject?)
-		if not button or Ui.inputKind() ~= "Gamepad" or not gamen.screen.Enabled or not Ui.canSelectNow() then
-			return
-		end
 		local selected = GuiService.SelectedObject
 		if selected and not selected:IsDescendantOf(gamen.screen) then
 			return
 		end
+		if Ui.inputKind() ~= "Gamepad" then
+			if
+				selected and not (selected == gamen.kettei and selected.Selectable and SectionKit.isVisible(selected))
+			then
+				GuiService.SelectedObject = nil
+			end
+			return
+		end
+		if not button or not gamen.screen.Enabled or not Ui.canSelectNow() then
+			return
+		end
 		GuiService.SelectedObject = button
+	end
+
+	-- 本人が押して、届くのを待っている選択。moto は押した時にフォーカスのあったボタン
+	local okuri: { remote: string, atai: unknown, moto: GuiObject? }? = nil
+	-- 待っている選択が届いていたら、決定へフォーカスを移す
+	local function okuruKettei()
+		local machi = okuri
+		local state = PartyClient.get()
+		if not machi or not state or not OKURU[machi.remote](state, machi.atai) then
+			return
+		end
+		task.spawn(function()
+			-- 札を押した A を離すまで待つ（同じ A で決定まで押さないように）
+			Ui.waitForSelectable()
+			if okuri ~= machi then
+				return
+			end
+			okuri = nil
+			local kettei = gamen.kettei
+			if
+				not dan
+				or not (kettei.Selectable and SectionKit.isVisible(kettei))
+				or GuiService.SelectedObject ~= machi.moto
+			then
+				return
+			end
+			if Ui.inputKind() ~= "Touch" then
+				GuiService.SelectedObject = kettei
+			end
+			gamen.nerau(dan.ima)
+		end)
+	end
+	function okuruMachi(remoteName: string, atai: unknown)
+		if OKURU[remoteName] then
+			okuri = { remote = remoteName, atai = atai, moto = GuiService.SelectedObject }
+			-- 選んであるものをもう一度押した時は、もう届いている
+			okuruKettei()
+		end
 	end
 
 	-- 段 saki へ移る
@@ -203,6 +270,7 @@ function SelectionZenmenController.start()
 		osita = true
 		local tsugi = SentakuMaki.utsuru(dan, saki)
 		dan = tsugi
+		okuri = nil
 		gamen.kesu()
 		egaku(true)
 		focusTo(gamen.saisho(tsugi.ima))
@@ -394,6 +462,10 @@ function SelectionZenmenController.start()
 		if state and visible then
 			local utsutta = awaseru(state)
 			egaku(utsutta)
+			if utsutta then
+				okuri = nil
+			end
+			okuruKettei()
 			-- 段が変わったか、選んでいたボタンが消えたか選べなくなったら、今の段のボタンを選び直す
 			local selected = GuiService.SelectedObject
 			if
@@ -431,6 +503,7 @@ function SelectionZenmenController.start()
 		elseif not visible then
 			selectToken += 1
 			dan = nil
+			okuri = nil
 			local selected = GuiService.SelectedObject
 			if selected and selected:IsDescendantOf(gamen.screen) then
 				GuiService.SelectedObject = nil
@@ -450,6 +523,7 @@ function SelectionZenmenController.start()
 	IdoClient.changed:Connect(refresh)
 	local rejected = remotes:WaitForChild("SelectionRejected") :: RemoteEvent
 	rejected.OnClientEvent:Connect(function(reason: RemoteSchema.RejectReason)
+		okuri = nil
 		-- 画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など。出撃を受け付けた PartyState の後に届く）は、
 		-- 出さず鳴らさない。届く順で画面を閉じる前に呼ばれることがあるので、画面の Enabled でなく最新の PartyState で決める
 		if not shouldShow() or hiraki.tojita then
@@ -464,6 +538,9 @@ function SelectionZenmenController.start()
 	end)
 	Ui.onInputKindChanged(function(kind)
 		egaku(false)
+		if kind == "Touch" then
+			focusTo(nil)
+		end
 		if kind == "Gamepad" and gamen.screen.Enabled and not GuiService.SelectedObject then
 			selectFirstButton()
 		end

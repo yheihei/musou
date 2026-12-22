@@ -6,10 +6,14 @@
 -- - 決定は、今の段で選ぶものが決まるまで暗い。押せない間は送らない
 -- - 知らせ（拒否の理由など）は席の場所に出し、出している間は席を隠す
 -- - ゲームパッドでは、戻るは B、決定は Y。戻るは選ばせない
+-- - 決定にフォーカスがある間は、朱を明るくして水色の枠を明滅させる。札を選んで決定へ移す時（nerau）は、選んだ札から枠が飛んできて、
+--   着いたら光る。フォーカスの無いタッチでは、着いて光った後に枠を消す（本人 2026-12-23。#608）
 -- - 確認用に、席の Attribute の Jotai（Junbi・Sentaku・Aki）で読める
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
@@ -29,6 +33,16 @@ local NAMAE_TAKASA = 18
 local NAMAE_AIDA = 24
 -- 決定・戻ると、中の部品の間
 local AIDA = 16
+-- 決定のフォーカスの枠の、太さとボタンからの離れ
+local NERAI_FUTOSA = 4
+local NERAI_HANARE = 6
+local NERAI_BASHO = UDim2.fromOffset(-NERAI_HANARE, -NERAI_HANARE)
+local NERAI_OKISA = UDim2.new(1, NERAI_HANARE * 2, 1, NERAI_HANARE * 2)
+-- 枠が札から飛んでくる動き、着いた時の光、選んでいる間の明滅、タッチで枠を消す動き
+local TOBU = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local HIKARU = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local MYAKU = TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local KIERU = TweenInfo.new(0.5)
 
 type Seki = {
 	frame: Frame,
@@ -56,6 +70,8 @@ export type Bubun = {
 	egaku: (v: MakiKit.Egaku, obi: Obi) -> (),
 	modoru: TextButton,
 	kettei: TextButton,
+	-- 選んだ札 moto から決定へ、枠を飛ばす
+	nerau: (moto: GuiObject?) -> (),
 	shirase: (text: string, seconds: number?) -> (),
 	kesu: () -> (),
 }
@@ -77,9 +93,29 @@ function MakiObi.build(): Bubun
 		AnchorPoint = Vector2.new(1, 0.5),
 		BackgroundTransparency = 0,
 		Text = "",
+		-- 枠は下の Nerai で出す
+		SelectionImageObject = MakiKit.nuri({ Name = "SelectionFrame", BackgroundTransparency = 1 }),
 	})
 	kettei.FontFace = MakiKit.MINCHO
 	MenuHint.decorate(kettei, { binding = InputMap.ShutsugekiHe, text = "Selection.Maki.Kettei" })
+	local hikari = MakiKit.nuri({
+		Name = "Hikari",
+		ZIndex = 3,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
+		Parent = kettei,
+	})
+	local neraiFuchi = MakiKit.fuchi(NERAI_FUTOSA, Ui.Color.Focus)
+	local nerai = MakiKit.nuri({
+		Name = "Nerai",
+		ZIndex = 4,
+		Position = NERAI_BASHO,
+		Size = NERAI_OKISA,
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = kettei,
+	}, { neraiFuchi })
 	local sekiRow = MakiKit.nuri({
 		Name = "Seki",
 		Size = UDim2.fromScale(1, 1),
@@ -105,6 +141,8 @@ function MakiObi.build(): Bubun
 	})
 	local frame = MakiKit.nuri({
 		Name = "Obi",
+		-- 札から飛んでくる枠を、面（Men）の上に描く
+		ZIndex = 3,
 		BackgroundTransparency = 1,
 	}, { modoru, kettei, sekiRow, shirase })
 
@@ -180,6 +218,75 @@ function MakiObi.build(): Bubun
 		end
 	end
 
+	-- 決定を押せるか、決定にフォーカスがあるか
+	local susumeru = false
+	local fokasu = false
+	local function nuru()
+		-- 選んだボタンを暗くする標準の色は、押せないように見えるので使わない
+		kettei.AutoButtonColor = susumeru and not fokasu
+		kettei.BackgroundColor3 = if not susumeru then IRO.Men elseif fokasu then IRO.ShuAkari else IRO.Shu
+	end
+
+	local ugoki: { Tween } = {}
+	local function ugokasu(object: Instance, info: TweenInfo, saki: { [string]: any }): Tween
+		local tween = TweenService:Create(object, info, saki)
+		table.insert(ugoki, tween)
+		tween:Play()
+		return tween
+	end
+	-- 動きを止め、枠を決定の周りに置いた元の姿に戻す
+	local function modosu()
+		for _, tween in ugoki do
+			tween:Cancel()
+		end
+		table.clear(ugoki)
+		hikari.BackgroundTransparency = 1
+		neraiFuchi.Transparency = 0
+		nerai.Position = NERAI_BASHO
+		nerai.Size = NERAI_OKISA
+		nerai.Visible = fokasu
+	end
+	local function awaseruFokasu()
+		local ima = GuiService.SelectedObject == kettei
+		if ima == fokasu then
+			return
+		end
+		fokasu = ima
+		nuru()
+		modosu()
+		if ima then
+			ugokasu(neraiFuchi, MYAKU, { Transparency = 0.65 })
+		end
+	end
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(awaseruFokasu)
+
+	local function nerau(moto: GuiObject?)
+		-- フォーカスの知らせは遅れて届くので、先に合わせる（後から届くと、飛ばした枠が元の場所へ戻る）
+		awaseruFokasu()
+		modosu()
+		nerai.Visible = true
+		-- 画面の倍率（UIScale）を外した大きさで置く
+		local bai = kettei.AbsoluteSize.X / math.max(kettei.Size.X.Offset, 1)
+		if moto and bai > 0 then
+			local basho = (moto.AbsolutePosition - kettei.AbsolutePosition) / bai
+			local okisa = moto.AbsoluteSize / bai
+			nerai.Position = UDim2.fromOffset(basho.X, basho.Y)
+			nerai.Size = UDim2.fromOffset(okisa.X, okisa.Y)
+		end
+		ugokasu(nerai, TOBU, { Position = NERAI_BASHO, Size = NERAI_OKISA }).Completed:Once(function(jotai)
+			if jotai ~= Enum.PlaybackState.Completed then
+				return
+			end
+			hikari.BackgroundTransparency = 0.35
+			ugokasu(hikari, HIKARU, { BackgroundTransparency = 1 })
+			if fokasu then
+				ugokasu(neraiFuchi, MYAKU, { Transparency = 0.65 })
+			else
+				ugokasu(neraiFuchi, KIERU, { Transparency = 1 })
+			end
+		end)
+	end
+
 	local token = 0
 	local function kesu()
 		token += 1
@@ -192,6 +299,7 @@ function MakiObi.build(): Bubun
 		frame = frame,
 		modoru = modoru,
 		kettei = kettei,
+		nerau = nerau,
 		egaku = function(v: MakiKit.Egaku, obi: Obi)
 			local s = v.s
 			local mannaka = s.fh / 2
@@ -204,8 +312,8 @@ function MakiObi.build(): Bubun
 			kettei.Size = UDim2.fromOffset(s.gow, s.goh)
 			kettei.TextSize = s.gof
 			kettei.Selectable = obi.susumeru
-			kettei.AutoButtonColor = obi.susumeru
-			kettei.BackgroundColor3 = if obi.susumeru then IRO.Shu else IRO.Men
+			susumeru = obi.susumeru
+			nuru()
 			kettei.BackgroundTransparency = if obi.susumeru then 0 else 0.4
 			kettei.TextColor3 = if obi.susumeru then Color3.new(1, 1, 1) else IRO.Kurai
 			ketteiStroke.Color = if obi.susumeru then IRO.ShuFuchi else IRO.Waku
