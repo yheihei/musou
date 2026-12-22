@@ -5,8 +5,11 @@
 -- - Fude 筆の跡の弧。横（Yoko）は右が正、縦（Tate）は上が正の角度で、Kara から Made へ走る。体の周りの大きい弧は数本に分ける
 -- - Obi 前へまっすぐ伸びる紙の帯。真ん中の太い帯と、左右へふくらむ細い帯
 -- - Kami 体の周りへ広がる紙の輪。Mae があれば、当たりまで頭の上で小さく回す
--- - Usagi 前の地面から跳ね上がる兎の粒
--- - Kata 敵将の型の描き手（KataEgaku）を、描き手を変えずにそのまま呼ぶ。Yaw があれば、向きを回した見えない台を体の代わりに渡す
+-- - Usagi・Kitsune 前の地面から跳ね上がる兎・狐火の粒
+-- - Fuda 体から Kara〜Made の向きへ、同じ間隔で並んで飛ぶ呪符（#597。360 度なら周りへ一回り）
+-- - Honoo Kara〜Made の扇か輪の中を、内から外へ噴き上がる炎（#597）
+-- - Kata 敵将の型の描き手（KataEgaku）を、描き手を変えずにそのまま呼ぶ。Yaw があれば、向きを回した見えない台を体の代わりに渡す。
+--   Subete なら、合わせる判定 1 つでなく技の判定を全部渡し、当たりのたびに呼ぶ（回ごとに見た目の変わる乱舞）
 --
 -- 当たりの前に行動が替わったら（キャンセル・被弾）、まだ当たっていない層はその場で片付け、当たった層は消えるまで残す。
 -- 倒れた後はコントローラーが koshin を呼ばないので、yameru の時に片付けの時刻も決める
@@ -63,23 +66,56 @@ local USAGI_OKISA = 2.6
 local USAGI_HAYASA = NumberRange.new(20, 30)
 local USAGI_OCHIRU = 46
 local USAGI_KEMURI = 6
+-- 地面から跳ね上がる粒の絵（種類 Shu ごと。2 つの粒の元に 1 つずつ）
+local HANERU: { [string]: { ArashiDogu.E } } = {
+	Usagi = { ArashiDogu.USAGI, ArashiDogu.USAGI_HIDARI },
+	Kitsune = { ArashiDogu.KITSUNE_AKA, ArashiDogu.HONOO_AKA },
+}
+-- 飛ぶ呪符: 絵（2×2 の格子に 4 種）と絵の中の札の傾き（度。同じだけ回してまっすぐにする）・絵の大きさ・体からの始まり・
+-- 端の札の遅れ（飛ぶ秒に対して）・飛ぶ間の持ち上がり・燃える色へ染める割合・残光の幅と秒・着いた所の火の粉の数
+local FUDA_E: ArashiDogu.E = {
+	image = KataKazari.E.OFUDA,
+	koma = 2,
+	layout = Enum.ParticleFlipbookLayout.Grid2x2,
+	px = 256,
+}
+local FUDA_KAKU = { -3.6, -12.7, -4, -12.7 }
+local FUDA_OKISA = 2.5
+local FUDA_HAJIME = 1.4
+local FUDA_OKURE = 0.4
+local FUDA_AGARU = 0.6
+local FUDA_SOMERU = 0.6
+local FUDA_ZANKO_HABA = 0.7
+local FUDA_ZANKO_BYO = 0.14
+local FUDA_HINOKO = 4
+-- 噴き上がる炎: 炎 1 か所の粒の数・火の粉の数・体の近くを空ける半径・同じフレームに噴く所の上限・待たせた粒を出し切る秒
+local HONOO_TSUBU = 2
+local HONOO_HINOKO = 3
+local HONOO_UCHI = 2.5
+local HONOO_IKE = 6
+local HONOO_AMARI = 0.13
+-- 炎の点を扇の中に散らす、向きの刻み（黄金比）
+local HONOO_KIZAMI = 0.618
 -- 当たりを過ぎてから知った層を、出し始める遅れの上限（秒）
 local OKURE = 0.25
 -- 敵将の型の描き手が、見せ終わった後に片付けるまでの余り（秒）
 local KATA_AMARI = 0.5
 
--- 層 1 つの見た目。atari は当たりの時刻に 1 回、koshin は毎フレーム、kesu は片付け（1 回だけ呼ぶ）
+-- 層 1 つの見た目。atari は当たりの時刻に 1 回（Subete の層は当たりのたびに。ban は何回目か、kazu は全部の回数）、koshin は
+-- 毎フレーム、kesu は片付け（1 回だけ呼ぶ）
 type Egaki = {
-	atari: (root: BasePart, ashimoto: number) -> (),
+	atari: (root: BasePart, ashimoto: number, ban: number, kazu: number) -> (),
 	koshin: ((t: number, root: BasePart, ashimoto: number) -> ())?,
 	kesu: () -> (),
 }
 type Ban = {
-	at: number,
+	-- 当たりの時刻の並び（ふつうの層は 1 つ）
+	jikoku: { number },
 	-- 片付ける時刻（行動を始めてからの秒）
 	owari: number,
 	egaki: Egaki,
-	deta: boolean,
+	-- もう出した当たりの数
+	deta: number,
 	kieta: boolean,
 }
 
@@ -331,13 +367,13 @@ local function kamiSo(so: So, at: number, kami: Color3, momo: Color3): Egaki
 	}
 end
 
--- 前の地面から跳ね上がる兎の粒。粒の元は、行動の始めに作っておく（作ったフレームの粒は、置き直す前の所から出る）
-local function usagiSo(so: So, kami: Color3, momo: Color3): Egaki
+-- 前の地面から跳ね上がる粒（絵は種類ごとの HANERU）。粒の元は、行動の始めに作っておく（作ったフレームの粒は、置き直す前の所から出る）
+local function haneruSo(so: So, kami: Color3, momo: Color3): Egaki
 	local hirosa = so.Haba or 5
 	local dai: { Part } = {}
 	local tsubu: { ParticleEmitter } = {}
-	for index, e in { ArashiDogu.USAGI, ArashiDogu.USAGI_HIDARI } do
-		local part = WazaEgakuDogu.dai("KataWazaUsagi")
+	for index, e in HANERU[so.Shu] do
+		local part = WazaEgakuDogu.dai("KataWazaHaneru")
 		part.Size = Vector3.new(hirosa, 0.2, hirosa)
 		dai[index] = part
 		tsubu[index] = ArashiDogu.tsubu(part, {
@@ -388,18 +424,164 @@ local function usagiSo(so: So, kami: Color3, momo: Color3): Egaki
 	}
 end
 
--- 敵将の型の描き手を、この技の判定 1 つで呼ぶ
+-- 体から Kara〜Made の向きへ並んで飛ぶ呪符。Kara の側の札から順に出て、着いた所で火の粉になって消える
+local function fudaSo(so: So, momo: Color3): Egaki
+	local function atari(root: BasePart, ashimoto: number)
+		local dogu = WazaEgakuDogu.dogu
+		local base = mukiCf(root, ashimoto, so.Takasa or 3.4, so.Yaw or 0)
+		local dai = WazaEgakuDogu.dai("KataWazaFuda")
+		dai.Position = base.Position
+		local kara, made = so.Kara or 0, so.Made or 0
+		local kazu = math.max(so.Kazu or 3, 1)
+		-- 一回りなら、終わりの札が始めの札に重ならないように並べる
+		local kizami = (made - kara) / (if math.abs(made - kara) >= 360 then kazu else math.max(kazu - 1, 1))
+		local hankei = so.Hankei or 10
+		local list: { { fuda: ArashiDogu.Fuda, muki: Vector3, okure: number, kaku: number, zanko: { Attachment }, tsuita: boolean } } =
+			{}
+		for index = 1, kazu do
+			local muki = WazaEgakuDogu.katamukeru(base.LookVector, math.rad(kara + kizami * (index - 1)), 0)
+			local moto = base.Position + muki * FUDA_HAJIME
+			local zanko: { Attachment } = {}
+			for ban, soto in { FUDA_ZANKO_HABA / 2, -FUDA_ZANKO_HABA / 2 } do
+				local ten = Instance.new("Attachment")
+				ten.Parent = dai
+				ten.WorldPosition = moto + Vector3.new(0, soto, 0)
+				zanko[ban] = ten
+			end
+			local trail = Instance.new("Trail")
+			trail.Attachment0, trail.Attachment1 = zanko[1], zanko[2]
+			trail.FaceCamera = true
+			trail.LightEmission = HIKARI
+			trail.LightInfluence = 0
+			trail.Lifetime = FUDA_ZANKO_BYO
+			trail.MinLength = 0.05
+			trail.Color = ColorSequence.new(momo)
+			trail.Transparency = NumberSequence.new(0.25, 1)
+			trail.WidthScale = NumberSequence.new(1, 0.15)
+			trail.Parent = dai
+			table.insert(list, {
+				fuda = ArashiDogu.fuda(dai, FUDA_E, index, Color3.new(1, 1, 1)),
+				muki = muki,
+				okure = so.Nobi * FUDA_OKURE * (index - 1) / math.max(kazu - 1, 1),
+				kaku = FUDA_KAKU[(index - 1) % #FUDA_KAKU + 1],
+				zanko = zanko,
+				tsuita = false,
+			})
+		end
+		dogu.tasu({
+			hajime = os.clock(),
+			nagasa = so.Nobi * (1 + FUDA_OKURE) + so.Nokori,
+			koshin = function(t: number)
+				for _, item in list do
+					local u = (t - item.okure) / so.Nobi
+					if u < 0 then
+						continue
+					end
+					local susumi = 1 - (1 - math.min(u, 1)) ^ 2
+					local ichi = base.Position
+						+ item.muki * (FUDA_HAJIME + (hankei - FUDA_HAJIME) * susumi)
+						+ Vector3.new(0, FUDA_AGARU * math.sin(math.pi * susumi), 0)
+					for ban, ten in item.zanko do
+						ten.WorldPosition = ichi + Vector3.new(0, FUDA_ZANKO_HABA * (1.5 - ban), 0)
+					end
+					local kieru = math.clamp((t - item.okure - so.Nobi) / so.Nokori, 0, 1)
+					if u >= 1 and not item.tsuita then
+						item.tsuita = true
+						item.fuda.label.ImageColor3 = Color3.new(1, 1, 1):Lerp(momo, FUDA_SOMERU)
+						dogu.chirasu(ichi, dogu.KIRAMEKI, momo, FUDA_HINOKO, 0.7, 6)
+					end
+					local katamuki = ArashiDogu.gamenKakudoOf(item.muki) + item.kaku
+					ArashiDogu.fudaWoOku(dogu, item.fuda, ichi, FUDA_OKISA, kieru, katamuki)
+				end
+			end,
+			kesu = function()
+				dai:Destroy()
+			end,
+		})
+	end
+	return { atari = atari, kesu = function() end }
+end
+
+-- 扇か輪の中を、内から外へ Nobi 秒で噴き上がる炎と火の粉。Haba は炎の大きさ、Kazu は噴く所の数、Nokori は炎の消えるまでの秒
+local function honooSo(so: So, kami: Color3, momo: Color3): Egaki
+	local okisa = so.Haba or 3
+	local dai = WazaEgakuDogu.dai("KataWazaHonoo")
+	local ike = WazaEgakuDogu.ike(dai, HONOO_IKE, {
+		honoo = {
+			atai = {
+				Size = WazaEgakuDogu.narabi({ { 0, okisa * 0.6 }, { 0.35, okisa }, { 1, okisa * 0.36 } }),
+				Transparency = WazaEgakuDogu.narabi({ { 0, 0.1 }, { 0.6, 0.2 }, { 1, 1 } }),
+				Lifetime = NumberRange.new(so.Nokori * 0.6, so.Nokori),
+				Speed = NumberRange.new(4, 9),
+				Rotation = NumberRange.new(-15, 15),
+				SpreadAngle = Vector2.new(14, 14),
+				EmissionDirection = Enum.NormalId.Front,
+			},
+			e = ArashiDogu.HONOO_AKA,
+		},
+		hinoko = {
+			atai = {
+				Texture = WazaEgakuDogu.dogu.KIRAMEKI,
+				Color = ColorSequence.new(kami, momo),
+				LightEmission = 1,
+				Size = NumberSequence.new(0.6, 0),
+				Lifetime = NumberRange.new(so.Nokori * 0.7, so.Nokori * 1.2),
+				Speed = NumberRange.new(9, 17),
+				SpreadAngle = Vector2.new(40, 40),
+				EmissionDirection = Enum.NormalId.Front,
+			},
+		},
+	})
+	return {
+		atari = function(root: BasePart, ashimoto: number)
+			local dogu = WazaEgakuDogu.dogu
+			local base = mukiCf(root, ashimoto, so.Takasa or 0.3, so.Yaw or 0)
+			local kara, made = so.Kara or 0, so.Made or 0
+			local kazu = math.max(so.Kazu or 12, 1)
+			local hankei = so.Hankei or 10
+			local tsugi = 1
+			dogu.tasu({
+				hajime = os.clock(),
+				nagasa = so.Nobi + HONOO_AMARI,
+				koshin = function(t: number)
+					while tsugi <= kazu and t >= so.Nobi * (tsugi - 1) / kazu do
+						-- 内から外へ、面積に合わせて並べる（外ほど多い）
+						local r = HONOO_UCHI + (hankei - HONOO_UCHI) * math.sqrt((tsugi - 0.5) / kazu)
+						local kaku = kara + (made - kara) * ((tsugi * HONOO_KIZAMI) % 1)
+						local ichi = base.Position + WazaEgakuDogu.katamukeru(base.LookVector, math.rad(kaku), 0) * r
+						local nokosu = ArashiDogu.herasu(dogu, ichi, okisa / 2)
+						WazaEgakuDogu.utsu(ike, "honoo", ichi, Vector3.yAxis, HONOO_TSUBU * nokosu)
+						WazaEgakuDogu.utsu(ike, "hinoko", ichi, Vector3.yAxis, HONOO_HINOKO * nokosu)
+						tsugi += 1
+					end
+					WazaEgakuDogu.susumeru(ike)
+				end,
+				kesu = function() end,
+			})
+			sakiNoSenko(so, (base * CFrame.new(0, 2, -hankei * 0.6)).Position, momo, kami)
+		end,
+		kesu = function()
+			dai:Destroy()
+		end,
+	}
+end
+
+-- 敵将の型の描き手を、この技の判定 1 つ（Subete なら全部）で呼ぶ
 local function kataSo(so: So, hit: Config.HitDef, at: number, kumi: Kumi, bamen: Bamen): Egaki
 	local dogu = WazaEgakuDogu.dogu
-	-- 描き手へ渡す判定は 1 つだけ。時刻は当たりの時刻（at）が予備動作の終わりになるように組む
-	local tada: any = table.clone(hit)
-	tada.Delay = nil
-	tada.Repeat = nil
-	tada.Interval = nil
-	local kata: any = { Hits = { tada } }
-	local timeline: any = table.clone(bamen.timeline)
-	timeline.Startup = at
-	timeline.Hits = kata.Hits
+	local kata: any = { Hits = bamen.timeline.Hits }
+	local timeline: any = bamen.timeline
+	if not so.Subete then
+		-- 描き手へ渡す判定は 1 つだけ。時刻は当たりの時刻（at）が予備動作の終わりになるように組む
+		local tada: any = table.clone(hit)
+		tada.Delay = nil
+		tada.Repeat = nil
+		tada.Interval = nil
+		kata = { Hits = { tada } }
+		timeline = table.clone(bamen.timeline)
+		timeline.Startup = at
+		timeline.Hits = kata.Hits
+	end
 	local yaw = so.Yaw or 0
 	-- 向きを回す時は、体の代わりに置く見えない台
 	local kawari = if yaw ~= 0 then WazaEgakuDogu.dai("KataWazaMuki") else nil
@@ -458,12 +640,12 @@ local function kataSo(so: So, hit: Config.HitDef, at: number, kumi: Kumi, bamen:
 				koshin(t, ne, ashimoto)
 			end
 		end,
-		atari = function(root: BasePart, ashimoto: number)
+		atari = function(root: BasePart, ashimoto: number, ban: number, kazu: number)
 			ba.root = moto(root)
 			ba.ashimoto = ashimoto
 			for _, egakite in list do
 				if egakite.atari then
-					egakite.atari(dogu, ba, 1, 1)
+					egakite.atari(dogu, ba, ban, kazu)
 				end
 			end
 		end,
@@ -500,13 +682,23 @@ local function hajime(bamen: Bamen): WazaEgakuDogu.Kai
 				then fude(so, kami, momo)
 				elseif so.Shu == "Obi" then obiSo(so, kami, momo)
 				elseif so.Shu == "Kami" then kamiSo(so, hit.at, kami, momo)
-				elseif so.Shu == "Usagi" then usagiSo(so, kami, momo)
+				elseif HANERU[so.Shu] then haneruSo(so, kami, momo)
+				elseif so.Shu == "Fuda" then fudaSo(so, momo)
+				elseif so.Shu == "Honoo" then honooSo(so, kami, momo)
 				else kataSo(so, hit.hit, hit.at, kumi, bamen)
 			local nokoru = if so.Shu == "Kata"
 				then math.max(so.Nobi + so.Nokori, so.NamiByo or 0) + KATA_AMARI
 				else so.Nobi + so.Nokori
-			table.insert(list, { at = hit.at, owari = hit.at + nokoru, egaki = egaki, deta = false, kieta = false })
-			saigo = math.max(saigo, hit.at)
+			local jikoku = { hit.at }
+			if so.Subete then
+				jikoku = {}
+				for index, item in hits do
+					jikoku[index] = item.at
+				end
+			end
+			local shimai = jikoku[#jikoku]
+			table.insert(list, { jikoku = jikoku, owari = shimai + nokoru, egaki = egaki, deta = 0, kieta = false })
+			saigo = math.max(saigo, shimai)
 		end
 	end
 	local function kesu(ban: Ban)
@@ -529,15 +721,16 @@ local function hajime(bamen: Bamen): WazaEgakuDogu.Kai
 					continue
 				end
 				nokoru = true
-				if t >= ban.at and not ban.deta then
-					ban.deta = true
-					if t - ban.at > OKURE then
+				local kazu = #ban.jikoku
+				while ban.deta < kazu and t >= ban.jikoku[ban.deta + 1] do
+					ban.deta += 1
+					if t - ban.jikoku[ban.deta] <= OKURE then
+						ban.egaki.atari(root, ashimoto, ban.deta, kazu)
+					elseif kazu == 1 then
 						kesu(ban)
-						continue
 					end
-					ban.egaki.atari(root, ashimoto)
 				end
-				if ban.egaki.koshin then
+				if ban.egaki.koshin and not ban.kieta then
 					ban.egaki.koshin(t, root, ashimoto)
 				end
 			end
@@ -545,7 +738,7 @@ local function hajime(bamen: Bamen): WazaEgakuDogu.Kai
 		end,
 		yameru = function(t: number)
 			for _, ban in list do
-				if ban.deta then
+				if ban.deta >= #ban.jikoku then
 					task.delay(math.max(ban.owari - t, 0), kesu, ban)
 				else
 					kesu(ban)
