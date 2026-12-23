@@ -847,13 +847,15 @@ local definitions: { [string]: Character } = {
 		yaku = true,
 	},
 	-- ゴコウ（#585。NINJAMCP #040 の百足の忍。根の国）。甲賀1 の西の陣の将。名乗らないので名前の表示は「？？？」（PM仮）。
-	-- 体と型は #589・#591 でできるまで仮（根の国の下忍の体を借り、上忍の共通の型で戦う）
+	-- 体は自分の型紙（#589。Stages.luau の karada）で、両手に小刀。型は #591 でできるまで上忍の共通の型
 	KariGoko = {
 		id = "KariGoko",
 		displayName = "？？？",
 		clan = "NeNoKuni",
 		playable = false,
 		buki = "Ninjato",
+		teBuki = "Kogatana",
+		hidariBuki = "Kogatana",
 		kari = true,
 		initial = "？",
 	},

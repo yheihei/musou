@@ -594,7 +594,7 @@ local definitions: { [string]: Stage } = {
 		shikenSentaku = true,
 		sosaClan = { "Iga", "Koga" },
 		rengo = { tekigun = { "Fuma" } },
-		-- 取り込み済みの本番の体を着せる（伊賀2・3 と同じ型紙）。ゴコウは体ができるまで根の国の下忍の体を借りる（書かない）
+		-- 取り込み済みの本番の体を着せる（伊賀2・3 と同じ型紙。ゴコウは #589）
 		karada = {
 			KariSakuyaKo = "Sakuya",
 			KariOtoKo = "KariOto",
@@ -602,6 +602,7 @@ local definitions: { [string]: Stage } = {
 			KariKongaKo = "Konga",
 			KariKohakuKo = "Kohaku",
 			KariKohakuBun = "Kohaku",
+			KariGoko = "Goko",
 		},
 		tekiSaikiNashi = true,
 		koritsuNashi = true,

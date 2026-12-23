@@ -80,6 +80,14 @@ ID は `KaoGraphic.luau` の `genga` にある（七の砦の 2 度目の出会�
 
 - 久遠の左の鬼火と、瀬織の左の相棒ミタマは、顔を中央に置くため範囲の外にした（左の端に数画素だけ掛かる）
 
+### 甲賀1 のゴコウ
+
+#589（#460 と同じ作り）。元画像は NINJAMCP の `image_url` の 2D イラストを 2026-12-23 に落とし、下の切り抜きで作った。Roblox の ID は同じ日に Open Cloud の Image として登録。タバコ・酒・薬物は写っていない。会話の立ち絵（tachie.png）は無く、kao.png が代わりに出る。
+
+| キャラクター | KaoGraphic の ID | NINJAMCP の ID | 元画像 | 元の大きさ | 切り抜き（1辺・左・上） | Roblox の ID |
+|---|---|---|---|---|---|---|
+| ゴコウ | `KariGoko` | #040 | `https://cn-lore-mcp.nubonba.workers.dev/images/040.jpg` | 1000 × 1000 | 580・245・95 | 71036663674805 |
+
 ### 会話の立ち絵（tachie.png。#516）
 
 #515 の会話の左下の大きな顔に使う、背景を抜いた透過の PNG。元は上の表と同じ公式原画（`~/musou-work/characters/<id>/source.jpg` の 1000px）で、描き足し・作り直しはしない。

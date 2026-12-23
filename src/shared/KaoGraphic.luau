@@ -64,6 +64,8 @@ local genga: { [string]: Genga } = {
 	KariIchiya = { ninja = "#025", assetId = 119742687110176 },
 	KariKuon = { ninja = "#033", assetId = 77526447137185 },
 	KariSeori = { ninja = "#032", assetId = 104217756861241 },
+	-- 甲賀1 のゴコウ（#589。2026-12-23 に登録）
+	KariGoko = { ninja = "#040", assetId = 71036663674805 },
 }
 
 -- 旧の生成画像（Codex で作った5表情。公式原画を登録するまでの代わりと、戻すときのために残す）

@@ -48,6 +48,7 @@ Buki.ids = {
 	"NagisaMakimono",
 	"Fude",
 	"Kizuchi",
+	"Kogatana",
 }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
@@ -112,6 +113,9 @@ Buki.names = {
 	NagisaMakimono = "巻物",
 	Fude = "筆",
 	Kizuchi = "木槌",
+	-- ゴコウの小刀（#589）。公式の絵の、反った刃に黒い柄の小刀を両手に 1 本ずつ。Meshy のメッシュの見た目（下の mitame）で、
+	-- 武器種は無い（Characters.luau の teBuki・hidariBuki）。公式の設定に武器の名前は無いので、ここで決めた名前
+	Kogatana = "小刀",
 } :: { [string]: string }
 
 -- 刃の軌跡（端末が振りの間だけ引く Trail。UgokiController）の両端にする、武器の Handle の子の Attachment の名前（刃の根元と切っ先）。
@@ -207,6 +211,16 @@ Buki.mitame = {
 		ue = vector.create(0.96670, 0.25592, -0.00000),
 		nigiri = vector.create(0.239, -0.756, 0.001),
 	},
+	-- ゴコウの小刀（#589。2026-12-23 に Meshy で作り、Open Cloud の Model 110519398388336 として上げた）。全長 1.90 の縦の刃で、
+	-- 柄は下の 0.62、反りの内（-X）が峰。握りから切っ先まで 1.51（匕首と同じ長さ）
+	Kogatana = {
+		mesh = "rbxassetid://103505890622801",
+		texture = "rbxassetid://75906507240745",
+		bairitsu = 0.95,
+		mae = vector.create(0, 1, 0),
+		ue = vector.create(-1, 0, 0),
+		nigiri = vector.create(-0.008, -0.64, 0),
+	},
 } :: { [string]: Mitame }
 
 -- Handle から見たメッシュの部品の置き方。ichi は部品の中心、x・y・z は部品の X・Y・Z 軸の向き（CFrame.fromMatrix の並び）
@@ -273,7 +287,21 @@ Buki.boneNigiri = {
 	Club = { taoshi = 58, ichi = 0.5 },
 	-- 瀬織の木槌（#408）は棍棒と同じく柄を握り、頭（の筒の軸が峰の向き）を親指の側へ倒す
 	Kizuchi = { taoshi = 60, ichi = 0.35 },
+	Kogatana = { taoshi = 60, ichi = 0.42 },
 } :: { [string]: BoneNigiri }
+
+-- 骨の体の手の骨から見た、指の向きと、右手・左手の親指の向き（単位ベクトル。型紙の骨はどの体も同じ向きで、左手は右手と鏡）
+local YUBI = vector.create(0, 1, 0)
+local MIGI_OYAYUBI = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5))
+local HIDARI_OYAYUBI = vector.create(math.sqrt(0.5), 0, -math.sqrt(0.5))
+
+-- boneNigiri の値から、親指が oyayubi の向きの手で握る向きを作る。刃は指の側、峰はその逆
+local function nigiriNoMount(nigiri: BoneNigiri, oyayubi: vector): BoneMount
+	local angle = math.rad(nigiri.taoshi)
+	local mae = YUBI * math.cos(angle) + oyayubi * math.sin(angle)
+	local ue = -vector.normalize(YUBI - mae * vector.dot(YUBI, mae))
+	return { ichi = nigiri.ichi, migi = vector.cross(mae, ue), ue = ue, mae = mae }
+end
 
 -- 骨の体で左手に握る武器の握り（#108）。向きは下忍の型紙の骨で、待機の姿の左手から柄が上（少し前と外）へ立ち、刃が前を向くよう、
 -- テストプレイで待機の左手の骨の向きを読んで決めた（本番の体の骨が違えば測り直す）
@@ -310,12 +338,12 @@ Buki.boneHidari = {
 		ue = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5)),
 		mae = vector.create(-math.sqrt(0.5), 0, math.sqrt(0.5)),
 	},
+	-- ゴコウの左手の小刀（#589）。右手（boneNigiri）と鏡
+	Kogatana = nigiriNoMount(Buki.boneNigiri.Kogatana, HIDARI_OYAYUBI),
 } :: { [string]: BoneMount }
 
--- 骨の体の右手の骨から見た、指の向き・親指の向き・掌の向く向き（単位ベクトル。型紙の骨はどの体も同じ向き。boneMountOf の
--- 握りと同じ軸）
-local MIGI_YUBI = vector.create(0, 1, 0)
-local MIGI_OYAYUBI = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5))
+-- 骨の体の右手の骨から見た、指の向きと掌の向く向き（単位ベクトル。親指の向きは上の MIGI_OYAYUBI）
+local MIGI_YUBI = YUBI
 local MIGI_HIRA = vector.create(math.sqrt(0.5), 0, -math.sqrt(0.5))
 
 -- 骨の体の右手で、向きをそのまま決めて握る武器（切っ先を親指の側へ倒す boneNigiri の握りでないもの）。
@@ -419,14 +447,7 @@ function Buki.boneMountOf(id: string): BoneMount?
 	if not nigiri then
 		return nil
 	end
-	local angle = math.rad(nigiri.taoshi)
-	local yubi = MIGI_YUBI
-	local oyayubi = MIGI_OYAYUBI
-	local mae = yubi * math.cos(angle) + oyayubi * math.sin(angle)
-	-- 刃は指の側。峰はその逆で、切っ先に直交する
-	local ha = vector.normalize(yubi - mae * vector.dot(yubi, mae))
-	local ue = -ha
-	return { ichi = nigiri.ichi, migi = vector.cross(mae, ue), ue = ue, mae = mae }
+	return nigiriNoMount(nigiri, MIGI_OYAYUBI)
 end
 
 function Buki.isBuki(id: string): boolean

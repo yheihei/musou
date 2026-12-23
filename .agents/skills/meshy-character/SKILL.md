@@ -1,12 +1,13 @@
 ---
 name: meshy-character
-description: musou のキャラクター（上忍・首領・NPC・操作キャラクター・下忍）の 3D モデルを、元の絵から三面図を作って fal の Meshy でモデル・リグ・モーションまで作るときに使う。下忍のクランの色違いも作る。体つきの基準は今のカルマで、作ったモデルや既存の体の頭の大きさ・体の太さ・全高を測って直すときにも使う。
+description: musou のキャラクター（上忍・首領・NPC・操作キャラクター・下忍）の 3D モデルを、元の絵から三面図を作って Meshy（本人の Chrome の画面。前は fal）でモデル・リグまで作り、Open Cloud で上げて型紙にするときに使う。下忍のクランの色違いも作る。体つきの基準は今のカルマで、作ったモデルや既存の体の頭の大きさ・体の太さ・全高を測って直すときにも使う。
 ---
 
 # 三面図から Meshy でキャラクターを作る
 
-元の絵 → 正面・背面・側面の図 → Meshy 7.1 でテクスチャ付きのモデル → リグとライブラリのモーション、までを Claude が自動で進める。
-Studio への取り込みとモーションの公開だけは人の手が要る。
+元の絵 → 正面・背面・側面の図 → Meshy でテクスチャ付きのモデル → リグ → 頭と体の直し → Open Cloud で上げて型紙、までを Claude が進める。
+モデルとリグは Meshy の画面で作る（本人 2026-12-07「今後はfalではなく、Meshy直接で」）。手順は「3-0. Meshy の画面で作る」と「6-0. 画面操作なしで取り込む」。
+3・4 節の fal の手順は、その前の体の記録と、道具の前提（骨組み）を知るために残してある。モーションの公開だけは人の手が要る。
 
 参考にした記事（開発者が購入。リンクのみ記載し、中身は書き写さない）
 https://brain-market.com/u/haru_mv/a/b1ATN5QjMgoTZsNWa0JXY
@@ -88,7 +89,33 @@ Read で3枚を開いて目で見る。次のどれかに当たれば、その1�
 - 側面図が左右どちら向きでも、正面図の左右非対称な飾り（結び目など）と見える側が合っていればよい
 - 背面図で結び目などが左右逆になったときは、背面図を左右反転して使う（`sips -f horizontal back.png`）。費用はかからない
 
-## 3. モデルを作る
+## 3-0. Meshy の画面で作る（今の作り方。#589 ゴコウで通した）
+
+クレジットの消費・モデルのダウンロード・Roblox への登録は、始める前に会話で本人の了承を取る（使う見込みのクレジット、落とす物、上げる物を書く）。
+クレジットの購入・プランの変更・ログインはしない。足りなければ止めて ask。
+
+1. 本人の Chrome（Claude in Chrome）で `meshy.ai/workspace` を開き、ログイン済みかと残りのクレジットを読む
+2. 体: 「画像から 3D」のマルチビューに 正面・側面・背面 を枠の名前どおりに入れ、標準の解像度・テクスチャありで生成する（35 クレジット）。
+   ファイルを渡す時に作業用の場所が拒まれたら、そのフォルダを会話に足してもらう（`request_directory`）
+3. 小物（武器）: 公式の絵を添えて Codex に「武器 1 つだけ・白背景・真横・縦向き」の絵を作らせ、「画像から 3D」で生成する（30 クレジット）
+4. 四方から見て崩れが無ければリメッシュする（0 クレジット、三角面。上忍・首領・操作キャラは 10K、武器は 3K）。色は残る。元は 20 万〜85 万面なので、リメッシュしないと Roblox に入らない
+5. 体は アニメーション化 → リギング → ヒューマノイド（0 クレジット）。走りの動きで崩れを見て、FBX（MeshyRig・リグドキャラクターをオン）と GLB を `$WORK/web/` に落とす。武器は GLB を落とす
+6. 一覧は新しい物が左上に入って並びがずれる。落とす前に面数を読み、リメッシュの後の物を開いているかを確かめる（#589 で元の 19.7 万面を開いた）。終わったらタブを閉じ、残りのクレジットを記録する
+
+画面のリグは fal のリグと、骨の軸まわりの向き・単位・指と髪の骨が違う。そのまま型紙にすると公開済みのモーションがねじれるので、fal の骨組みに組み直してから 5 節へ進む。
+
+```bash
+# 組み直す（最後が ALL OK になること）。書いた FBX が、この後の道具が読む元になる
+python3 -I "$SKILL/scripts/web_rig_fal.py" "$WORK/web/rig.rigged_character_fbx.fbx" "$WORK/rig.rigged_character_fbx.fbx"
+
+# ほかの体と骨の軸の開きを比べる。#589 は肩が 22 度で、fal どうしの最大 16.3 度を超えたが、走り・のけぞり・倒れで崩れは見えなかった
+python3 -I "$SKILL/scripts/web_rig_fal.py" --kurabe "$WORK/rig.rigged_character_fbx.fbx" "$HOME/musou-work/characters/jin/rig.rigged_character_fbx.fbx"
+
+# 並べて描く道具・目の高さの道具が色を読む GLB
+python3 -I "$SKILL/scripts/web_rig_fal.py" --glb "$WORK/web/rig.rigged_character_glb.glb" "$WORK/rig.rigged_character_fbx.fbx" "$WORK/rig.rigged_character_glb.glb"
+```
+
+## 3. モデルを作る（fal。前の作り方）
 
 ```bash
 python3 "$SKILL/scripts/fal_meshy.py" model --front "$WORK/front.png" --side "$WORK/side.png" --back "$WORK/back.png" \
@@ -119,7 +146,7 @@ python3 "$SKILL/scripts/fal_meshy.py" resume --out "$WORK" --stage model --reque
 4. 正面図だけにする（`meshy/v7.1/image-to-3d`）
 5. 三面図の側を直す（布や髪が腕と胴をつないでいる絵は崩れやすい）
 
-## 4. リグとモーションを付ける
+## 4. リグとモーションを付ける（fal。前の作り方）
 
 ```bash
 python3 "$SKILL/scripts/fal_meshy.py" rig --out "$WORK" --height 1.7 --anims 0,4,92
@@ -227,9 +254,27 @@ python3 -I "$SKILL/scripts/karada_kijun.py" --kensa
 - 体が縮尺で大きくなるので、頭を縮めるほど腕の幅も広がる（刃は 0.80 倍で 4.26 → 4.57）
 - クランの色違い（`genin_koga` など。`rig.rigged_character_fbx.fbx` が無い）は、`karada_narabi.py` と `me_takasa.py` が `<キャラ>.fbx` を元、`<キャラ>.glb` を色として読む（`"甲賀 0.60=genin_koga:genin_koga/head_kogata/s060_h/rig.fbx"`）。GLB・元・候補の頂点の数が合わなければ止まる
 
-## 6. Studio に取り込む（人の手が要る）
+## 6-0. 画面操作なしで取り込む（今の作り方。#408・#589）
 
-FBX の取り込みとモーションの公開は Studio の画面でしかできない。
+新しい資産を登録するので、本人の了承を取ってから進める。Studio は musou のプレースが Edit で開いていればよく、プレースには何も置かない。
+
+1. 5 節で決めた FBX を `$WORK/<ID>.fbx` に写し、`open_cloud_invoke` の `POST /assets/v1/assets`（`assetType` は `Model`、`files` に `fileContent`）で上げる。武器の GLB も `Model`、顔の札の png は `Image`。`GET /assets/v1/operations/<op>` で asset ID と Approved を見る（`upload_image` は手元のパスを受け付けない）
+2. 骨の一覧を書き出し、型紙を組む
+
+   ```bash
+   L=~/musou-work/qa/lune; D=~/musou-work/karada/<id>-dump; mkdir -p "$D"
+   python3 -B ~/musou-work/karada/dump.py <asset ID> "$D/dump.txt"   # 23 行（部品 1・骨 22）
+   $L run ~/musou-work/karada/sakuya-dump/mkrbxl.luau "$D/dump.txt" <ID> <ImportScale> ~/musou-work/karada/karada-<id>.rbxl
+   $L run tools/karada/build ~/musou-work/karada/karada-<id>.rbxl <ID> <ID>
+   ```
+
+3. 武器は `InsertService:LoadAsset`（親なし。読んだら Destroy）で MeshId・TextureID・大きさ・頂点の形を読み、`Buki.mitame` に書く。Roblox に入ると GLB から Y 軸まわりに 180 度回っている。両手に持つ刃物は `boneNigiri` に右手の値を書き、`boneHidari` は `nigiriNoMount` で鏡にする（Kogatana）
+4. つなぐ所: `Buki.luau`（ids・names・mitame・握り）、`assets/weapons/<武器>.model.json`、`Characters.luau`（teBuki・hidariBuki）、`Stages.luau` の karada、`KaoGraphic.luau`、`assets/faces/prompt.md`、`docs/map/`
+5. テストプレイで見る: `SetMaxKotai 1` で下忍を減らして出撃 → `SetJoninAI false` → `WarpToJonin` → `DamageJonin <ID> 1 <プレイヤー名> Flinch`・`Knockback`（のけぞる・倒れる・起きる）→ 34 離れて `SetJoninAI true`（走る）。例 `~/musou-work/qa/r-1223b/goko3.py`。上げた直後は体が白い・出ないことがあり、数秒後か次のテストプレイで出る
+
+## 6. Studio の画面で取り込む（前の作り方。モーションの公開は今もここ）
+
+FBX の取り込みとモーションの公開は、画面では次の手順で行う。
 Claude は、取り込むファイルのパスと手順を issue に「Studio での作業」として書いて渡す。
 
 開発者がすること
@@ -275,5 +320,5 @@ Meshy のモーションを R15 で流す経路は、#16 の PM判断（2026-10-
 作り終えたら、issue に次を書く。
 
 - 使った三面図の作り方（Codex・fal・Gemini）と作り直した回数
-- fal の request_id、三角形数、モーションの ID と名前
+- 使ったクレジット（fal なら request_id）、上げた資産の ID、三角形数、モーションの ID と名前
 - 作業用の場所のパス（生成物そのものは貼らない）
