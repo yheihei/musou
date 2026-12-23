@@ -2,12 +2,14 @@
 -- 武器種と奥義ごとの技の見た目（Config の WazaMitame 節。#596）の描き手。通常攻撃・チャージ攻撃の段と奥義ごとに書いた「層」を、
 -- 層の合わせる判定（Hit）の時刻に描く。武器種・人物の分岐は書かず、足りる種類（Shu）を組み合わせる。
 --
--- - Fude 筆の跡の弧。横（Yoko）は右が正、縦（Tate）は上が正の角度で、Kara から Made へ走る。体の周りの大きい弧は数本に分ける
--- - Obi 前へまっすぐ伸びる紙の帯。真ん中の太い帯と、左右へふくらむ細い帯
+-- - Fude 筆の跡の弧。横（Yoko）は右が正、縦（Tate）は上が正の角度で、Kara から Made へ走る。体の周りの大きい弧は数本に分ける。
+--   前の面（Mae。#600）は、Zenpo だけ前に立てた面に、上を 0 度・右を正として描く
+-- - Obi 前へまっすぐ伸びる紙の帯。真ん中の太い帯と、左右へふくらむ細い帯。Zenpo から始め、Ue 度だけ上へ向ける
 -- - Kami 体の周りへ広がる紙の輪。Mae があれば、当たりまで頭の上で小さく回す
 -- - Usagi・Kitsune 前の地面から跳ね上がる兎・狐火の粒
 -- - Fuda 体から Kara〜Made の向きへ、同じ間隔で並んで飛ぶ呪符（#597。360 度なら周りへ一回り）
 -- - Honoo Kara〜Made の扇か輪の中を、内から外へ噴き上がる炎（#597）
+-- - Ikimono 描いた生き物が動いて当たる（WazaIkimono。#600）
 -- - Kata 敵将の型の描き手（KataEgaku）を、描き手を変えずにそのまま呼ぶ。Yaw があれば、向きを回した見えない台を体の代わりに渡す。
 --   Subete なら、合わせる判定 1 つでなく技の判定を全部渡し、当たりのたびに呼ぶ（回ごとに見た目の変わる乱舞）
 --
@@ -23,6 +25,7 @@ local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 local KataKazari = require(script.Parent.Parent.KataKazari)
 local WazaEgakuDogu = require(script.Parent.Parent.WazaEgakuDogu)
+local WazaIkimono = require(script.Parent.Parent.WazaIkimono)
 
 type So = Config.WazaMitameSoDef
 type Kumi = Config.WazaMitameKumiDef
@@ -52,6 +55,9 @@ local SENKO_TSUBU = 10
 -- 前へ伸びる帯: 体からの始まり・左右のふくらみ・真ん中の帯の持ち上がり
 local OBI_HAJIME = 1
 local OBI_FUKURAMI = 2.6
+-- 節で分ける帯（Fushi）の、節の間のすき間（1 節に対して）と、1 節ごとの遅れ（SOE_OKURE と同じ単位）
+local FUSHI_AKI = 0.12
+local FUSHI_OKURE = 0.25
 local OBI_AGARU = 0.8
 -- 紙の輪: 始めの半径の割合・内の輪の半径・幅の割合・回る速さ（ラジアン/秒）・当たりの前の輪の高さと、開く秒
 local WA_HAJIME = 0.25
@@ -199,6 +205,8 @@ local function fude(so: So, kami: Color3, momo: Color3): Egaki
 		-- 帯は、弧の面の中の角度（左が正・下が正）が増える向きへ走る。右へ・上へ走る弧は、面を裏返して同じ向きにする
 		local katamuki = math.rad(so.Katamuki or 0) * (if fueru then 1 else -1)
 		local base = mukiCf(root, ashimoto, so.Takasa or 3, so.Yaw or 0)
+			* CFrame.new(0, 0, -(so.Zenpo or 0))
+			* (if so.Men == "Mae" then CFrame.Angles(math.pi / 2, 0, 0) else CFrame.identity)
 			* CFrame.Angles(0, 0, katamuki + (if so.Men == "Tate" then math.pi / 2 else 0))
 			* CFrame.Angles(0, 0, if fueru then math.pi else 0)
 		local hajime = math.rad(if fueru then kara else -kara)
@@ -271,52 +279,66 @@ local function obiSo(so: So, kami: Color3, momo: Color3): Egaki
 	local function atari(root: BasePart, ashimoto: number)
 		local dogu = WazaEgakuDogu.dogu
 		local base = mukiCf(root, ashimoto, so.Takasa or 3, so.Yaw or 0)
+			* CFrame.new(0, 0, -(so.Zenpo or OBI_HAJIME))
+			* CFrame.Angles(math.rad(so.Ue or 0), 0, 0)
 		local hankei, haba = so.Hankei or 10, so.Haba or 2
-		local a = (base * CFrame.new(0, 0, -OBI_HAJIME)).Position
-		local b = (base * CFrame.new(0, 0, -hankei)).Position
-		local mannaka = a:Lerp(b, 0.5)
+		local owari = (base * CFrame.new(0, 0, (so.Zenpo or OBI_HAJIME) - hankei)).Position
 		local list: { Suji } = {}
+		local kazu = so.Fushi or 1
 		-- 真ん中は少し持ち上がり、左右の細い帯は外へふくらんで先で寄る
-		for index, fukurami in
-			{
-				Vector3.new(0, OBI_AGARU, 0),
-				Vector3.new(OBI_FUKURAMI, 0, 0),
-				Vector3.new(-OBI_FUKURAMI, 0, 0),
-				Vector3.new(0, OBI_AGARU, 0),
-			}
-		do
-			local shitaji = index == 4
-			local futoi = index == 1 or shitaji
-			local iro = if futoi then kami else momo
-			local w = if shitaji then haba * SHITAJI_HABA elseif futoi then haba else haba * SOE_HABA
-			local image = if shitaji then "" else KataKazari.E.KASURE
-			local obi = KataKazari.obi(dogu, a, b, w * 0.7, w, image, iro, if shitaji then SHITAJI_HIKARI else HIKARI)
-			local moto, saki = obi.beam.Attachment0, obi.beam.Attachment1
-			if moto and saki then
-				-- Beam の曲がりは、Attachment の X 軸の向きへふくらむ
-				local soto = base:VectorToWorldSpace(fukurami)
-				local mae = (b - a) / 3
-				local deru, hairu = mae + soto, mae - soto
-				moto.WorldCFrame = CFrame.lookAt(a, a + deru) * CFrame.Angles(0, math.pi / 2, 0)
-				saki.WorldCFrame = CFrame.lookAt(b, b + hairu) * CFrame.Angles(0, math.pi / 2, 0)
-				obi.beam.CurveSize0 = deru.Magnitude
-				obi.beam.CurveSize1 = hairu.Magnitude
-				obi.beam.Segments = 10
+		local function hitofushi(a: Vector3, b: Vector3, machi: number)
+			local mannaka = a:Lerp(b, 0.5)
+			for index, fukurami in
+				{
+					Vector3.new(0, OBI_AGARU, 0) / kazu,
+					Vector3.new(OBI_FUKURAMI, 0, 0) / kazu,
+					Vector3.new(-OBI_FUKURAMI, 0, 0) / kazu,
+					Vector3.new(0, OBI_AGARU, 0) / kazu,
+				}
+			do
+				local shitaji = index == 4
+				local futoi = index == 1 or shitaji
+				-- 節で分ける帯は部品が多いので、添える細い帯を出さない
+				if kazu > 1 and not futoi then
+					continue
+				end
+				local iro = if futoi then kami else momo
+				local w = if shitaji then haba * SHITAJI_HABA elseif futoi then haba else haba * SOE_HABA
+				local image = if shitaji then "" else KataKazari.E.KASURE
+				local obi =
+					KataKazari.obi(dogu, a, b, w * 0.7, w, image, iro, if shitaji then SHITAJI_HIKARI else HIKARI)
+				local moto, saki = obi.beam.Attachment0, obi.beam.Attachment1
+				if moto and saki then
+					-- Beam の曲がりは、Attachment の X 軸の向きへふくらむ
+					local soto = base:VectorToWorldSpace(fukurami)
+					local mae = (b - a) / 3
+					local deru, hairu = mae + soto, mae - soto
+					moto.WorldCFrame = CFrame.lookAt(a, a + deru) * CFrame.Angles(0, math.pi / 2, 0)
+					saki.WorldCFrame = CFrame.lookAt(b, b + hairu) * CFrame.Angles(0, math.pi / 2, 0)
+					obi.beam.CurveSize0 = deru.Magnitude
+					obi.beam.CurveSize1 = hairu.Magnitude
+					obi.beam.Segments = 10
+				end
+				if index == 1 then
+					obi.beam.Color = ColorSequence.new(kami, momo)
+				end
+				table.insert(list, {
+					obi = obi,
+					a = 0,
+					b = 1,
+					okure = machi + (if futoi then 0 else SOE_OKURE),
+					mannaka = mannaka,
+					toumei = if shitaji then SHITAJI_TOUMEI else TOUMEI,
+				})
 			end
-			if index == 1 then
-				obi.beam.Color = ColorSequence.new(kami, momo)
-			end
-			table.insert(list, {
-				obi = obi,
-				a = 0,
-				b = 1,
-				okure = if futoi then 0 else SOE_OKURE,
-				mannaka = mannaka,
-				toumei = if shitaji then SHITAJI_TOUMEI else TOUMEI,
-			})
+		end
+		for ban = 1, kazu do
+			local kara = base.Position:Lerp(owari, (ban - 1) / kazu)
+			local made = base.Position:Lerp(owari, (ban - (if ban < kazu then FUSHI_AKI else 0)) / kazu)
+			hitofushi(kara, made, FUSHI_OKURE * (ban - 1))
 		end
 		hashiraseru(so, list, function()
-			sakiNoSenko(so, b, momo, kami)
+			sakiNoSenko(so, owari, momo, kami)
 		end)
 	end
 	return { atari = atari, kesu = function() end }
@@ -662,6 +684,16 @@ local function kataSo(so: So, hit: Config.HitDef, at: number, kumi: Kumi, bamen:
 	}
 end
 
+-- 描いた生き物
+local function ikimonoSo(so: So, momo: Color3, bamen: Bamen): Egaki
+	return {
+		atari = function(root: BasePart, ashimoto: number)
+			WazaIkimono.dasu(so, mukiCf(root, ashimoto, so.Takasa or 3, so.Yaw or 0), bamen, root, momo)
+		end,
+		kesu = function() end,
+	}
+end
+
 local function joken(bamen: Bamen): boolean
 	local sos = sosOf(bamen)
 	return sos ~= nil and #sos > 0
@@ -687,11 +719,13 @@ local function hajime(bamen: Bamen): WazaEgakuDogu.Kai
 				elseif HANERU[so.Shu] then haneruSo(so, kami, momo)
 				elseif so.Shu == "Fuda" then fudaSo(so, momo)
 				elseif so.Shu == "Honoo" then honooSo(so, kami, momo)
+				elseif so.Shu == "Ikimono" then ikimonoSo(so, momo, bamen)
 				else kataSo(so, hit.hit, hit.at, kumi, bamen)
 			local nokoru = if so.Shu == "Kata"
 				then math.max(so.Nobi + so.Nokori, so.NamiByo or 0) + KATA_AMARI
 				else so.Nobi + so.Nokori
-			local jikoku = { hit.at }
+			-- 当たりより Hayame 秒早く描き始める層（構えの間に描く線）
+			local jikoku = { math.max(hit.at - (so.Hayame or 0), 0) }
 			if so.Subete then
 				jikoku = {}
 				for index, item in hits do

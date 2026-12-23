@@ -273,7 +273,15 @@ local function kisekiWoTsukuru(model: Model, characterId: string): { Trail }?
 end
 
 -- 体の武器の刃の軌跡を出し入れする（動きの furi の間だけ出す。#210）。武器を持たない人物には何もしない
-local function kisekiWoAwaseru(entry: Entry, model: Model, characterId: string, furu: boolean, now: number)
+-- mei は今の動きの名前（段ごとに帯の色が替わる人物。Kiseki の Dan。#600）
+local function kisekiWoAwaseru(
+	entry: Entry,
+	model: Model,
+	characterId: string,
+	mei: string?,
+	furu: boolean,
+	now: number
+)
 	if not entry.kiseki then
 		if not furu or now < entry.kisekiTry then
 			return
@@ -288,6 +296,15 @@ local function kisekiWoAwaseru(entry: Entry, model: Model, characterId: string, 
 		return
 	end
 	entry.furu = furu
+	local hito = if furu then KataKazari.kisekiOf(characterId) else nil
+	if hito and hito.Dan then
+		local iro = hito.Dan[mei or ""]
+		local kara, made = iro or hito.Iro, iro or hito.Iro2
+		for _, trail in entry.kiseki :: { Trail } do
+			trail.Color =
+				ColorSequence.new(Color3.fromRGB(kara[1], kara[2], kara[3]), Color3.fromRGB(made[1], made[2], made[3]))
+		end
+	end
 	for _, trail in entry.kiseki :: { Trail } do
 		trail.Enabled = furu
 	end
@@ -502,6 +519,7 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 		current,
 		model,
 		characterId,
+		mei,
 		clip ~= nil and current.at ~= nil and not yuzuru and Ugoki.furiChuka(clip, current.t),
 		now
 	)

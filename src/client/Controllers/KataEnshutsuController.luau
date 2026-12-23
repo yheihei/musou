@@ -52,6 +52,7 @@ local Hibashira = require(script.Parent.Parent.Hibashira)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 local KataHadeKaki = require(script.Parent.Parent.KataHadeKaki)
 local KataKazari = require(script.Parent.Parent.KataKazari)
+local WazaIkimono = require(script.Parent.Parent.WazaIkimono)
 local MojiSho = require(script.Parent.Parent.MojiSho)
 
 local KataEnshutsuController = {}
@@ -1111,6 +1112,7 @@ function KataEnshutsuController.start()
 	-- 乱舞の粒の絵と釘のメッシュを先に読む（#549）
 	task.spawn(ArashiDogu.yomu)
 	task.spawn(KataKazari.yomu)
+	task.spawn(WazaIkimono.yomu)
 	task.spawn(MojiSho.yomu)
 	-- 型ごとの重さの記録の置き場（#317。自分の画面だけ）。Attribute の OmosaKesu を true にすると、記録を消して false に戻す
 	local omosa = Instance.new("Folder")

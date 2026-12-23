@@ -5,7 +5,8 @@
 -- - 見た目だけ。固定した部品を自分の画面にだけ置き、当たり・接触・空間クエリ・影から外す（複製しない。ほかのプレイヤーの相棒は、
 --   それぞれの画面が Attribute の CharacterId を読んで描く）
 -- - 体の部品（骨の体の char1）を隠している間は、相棒も同じだけ透かす（イベントシーン・手前の透かし）
--- - 技の描き手は tanomu で居場所を頼める（#600 の突進・頭突き）。毎フレーム呼んでいる間だけそこに置き、呼ばなくなったら体の横へ戻る
+-- - 技の描き手は tanomu で居場所を頼める（#600 の突進・頭突き）。毎フレーム呼んでいる間だけそこに置き、呼ばなくなったら体の横へ戻る。
+--   頼みは描く回ごとに 1 度で使い切る（描き手は Heartbeat、ここは RenderStepped で進む。秒で切ると、描画の遅い端末で途切れる）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,8 +18,6 @@ local Otomo = {}
 local FOLDER_NAME = "Otomo"
 -- 骨の体のメッシュの部品（KaradaService が組む）
 local KARADA_BUHIN = "char1"
--- tanomu が途切れてから戻り始めるまでの秒（1 フレームの抜けで戻らないように）
-local TANOMI_KIRE = 0.05
 
 type Hitotsu = {
 	def: Config.OtomoDef,
@@ -28,7 +27,6 @@ type Hitotsu = {
 	muki: number,
 	tanomi: CFrame?,
 	tanomiBairitsu: number,
-	tanomiAt: number,
 	bairitsu: number,
 }
 
@@ -92,7 +90,6 @@ local function kumiOf(character: Model, characterId: string, root: BasePart): Ku
 			ichi = root.Position,
 			muki = 0,
 			tanomiBairitsu = 1,
-			tanomiAt = -math.huge,
 			bairitsu = 1,
 		})
 	end
@@ -101,18 +98,30 @@ local function kumiOf(character: Model, characterId: string, root: BasePart): Ku
 	return atarashii
 end
 
--- 体 character の相棒 mesh を、このフレームは cframe に bairitsu 倍で置く（技の描き手が毎フレーム呼ぶ）
-function Otomo.tanomu(character: Model, mesh: string, cframe: CFrame, bairitsu: number)
+local function hitotsuOf(character: Model, mesh: string): Hitotsu?
 	local item = kumi[character]
-	if not item then
-		return
-	end
-	for _, hitotsu in item.otomo do
-		if hitotsu.def.Mesh == mesh then
-			hitotsu.tanomi = cframe
-			hitotsu.tanomiBairitsu = bairitsu
-			hitotsu.tanomiAt = os.clock()
+	if item then
+		for _, hitotsu in item.otomo do
+			if hitotsu.def.Mesh == mesh then
+				return hitotsu
+			end
 		end
+	end
+	return nil
+end
+
+-- 体 character の相棒 mesh が今いる所。連れていない・まだ描いていなければ nil
+function Otomo.ichiOf(character: Model, mesh: string): Vector3?
+	local hitotsu = hitotsuOf(character, mesh)
+	return if hitotsu then hitotsu.ichi else nil
+end
+
+-- 体 character の相棒 mesh を、次に描く回は cframe に高さ takasa（スタッド）で置く（技の描き手が毎フレーム呼ぶ）
+function Otomo.tanomu(character: Model, mesh: string, cframe: CFrame, takasa: number)
+	local hitotsu = hitotsuOf(character, mesh)
+	if hitotsu then
+		hitotsu.tanomi = cframe
+		hitotsu.tanomiBairitsu = takasa / hitotsu.def.Nagasa
 	end
 end
 
@@ -154,14 +163,14 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 		part.LocalTransparencyModifier = sukashi
 		local tanomi = hitotsu.tanomi
 		local bairitsu = 1
-		if tanomi and ima - hitotsu.tanomiAt < TANOMI_KIRE then
+		if tanomi then
+			hitotsu.tanomi = nil
 			bairitsu = hitotsu.tanomiBairitsu
 			hitotsu.ichi = tanomi.Position
 			local mae = tanomi.LookVector
 			hitotsu.muki = math.atan2(-mae.X, -mae.Z)
 			part.CFrame = tanomi
 		else
-			hitotsu.tanomi = nil
 			local shu = (ima / section.YureByo + def.Zure) * 2 * math.pi
 			local basho = ashimoto
 				+ yoko:VectorToWorldSpace(Vector3.new(def.Migi, def.Ue + math.sin(shu) * section.YureHaba, -def.Mae))
