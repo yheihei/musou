@@ -3,7 +3,7 @@
 動きの名前は行動と段（Attack1〜6・ChargeKogeki1〜6・Ougi。Ugoki.luau の actionMeiOf）で、秒は Config.luau の
 Bukishu.Efude と Ougi.Timelines.DoshokuSaie の、攻撃の速さで割る前の値（長さ = 発生 + 持続 + 復帰）。
 
-つなぎ方・足の運び・前進の扱いは於兎（hito_oto_sosa.py。#596）と同じ。所作は気ままに弾む: 振り抜きで片足が跳ね上がり、技の終わりに
+つなぎ方・前進の扱いは於兎（hito_oto_sosa.py。#596）と同じ。足は内へ寄せて運ぶ（hito_yose.py。#619）。所作は気ままに弾む: 振り抜きで片足が跳ね上がり、技の終わりに
 手首で筆をくるりと回す（kururi）。絵筆は指の続きに持つので、右手の向き r は (筆先の向き, 掌の向く向き)
 """
 
@@ -15,13 +15,13 @@ from hito_fumikomi import aida
 from hito_nemu import KOSHI_KOBUSHI, nemu
 from hito_oto_sosa import ASHI as OTO_ASHI
 from hito_oto_sosa import LAG, owari
-from hito_oto_sosa import Fumi as OtoFumi
+from hito_yose import YoseFumi
 
 # 脚の長さ（スタッド）
 ASHI = 1.8
 
 
-class Fumi(OtoFumi):
+class Fumi(YoseFumi):
     def __init__(self, hajime, susumu, made):
         super().__init__(hajime, susumu * OTO_ASHI / ASHI, made)
 
@@ -283,10 +283,9 @@ def nemu_sosa(h):
     ), r=((0.25, 0.86, 0.4), (-0.9, 0.3, 0.1)), l=KOSHI_KOBUSHI)
     fm = (
         Fumi(tachi, 3.2, 0.44)
-        .fumu("r", 0.03, 0.14, 0.2, y=8, takasa=0.13, keru=34).fumu("l", 0.12, 0.25, 0.3, y=10, takasa=0.14, keru=48)
-        .fumu("r", 0.22, 0.36, 0.58, y=4, takasa=0.18, keru=52).fumu("l", 0.35, 0.49, -0.34, y=16, takasa=0.12, p=44, keru=56)
+        .fumu("l", 0.03, 0.17, 0.4, y=8, takasa=0.14, keru=44).fumu("r", 0.14, 0.33, 0.58, y=4, takasa=0.18, keru=50)
+        .fumu("l", 0.36, 0.54, -0.2, y=10, takasa=0.13, p=34, keru=54).kakato("l", 0.74, 18)
     )
-    fm.fumu("l", 0.6, 0.73, -0.12, y=10, takasa=0.13, p=20, keru=52)
     c1 = waza("ChargeKogeki1", 0.84, 0.34, [
         K(0.0, tachi),
         K(0.045, maru(0.3, 0.52, 0.74, hdroll=3)),
@@ -376,9 +375,9 @@ def nemu_sosa(h):
         ro=0.66, ru=0.02, rf=0.4, relb=60, relbz=0.4, lo=0.3, lu=0.42, lf=0.62, lelb=86, lelbz=0.0,
     ), r=((0.3, 0.8, 0.5), (-0.9, 0.3, 0.1)), l=((-0.8, 0.3, 0.3), (0, -0.96, 0.2)))
     fm = Fumi(ha, 2.0, 0.72).fumu("r", 0.03, 0.19, 0.34, y=8, takasa=0.14, keru=48).kakato("l", 0.2, 40)
-    for i, t0 in enumerate((0.29, 0.39, 0.49, 0.59)):
-        p, f = (("l", 0.2) if i % 2 == 0 else ("r", 0.22))
-        fm.fumu(p, t0, t0 + 0.095, f, o=0.05, y=12, takasa=0.09, p=12, keru=24)
+    # 小鳥を送る 4 拍は、2 歩で寄せながら踵の上げ下げで弾む（拍ごとに踏み替えると、足がバタついて見える。#619）
+    fm.fumu("l", 0.28, 0.44, 0.22, o=0.05, y=12, takasa=0.1, p=12, keru=40).kakato("r", 0.44, 24)
+    fm.fumu("r", 0.5, 0.67, 0.14, o=0.05, y=12, takasa=0.1, p=10, keru=40).kakato("l", 0.6, 24).kakato("l", 0.82, 36)
     c3 = waza("ChargeKogeki3", 1.1, [0.22, 0.36, 0.46, 0.56, 0.66], [
         K(0.0, ha),
         K(0.05, aida(ha, a, 0.6, 0.5, 0.5, False)),
@@ -479,10 +478,10 @@ def nemu_sosa(h):
     s = P(c, cyaw=63, hyaw=40, ru=0.4, rf=0.5)
     d5 = P(aida(s, sugu, 0.45, 0.42, 0.3, False), hy=y0 - 0.08, hdroll=6)
     fm = Fumi(ha, 2.2, 0.84)
-    for i, t0 in enumerate((0.07, 0.19, 0.3, 0.41, 0.52)):
-        p, f = (("r", 0.26) if i % 2 == 0 else ("l", 0.24))
-        fm.fumu(p, t0, t0 + 0.105, f, o=0.05, y=12, takasa=0.12, p=10, keru=44)
-    fm.fumu("r", 0.64, 0.8, 0.5, o=0.04, y=6, takasa=0.15, keru=32).fumu("l", 0.79, 0.93, -0.32, o=0.05, y=16, takasa=0.14, p=42, keru=56)
+    # 描きなぐる 5 拍は 2 歩、最後の一筆で右足を踏み込み、左足を寄せる（7 歩 → 4 歩。#619）
+    fm.fumu("r", 0.06, 0.22, 0.32, o=0.05, y=12, takasa=0.12, p=6, keru=44).kakato("l", 0.22, 26)
+    fm.fumu("l", 0.32, 0.48, 0.3, o=0.05, y=12, takasa=0.12, p=6, keru=44).kakato("r", 0.5, 30)
+    fm.fumu("r", 0.62, 0.8, 0.5, o=0.04, y=6, takasa=0.15, keru=40).fumu("l", 0.8, 0.97, -0.24, o=0.05, y=12, takasa=0.13, p=36, keru=54)
     keys = [K(0.0, ha), K(0.06, aida(ha, g0, 0.7, 0.6, 0.6, False)), K(0.1, g0)]
     mae, t_mae = g0, 0.1
     for t, p in zip((0.18, 0.29, 0.4, 0.51, 0.62), g):

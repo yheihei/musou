@@ -4,7 +4,7 @@
 動きの名前は行動と段（Attack1〜6・ChargeKogeki1〜6・Ougi。Ugoki.luau の actionMeiOf）で、秒は Config.luau の
 Bukishu.Gofu と Ougi.Timelines.KyubiNoHomura の、攻撃の速さで割る前の値（長さ = 発生 + 持続 + 復帰）。
 
-つなぎ方・足の運び・前進の扱いは於兎（hito_oto_sosa.py。#596）と同じ。右手の護符は開いた掌の続きに持つ（札の伸びる向き = 指の向き）。
+つなぎ方・前進の扱いは於兎（hito_oto_sosa.py。#596）と同じ。足は内へ寄せて運ぶ（hito_yose.py。#619）。右手の護符は開いた掌の続きに持つ（札の伸びる向き = 指の向き）。
 """
 
 import math
@@ -14,14 +14,14 @@ from hito_clips import MAE_SHITA, SOTO_SHITA, UE_MAE, UE_UCHI
 from hito_fumikomi import aida
 from hito_oto_sosa import ASHI as OTO_ASHI
 from hito_oto_sosa import LAG, owari
-from hito_oto_sosa import Fumi as OtoFumi
 from hito_uka import FUDA_NAGARE, HIRAKU, KOSA, uka
+from hito_yose import YoseFumi
 
 # 脚の長さ（スタッド）
 ASHI = 1.79
 
 
-class Fumi(OtoFumi):
+class Fumi(YoseFumi):
     def __init__(self, hajime, susumu, made):
         super().__init__(hajime, susumu * OTO_ASHI / ASHI, made)
 
@@ -146,8 +146,8 @@ def uka_sosa(h):
     s = P(c, hy=-0.67, hpitch=40, hdpitch=-24)
     fm = (
         Fumi(ha, 2.2, 0.3)
-        .oku("l", 0.05, p=18).oku("r", 0.06, p=46)
-        .fumu("l", 0.07, 0.22, 0.5, y=4, takasa=0.13, keru=30).fumu("r", 0.12, 0.28, -0.42, y=6, takasa=0.09, p=60, keru=54)
+        .oku("l", 0.05, p=18).oku("r", 0.06, p=50)
+        .fumu("l", 0.07, 0.22, 0.5, y=4, takasa=0.13, keru=30).fumu("r", 0.095, 0.28, -0.42, y=6, takasa=0.09, p=60, keru=70)
     )
     a4 = waza("Attack4", 0.56, 0.22, [
         K(0.0, ha),
@@ -267,10 +267,9 @@ def uka_sosa(h):
     ), r=((0, 0.9, 0.4), (-0.7, 0, 0.7)), l=MAE_SHITA)
     fm = (
         Fumi(tachi, 3.2, 0.46)
-        .fumu("r", 0.03, 0.15, 0.28, y=8, takasa=0.14, keru=30).fumu("l", 0.13, 0.26, 0.42, y=6, takasa=0.15, keru=50)
-        .fumu("r", 0.24, 0.38, 0.52, y=6, takasa=0.17, keru=52).fumu("l", 0.36, 0.51, -0.34, y=12, takasa=0.13, p=44, keru=56)
+        .fumu("l", 0.03, 0.18, 0.42, y=6, takasa=0.15, keru=44).fumu("r", 0.15, 0.35, 0.54, y=6, takasa=0.17, keru=50)
+        .fumu("l", 0.37, 0.55, -0.22, y=10, takasa=0.13, p=34, keru=54).kakato("l", 0.8, 14)
     )
-    fm.fumu("l", 0.7, 0.83, -0.14, y=10, takasa=0.12, p=14, keru=50)
     c1 = waza("ChargeKogeki1", 0.88, 0.36, [
         K(0.0, tachi),
         K(0.05, aida(tachi, a, 0.55, 0.5, 0.45, False)),
@@ -363,9 +362,9 @@ def uka_sosa(h):
         ro=0.6, ru=0.6, rf=0.3, relb=74, relbz=0.2, lo=0.6, lu=0.48, lf=0.34, lelb=74, lelbz=0.2,
     ), r=agaru, l=agaru)
     fm = Fumi(ha, 2.0, 0.72).fumu("l", 0.02, 0.18, 0.34, y=8, takasa=0.13, keru=48).kakato("r", 0.19, 40).kakato("l", 0.22, 24)
-    for i, (t0, t1) in enumerate(((0.3, 0.405), (0.42, 0.525), (0.545, 0.66))):
-        for p, f, o in (("l", 0.16, 0.05), ("r", -0.16, 0.05)):
-            fm.oku(p, t0, p=44).oku(p, (t0 + t1) / 2, f=f, o=o, u=0.12 + 0.05 * i, p=46).oku(p, t1, f=f, o=o, u=0.0, p=14)
+    # 狐火の拍は、足を着けたまま踵と膝で弾む。進む分は 2 歩で寄せる（両足で跳ねると、足がバタついて見える。#619）
+    fm.fumu("r", 0.28, 0.44, 0.2, y=8, takasa=0.1, p=16, keru=40).kakato("l", 0.44, 26)
+    fm.fumu("l", 0.5, 0.67, 0.02, y=8, takasa=0.1, p=10, keru=44).kakato("r", 0.6, 30).kakato("r", 0.7, 8)
     c3 = waza("ChargeKogeki3", 1.1, 0.22, [
         K(0.0, ha),
         K(0.05, aida(ha, a, 0.55, 0.5, 0.45)),
@@ -412,10 +411,10 @@ def uka_sosa(h):
     fm = (
         Fumi(ha, 0.0, 0.38)
         .oku("l", 0.07, p=20).oku("r", 0.07, p=40)
-        .oku("l", 0.12, f=0.1, o=0.02, u=0.1, p=50).oku("r", 0.12, f=-0.1, o=0.02, u=0.14, p=56)
-        .oku("l", 0.17, f=0.06, o=0.05, u=0.26, p=52).oku("r", 0.17, f=-0.06, o=0.07, u=0.3, p=56)
-        .oku("l", 0.25, f=0.06, o=0.16, u=0.1, p=26).oku("r", 0.25, f=-0.06, o=0.18, u=0.12, p=30)
-        .oku("l", 0.28, f=0.06, o=0.2, u=0.0, p=6, y=24).oku("r", 0.28, f=-0.06, o=0.22, u=0.0, p=12, y=28)
+        .oku("l", 0.12, f=0.1, o=0.0, u=0.1, p=46, y=4).oku("r", 0.12, f=-0.1, o=0.0, u=0.14, p=52, y=4)
+        .oku("l", 0.17, f=0.1, o=0.0, u=0.26, p=48).oku("r", 0.17, f=-0.12, o=0.0, u=0.3, p=56)
+        .oku("l", 0.25, f=0.16, o=0.04, u=0.1, p=22).oku("r", 0.25, f=-0.2, o=0.04, u=0.12, p=44)
+        .oku("l", 0.28, f=0.18, o=0.04, u=0.0, p=0, y=8).oku("r", 0.28, f=-0.24, o=0.04, u=0.0, p=46, y=8)
     )
     c4 = waza("ChargeKogeki4", 0.86, 0.28, [
         K(0.0, ha),
@@ -474,9 +473,9 @@ def uka_sosa(h):
     d = P(aida(c, sugu, 0.4, 0.4, 0.35, False), hy=y0 - 0.12)
     fm = (
         Fumi(ha, 2.0, 0.8)
-        .fumu("r", 0.05, 0.19, 0.3, o=0.04, y=10, takasa=0.12, keru=60).fumu("l", 0.24, 0.36, 0.3, o=0.04, y=10, takasa=0.1, keru=46)
-        .fumu("r", 0.41, 0.53, 0.28, o=0.04, y=10, takasa=0.1, keru=46).fumu("l", 0.6, 0.74, 0.42, o=0.04, y=8, takasa=0.14, keru=48)
-        .fumu("r", 0.74, 0.86, -0.32, o=0.04, y=18, takasa=0.07, p=38, keru=52)
+        .fumu("r", 0.04, 0.2, 0.36, o=0.04, y=10, takasa=0.12, keru=50).kakato("l", 0.2, 24).kakato("l", 0.3, 40)
+        .fumu("l", 0.38, 0.54, 0.34, o=0.04, y=8, takasa=0.12, keru=50).kakato("r", 0.54, 30).kakato("l", 0.6, 0)
+        .fumu("r", 0.6, 0.76, -0.1, o=0.04, y=12, takasa=0.1, p=30, keru=52)
     )
     c5 = waza("ChargeKogeki5", 1.2, [0.2, 0.37, 0.54, 0.75], [
         K(0.0, ha),
