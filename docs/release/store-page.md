@@ -12,39 +12,45 @@ CryptoNinja: 1000 Slash
 
 ## 2. 説明文
 
-### 英語（元の言語、914 字）
+2026-12-23 に公開中の文と照合した。末尾の OtoLogic（CC BY 4.0）の表記は消さない（#610）。
+
+### 英語（元の言語、604 字）
 
 ```text
-Cut through hundreds of enemies in a single battle. Take on a ninja army solo or in a team of up to four in CryptoNinja: 1000 Slash.
+Team up with your allies and take on a massive ninja army!
+A ninja war action game you can play solo or in a team of up to four.
 
-In this PvE action game, capture bases with your allies, break through enemy lines, and face rival commanders. Block and counter, then vary your combo length to unleash six different charge attacks. Fill your gauge and turn the tide with your ninja's Ougi. You're invincible while it lasts.
+Pick your favorite ninja and capture bases alongside your allies. Switch between six Charge Attacks, and when your gauge fills, unleash your Ougi to turn the tide in one stroke! Heal your allies, hide ambush units, and master the right Stratagems for each battle to win the war!
 
-Choose your ninja
-• Jin wields fire and shuriken.
-• Torika throws poisoned shuriken.
-• Sekishusai fights with a katana.
-• Kana-Oni swings a massive blade.
+Rescue your comrades from a burning castle, and march together to Koga Castle—
 
-Repel a raid by the Fuma clan, rescue your friends from a burning castle, and storm Koga Castle. Win each battle to unlock the next stage.
+Every stage you clear begins the next chapter of the story.
 
-Bring up to three of nine stratagems. Set an ambush, power up in Demon Form, or heal your whole party.
-
-Play on computer, phone, or tablet.
-
-Some 3D models and animations were made with Meshy.
+Sound effects by OtoLogic (CC BY 4.0), partly edited.
 ```
 
-### 日本語（手動翻訳、205 字）
+### 日本語（手動翻訳、239 字）
 
 ```text
-仲間と力を合わせて忍者の大軍に挑もう！ ひとりでも最大四人のチームでも遊べる忍者アクション。
+仲間と力を合わせて忍者の大軍に挑もう！
+ひとりでも最大四人のチームでも遊べる忍者大戦アクション。
 
-好きな忍者を選んだら、味方と一緒に拠点を取ろう。連続技の長さで六種類のチャージ攻撃を使い分け、ゲージがたまったら奥義で一気に形勢逆転！ 仲間の体力を回復するなど、九種類の秘計から三つまで選んで出撃できます。
+好きな忍者を選んだら、味方と一緒に拠点を取ろう。六種類のチャージ攻撃を使い分け、ゲージがたまったら奥義で一気に形勢逆転！ 仲間の体力を回復したり伏兵を潜ませたりなど、戦況にあった忍計を使いこなし戦に勝利しよう！
 
-燃える城から仲間を救い出し、今度はみんなで甲賀の城へ。ステージをクリアするたびに、次の物語が始まります。
+燃える城から仲間を救い出し、みんなで甲賀の城へ――
+
+ステージをクリアするたびに、次の物語が始まります。
+
+効果音：OtoLogic（CC BY 4.0）／一部編集
 ```
 
-日本語の長文案は保存時の審査で差し戻されたため、遊び方と物語に絞った。Meshy は英語の説明に記載（ゲーム内の表記は 2026-12-14 に消した）。初回のステージ数は明記せず、勝つと次の面が開くことを伝えた。
+直す場所は言語で違う（2026-12-23）。
+
+- 英語は[開始プレースの基本設定](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/configure)。翻訳の画面で英語を開いても保存できない
+- 日本語は[翻訳の画面](https://create.roblox.com/dashboard/creations/experiences/10768324706/localization/translation?activeTranslationKey=ja)の「詳細」
+- 「ゲームの詳細」の説明欄は、画面が日本語だと日本語の訳が出る。そのまま保存すると英語を上書きするおそれがあるので使わない（保存は試していない）
+
+日本語の長文案は 2026-12-12 の保存時の審査で差し戻されたため、遊び方と物語に絞った。Meshy の表記は、今の説明文にもゲーム内にもない（ゲーム内は 2026-12-14 に消した）。初回のステージ数は明記せず、勝つと次の面が開くことを伝えた。
 
 ## 3. ゲームの詳細と翻訳
 
