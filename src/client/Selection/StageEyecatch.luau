@@ -6,12 +6,13 @@ local StageEyecatch = {}
 
 -- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
 -- Siege は伊賀3「甲賀の城 総攻め」（#327。絵と指示文は assets/eyecatch/iga3）。MountainStorm は伊賀4「雑賀の山の決戦」
--- （#461。絵と指示文は assets/eyecatch/iga4。孫市のキセルと煙を消した 2 回目）
+-- （#461。絵と指示文は assets/eyecatch/iga4。孫市のキセルと煙を消した 2 回目）。MistyFort は甲賀1「消えた咲耶」（#617。絵と指示文は assets/eyecatch/koga1）
 local IMAGES: { [string]: string } = {
 	Invasion = "rbxassetid://122422701212895",
 	BurningCastle = "rbxassetid://83658618284250",
 	Siege = "rbxassetid://134802272224010", -- 2026-12-05 に upload_image で登録（1672×941）
 	MountainStorm = "rbxassetid://78013124479407", -- 2026-12-10 に upload_image で登録（1672×941）
+	MistyFort = "rbxassetid://136406465868048", -- 2026-12-23 に Open Cloud で登録（1672×941）
 }
 
 -- 絵のどこを見せるか（0〜1。0 が左・上の端）。Hiraku は出撃前の画面の大きく開いた面、Hosoi は細く畳んだ面、Fuda は小さい札
@@ -21,6 +22,7 @@ local MIE: { [string]: { [Mie]: Vector2 } } = {
 	BurningCastle = { Hosoi = Vector2.new(0.33, 0.5), Fuda = Vector2.new(0.3, 0.38) },
 	Siege = { Hosoi = Vector2.new(0.24, 0.5), Fuda = Vector2.new(0.2, 0.45) },
 	MountainStorm = { Hosoi = Vector2.new(0.21, 0.5), Fuda = Vector2.new(0.2, 0.38) },
+	MistyFort = { Hosoi = Vector2.new(0.86, 0.5), Fuda = Vector2.new(0.88, 0.45) },
 }
 local MIE_KIHON: { [Mie]: Vector2 } =
 	{ Hiraku = Vector2.new(0.5, 0.3), Hosoi = Vector2.new(0.5, 0.5), Fuda = Vector2.new(0.5, 0.4) }
@@ -82,6 +84,7 @@ local IRO: { [string]: Iro } = {
 	BurningCastle = { dark = color("211116"), horizon = color("813321"), glow = color("f1a44d"), glowX = 0.64 },
 	Siege = { dark = color("0f1d1b"), horizon = color("2d5a4f"), glow = color("c9d483"), glowX = 0.50 },
 	MountainStorm = { dark = color("181a1c"), horizon = color("56504a"), glow = color("d8b56a"), glowX = 0.64 },
+	MistyFort = { dark = color("24121d"), horizon = color("8a4a63"), glow = color("f0a58c"), glowX = 0.43 },
 }
 
 -- 段に積んだ山の形。上ほど細い
@@ -213,6 +216,67 @@ local ZENKEI: { [string]: (parent: Frame, iro: Iro) -> () } = {
 			local rain = box(parent, 0.03 + i * 0.072, 0.12 + (i * 7 % 5) * 0.11, 0.003, 0.16, color("aab4ba"))
 			rain.Rotation = 15
 			rain.BackgroundTransparency = 0.45
+		end
+	end,
+	-- 消えた咲耶（甲賀1）。朝霧の山の木の砦（開いた門と二つの物見櫓）、下の鳥居、左右の斜面を上る赤い忍びの列、右手前の狐火の霧。
+	MistyFort = function(parent: Frame, iro: Iro)
+		local ink = color("2b1a22")
+		local aka = color("7d2430")
+		local kiri = color("d98aa4")
+		-- 朝焼けの空と霧、左右の山、砦の立つ高台
+		for i = 0, 3 do
+			box(parent, 0, 0.16 + i * 0.11, 1, 0.115, iro.horizon:Lerp(iro.dark, 0.72 - i * 0.14)).ZIndex = 0
+		end
+		yama(parent, 0.10, 0.70, 0.46, 0.40, iro.horizon:Lerp(ink, 0.45))
+		yama(parent, 0.90, 0.70, 0.44, 0.38, iro.horizon:Lerp(ink, 0.45))
+		for i = 0, 2 do
+			local w = 0.40 + i * 0.09
+			box(parent, 0.522 - w * 0.5, 0.31 + i * 0.11, w, 0.13, iro.horizon:Lerp(ink, 0.65))
+		end
+		-- 柵と、開いた門の両脇の物見櫓
+		for i = 0, 15 do
+			local x = 0.34 + i * 0.024
+			if x < 0.495 or x > 0.55 then
+				box(parent, x, 0.235, 0.018, 0.085, ink)
+			end
+		end
+		for side = -1, 1, 2 do
+			local x = 0.522 + side * 0.125
+			box(parent, x - 0.032, 0.13, 0.008, 0.18, ink)
+			box(parent, x + 0.024, 0.13, 0.008, 0.18, ink)
+			box(parent, x - 0.036, 0.165, 0.072, 0.02, ink)
+			roof(parent, x - 0.05, 0.06, 0.10, 0.075, ink)
+			box(parent, 0.522 + side * 0.038 - 0.012, 0.19, 0.024, 0.13, ink)
+		end
+		round(box(parent, 0.64, 0.143, 0.014, 0.022, color("ffc46a")))
+		-- 霧の帯
+		for i = 0, 3 do
+			local obi = box(parent, 0.02 + i * 0.21, 0.40 + (i * 3 % 4) * 0.055, 0.34, 0.035, kiri)
+			round(obi)
+			obi.BackgroundTransparency = 0.55
+		end
+		-- 斜面を上る赤い忍びの列。砦へ近いほど小さい
+		for retsu = 0, 1 do
+			for i = 0, 4 do
+				local s = 1 - i * 0.14
+				local x = if retsu == 0 then 0.20 + i * 0.045 else 0.80 - i * 0.045
+				local y = 0.66 - i * 0.055
+				round(box(parent, x, y, 0.026 * s, 0.05 * s, aka))
+				box(parent, x - 0.004 * s, y + 0.04 * s, 0.034 * s, 0.075 * s, aka:Lerp(ink, 0.35))
+			end
+		end
+		-- 鳥居
+		local shu = color("a63a30")
+		box(parent, 0.405, 0.57, 0.15, 0.022, shu)
+		box(parent, 0.42, 0.625, 0.12, 0.016, shu)
+		box(parent, 0.43, 0.59, 0.014, 0.22, shu)
+		box(parent, 0.516, 0.59, 0.014, 0.22, shu)
+		-- 右手前の狐火の霧
+		for i = 0, 5 do
+			local hi = box(parent, 0.60 + i * 0.066, 0.90 - (i * 5 % 4) * 0.045, 0.10, 0.032, kiri)
+			round(hi)
+			hi.Rotation = -14
+			hi.BackgroundTransparency = 0.3
 		end
 	end,
 }

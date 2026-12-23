@@ -8,6 +8,7 @@
 - ステージの定義は `src/shared/Stages.luau` の `Koga1`。試験用ステージ（`shiken`）で、Studio でだけ出撃前の画面から選べる（`shikenSentaku`）。本番では並ばず、進行にも入らない
 - 構成と位置は `src/shared/Haichi.luau` の `Koga1`（位置は `shikenMejirushi`。拠点・つながり・出撃地点の目印はコードが構成から作り、プレースには置かない）
 - 兵数は `Config.luau` の末尾の `Butai.Heisu.Koga1`（伊賀1 と同じ帯）と `Butai.HeisuBairitsu.Koga1`（敵軍 1.5 倍）
+- 選択画面の札の絵は `Stages.luau` の `eyecatch = "MistyFort"`（#617。`StageEyecatch.luau` の画像と影絵。元の絵と指示文は `assets/eyecatch/koga1`）
 - 段の表は `src/shared/Dankai.luau` の `Koga1`、目標の文は `Serifu.luau` の `DankaiKoga1…`
 - 味方軍は甲賀。敵軍は根の国（`tekigun = "NeNoKuni"`。#587）で、名は伏せる（`tekigunFuseru`。負けの副題は「謎の軍勝利」）。兵は暗い赤の下忍（`GeninNeNoKuni`）
 - 操作キャラクターは伊賀の 4 人を選べる（`sosaClan = { "Iga" }`。PM仮。甲賀の操作キャラクターを作るかは本人が決める）

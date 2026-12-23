@@ -1,0 +1,29 @@
+甲賀1「消えた咲耶」の選択画面の札の絵（#617）
+
+絵: koga-1-kiri.png（1672 x 941。codex の出力 1664 x 936 を縦横の比を保ったまま 1672 x 941 に広げただけ。色は変えていない）
+指示文: prompt.txt（codex に渡した文そのまま）
+作った日: 2026-12-23
+Roblox の画像 ID: 136406465868048（2026-12-23、Open Cloud の POST /assets/v1/assets。StageEyecatch.luau の IMAGES の MistyFort）
+
+元にした公式原画（NINJAMCP の 2D イラスト。元画像はリポジトリに入れない）
+- #003 狐白 https://cn-lore-mcp.nubonba.workers.dev/images/003.jpg  左の手前
+- #002 咲耶 https://cn-lore-mcp.nubonba.workers.dev/images/002.jpg  右の手前（振り返る）
+
+絵柄の見本（絵柄・明るさをそろえるためだけに添付。人物と場面は写させていない）
+- 伊賀1 の v2・伊賀3・伊賀4（伊賀2 は参考画像の 5 枚の上限のため添付していない）
+
+呼び方（添付の順は 伊賀1・伊賀3・伊賀4・#003・#002）
+codex exec -i style-iga1.jpg -i style-iga3.jpg -i style-iga4.jpg -i 003-kohaku.jpg -i 002-sakuya.jpg \
+  -m gpt-6.3-astra -c 'model_reasoning_effort="low"' --skip-git-repo-check -C <作業場所> -s workspace-write \
+  --add-dir ~/.codex/generated_images - < prompt.txt
+
+測った値（ImageMagick。灰色にした平均の明るさ・標準偏差、1 画素に縮めた平均の色。ほかの 4 枚と同じ測り方で）
+- 伊賀1 v2: 0.292、0.185、srgb(30%,28%,38%) 青紫
+- 伊賀2 v2: 0.317、0.198、srgb(48%,28%,25%) 赤
+- 伊賀3:    0.318、0.223、srgb(32%,33%,31%) 緑
+- 伊賀4:    0.313、0.224、srgb(35%,31%,28%) 鉛色と金
+- 甲賀1:    0.317、0.239、srgb(47%,28%,32%) 桃色の朝霧
+
+覚え書き
+- ゴコウは描いていない（正体を伏せるため）。瓦の天守も描いていない（咲耶の砦は木の柵と物見櫓）
+- 登録の前に見た物: タバコ・酒・薬・血・文字は無し。武器は刀と手裏剣だけ

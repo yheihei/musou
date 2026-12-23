@@ -1,0 +1,33 @@
+画像生成で1枚作り、作業用の場所に koga-1-kiri.png として保存する（横長 16:9。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Create ONE landscape 16:9 key-art illustration for a stage-select card of a ninja action game. A new chapter, stage 1: "Sakuya has vanished" (a hidden mountain fort in the mist is overrun by an unknown army, and one of the twin sisters is about to disappear).
+
+Attached images, in order:
+- Image 1, Image 2 and Image 3: finished cards of other stages. They are STYLE references only. Match their rendering exactly: big chibi characters with thick black outlines and flat cel colouring in the foreground, a richly painted, detailed Japanese background with ink-like line work, the same level of detail, the same overall darkness and contrast (dark-to-mid tones, not bright daylight). Do NOT copy their characters, their composition or their scene.
+- Image 4: official character art of Kohaku. Black hair in a high ponytail with a teal ribbon, a purple headband knotted at the side, a white fox mask that covers the whole face (red inner ears, narrow black eye slits, blue teardrop marks, one long blue line down the middle, a black grinning mouth with red corners), a short purple kimono with a black collar, a pale blue sash tied in a bow, dark grey forearm guards, light grey thigh-high socks, a katana with a gold guard.
+- Image 5: official character art of Sakuya, Kohaku's twin sister. Black hair in a high ponytail with a red ribbon, straight bangs, a pink headband knotted at the side, large black eyes, a small friendly smile, a short pink kimono with a black collar, an olive-gold sash tied in a bow, dark grey forearm guards, dark grey thigh-high socks, a large four-pointed steel shuriken in one hand, a sword on her back.
+
+Characters (keep the official designs from Images 4 and 5 faithfully: same faces, mask, hair, costumes, colours, weapons, chibi proportions and thick outlines; do not redesign them and do not add other named characters):
+- Kohaku: large, in the left foreground, standing still and calm with the katana lowered in one hand, the other hand reaching out toward Sakuya, palm up, as if inviting her. The fox mask faces the viewer in a three-quarter view and is fully visible. A quiet, uncanny feeling: something is wrong with her. A faint violet glint in the eye slits of the mask.
+- Sakuya: large, in the right foreground, running away to the right but looking back over her shoulder toward Kohaku, the big shuriken in her hand, her face in a three-quarter view and fully visible, eyes wide, surprised and worried. The lower part of her body and the end of her ponytail are dissolving into drifting pink mist, as if she were about to vanish.
+- They are as LARGE in the frame as the characters in Images 1, 2 and 3: each head is about 40% of the picture height and each figure spans roughly 70% of the picture height, partly cropped by the left, right and bottom edges of the frame the same way as in Images 1, 2 and 3. Both heads stay completely inside the frame. The battlefield stays clearly visible between and above them.
+
+Scene (background):
+- A narrow mountain valley filled with layers of thick morning mist, steep forested ridges with tall dark cedars rising out of the mist one behind another. NO castle and NO tiled tower keep anywhere in the picture.
+- In the upper centre, on a rocky rise at the head of the valley: a small wooden mountain fort, with sharpened log palisades, a plank gate, two open wooden watchtowers with thatched roofs and a few plain cloth curtains. A single warm light burns in one of the watchtowers.
+- On the path to the fort: one weathered red torii gate standing in the mist.
+- From both sides and through the mist, a crowd of small hooded ninja soldiers in dark crimson closes in on the fort like a tide: the front ranks are clear bold shapes, the rear ranks are only dark crimson silhouettes in the mist. No banners.
+- Keep the background bold and readable when the picture is shrunk to a small card (about 480 pixels wide): big clear layers of ridges and mist, a clear wooden fort, a clear torii, a few bold groups of soldiers, not a mass of tiny details.
+
+Colour and light (important, so that this card is told apart from the other stages at a glance):
+- The other stages are a blue-violet moonlit night, a crimson and orange inferno, a jade green dawn siege, and a slate grey thunderstorm. This card must be none of these.
+- Dominant colours: the rose-pink and soft peach mist of a break of dawn, glowing from behind the fort, against deep plum and dark wine-brown ridges and near-black cedars. The mist is luminous pink in the middle and falls off to dark plum at the edges and in the foreground.
+- Sakuya's pink kimono must not melt into the pink mist: put dark plum ridges and cedar shadows right behind her upper body and head, and give both characters a crisp pale peach rim light on the thick black outline.
+- Accents: the warm yellow light in the watchtower, the red torii, the teal and red ribbons, the violet glint in the mask.
+- Overall brightness, saturation and contrast like Images 1, 2 and 3 (average tone dark-to-mid, strong lights and deep shadows). Not a pale pastel picture.
+
+Rules:
+- Landscape 16:9, full bleed, the picture fills the whole frame.
+- No blood, no wounds, no smoking, no alcohol.
+- No text, no letters, no kanji, no numbers, no logos, no crests or symbols, no signature, no watermark, no border, no frame, no UI.
+- One single picture, not a collage or panels.
