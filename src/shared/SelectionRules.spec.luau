@@ -97,11 +97,11 @@ end)
 test("ストーリーのクランに属さないキャラクターと、ステージの NPC は選べない", function()
 	expect(SelectionRules.checkCharacter(MEMBER, "Jin", KOGA_TEST, {})).toBe("OtherClan")
 	expect(SelectionRules.checkCharacter(MEMBER, "Torika", KOGA_TEST, {})).toBe("NpcInStage")
-	-- 選べるクランを書いたステージ（sosaClan）は、そのクランの操作キャラクターを選べる。NPC は選べないまま
-	local yurusu = table.clone(KOGA_TEST)
-	yurusu.sosaClan = { "Iga" }
-	expect(SelectionRules.checkCharacter(MEMBER, "Jin", yurusu, {})).toBe(nil)
-	expect(SelectionRules.checkCharacter(MEMBER, "Torika", yurusu, {})).toBe("NpcInStage")
+	-- 甲賀編は甲賀だけ、伊賀編は伊賀だけ（#624）
+	local koga1 = Stages.get("Koga1") :: Stages.Stage
+	expect(SelectionRules.checkCharacter(MEMBER, "Jin", koga1, {})).toBe("OtherClan")
+	expect(SelectionRules.checkCharacter(MEMBER, "Nemu", koga1, {})).toBe(nil)
+	expect(SelectionRules.checkCharacter(MEMBER, "Oto", IGA1, {})).toBe("OtherClan")
 end)
 
 test(
@@ -111,7 +111,7 @@ test(
 		local mikata = Stages.get("Koga1") :: Stages.Stage
 		expect(SelectionRules.checkCharacter(MEMBER, "Oto", mikata, {})).toBe(nil)
 		local teki = table.clone(Stages.get("Iga3") :: Stages.Stage)
-		teki.sosaClan = { "Iga", "Koga" }
+		teki.clan = "Koga"
 		expect(SelectionRules.checkCharacter(MEMBER, "Oto", teki, {})).toBe("NpcInStage")
 		local shuryo = table.clone(mikata)
 		shuryo.shuryo = { mikatagun = "KariOtoKo", tekigun = nil }

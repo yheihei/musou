@@ -69,9 +69,6 @@ export type Stage = {
 	-- （#586。本人 2026-12-21「Studio起動時にだけ選べるようにし、公開しても本番環境には出ないように」。本編に入れる前の
 	-- ステージに書く）。試験用ステージ（shiken）にだけ書ける。省くと並べない（出撃は窓口の Shutsugeki から）
 	shikenSentaku: boolean?,
-	-- このステージで選べる操作キャラクターのクラン（#586）。省くとストーリーのクラン（clan）だけ。操作キャラクターのまだ
-	-- いないクランのストーリーで、ほかのクランの操作キャラクターを選べるようにする（sosaClanOf）
-	sosaClan: { ClanId }?,
 	-- 首領がとどまる拠点（#586。拠点 ID）。省いた軍の首領は本陣から出して本陣にとどまる（今までどおり）。書くと、その軍の
 	-- 首領は本陣の代わりにこの拠点から出てとどまる（Haichi.shuryoKyotenOf。開始時にその軍の拠点であること）。倒れた時の
 	-- 勝ち負け・本陣の陥落の決まりは変えない
@@ -566,7 +563,6 @@ local definitions: { [string]: Stage } = {
 	-- 甲賀1「消えた咲耶」の骨組み（#586。親 #585。配置図は docs/map/koga-1.md）。甲賀の山あいの砦で、狐白に襲われた咲耶を
 	-- 於兎・宇迦・コンガと救いに行く。味方軍は甲賀、敵軍は根の国（名は伏せる。#587）。
 	-- - 本編に入れるまでは試験用ステージで、Studio でだけ出撃前の画面から選べる（shikenSentaku）。進行には入れない
-	-- - 甲賀の操作キャラクターは於兎・宇迦・ネムの 3 人なので（#596・#597・#600）、伊賀の 4 人も選べる（sosaClan。PM仮）
 	-- - 首領の咲耶は本陣（谷の入口）でなく奥の砦にとどまる（shuryoIbasho）。倒れると負け。奥の砦は開始時から敵の陣に
 	--   囲まれて本陣とつながらないので、どの拠点も孤立として扱わない（koritsuNashi。#559 の「狙われて当たった時だけ減らす」）
 	-- - 敵軍の首領は置かない。4 段の狐白（3 段で奥の砦に出る部隊の将）を倒すと勝ち（Dankai.luau）。敵の将は再出撃しない
@@ -593,7 +589,6 @@ local definitions: { [string]: Stage } = {
 		mugon = { "KariKohakuBun" },
 		shiken = true,
 		shikenSentaku = true,
-		sosaClan = { "Iga", "Koga" },
 		rengo = { tekigun = { "Fuma" } },
 		-- 取り込み済みの本番の体を着せる（伊賀2・3 と同じ型紙。ゴコウは #589）
 		karada = {
@@ -815,11 +810,6 @@ end
 -- 試験用ステージ stage を、今、出撃前の画面から選べるか（#586。選べる試験用ステージで、開発確認用の欄を出している間）
 function Stages.shikenSentakuKa(stage: Stage): boolean
 	return stage.shiken == true and stage.shikenSentaku == true and Stages.SHIKEN_ENTRY
-end
-
--- ステージ stage で選べる操作キャラクターのクラン（#586）。ステージの sosaClan、省いていればストーリーのクランだけ
-function Stages.sosaClanOf(stage: Stage): { ClanId }
-	return stage.sosaClan or { stage.clan }
 end
 
 -- 次のステージ。ストーリーの最後のステージと存在しない ID では nil

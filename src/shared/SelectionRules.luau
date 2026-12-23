@@ -192,14 +192,8 @@ local function checkCharacterInStage(characterId: string, stage: Stages.Stage): 
 			return "NpcInStage"
 		end
 	end
-	-- 選べるクランはステージが決める（Stages.sosaClanOf。#586。省いたステージはストーリーのクランだけ）
-	if not character.playable then
-		return "NotPlayable"
-	end
-	if not table.find(Stages.sosaClanOf(stage), character.clan) then
-		return "OtherClan"
-	end
-	return nil
+	-- 選べるのはストーリーのクランの操作キャラクターだけ（本人 2026-12-24。#624）
+	return checkCharacterInStory(character, stage.clan)
 end
 
 -- キャラクターの選択。stage は選んでいるステージの定義（選んでいなければ nil）、

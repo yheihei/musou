@@ -1273,15 +1273,13 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 	if oiteMugen and oiteMugen.tsuyosa then
 		tsuyosaAru[oiteMugen.tsuyosa] = true
 	end
-	-- ステージに出る人（NPC と、そのステージで選べるクランの操作キャラクター（Stages.sosaClanOf）と、付いてくる人物）か
+	-- ステージに出る人（NPC と、ストーリーのクランの操作キャラクターと、付いてくる人物）か
 	local function appears(id: string): boolean
 		local character = Characters.get(id)
 		if not character then
 			return false
 		end
-		return npcs[id] == true
-			or tsuiju[id] == true
-			or (character.playable and table.find(Stages.sosaClanOf(stage), character.clan) ~= nil)
+		return npcs[id] == true or tsuiju[id] == true or (character.playable and character.clan == stage.clan)
 	end
 	for index, entry in entries do
 		local where = `{label} の {index} 行目（{entry.id}）`
@@ -1382,11 +1380,7 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		end
 		if entry.by ~= nil then
 			local character = Characters.get(entry.by)
-			if
-				not character
-				or not character.playable
-				or table.find(Stages.sosaClanOf(stage), character.clan) == nil
-			then
+			if not character or not character.playable or character.clan ~= stage.clan then
 				table.insert(
 					problems,
 					`{where} の by {entry.by} はこのストーリーの操作キャラクターでない`

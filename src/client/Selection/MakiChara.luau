@@ -16,7 +16,6 @@ local Moji = require(ReplicatedStorage.Shared.Moji)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
 local SentakuMaki = require(ReplicatedStorage.Shared.SentakuMaki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
-local Stages = require(ReplicatedStorage.Shared.Stages)
 local Ui = require(script.Parent.Parent.Ui)
 local MakiKit = require(script.Parent.MakiKit)
 local SectionKit = require(script.Parent.SectionKit)
@@ -202,12 +201,10 @@ function MakiChara.build(
 		local hiraku = v.mitame == "Hiraku"
 		local namaeBai = if v.eigo then EIGO_NAMAE else 1
 
-		-- 並べる操作キャラクター（ステージを選んでいればステージの選べるクラン。#586）
+		-- 並べる操作キャラクター（ストーリーのクランだけ。#624）
 		local ids: { string } = {}
-		for _, clan in if v.stage then Stages.sosaClanOf(v.stage) else { v.clan } do
-			for _, character in Characters.playableOf(clan) do
-				table.insert(ids, character.id)
-			end
+		for _, character in Characters.playableOf(if v.stage then v.stage.clan else v.clan) do
+			table.insert(ids, character.id)
 		end
 		local key = table.concat(ids, "/")
 		if key ~= narabi then
