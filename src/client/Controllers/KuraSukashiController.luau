@@ -1,5 +1,5 @@
 --!strict
--- カメラから自分の体を遮る蔵の部品を、自分の画面でだけ透かす（#184 の PM判断 2026-11-11 の案 B。切れば元に戻る比較。
+-- カメラから自分の体を遮る蔵と陣幕の部品を、自分の画面でだけ透かす（#184 の PM判断 2026-11-11 の案 B。切れば元に戻る比較。
 -- 計算は KuraSukashi.luau、値は Config.luau の KuraSukashi 節）。通行・敵味方の動き・プレース・ほかの人の画面は変えない。
 --
 -- - 見るのは、出撃した区画（workspace の Attribute の Keshiki.KUKAKU_ATTRIBUTE）の Stages.<区画>.Kura の子だけ。
@@ -8,6 +8,9 @@
 --   Kankaku 秒ごとに、棟をまとめた箱で先に絞り、当たった棟だけ部品の今の CFrame を読む（戸はイベントシーンで動く）
 -- - 自分の近く（TekiHani）の敵の体が棟の中にあれば、その敵の点も足して、カメラと敵の間の部品を同じように透かす（#239。敵の動きは
 --   変えない）。敵の下忍と将の体（workspace の Enemies・JoninKotai のうち、軍が味方軍でない物）を見る
+-- - 陣幕も同じ仕組みで透かす（#616）。区画の下の、名前（末尾の数字を除く）が Config の MakuNuno の部品を布 1 枚とし、その布に重なる
+--   MakuSoe の部品（帯・紋・串）とまとめて 1 枚として扱う。1 枚のどこかが遮れば、その 1 枚を紋の絵（Decal）ごと透かす。
+--   陣幕は動かないので箱は作った時のまま持つ。カメラより遠い 1 枚は見ない。敵のためには透かさない（蔵だけ）
 -- - 透かすのは LocalTransparencyModifier だけ（Transparency と、サーバーの値には触れない）。値を変えるフレームにだけ書き、
 --   0 に戻った部品は手放す
 -- - 遮らなくなった部品は、ModoshiMachi 秒待ってから Hayasa で戻す。倒れている間（体が無い）も同じ道で戻る
@@ -16,7 +19,8 @@
 -- - 窓口の SetKuraSukashi が workspace の Attribute KuraSukashi に書いた真偽を、Config より先に見る
 -- - 確認用に、LocalPlayer の Attribute へ状態を書く（変わったときだけ）。KuraSukashiYuko は今の設定、KuraSukashiTaisho は
 --   見ている棟の数、KuraSukashiMune と KuraSukashiBuhin は今透かしている（戻る途中も含む）棟と部品の数、
---   KuraSukashiNaka は体の中心が蔵の部品の中にあるか、KuraSukashiTeki は今、蔵の中に見ている敵の数
+--   KuraSukashiNaka は体の中心が蔵の部品の中にあるか、KuraSukashiTeki は今、蔵の中に見ている敵の数。
+--   MakuSukashiTaisho は区画の陣幕の枚数、MakuSukashiMai と MakuSukashiBuhin は今透かしている陣幕の枚数と部品の数
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -45,6 +49,9 @@ type Mune = {
 
 type Buhin = {
 	mune: Instance,
+	-- 陣幕の部品か。e は部品に貼った絵（陣幕の紋。部品の薄さは絵に効かない）
+	maku: boolean,
+	e: { Decal },
 	ima: number,
 	machi: number,
 	saegiru: boolean,
@@ -56,6 +63,11 @@ local player = Players.LocalPlayer
 local kura: Instance? = nil
 local mune: { Mune }? = nil
 local tsunagi: { RBXScriptConnection } = {}
+-- 陣幕を探している区画、その中の陣幕の部品、布 1 枚ずつにまとめたもの（nil は作り直し待ち）
+local makuBa: Instance? = nil
+local makuBuhin: { [BasePart]: boolean } = {}
+local maku: { Mune }? = nil
+local makuTsunagi: { RBXScriptConnection } = {}
 -- 透かしている（戻る途中も含む）部品
 local jotai: { [BasePart]: Buhin } = {}
 local machi = 0
@@ -91,20 +103,35 @@ local function kaku(name: string, value: any)
 	end
 end
 
+local function usuku(part: BasePart, buhin: Buhin, ususa: number)
+	part.LocalTransparencyModifier = ususa
+	for _, e in buhin.e do
+		e.LocalTransparencyModifier = ususa
+	end
+end
+
 -- 透かしている部品を全部すぐ元に戻して手放す
 local function modosuSubete()
-	for part in jotai do
-		part.LocalTransparencyModifier = 0
+	for part, buhin in jotai do
+		usuku(part, buhin, 0)
 	end
 	table.clear(jotai)
 end
 
--- 出撃した区画の Kura。無ければ nil
-local function kuraOf(): Instance?
+-- 外れる部品を、外れる前に元に戻して手放す
+local function hazusu(instance: Instance)
+	local buhin = jotai[instance :: any]
+	if buhin then
+		usuku(instance :: BasePart, buhin, 0)
+		jotai[instance :: any] = nil
+	end
+end
+
+-- 出撃した区画。無ければ nil
+local function kukakuOf(): Instance?
 	local kukaku = workspace:GetAttribute(Keshiki.KUKAKU_ATTRIBUTE)
 	local stages = workspace:FindFirstChild("Stages")
-	local ba = if stages and typeof(kukaku) == "string" then stages:FindFirstChild(kukaku) else nil
-	return if ba then ba:FindFirstChild(FOLDER) else nil
+	return if stages and typeof(kukaku) == "string" then stages:FindFirstChild(kukaku) else nil
 end
 
 -- 見る Kura を替える。前の Kura の部品は元に戻す
@@ -130,10 +157,7 @@ local function kirikae(folder: Instance?)
 		tsunagi,
 		folder.DescendantRemoving:Connect(function(instance)
 			mune = nil
-			if instance:IsA("BasePart") and jotai[instance] then
-				instance.LocalTransparencyModifier = 0
-				jotai[instance] = nil
-			end
+			hazusu(instance)
 		end)
 	)
 end
@@ -163,6 +187,112 @@ local function atsumeru(folder: Instance): { Mune }
 					end,
 				},
 			})
+		end
+	end
+	return retsu
+end
+
+-- 名前の末尾の数字（道具が 2 つ目から付ける）を除いて比べる
+local function nunoKa(name: string): boolean
+	return string.gsub(name, "%d+$", "") == Config.KuraSukashi.MakuNuno
+end
+
+local function makuKa(instance: Instance): boolean
+	return instance:IsA("BasePart")
+		and (
+			nunoKa(instance.Name)
+			or table.find(Config.KuraSukashi.MakuSoe, (string.gsub(instance.Name, "%d+$", ""))) ~= nil
+		)
+end
+
+-- 陣幕を探す区画を替える。前の区画の部品は元に戻す
+local function makuKirikae(ba: Instance?)
+	modosuSubete()
+	for _, connection in makuTsunagi do
+		connection:Disconnect()
+	end
+	table.clear(makuTsunagi)
+	table.clear(makuBuhin)
+	makuBa = ba
+	maku = nil
+	if not ba then
+		return
+	end
+	for _, descendant in ba:GetDescendants() do
+		if makuKa(descendant) then
+			makuBuhin[descendant :: BasePart] = true
+		end
+	end
+	table.insert(
+		makuTsunagi,
+		ba.DescendantAdded:Connect(function(instance)
+			if makuKa(instance) then
+				makuBuhin[instance :: BasePart] = true
+				maku = nil
+			end
+		end)
+	)
+	table.insert(
+		makuTsunagi,
+		ba.DescendantRemoving:Connect(function(instance)
+			if makuBuhin[instance :: any] then
+				makuBuhin[instance :: any] = nil
+				maku = nil
+				hazusu(instance)
+			end
+		end)
+	)
+end
+
+-- 陣幕の部品を布 1 枚ずつにまとめる。布に重ならない部品は捨てる
+local function makuAtsumeru(): { Mune }
+	local retsu: { Mune } = {}
+	local nuno: { KuraSukashi.Hako } = {}
+	local parts: { { BasePart } } = {}
+	local hako: { { KuraSukashi.Hako } } = {}
+	for part in makuBuhin do
+		if nunoKa(part.Name) then
+			local item = hakoOf(part)
+			table.insert(nuno, item)
+			table.insert(parts, { part })
+			table.insert(hako, { item })
+		end
+	end
+	for part in makuBuhin do
+		if not nunoKa(part.Name) then
+			local item = hakoOf(part)
+			local index = KuraSukashi.nunoOf(nuno, item, Config.KuraSukashi.SotoYoyu)
+			if index then
+				table.insert(parts[index], part)
+				table.insert(hako[index], item)
+			end
+		end
+	end
+	for index, list in hako do
+		local soto = KuraSukashi.matomeru(list, Config.KuraSukashi.SotoYoyu)
+		if soto then
+			table.insert(retsu, {
+				instance = parts[index][1],
+				parts = parts[index],
+				keisan = {
+					soto = soto,
+					buhin = function()
+						return list
+					end,
+					issho = true,
+				},
+			})
+		end
+	end
+	return retsu
+end
+
+-- 部品に貼った絵
+local function eOf(part: BasePart): { Decal }
+	local retsu: { Decal } = {}
+	for _, child in part:GetChildren() do
+		if child:IsA("Decal") then
+			table.insert(retsu, child)
 		end
 	end
 	return retsu
@@ -218,7 +348,7 @@ local function tekiTen(karada: Vector3, hani: number): { KuraSukashi.Vec }
 	return ten
 end
 
--- 体 karada から水平に hani 以内に、まとめた箱が掛かる棟か（敵の体を探すかを先に絞る）
+-- 体 karada から水平に hani 以内に、まとめた箱が掛かる棟か（敵の体を探すか、陣幕を見るかを先に絞る）
 local function chikaiKa(item: Mune, karada: Vector3, hani: number): boolean
 	local soto = item.keisan.soto
 	local dx = math.max(math.abs(karada.X - soto.c.x) - soto.h.x, 0)
@@ -226,8 +356,34 @@ local function chikaiKa(item: Mune, karada: Vector3, hani: number): boolean
 	return dx * dx + dz * dz <= hani * hani
 end
 
+-- 遮っている部品 kekka に印を付ける（初めて遮った部品は jotai に足す）
+local function shirusu(item: Mune, kekka: { boolean }, makuDe: boolean)
+	for index, ataru in kekka do
+		local part = item.parts[index]
+		if ataru and part then
+			local buhin = jotai[part]
+			if buhin then
+				buhin.saegiru = true
+			else
+				jotai[part] = {
+					mune = item.instance,
+					maku = makuDe,
+					e = if makuDe then eOf(part) else {},
+					ima = 0,
+					machi = 0,
+					saegiru = true,
+				}
+			end
+		end
+	end
+end
+
 local function hantei()
-	local folder = kuraOf()
+	local ba = kukakuOf()
+	if ba ~= makuBa then
+		makuKirikae(ba)
+	end
+	local folder = if ba then ba:FindFirstChild(FOLDER) else nil
 	if folder ~= kura then
 		kirikae(folder)
 	end
@@ -236,20 +392,22 @@ local function hantei()
 		yuko = Config.KuraSukashi.Yuko
 	end
 	kaku("KuraSukashiYuko", yuko)
-	if not folder or not yuko or not isVisible() then
+	if not ba or not yuko or not isVisible() then
 		modosuSubete()
 		kaku("KuraSukashiTaisho", if folder and mune then #mune else 0)
 		kaku("KuraSukashiMune", 0)
 		kaku("KuraSukashiBuhin", 0)
 		kaku("KuraSukashiNaka", false)
 		kaku("KuraSukashiTeki", 0)
+		kaku("MakuSukashiTaisho", if maku then #maku else 0)
+		kaku("MakuSukashiMai", 0)
+		kaku("MakuSukashiBuhin", 0)
 		return
 	end
-	local retsu = mune
-	if not retsu then
-		retsu = atsumeru(folder)
-		mune = retsu
-	end
+	local retsu: { Mune } = mune or (if folder then atsumeru(folder) else {})
+	mune = retsu
+	local makuRetsu = maku or makuAtsumeru()
+	maku = makuRetsu
 
 	for _, buhin in jotai do
 		buhin.saegiru = false
@@ -278,28 +436,32 @@ local function hantei()
 			if not kekka then
 				continue
 			end
-			for index, ataru in kekka do
-				local part = item.parts[index]
-				if ataru and part then
-					local buhin = jotai[part]
-					if buhin then
-						buhin.saegiru = true
-					else
-						jotai[part] = { mune = item.instance, ima = 0, machi = 0, saegiru = true }
-					end
+			shirusu(item, kekka, false)
+			naka = naka or KuraSukashi.naka(item.keisan, karada)
+		end
+		-- 陣幕は、カメラと体の間に入りうる近さの物だけ
+		local made = Vector3.new(cf.X - root.Position.X, 0, cf.Z - root.Position.Z).Magnitude
+		for _, item in makuRetsu do
+			if chikaiKa(item, root.Position, made) then
+				local kekka = KuraSukashi.saegiru(item.keisan, me, ten)
+				if kekka then
+					shirusu(item, kekka, true)
 				end
 			end
-			naka = naka or KuraSukashi.naka(item.keisan, karada)
 		end
 	end
 
-	local buhinKazu, muneKazu = 0, 0
+	local buhinKazu, muneKazu, makuBuhinKazu, makuMai = 0, 0, 0, 0
 	local kazoeta: { [Instance]: boolean } = {}
 	for _, buhin in jotai do
-		buhinKazu += 1
-		if not kazoeta[buhin.mune] then
-			kazoeta[buhin.mune] = true
-			muneKazu += 1
+		local hajimete = not kazoeta[buhin.mune]
+		kazoeta[buhin.mune] = true
+		if buhin.maku then
+			makuBuhinKazu += 1
+			makuMai += if hajimete then 1 else 0
+		else
+			buhinKazu += 1
+			muneKazu += if hajimete then 1 else 0
 		end
 	end
 	kaku("KuraSukashiTaisho", #retsu)
@@ -307,6 +469,9 @@ local function hantei()
 	kaku("KuraSukashiBuhin", buhinKazu)
 	kaku("KuraSukashiNaka", naka)
 	kaku("KuraSukashiTeki", tekiKazu)
+	kaku("MakuSukashiTaisho", #makuRetsu)
+	kaku("MakuSukashiMai", makuMai)
+	kaku("MakuSukashiBuhin", makuBuhinKazu)
 end
 
 function KuraSukashiController.start()
@@ -321,7 +486,7 @@ function KuraSukashiController.start()
 			buhin.machi = nokori
 			if ima ~= buhin.ima then
 				buhin.ima = ima
-				part.LocalTransparencyModifier = ima
+				usuku(part, buhin, ima)
 			elseif ima == 0 and nokori == 0 and not buhin.saegiru then
 				jotai[part] = nil
 			end

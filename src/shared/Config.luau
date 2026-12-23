@@ -811,6 +811,8 @@ export type KuraSukashiSection = {
 	Ten: { { Yoko: number, Takasa: number } },
 	TekiHani: number,
 	TekiKazu: number,
+	MakuNuno: string,
+	MakuSoe: { string },
 }
 
 -- 無刀取りの見た目の弧の種類ごとの値。Haba は芯の太さ、KasaHaba は外の光の太さ（どちらもスタッド）、Nokori は走り出してから消えるまでの秒
@@ -7873,6 +7875,7 @@ local Config: Config = {
 	-- Ten は体の点（Yoko はカメラから見た右、Takasa は体の中心からの高さ。カメラからこの点への線分を部品が遮るかを見る）。
 	-- 体は全高 5 で、頭・胴・足元と両肩を見る。画を見る前に置いた値で、遊んで確かめた値ではない
 	-- TekiHani は、蔵の中の敵も見えるように透かす、自分の体からの水平の距離（#239。0 は敵を見ない）。TekiKazu は 1 棟で見る敵の数の上限
+	-- MakuNuno は陣幕の布の部品の名前、MakuSoe は布と一緒に透かす部品の名前（#616。末尾の数字は除いて比べる。どの区画でも同じ）
 	KuraSukashi = {
 		Yuko = true,
 		Tomeido = 0.75,
@@ -7889,6 +7892,8 @@ local Config: Config = {
 		},
 		TekiHani = 20,
 		TekiKazu = 8,
+		MakuNuno = "Maku",
+		MakuSoe = { "MakuObi", "MakuMon", "MakuKushi", "Suji", "Mon" },
 	},
 
 	-- 石舟斎の奥義の見た目（#141 #106 の PM判断 2026-11-02 17:53。形と予定は MutoDoriMitame.luau、描くのはクライアントの MutoDoriController）。

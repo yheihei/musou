@@ -20,7 +20,8 @@ export type Vec = { x: number, y: number, z: number }
 export type Hako = { c: Vec, x: Vec, y: Vec, z: Vec, h: Vec }
 
 -- 1 棟。soto は部品をまとめた箱、buhin は部品の箱を返す（当たった棟だけ呼ぶ。戸は動くので、確かめるときの形を返す）
-export type Mune = { soto: Hako, buhin: () -> { Hako } }
+-- issho は、部品のどれか 1 つが遮れば全部を遮ると数える（陣幕。布だけ透けて帯と紋が宙に残らないように）
+export type Mune = { soto: Hako, buhin: () -> { Hako }, issho: boolean? }
 
 -- 体の点の置き方。Yoko はカメラから見た右（スタッド）、Takasa は体の中心からの高さ
 export type Ten = { Yoko: number, Takasa: number }
@@ -116,6 +117,17 @@ function KuraSukashi.matomeru(hako: { Hako }, yoyu: number): Hako?
 	}
 end
 
+-- 陣幕の部品 soe（帯・紋・串）が付いている布の番号。中心が、yoyu だけ広げた布の箱の中にある最初の布。無ければ nil
+function KuraSukashi.nunoOf(nuno: { Hako }, soe: Hako, yoyu: number): number?
+	for index, item in nuno do
+		local x, y, z = uchi(item, soe.c)
+		if math.abs(x) <= item.h.x + yoyu and math.abs(y) <= item.h.y + yoyu and math.abs(z) <= item.h.z + yoyu then
+			return index
+		end
+	end
+	return nil
+end
+
 -- 体の点。karada は体の中心、migi はカメラから見た右（長さ 1）
 function KuraSukashi.tenOf(karada: Vec, migi: Vec, okikata: { Ten }): { Vec }
 	local ten: { Vec } = {}
@@ -161,10 +173,14 @@ function KuraSukashi.saegiru(mune: Mune, me: Vec, ten: { Vec }): { boolean }?
 		return nil
 	end
 	local kekka: { boolean } = {}
-	for index, hako in mune.buhin() do
+	local buhin = mune.buhin()
+	for index, hako in buhin do
 		kekka[index] = false
 		for _, p in ataru do
 			if KuraSukashi.senbunKosa(hako, me, p) then
+				if mune.issho then
+					return table.create(#buhin, true)
+				end
 				kekka[index] = true
 				break
 			end
