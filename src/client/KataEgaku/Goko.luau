@@ -231,7 +231,6 @@ end
 local function mukadeWoTsumu(
 	dogu: Dogu,
 	shigoto: { () -> () },
-	kesuList: { Instance },
 	michi: GokoEnshutsu.Michi,
 	ashiKazu: number,
 	ashiNagasa: number,
@@ -239,11 +238,6 @@ local function mukadeWoTsumu(
 	takasaOf: (migi: number, mae: number) -> number
 ): () -> Mukade?
 	local made: Mukade? = nil
-	-- 帯は、今作っている百足の台（一覧の最後）の前に入れる。片付けは一覧の順に少しずつ消すので、台ごと消すと 1 匹ぶん（80 個）、
-	-- 台だけを並べると 1 フレームに 8 匹ぶんが消えて重い（2.2 ms。帯を先に消して 1 匹ずつにする）
-	local function tasu(beam: Beam)
-		table.insert(kesuList, #kesuList, beam)
-	end
 	local iroAshi = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, ASHI_NE),
 		ColorSequenceKeypoint.new(0.28, iro),
@@ -253,7 +247,6 @@ local function mukadeWoTsumu(
 	})
 	table.insert(shigoto, function()
 		local dai = dogu.buhin(Vector3.one * 0.2, iro, 1)
-		table.insert(kesuList, dai)
 		local function takai(ten: GokoEnshutsu.Ten): number
 			return takasaOf(ten.migi, ten.mae)
 		end
@@ -321,7 +314,6 @@ local function mukadeWoTsumu(
 				local saki = Instance.new("Attachment")
 				saki.Parent = mukade.dai
 				local beam = ashiBeam(mukade.dai, moto, saki, ASHI_HABA, iroAshi)
-				tasu(beam)
 				beam.CurveSize0 = ashiNagasa * 0.55
 				beam.CurveSize1 = ashiNagasa * 0.4
 				table.insert(mukade.ashi, {
@@ -352,7 +344,6 @@ local function mukadeWoTsumu(
 				local saki = Instance.new("Attachment")
 				saki.Parent = mukade.dai
 				local beam = ashiBeam(mukade.dai, moto, saki, if kiba then 0.55 else 0.2, iroAshi)
-				tasu(beam)
 				beam.CurveSize0 = if kiba then 0.7 else 1.1
 				beam.CurveSize1 = if kiba then 0.5 else 0.7
 				table.insert(mukade.atama, { moto = moto, saki = saki, beam = beam, gawa = gawa, kiba = kiba })
@@ -363,6 +354,10 @@ local function mukadeWoTsumu(
 		return made
 	end
 end
+
+-- 百足 1 匹は帯とその端で約 80 個あるので、終わりは 1 フレームに 1 匹ずつ消す（場の一覧 kesuList に入れると 1 フレームに 8 匹
+-- 消えて 2.2 ms かかった）
+local MUKADE_KATAZUKE_BYO = 1
 
 local function mukadeWoKakusu(mukade: Mukade)
 	if mukade.doMieru then
@@ -379,6 +374,40 @@ local function mukadeWoKakusu(mukade: Mukade)
 	for _, item in mukade.atama do
 		item.beam.Enabled = false
 	end
+end
+
+-- 型の終わり（途中でやめた時も）に、百足をすぐ隠してから少しずつ片付ける
+local function mukadeWoKatazukeru(dogu: Dogu, bamen: Bamen, list: { () -> Mukade? })
+	local function kesu(ban: number)
+		local mukade = list[ban]()
+		if mukade then
+			mukade.dai:Destroy()
+		end
+	end
+	table.insert(bamen.jotai.kesu, function()
+		for _, hiku in list do
+			local mukade = hiku()
+			if mukade then
+				mukadeWoKakusu(mukade)
+			end
+		end
+		local tsugi = 1
+		dogu.tasu({
+			hajime = os.clock(),
+			nagasa = MUKADE_KATAZUKE_BYO,
+			koshin = function()
+				if tsugi <= #list then
+					tsugi += 1
+					kesu(tsugi - 1)
+				end
+			end,
+			kesu = function()
+				for ban = tsugi, #list do
+					kesu(ban)
+				end
+			end,
+		})
+	end)
 end
 
 -- 百足を描く。o〜atama（道の割合 0〜1）の間が見える。t は波の時刻、tatsu（0〜1）は脚が立ち上がる度合い、toumei は全体の透明度
@@ -532,7 +561,6 @@ egakite[GokoEnshutsu.MUKADE] = {
 		local tsukutta = mukadeWoTsumu(
 			dogu,
 			ba.shigoto,
-			ba.kesuList,
 			michi,
 			HASHIRI_ASHI,
 			habaHako * HASHIRI_ASHI_HABA,
@@ -541,6 +569,7 @@ egakite[GokoEnshutsu.MUKADE] = {
 				return 0
 			end
 		)
+		mukadeWoKatazukeru(dogu, bamen, { tsukutta })
 		local kemuri = ArashiBuhin.funki(ba, 6, {
 			{
 				kazu = 4,
@@ -620,7 +649,6 @@ egakite[GokoEnshutsu.RANBU] = {
 				mukade = mukadeWoTsumu(
 					dogu,
 					ba.shigoto,
-					ba.kesuList,
 					GokoEnshutsu.michiOf(hashiri, ba.hankei),
 					RANBU_ASHI,
 					RANBU_ASHI_NAGASA,
@@ -632,6 +660,11 @@ egakite[GokoEnshutsu.RANBU] = {
 				),
 			}
 		end
+		local mukadeList: { () -> Mukade? } = {}
+		for index, item in list do
+			mukadeList[index] = item.mukade
+		end
+		mukadeWoKatazukeru(dogu, bamen, mukadeList)
 		local fudaList = ArashiBuhin.fudaList(ba, ArashiDogu.ZAN_SEISAI, RANBU_FUDA, function(index: number): number
 			return index
 		end, function(index: number): Color3
