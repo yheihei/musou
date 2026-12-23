@@ -82,7 +82,7 @@ ID は `KaoGraphic.luau` の `genga` にある（七の砦の 2 度目の出会�
 
 ### 甲賀1 のゴコウ
 
-#589（#460 と同じ作り）。元画像は NINJAMCP の `image_url` の 2D イラストを 2026-12-23 に落とし、下の切り抜きで作った。Roblox の ID は同じ日に Open Cloud の Image として登録。タバコ・酒・薬物は写っていない。会話の立ち絵（tachie.png）は無く、kao.png が代わりに出る。
+#589（#460 と同じ作り）。元画像は NINJAMCP の `image_url` の 2D イラストを 2026-12-23 に落とし、下の切り抜きで作った。Roblox の ID は同じ日に Open Cloud の Image として登録。タバコ・酒・薬物は写っていない。会話の立ち絵（tachie.png）は下の表（#615）。
 
 | キャラクター | KaoGraphic の ID | NINJAMCP の ID | 元画像 | 元の大きさ | 切り抜き（1辺・左・上） | Roblox の ID |
 |---|---|---|---|---|---|---|
@@ -136,6 +136,7 @@ python3 tools/faces/tachie.py ~/musou-work/characters/benten/source.jpg assets/f
 | おえん | `KariOen` | 728・166・160 | 18% | | 134433151789086 |
 | コンガ | `KariKogaBan2` | 754・123・95 | 18% | | 93989860004221 |
 | イズナ | `KariKogaBan4` | 754・113・80 | 18% | | 104257283637594 |
+| ゴコウ | `KariGoko` | 754・158・95 | 18% | | 113283821903029 |
 
 - 2026-12-11 に本人の依頼（#516）で登録した（作成者 yhei_hei。公開の設定は変えていない）
 - 咲耶・狐白・カルマ・アトザの髪や襟巻きの先、久遠の鬼火、瀬織のミタマは端で切れる

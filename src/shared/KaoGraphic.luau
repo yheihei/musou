@@ -139,6 +139,8 @@ local tachie: { [string]: number } = {
 	KariOen = 134433151789086,
 	KariKogaBan2 = 93989860004221,
 	KariKogaBan4 = 104257283637594,
+	-- 甲賀1 のゴコウ（#615。2026-12-23 に登録）
+	KariGoko = 113283821903029,
 }
 
 KaoGraphic.genga = genga
