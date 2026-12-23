@@ -847,7 +847,7 @@ local definitions: { [string]: Character } = {
 		yaku = true,
 	},
 	-- ゴコウ（#585。NINJAMCP #040 の百足の忍。根の国）。甲賀1 の西の陣の将。名乗らないので名前の表示は「？？？」（PM仮）。
-	-- 体は自分の型紙（#589。Stages.luau の karada）で、両手に小刀。型は #591 でできるまで上忍の共通の型
+	-- 体は自分の型紙（#589。Stages.luau の karada）で、両手に小刀。型は自分の型（#591。Config.luau の Kata 節の Kojin）
 	KariGoko = {
 		id = "KariGoko",
 		displayName = "？？？",

@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from hito import FPS  # noqa: E402
-from rig import add, mul, qrot  # noqa: E402
+from rig import add, mul, qconj, qrot  # noqa: E402
 
 LINKS = (
     ("Hips", "Spine02", "t"), ("Spine02", "Spine01", "t"), ("Spine01", "Spine", "t"), ("Spine", "neck", "t"),
@@ -38,6 +38,8 @@ def sheet(rig, baked, times, out_path, title="", cell=300, tasu=None):
     mvg = ["font-size 14", "fill '#222'", f"text 6,16 '{title}'"]
     frames = len(baked["pos"])
     cx0 = rig.rest_pos["Hips"]
+    # 頭の前の向き（頭の骨から見た値）。headfront の骨の無いリグ（ゴコウ）は、休息の姿の前から求める
+    mae = rig.bones["headfront"]["t"] if "headfront" in rig.bones else mul(qrot(qconj(rig.rest_rot["Head"]), (0, 0, 1)), height * 0.075)
 
     def line(a, b, color, wid):
         return f"stroke '{color}' stroke-width {wid} stroke-linecap round fill none line {a[0]:.1f},{a[1]:.1f} {b[0]:.1f},{b[1]:.1f}"
@@ -46,9 +48,9 @@ def sheet(rig, baked, times, out_path, title="", cell=300, tasu=None):
         i = min(frames - 1, int(round(t * FPS)))
         pos = baked["pos"][i]
         world = baked["world"][i]
-        head_r = abs(rig.bones["headfront"]["t"][2]) * 0.95
+        head_r = math.sqrt(sum(x * x for x in mae)) * 0.95 if "headfront" not in rig.bones else abs(mae[2]) * 0.95
         head_c = add(pos["Head"], mul(qrot(world["Head"], (0, 1, 0)), head_r * 0.75))
-        nose = add(head_c, mul(qrot(world["Head"], norm3(rig.bones["headfront"]["t"])), head_r))
+        nose = add(head_c, mul(qrot(world["Head"], norm3(mae)), head_r))
         for row, (_, view) in enumerate(views):
             ox = cell * col + cell / 2
             oy = 24 + cell * (row + 1) - 12

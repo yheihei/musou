@@ -44,6 +44,7 @@ local UgokiOtoSosa = require("./UgokiOtoSosa")
 local UgokiRei = require("./UgokiRei")
 local UgokiSakuya = require("./UgokiSakuya")
 local UgokiSeori = require("./UgokiSeori")
+local UgokiGoko = require("./UgokiGoko")
 local UgokiShion = require("./UgokiShion")
 local UgokiUka = require("./UgokiUka")
 local UgokiUkaSosa = require("./UgokiUkaSosa")
@@ -184,6 +185,7 @@ Ugoki.HYO = {
 	Magoichi = UgokiMagoichi,
 	Benten = UgokiBenten,
 	Seori = UgokiSeori,
+	Goko = UgokiGoko,
 	-- 伊賀1 の将（#572。チャージだけ。通常・乱舞・待機は公開したクリップのまま。型は攻撃の速さで秒を割るので Ugoki.BAI で直す）
 	Aun = UgokiAun,
 	Atoza = UgokiAtoza,
@@ -238,6 +240,7 @@ Ugoki.HITO = {
 	KariMagoichi = "Magoichi",
 	KariBenten = "Benten",
 	KariSeori = "Seori",
+	KariGoko = "Goko",
 	-- 伊賀1 の将（#572。伊賀3・4 の味方も同じ ID）
 	Aun = "Aun",
 	Atoza = "Atoza",
@@ -353,6 +356,12 @@ Ugoki.KATA = {
 	SeoriHarae = "SeoriHarae",
 	SeoriKugi = "SeoriKugi",
 	SeoriRanbu = "SeoriRanbu",
+	-- ゴコウ（甲賀1。#591）
+	GokoKiri = "GokoKiri",
+	GokoKoma = "GokoKoma",
+	GokoTobi = "GokoTobi",
+	GokoMukade = "GokoMukade",
+	GokoRanbu = "GokoRanbu",
 	-- 伊賀1 の将のチャージ（#572）
 	AunSenpu = "AunSenpu",
 	AtozaJiwari = "AtozaJiwari",

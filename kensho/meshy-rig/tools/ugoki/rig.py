@@ -192,7 +192,18 @@ class Rig:
         root = [i for i in joints if parent_of.get(i) not in joints][0]
         walk(root)
         if katagami:
-            for name, (t, r) in katagami_hone(katagami).items():
+            hone = katagami_hone(katagami)
+            # 長さの単位が GLB と違う型紙（fal の骨組みへ組み直したゴコウは約 89.5 倍。#591）は、GLB の長さを型紙にそろえてから上書きする
+            hi = sorted(
+                length(t) / length(self.bones[name]["t"])
+                for name, (t, _) in hone.items()
+                if name in self.bones and self.bones[name]["parent"] and length(self.bones[name]["t"]) > 1e-6
+            )
+            bai = hi[len(hi) // 2]
+            if bai > 2.0 or bai < 0.5:
+                for b in self.bones.values():
+                    b["t"] = mul(b["t"], bai)
+            for name, (t, r) in hone.items():
                 b = self.bones.get(name)
                 if b is None:
                     continue

@@ -4164,6 +4164,7 @@ local Config: Config = {
 			KariKuon = { Dan = "Futsu" }, -- 久遠
 			KariSeori = { Dan = "Futsu" }, -- 瀬織
 			KariGanzi = { Dan = "Hayai" }, -- 岩爺
+			KariGoko = { Dan = "Hayai" }, -- ゴコウ
 		},
 		-- 同じ人物の別の出会いの ID。元の ID の段を使う（新しい出会いの ID を作ったらここに足す）
 		HitoHayasaOnaji = {
@@ -8182,6 +8183,21 @@ local Config: Config = {
 					Nagasa = 7,
 					Futosa = 0.9,
 					Haba = 3,
+				},
+			},
+			-- ゴコウの橙と黄（#591。公式の絵の服と百足の色）
+			KariGoko = {
+				Iro = { { 255, 112, 20 }, { 255, 190, 60 } },
+				Tsuyosa = 1,
+				Senko = "SHOGEKI_HOSO",
+				Kiseki = {
+					E = "KASURE",
+					Iro = { 255, 240, 180 },
+					Iro2 = { 255, 110, 20 },
+					Jumyo = 0.3,
+					Nagasa = 5,
+					Futosa = 0.7,
+					Haba = 1.6,
 				},
 			},
 			-- イチヤの七色
@@ -12278,6 +12294,199 @@ local Config: Config = {
 					},
 				},
 			},
+			-- ゴコウ（#591。甲賀1 の西の陣の将。根の国の百足の忍。NINJAMCP #040）。両手の小刀で手数を出す、ノリノリの悪ガキ。
+			-- 通常は 右左の二連 → 独楽 → 飛びかかり の 3 段で、1・2 段目は 1 段で 2 度当てる。チャージの百足走りは地面すれすれを走り抜けて
+			-- 5 度斬る。乱舞の千本百足は、刃の脚を持つ百足を体の左右の地面へ走らせる。人物の動き（UgokiGoko.luau）は型 ID と同じ名前で、
+			-- 秒は動きに合わせて攻撃の速さで割らない（Tosoku）。見た目の描き手は src/client/KataEgaku/Goko.luau、置き場所の計算は
+			-- GokoEnshutsu.luau。当たりの形・威力・秒は開発の仮の値（本人が遊んで直す）
+			KariGoko = {
+				-- 1 段目（右左の二連）。左足を踏み込んで右の刃、右足を踏み込んで左の刃。前の箱 8×7 なので、正面から外れて避ける
+				GokoKiri = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "GokoKiri",
+						Iro = { 255, 222, 130 },
+						Iro2 = { 255, 112, 20 },
+						Kazu = 2,
+						Nobi = 0.08,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.35,
+					Active = 0.2,
+					Recovery = 0.2,
+					Fumikomi = 0.8,
+					Tsuibi = 20,
+					Tsugi = "GokoKoma",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 7 },
+							Delay = 0,
+							Repeat = 2,
+							Interval = 0.12,
+							Power = 0.55,
+							Reaction = "Flinch",
+							Knockback = 4,
+						},
+					},
+				},
+				-- 2 段目（独楽）。跳ねてひと回りし、右の刃、左の刃の順に周りを薙ぐ。足元の円（半径 7）なので、背後へ回っても当たる。
+				-- 離れるかガードで避ける。続きだけで出す
+				GokoKoma = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "GokoKoma",
+						Iro = { 255, 222, 130 },
+						Iro2 = { 255, 112, 20 },
+						Kazu = 2,
+						Nobi = 0.12,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.3,
+					Active = 0.2,
+					Recovery = 0.3,
+					Tsugi = "GokoTobi",
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 7, Height = 8 },
+							Delay = 0,
+							Repeat = 2,
+							Interval = 0.12,
+							Power = 0.5,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 5,
+						},
+					},
+				},
+				-- 3 段目（飛びかかり）。高く跳んで前へ 3 スタッド飛びかかり、両の刃を交差させて叩き落とす。前の箱 7×7。跳んだのを見て横へ
+				-- 出る。着地の後に胸を反らして笑う後隙 0.9 秒が反撃の機会
+				GokoTobi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "GokoTobi",
+						Iro = { 255, 222, 130 },
+						Iro2 = { 255, 112, 20 },
+						Kazu = 2,
+						Nobi = 0.1,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
+					Maai = 11,
+					Weight = 0,
+					YobiDosa = 0.5,
+					Active = 0.1,
+					Recovery = 0.9,
+					Fumikomi = 3,
+					Tsuibi = 20,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 7, Width = 7 },
+							Power = 1.2,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（百足走り）。ひと跳ねして地面へ伏せ、体をくねらせて溜め（予兆の細長い箱が 1.1 秒）、伏せたまま 1 度の当たりごとに
+				-- 3 スタッド走り抜けて左右の刃で 5 度斬り、締めで吹き飛ばす。予兆の箱は走り抜けた先まで伸びる（踏み込みは相手の体の手前で
+				-- 止まる共通の決まりのまま）。耐える。箱の横へ出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				GokoMukade = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "GokoMukade",
+						Iro = { 255, 222, 130 },
+						Iro2 = { 255, 112, 20 },
+						Kazu = 5,
+						Nobi = 0.08,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
+					Charge = true,
+					Maai = 16,
+					Weight = 3,
+					Machi = 10,
+					HajimeMachi = 4,
+					YobiDosa = 1.1,
+					Active = 0.6,
+					Recovery = 1.1,
+					Fumikomi = 3,
+					Tsuibi = 25,
+					Taeru = true,
+					YochoNokoru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 6.5 },
+							Delay = 0,
+							Repeat = 5,
+							Interval = 0.12,
+							Power = 0.4,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 3,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+				-- 乱舞（千本百足）。両腕を開いて笑い、頭の上で両の刃を擦り合わせて溜め（予兆の円 半径 18 が 2 秒）、跳んで足元へ突き立てると、
+				-- 刃の脚の百足が体の左右の地面を走る。0.3 秒おきに 6 回当て、締めで全部の刃が立ち上がって吹き飛ばす（無双の締めは吹き飛ばす
+				-- 決まり）。予兆の 2 秒のうちに円の外へ出る。判定の終わりまで無敵。笑い終えるまでの後隙 2 秒が反撃の機会
+				GokoRanbu = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "GokoRanbu",
+						Iro = { 255, 222, 130 },
+						Iro2 = { 255, 112, 20 },
+						Kazu = 10,
+						Nobi = 0.12,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.3 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 16,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 1.8,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 18, Height = 8 },
+							Delay = 0,
+							Repeat = 6,
+							Interval = 0.3,
+							Power = 0.7,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 4,
+							Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+						},
+					},
+				},
+			},
 			-- 孫市（#409。伊賀4 の総大将、敵軍の首領。雑賀の首領で銃の名手。忍術は一発必中、武器は回転式の拳銃 2 丁。NINJAMCP #034）。
 			-- 通常は 銃床打ち → 二丁撃ち → 乱れ撃ち の 3 段。離れた相手へは一発必中の狙撃（MagoichiSogeki。伊賀4 の最後の祈りの
 			-- 狙撃と同じ Tobidogu 節の Sogeki の Ippatsu の行を読む）と、溜めて太い 1 発の込め撃ち（チャージ）を混ぜ、大技は全方位の
@@ -13632,6 +13841,8 @@ local Config: Config = {
 			-- 伊賀4 の凪紗（#411）・久遠（#413）。Todoku は乱舞の円の半径
 			KariNagisa = { Kata = "NagisaRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 			KariKuon = { Kata = "KuonRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
+			-- 甲賀1 のゴコウ（#591）。Todoku は乱舞の円の半径
+			KariGoko = { Kata = "GokoRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 18 },
 		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
@@ -18070,6 +18281,7 @@ do
 			"KariBenten",
 			"KariNagisa",
 			"KariKuon",
+			"KariGoko",
 		}
 	do
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）
