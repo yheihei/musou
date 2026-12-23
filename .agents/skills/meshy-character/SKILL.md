@@ -218,6 +218,10 @@ python3 -I "$SKILL/scripts/body_hosoku.py" "$WORK/taikei/a/rig.fbx" "$WORK/taike
 # 頭身を下げるときだけ。脚の骨（腿とすね）を k 倍に縮める。目の高さを保つので、頭・胴・腕は大きく太く見えるようになる
 python3 -I "$SKILL/scripts/ashi_mijikaku.py" "$WORK/taikei/h/rig.fbx" "$WORK/taikei/a/rig.fbx" 0.75
 
+# 髪が肩の近くまで下がる体（ボブ・鉢巻の結び・長い毛先）は、頭でない骨の重みを数える。OUT を渡すと髪の重みだけを頭の骨へ付け直す
+# （#621。於兎と宇迦は腕と肩の重みが混ざり、腕を振るたびに髪が最大 2.6〜3.2 倍に伸びていた。ネムは最大 0.04 で直しは要らない）
+python3 -I "$SKILL/scripts/kami_omomi.py" "$WORK/taikei/rig.fbx" "$WORK/taikei/kami_omomi/rig.fbx"
+
 # カルマと並べて描く（カルマは自動で入る）。front.png と q34.png を本人に見せて倍率を決める
 python3 -I "$SKILL/scripts/karada_narabi.py" "$WORK/narabi" "候補0.80=<id>:<id>/head_kogata/s080/rig.fbx" "今=<id>"
 
