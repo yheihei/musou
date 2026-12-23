@@ -1,9 +1,9 @@
 甲賀1「消えた咲耶」の選択画面の札の絵（#617）
 
-絵: koga-1-kiri.png（1672 x 941。codex の出力 1664 x 936 を縦横の比を保ったまま 1672 x 941 に広げただけ。色は変えていない）
-指示文: prompt.txt（codex に渡した文そのまま）
+絵: koga-1-toride.png（1672 x 941。2 回目の codex の出力 1664 x 936 を縦横の比を保ったまま 1672 x 941 に広げただけ。色は変えていない）
+指示文: prompt.txt（1 回目）、prompt-2.txt（2 回目。1 回目の絵 koga-1-kiri.png を moto.png として渡し、鳥居の所だけ描き替えた）。どちらも codex に渡した文そのまま
 作った日: 2026-12-23
-Roblox の画像 ID: 136406465868048（2026-12-23、Open Cloud の POST /assets/v1/assets。StageEyecatch.luau の IMAGES の MistyFort）
+Roblox の画像 ID: 92556647770507（2026-12-23、2 回目の絵を Open Cloud の POST /assets/v1/assets。StageEyecatch.luau の IMAGES の MistyFort）
 
 元にした公式原画（NINJAMCP の 2D イラスト。元画像はリポジトリに入れない）
 - #003 狐白 https://cn-lore-mcp.nubonba.workers.dev/images/003.jpg  左の手前
@@ -12,18 +12,21 @@ Roblox の画像 ID: 136406465868048（2026-12-23、Open Cloud の POST /assets/
 絵柄の見本（絵柄・明るさをそろえるためだけに添付。人物と場面は写させていない）
 - 伊賀1 の v2・伊賀3・伊賀4（伊賀2 は参考画像の 5 枚の上限のため添付していない）
 
-呼び方（添付の順は 伊賀1・伊賀3・伊賀4・#003・#002）
+呼び方（1 回目。添付の順は 伊賀1・伊賀3・伊賀4・#003・#002）
 codex exec -i style-iga1.jpg -i style-iga3.jpg -i style-iga4.jpg -i 003-kohaku.jpg -i 002-sakuya.jpg \
   -m gpt-6.3-astra -c 'model_reasoning_effort="low"' --skip-git-repo-check -C <作業場所> -s workspace-write \
   --add-dir ~/.codex/generated_images - < prompt.txt
+2 回目は -i moto.png だけを添付し、ほかは同じで prompt-2.txt を渡した
 
 測った値（ImageMagick。灰色にした平均の明るさ・標準偏差、1 画素に縮めた平均の色。ほかの 4 枚と同じ測り方で）
 - 伊賀1 v2: 0.292、0.185、srgb(30%,28%,38%) 青紫
 - 伊賀2 v2: 0.317、0.198、srgb(48%,28%,25%) 赤
 - 伊賀3:    0.318、0.223、srgb(32%,33%,31%) 緑
 - 伊賀4:    0.313、0.224、srgb(35%,31%,28%) 鉛色と金
-- 甲賀1:    0.317、0.239、srgb(47%,28%,32%) 桃色の朝霧
+- 甲賀1:    0.313、0.232、srgb(46%,28%,32%) 桃色の朝霧
 
 覚え書き
+- 1 回目の絵（136406465868048、koga-1-kiri.png）は砦への道に鳥居があり、本人の指摘「鳥居をくぐったら砦は日本の文化としておかしい」で外した。鳥居は神社の入口なので、砦・城・陣への道に描かない。1 回目の指示文に鳥居と書いたのが原因。元の絵は git の履歴（c45a3721）にある
+- 鳥居の代わりは、門へ登る曲がり道、駆け上がる赤い忍び 5 人、倒れた丸太の柵。柱 2 本に横木の門は鳥居に見えるので道に置かない
 - ゴコウは描いていない（正体を伏せるため）。瓦の天守も描いていない（咲耶の砦は木の柵と物見櫓）
 - 登録の前に見た物: タバコ・酒・薬・血・文字は無し。武器は刀と手裏剣だけ

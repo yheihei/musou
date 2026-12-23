@@ -12,7 +12,7 @@ local IMAGES: { [string]: string } = {
 	BurningCastle = "rbxassetid://83658618284250",
 	Siege = "rbxassetid://134802272224010", -- 2026-12-05 に upload_image で登録（1672×941）
 	MountainStorm = "rbxassetid://78013124479407", -- 2026-12-10 に upload_image で登録（1672×941）
-	MistyFort = "rbxassetid://136406465868048", -- 2026-12-23 に Open Cloud で登録（1672×941）
+	MistyFort = "rbxassetid://92556647770507", -- 2026-12-23 に Open Cloud で登録（1672×941。鳥居を外した 2 回目）
 }
 
 -- 絵のどこを見せるか（0〜1。0 が左・上の端）。Hiraku は出撃前の画面の大きく開いた面、Hosoi は細く畳んだ面、Fuda は小さい札
@@ -218,7 +218,7 @@ local ZENKEI: { [string]: (parent: Frame, iro: Iro) -> () } = {
 			rain.BackgroundTransparency = 0.45
 		end
 	end,
-	-- 消えた咲耶（甲賀1）。朝霧の山の木の砦（開いた門と二つの物見櫓）、下の鳥居、左右の斜面を上る赤い忍びの列、右手前の狐火の霧。
+	-- 消えた咲耶（甲賀1）。朝霧の山の木の砦（開いた門と二つの物見櫓）、門へ登る曲がり道、左右の斜面と道を上る赤い忍びの列、右手前の狐火の霧。
 	MistyFort = function(parent: Frame, iro: Iro)
 		local ink = color("2b1a22")
 		local aka = color("7d2430")
@@ -265,12 +265,19 @@ local ZENKEI: { [string]: (parent: Frame, iro: Iro) -> () } = {
 				box(parent, x - 0.004 * s, y + 0.04 * s, 0.034 * s, 0.075 * s, aka:Lerp(ink, 0.35))
 			end
 		end
-		-- 鳥居
-		local shu = color("a63a30")
-		box(parent, 0.405, 0.57, 0.15, 0.022, shu)
-		box(parent, 0.42, 0.625, 0.12, 0.016, shu)
-		box(parent, 0.43, 0.59, 0.014, 0.22, shu)
-		box(parent, 0.516, 0.59, 0.014, 0.22, shu)
+		-- 門へ登る曲がり道と、駆け上がる忍び（手前ほど大きい）
+		local michi = iro.horizon:Lerp(iro.glow, 0.2)
+		for i = 0, 15 do
+			local w = 0.022 + i * 0.006
+			local x = 0.522 - i * 0.004 + math.sin(i * 0.62) * (0.018 + i * 0.002)
+			box(parent, x - w * 0.5, 0.318 + i * 0.033, w, 0.034, michi)
+		end
+		for i, x in { 0.57, 0.51, 0.45 } do
+			local s = 0.75 + i * 0.25
+			local y = 0.46 + i * 0.065
+			round(box(parent, x, y, 0.026 * s, 0.05 * s, aka))
+			box(parent, x - 0.004 * s, y + 0.04 * s, 0.034 * s, 0.075 * s, aka:Lerp(ink, 0.35))
+		end
 		-- 右手前の狐火の霧
 		for i = 0, 5 do
 			local hi = box(parent, 0.60 + i * 0.066, 0.90 - (i * 5 % 4) * 0.045, 0.10, 0.032, kiri)

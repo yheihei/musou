@@ -1,0 +1,14 @@
+画像生成（添付の画像の編集）で1枚作り、作業用の場所に koga-1-v2b.png として保存する（横長 16:9。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Edit the attached picture (a stage-select card of a ninja action game: a mountain fort is overrun by an unknown army). Change ONLY one thing: remove the red torii gate in the lower centre of the picture. A torii marks the entrance to a Shinto shrine, so in Japanese culture it makes no sense on the road to a military fort.
+
+In its place, paint the slope below a Japanese mountain fort of the Sengoku period, in the same rose-pink mist:
+- The stone and earth path keeps climbing from the foreground and winds in two clear bends up through the mist to the open plank gate of the fort, so that the eye is led straight to the fort.
+- A bold group of five or six of the same dark crimson hooded ninja soldiers runs up this path, seen from behind, large and clear, the same design as the other soldiers in the picture, heading for the fort.
+- Beside the path, one low broken palisade of sharpened dark logs, knocked over by the attackers. Nothing spans over the path.
+
+Must not appear anywhere in the picture: a torii, a shrine gate, any gate made of two posts and a crossbeam on this road, shimenawa ropes, stone lanterns, shrine buildings, stone guardian animals, red-painted timber.
+
+Keep everything else exactly as it is in the attached picture, in the same place and the same size: both characters (Kohaku with the white fox mask on the left, Sakuya in pink on the right: faces, mask, hair, costumes, weapons, hands, poses, outlines), the wooden fort with its two thatched watchtowers and open plank gate, the ridges, the cedars, the crimson ninja soldiers, the rose-pink dawn mist, the swirling pink mist around Sakuya, the colours, the light, the overall darkness and contrast, the painted ink-like background style.
+
+Rules: landscape 16:9, full bleed. No text, letters, kanji, numbers, logos, crests, signature, watermark, border or UI. No blood, no smoking, no alcohol. One single picture.
