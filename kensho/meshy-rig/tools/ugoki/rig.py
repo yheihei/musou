@@ -161,11 +161,37 @@ def katagami_hone(path):
     return out
 
 
+def katagami_tsunagi(path):
+    """型紙の骨の親（{骨の名前: 親の骨の名前}。根は None）と、根の骨の高さ（部品の下の面から。骨と同じ単位）を返す"""
+    import xml.etree.ElementTree as ET
+
+    oya, takasa = {}, None
+
+    def walk(item, parent):
+        nonlocal takasa
+        props = item.find("Properties")
+        name = props.findtext("string[@name='Name']") if props is not None else None
+        hone = item.get("class") == "Bone"
+        if hone:
+            oya[name] = parent
+        for ko in item.findall("Item"):
+            if ko.get("class") == "Bone" and not hone:
+                size = float(props.find("Vector3[@name='size']/Y").text)
+                takasa = size / 2.0 + float(ko.find("Properties/CoordinateFrame[@name='CFrame']/Y").text)
+            walk(ko, name if hone else None)
+
+    root = ET.parse(path).getroot()
+    for item in root.findall("Item"):
+        walk(item, None)
+    return oya, takasa
+
+
 class Rig:
-    def __init__(self, path, ashi=1.0, katagami=None):
+    def __init__(self, path, ashi=1.0, katagami=None, tarinai=False):
         """ashi は脚の骨（腿とすね）の倍率。FBX を ashi_mijikaku.py で縮めた体は、同じ値を渡して同じ骨にする（GLB は縮める前のまま）。
         katagami は型紙（rbxmx）のパス。渡すと、型紙にある骨の休息を型紙の値で上書きする（ゲームの体は型紙が正。GLB の後で
-        骨を直した体のため。#463 の瀬織）。根の骨の位置と、型紙に無い骨（headfront など）は GLB のまま"""
+        骨を直した体のため。#463 の瀬織）。根の骨の位置と、型紙に無い骨（headfront など）は GLB のまま。
+        tarinai が真なら、根の高さも型紙から読み、GLB に無い骨（つま先）を型紙から足す（Meshy の画面のリグを組み直した体は、部位で縮尺が違い、つま先の骨が無いものがある。#600 のネム）"""
         js = load_glb_json(path)
         nodes = js["nodes"]
         self.bones = {}
@@ -210,6 +236,15 @@ class Rig:
                 if b["parent"]:
                     b["t"] = t
                 b["r"] = r
+            if tarinai:
+                oya, takasa = katagami_tsunagi(katagami)
+                for name, (t, r) in hone.items():
+                    if name not in self.bones and oya[name] in self.bones:
+                        self.bones[name] = {"parent": oya[name], "t": t, "r": r, "children": []}
+                        self.bones[oya[name]]["children"].append(name)
+                        self.order.append(name)
+                ne = self.bones[self.order[0]]
+                ne["t"] = (ne["t"][0], takasa, ne["t"][2])
         if ashi != 1.0:
             # 膝と足首を親から ashi 倍の所へ寄せ、足の裏が地面のままになるように根を下げる（ashi_mijikaku.py と同じ骨になる）
             agaru = []

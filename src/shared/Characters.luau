@@ -15,7 +15,7 @@ local Moji = require("./Moji")
 
 -- NeNoKuni（根の国）は敵軍にだけ使うクラン（#587）。ストーリーも操作キャラクターも持たない
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika" | "NeNoKuni"
-export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato" | "Makimono" | "Gofu"
+export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato" | "Makimono" | "Gofu" | "Efude"
 -- 将として倒れた時の見た目の種類（#588。描くのは server/Combat/Vfx.luau の taore）
 export type Taore = "Maruta"
 
@@ -90,6 +90,8 @@ Characters.ougiNames = {
 	Hyakutoso = "口寄せ・百兎走",
 	-- 宇迦の九尾の焔（将の宇迦の乱舞と同じ名前。PM仮。#597）
 	KyubiNoHomura = "九尾の焔",
+	-- ネムの動植綵絵（公式の忍術の名前。#600）
+	DoshokuSaie = "動植綵絵",
 } :: { [string]: string }
 
 -- キャラクターを選ぶ前のプレイヤーが使うキャラクター
@@ -159,13 +161,16 @@ local definitions: { [string]: Character } = {
 		initial = "宇",
 	},
 	-- ネム（#598。NINJAMCP #026）。将としては出ないので、体の型紙（assets/karada/Nemu.rbxmx）・顔・色・構えも自分の ID の行を持つ。
-	-- 相棒のピヨチとウサピは Config.luau の Otomo 節。技は #600 で、できるまで選べない
+	-- 相棒のピヨチとウサピは Config.luau の Otomo 節
 	Nemu = {
 		id = "Nemu",
 		displayName = "ネム",
 		clan = "Koga",
-		playable = false,
+		playable = true,
+		bukishu = "Efude",
 		buki = "Efude",
+		ougi = "DoshokuSaie",
+		initial = "ネ",
 	},
 	Hayate = {
 		id = "Hayate",

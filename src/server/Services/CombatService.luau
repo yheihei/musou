@@ -1005,6 +1005,8 @@ function CombatService.start()
 	CombatService.registerOugi("Hyakutoso", { draw = function() end, saigoShime = true })
 	-- 宇迦の九尾の焔（#597）。前の扇へ尾を 3 回振り下ろして火柱を立てる。見た目は同じく WazaEgaku/KataWaza が描く
 	CombatService.registerOugi("KyubiNoHomura", { draw = function() end, saigoShime = true })
+	-- ネムの動植綵絵（#600）。描いた動植物が足もとから外へ広がる。見た目は同じく WazaEgaku/KataWaza が描く
+	CombatService.registerOugi("DoshokuSaie", { draw = function() end, saigoShime = true })
 
 	DebugCommand.register(
 		"PlaySound",

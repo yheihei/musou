@@ -317,6 +317,7 @@ export type BukishuSection = {
 	Zanbato: BukishuDef,
 	Makimono: BukishuDef,
 	Gofu: BukishuDef,
+	Efude: BukishuDef,
 }
 
 -- 体の後ろに開く尾の見た目の置き方（#612。今は宇迦の九尾。操作キャラの真後ろから見る普段のカメラで、体を隠さないため）。
@@ -4140,6 +4141,8 @@ local Config: Config = {
 			Oto = { MaxHealth = 280, Attack = 12, Defense = 8, WalkSpeed = 26, AttackSpeed = 1.05 },
 			-- 宇迦（#597）。離れて札を打つので、体力と防御は一番低く、攻撃は高め。遊んで確かめる前の仮の値
 			Uka = { MaxHealth = 260, Attack = 13, Defense = 7, WalkSpeed = 25, AttackSpeed = 1 },
+			-- ネム（#600 の PM判断）。体力は低めで、足と手数が速い
+			Nemu = { MaxHealth = 260, Attack = 12, Defense = 8, WalkSpeed = 27, AttackSpeed = 1.1 },
 		},
 		-- 上忍と首領（NPC）の基本の能力値。役目で決める
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
@@ -4405,6 +4408,25 @@ local Config: Config = {
 					Id = "Gokui",
 					Stat = "Attack",
 					Multiply = 1.04,
+					Makimono = 5,
+					Zentei = { "Goriki3", "Ganken2", "Hayawaza2" },
+				},
+			},
+			-- ネム。手数で描くので、極意は攻撃の速さ
+			Nemu = {
+				{ Id = "Goriki1", Stat = "Attack", Multiply = 1.03, Makimono = 1 },
+				{ Id = "Ganken1", Stat = "MaxHealth", Multiply = 1.04, Makimono = 1 },
+				{ Id = "Kenkyaku1", Stat = "WalkSpeed", Multiply = 1.03, Makimono = 1 },
+				{ Id = "Goriki2", Stat = "Attack", Multiply = 1.03, Makimono = 2, Zentei = { "Goriki1" } },
+				{ Id = "Teppeki1", Stat = "Defense", Add = 2, Makimono = 2, Zentei = { "Ganken1" } },
+				{ Id = "Hayawaza1", Stat = "AttackSpeed", Multiply = 1.03, Makimono = 2, Zentei = { "Kenkyaku1" } },
+				{ Id = "Goriki3", Stat = "Attack", Multiply = 1.04, Makimono = 3, Zentei = { "Goriki2" } },
+				{ Id = "Ganken2", Stat = "MaxHealth", Multiply = 1.06, Makimono = 3, Zentei = { "Teppeki1" } },
+				{ Id = "Hayawaza2", Stat = "AttackSpeed", Multiply = 1.03, Makimono = 3, Zentei = { "Hayawaza1" } },
+				{
+					Id = "Gokui",
+					Stat = "AttackSpeed",
+					Multiply = 1.03,
 					Makimono = 5,
 					Zentei = { "Goriki3", "Ganken2", "Hayawaza2" },
 				},
@@ -6027,6 +6049,254 @@ local Config: Config = {
 				},
 			},
 		},
+		-- 絵筆（ネム。#600。PM判断 2026-12-23）。1 段ごとに色を替えて（桃・橙・黄・緑・青・紫）描き、描いた生き物が動いて当たる。段の役目は
+		-- 巻物と同じ並びで、於兎より軽く速い。骨の動きは Ugoki.luau の SOSA、見た目は WazaMitame 節。遊んで確かめる前の仮の値
+		Efude = {
+			Fumikomi = { Tomari = 1.5, Haba = 1 },
+			Steer = { TurnBefore = 20, TurnAfter = 10, TurnSpeed = 400, Side = 0.5 },
+			Attack = {
+				-- 1段目 桃の一筆。右の肩の高さから左へ、横に大きく一筆
+				{
+					Startup = 0.15,
+					Active = 0.08,
+					Recovery = 0.19,
+					CancelFrom = 0.33,
+					Advance = 1.8,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 9.5, Angle = 140 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 8,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 2段目 橙の返し。左の下から右の上へ、跳ねながら筆を返す
+				{
+					Startup = 0.14,
+					Active = 0.08,
+					Recovery = 0.19,
+					CancelFrom = 0.32,
+					Advance = 1.7,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 9.5, Angle = 140 },
+							Power = 1.2,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 8,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 3段目 ピヨチの突進。筆の先で前を指すと、ピヨチが前へ突っ込む。細く遠い
+				{
+					Startup = 0.16,
+					Active = 0.08,
+					Recovery = 0.21,
+					CancelFrom = 0.36,
+					Advance = 2.0,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 13, Width = 6 },
+							Power = 1.4,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 10,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 4段目 緑の描き上げ。低く沈んだ所から頭の上まで縦に描き上げ、若竹が伸びる
+				{
+					Startup = 0.18,
+					Active = 0.08,
+					Recovery = 0.22,
+					CancelFrom = 0.39,
+					Advance = 2.0,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 10, Width = 8, Height = 14 },
+							Power = 1.5,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 10,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 5段目 青い輪。片足でくるりと回って足もとに輪を描き、魚の群れが回る。周り
+				{
+					Startup = 0.18,
+					Active = 0.13,
+					Recovery = 0.22,
+					CancelFrom = 0.42,
+					Advance = 1.4,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 360 },
+							Power = 1.35,
+							Reaction = "Flinch",
+							Oshi = 1.5,
+							Knockback = 10,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- 6段目 紫の牡丹。跳び上がって大筆を叩き付け、前へ大きな牡丹を咲かせて吹き飛ばす。連撃の締め
+				{
+					Startup = 0.3,
+					Active = 0.1,
+					Recovery = 0.43,
+					CancelFrom = 0.8,
+					Advance = 2.6,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 12.5, Angle = 120, Height = 16 },
+							Power = 2.8,
+							Reaction = "Knockback",
+							Knockback = 45,
+							Mitame = "Waza",
+						},
+					},
+				},
+			},
+			ChargeKogeki = {
+				-- C1 ウサピの頭突き。目の前に丸を描いて両手で押し、丸から大きくなったウサピが飛び出して突き飛ばす
+				{
+					Startup = 0.34,
+					Active = 0.1,
+					Recovery = 0.4,
+					CancelFrom = 0.82,
+					Advance = 3.2,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 12, Angle = 110 },
+							Power = 2.5,
+							Reaction = "Knockback",
+							Knockback = 45,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C2 鯉の滝登り。低くためて縦に描き上げ、鯉が水から跳ね上がって打ち上げる
+				{
+					Startup = 0.26,
+					Active = 0.1,
+					Recovery = 0.44,
+					CancelFrom = 0.8,
+					Advance = 1.8,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 20 },
+							Power = 2.1,
+							Reaction = "Launch",
+							Knockback = 55,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C3 横へ長く描いて打ち上げ、描いた線から小鳥の群れが 4 回、前へ飛んで追い打つ
+				{
+					Startup = 0.22,
+					Active = 0.5,
+					Recovery = 0.38,
+					CancelFrom = 1.08,
+					Advance = 2.0,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 120 },
+							Power = 1.5,
+							Reaction = "Launch",
+							Knockback = 45,
+							Mitame = "Waza",
+						},
+						{
+							Shape = { Kind = "Box", Range = 15, Width = 9, Height = 18 },
+							Power = 0.55,
+							Reaction = "Launch",
+							Knockback = 16,
+							Delay = 0.14,
+							Repeat = 4,
+							Interval = 0.1,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C4 牡丹の輪。筆を引いて片足で一回転し、足もとに開いた牡丹の輪で周りを弾き飛ばす。その場で動かない
+				{
+					Startup = 0.28,
+					Active = 0.1,
+					Recovery = 0.48,
+					CancelFrom = 0.86,
+					Advance = 0,
+					InPlace = true,
+					Hits = {
+						{
+							Shape = { Kind = "Sphere", Radius = 13 },
+							Power = 2.3,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C5 落書き。6 色で描きなぐり、ピヨチとウサピが左右から交互に体当たりして、最後の大きな一筆で吹き飛ばす
+				{
+					Startup = 0.18,
+					Active = 0.66,
+					Recovery = 0.4,
+					CancelFrom = 1.22,
+					Advance = 2.2,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 130 },
+							Power = 0.7,
+							Reaction = "Flinch",
+							Knockback = 5,
+							Repeat = 5,
+							Interval = 0.11,
+							Mitame = "Waza",
+						},
+						{
+							Shape = { Kind = "Sector", Radius = 12, Angle = 140 },
+							Power = 2.0,
+							Reaction = "Knockback",
+							Knockback = 45,
+							Delay = 0.62,
+							Mitame = "Waza",
+						},
+					},
+				},
+				-- C6 虎の屏風。大きく虎を描いて前を指し、虎が前へ跳んで、着いた所から大きく薙ぎ払う
+				{
+					Startup = 0.5,
+					Active = 0.2,
+					Recovery = 0.54,
+					CancelFrom = 1.22,
+					Advance = 1.6,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 16, Width = 13, Height = 24 },
+							Power = 3.7,
+							Reaction = "Knockback",
+							Knockback = 65,
+							Mitame = "Waza",
+						},
+						{
+							Shape = { Kind = "Sector", Radius = 15, Angle = 150, Height = 16 },
+							Power = 1.7,
+							Reaction = "Knockback",
+							Knockback = 50,
+							Delay = 0.1,
+							Mitame = "Waza",
+						},
+					},
+				},
+			},
+		},
 	},
 
 	-- 奥義（Q）と奥義ゲージ。ストック1本で1回発動し、発動中は無敵。本数の計算は OugiGauge.luau にある
@@ -6390,6 +6660,53 @@ local Config: Config = {
 						Shape = { Kind = "Sector", Radius = 22, Angle = 120, Height = 30 },
 						Delay = 0.68,
 						Power = 6,
+						Reaction = "Knockback",
+						Knockback = 60,
+						Futtobi = true,
+					},
+				},
+			},
+			-- ネムの動植綵絵（#600。PM判断 2026-12-23）。足もとへ大きく円を描いて筆を掲げ、円から牡丹が外へ 3 回咲き広がり、魚と小鳥が外へ
+			-- 走り、虹色の鳳凰が舞い上がって締める。前の 4 回は打ち上げ、締めで吹き飛ばす
+			DoshokuSaie = {
+				Startup = 0.7,
+				Active = 1.15,
+				Recovery = 0.45,
+				CancelFrom = 2.3,
+				Advance = 0,
+				Interrupt = true,
+				Hits = {
+					{
+						Shape = { Kind = "Ring", Inner = 0, Radius = 8, Height = 10 },
+						Power = 3,
+						Reaction = "Launch",
+						Knockback = 45,
+					},
+					{
+						Shape = { Kind = "Ring", Inner = 8, Radius = 16, Height = 10 },
+						Delay = 0.16,
+						Power = 3,
+						Reaction = "Launch",
+						Knockback = 45,
+					},
+					{
+						Shape = { Kind = "Ring", Inner = 16, Radius = 24, Height = 10 },
+						Delay = 0.32,
+						Power = 3,
+						Reaction = "Launch",
+						Knockback = 45,
+					},
+					{
+						Shape = { Kind = "Ring", Inner = 0, Radius = 24, Height = 24 },
+						Delay = 0.6,
+						Power = 1.5,
+						Reaction = "Launch",
+						Knockback = 30,
+					},
+					{
+						Shape = { Kind = "Ring", Inner = 0, Radius = 24, Height = 30 },
+						Delay = 1.05,
+						Power = 5.5,
 						Reaction = "Knockback",
 						Knockback = 60,
 						Futtobi = true,
@@ -7190,6 +7507,7 @@ local Config: Config = {
 				Katana = "ZanbatoHit",
 				Makimono = "ZanbatoHit",
 				Gofu = "ZanbatoHit",
+				Efude = "ZanbatoHit",
 			},
 			Ko = {
 				-- 刃。頭の上から前の地面へ煙玉を叩きつける縦の弧（id127）
@@ -7233,6 +7551,19 @@ local Config: Config = {
 				},
 				-- 護符（#597）。巻物と同じ動きを使うので、弧も同じ
 				Gofu = {
+					{
+						Hit = 1,
+						Men = "Tate",
+						Ugoki = "Harai",
+						Kara = 65,
+						Made = -15,
+						Takasa = -0.5,
+						Kaeshi = true,
+						Hade = { Mawashi = -20 },
+					},
+				},
+				-- 絵筆（#600）も巻物と同じ動き
+				Efude = {
 					{
 						Hit = 1,
 						Men = "Tate",
@@ -7393,6 +7724,22 @@ local Config: Config = {
 					AuraIro = { 255, 190, 120 },
 					AuraFukurami = 0,
 				},
+				-- 絵筆。紙の白い芯に紫
+				Efude = {
+					Saki = 0.03,
+					Hirogari = 0.05,
+					Nokori = 0.18,
+					Haba = 1.8,
+					Shin = 0.7,
+					Toumei = 0.35,
+					ShinToumei = 0.05,
+					Iro = { 170, 90, 255 },
+					ShinIro = { 255, 244, 214 },
+					Akarusa = 2.4,
+					Kiseki = { Nokori = 0.2, Akarusa = 1.6 },
+					AuraIro = { 215, 180, 255 },
+					AuraFukurami = 0,
+				},
 				-- 石舟斎。白く細い弧を速く広げてすぐ消す（細く切れる斬撃）
 				Katana = {
 					Saki = 0.02,
@@ -7484,6 +7831,7 @@ local Config: Config = {
 				Zanbato = { Iro = { 255, 170, 90 }, Toumei = 0.25, Nokori = 0.12 },
 				Makimono = { Iro = { 255, 190, 215 }, Toumei = 0.25, Nokori = 0.1 },
 				Gofu = { Iro = { 255, 180, 100 }, Toumei = 0.25, Nokori = 0.1 },
+				Efude = { Iro = { 215, 180, 255 }, Toumei = 0.25, Nokori = 0.1 },
 			},
 			-- 最初に当てた1体で重ねる音。刃だけ低い炸裂を足す（ほかは武器種の命中の音だけ。4 人とも違う音になる）
 			MeichuOto = { Shuriken = "ZanbatoHit" },
@@ -7558,6 +7906,11 @@ local Config: Config = {
 				GuardCounter = { [1] = true },
 			},
 			Gofu = {
+				Attack = { [6] = true },
+				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+				GuardCounter = { [1] = true },
+			},
+			Efude = {
 				Attack = { [6] = true },
 				ChargeKogeki = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
 				GuardCounter = { [1] = true },
@@ -8541,6 +8894,12 @@ local Config: Config = {
 					Shime = { Iro = { 255, 110, 40 }, ShinIro = { 255, 244, 200 }, AuraIro = { 255, 170, 90 } },
 					Kaeshi = { Iro = { 255, 138, 36 }, ShinIro = { 255, 250, 235 }, AuraIro = { 255, 190, 120 } },
 				},
+				-- 絵筆は紙の白と紫
+				Efude = {
+					Ren = { Iro = { 190, 120, 255 }, ShinIro = { 255, 244, 214 }, AuraIro = { 220, 190, 255 } },
+					Shime = { Iro = { 165, 80, 255 }, ShinIro = { 255, 244, 200 }, AuraIro = { 205, 160, 255 } },
+					Kaeshi = { Iro = { 175, 95, 255 }, ShinIro = { 255, 250, 235 }, AuraIro = { 215, 180, 255 } },
+				},
 			},
 		},
 		Waza = {
@@ -8623,6 +8982,14 @@ local Config: Config = {
 			},
 			-- 護符（#597）も巻物と同じく、弧はガードカウンターだけ
 			Gofu = {
+				GuardCounter = {
+					[1] = {
+						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
+					},
+				},
+			},
+			-- 絵筆（#600）も、弧はガードカウンターだけ
+			Efude = {
 				GuardCounter = {
 					[1] = {
 						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0, Kaeshi = true },
@@ -17134,7 +17501,7 @@ local Config: Config = {
 		HitInterval = 0.06, -- 1人の攻撃の命中の音を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
 		-- 武器種ごとの HitInterval（#138。表に無い武器種は HitInterval）。長い素材ほど広げて、同時に重なる数（素材の長さ ÷ 間隔）を
 		-- 刃の Hit（0.45 秒 ÷ 0.06 秒 = 7.5）より増やさない。斬馬刀は1振りで群れを薙ぐので、さらに間を空けて1発ずつ重く聞かせる
-		HitIntervalBukishu = { Katana = 0.07, Zanbato = 0.2, Doku = 0.1, Makimono = 0.1, Gofu = 0.1 },
+		HitIntervalBukishu = { Katana = 0.07, Zanbato = 0.2, Doku = 0.1, Makimono = 0.1, Gofu = 0.1, Efude = 0.09 },
 		-- 振りかぶりの長い武器種の振り音（Swing・ChargeKogeki）を、最初の判定のこの秒数前に鳴らす（#141。読み直しの指摘。行動の始めに
 		-- 鳴らすと、金鬼の1段目で音が判定の 0.5 秒前に来た）。表に無い武器種（発生の短い刃・酉花）は行動の始めのまま。
 		-- 音を聞いて合わせる前の仮の値

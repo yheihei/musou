@@ -166,6 +166,8 @@ local bukishuOto: { [string]: { [string]: string } } = {
 	Makimono = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
 	-- 護符（宇迦。#597）も専用の音が無いので、紙を振る音は巻物と同じにする
 	Gofu = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
+	-- 絵筆（ネム。#600）も巻物と同じ
+	Efude = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
 }
 
 Sounds.bukishuOto = bukishuOto
