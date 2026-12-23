@@ -42,6 +42,8 @@ export type Line = {
 	width: number,
 	-- 飛ぶ速さ（スタッド/秒）
 	speed: number,
+	-- 断面の高さ。省くと断面は太さの円、書くと幅と高さの四角（幅の広い波が、坂で横の端だけ外れない。#623）
+	height: number?,
 }
 
 export type Ring = {
@@ -116,7 +118,13 @@ function HitShape.fromDef(def: Config.ShapeDef, defaultHeight: number): Shape
 	elseif def.Kind == "Hemisphere" then
 		return { kind = "Hemisphere", radius = def.Radius :: number }
 	end
-	return { kind = "Line", length = def.Length :: number, width = def.Width :: number, speed = def.Speed :: number }
+	return {
+		kind = "Line",
+		length = def.Length :: number,
+		width = def.Width :: number,
+		speed = def.Speed :: number,
+		height = def.Height,
+	}
 end
 
 -- 原点の向きを水平に yaw 度だけ回す。上から見て時計回り（右）が正
@@ -168,8 +176,12 @@ function HitShape.test(shape: Shape, origin: Origin, position: vector, radius: n
 		local margin = math.deg(math.asin(math.min(r / distance, 1)))
 		return angle <= shape.angle / 2 + margin, distance
 	else
-		local across = math.sqrt(side * side + up * up)
-		local inside = forward >= -r and forward <= shape.length + r and across <= shape.width / 2 + r
+		local inside = forward >= -r and forward <= shape.length + r
+		if shape.height then
+			inside = inside and math.abs(side) <= shape.width / 2 + r and math.abs(up) <= shape.height / 2 + r
+		else
+			inside = inside and math.sqrt(side * side + up * up) <= shape.width / 2 + r
+		end
 		return inside, math.max(forward, 0)
 	end
 end

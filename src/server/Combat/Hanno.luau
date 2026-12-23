@@ -217,6 +217,8 @@ export type Hit = {
 	tsuranuku: boolean?,
 	-- 吹き飛ばす当たりか（Config.luau の HitDef の Futtobi。#108）
 	futtobi: boolean?,
+	-- 吹き飛びと打ち上げの向き（Config.luau の HitDef の MaeHe。#623）。省くと攻撃元から離れる向き
+	muki: Vector3?,
 }
 
 -- 個体を作るときの中身
@@ -940,8 +942,14 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 	local position = body.root.Position
 	-- 無双の最終段だけ、倍率を MusouFuttobi 節の値にする（#108 の PM判断 2026-11-04 21:04。全部の攻撃の JoninScale は変えない）
 	local scale = if hit.futtobi then Futtobi.bairitsuOf(body.futtobi) else body.scale
-	local velocity =
-		Trajectory.hitVelocity(hit.reaction, position - hit.origin, hit.force, airborne, noFlinch == true, scale)
+	local velocity = Trajectory.hitVelocity(
+		hit.reaction,
+		hit.muki or (position - hit.origin),
+		hit.force,
+		airborne,
+		noFlinch == true,
+		scale
+	)
 	if velocity then
 		-- 倒れているところから飛ばすときは、立っているときの高さから飛ばす
 		local lying = state ~= nil and (state.kind == "Down" or state.kind == "GetUp")

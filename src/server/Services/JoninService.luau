@@ -179,6 +179,8 @@ export type Hit = {
 	tsuranuku: boolean?,
 	-- 無双の最終段か（Config.luau の HitDef の Futtobi。#108）
 	futtobi: boolean?,
+	-- 吹き飛ぶ向き（Config.luau の HitDef の MaeHe。#623）。省くと攻撃元から離れる向き
+	muki: Vector3?,
 	-- 届いたときに個体が飛んでいる・倒れている・起き上がる間なら、反応を足さずダメージだけにするか（下忍の体の斬り。#99 の
 	-- PM判断 2026-10-28。damaged は遅れて届くので、当てた時でなく届いた時の個体の状態で決める）
 	dakeIfBusy: boolean?,

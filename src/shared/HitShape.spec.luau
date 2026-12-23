@@ -95,6 +95,11 @@ test("直線は前方の細い範囲に当たる", function()
 	expect(inside(LINE, ORIGIN, v(1.1, 0, -30))).toBe(false)
 	expect(inside(LINE, ORIGIN, v(0, 0, -40.1))).toBe(false)
 	expect(inside(LINE, ORIGIN, v(0, 0, 5))).toBe(false)
+	-- 断面は円。高さを書いた直線は四角で、角にも当たる
+	expect(inside(LINE, ORIGIN, v(0.9, 0.9, -30))).toBe(false)
+	local nami: HitShape.Shape = { kind = "Line", length = 40, width = 2, speed = 80, height = 2 }
+	expect(inside(nami, ORIGIN, v(0.9, 0.9, -30))).toBe(true)
+	expect(inside(nami, ORIGIN, v(0.9, 1.1, -30))).toBe(false)
 end)
 
 test("直線は距離に応じた時間差で当たる", function()
@@ -142,6 +147,13 @@ test("Config の形の定義を判定の形にし、高さを省いた形は既�
 		length = 30,
 		width = 3,
 		speed = 120,
+	})
+	expect(HitShape.fromDef({ Kind = "Line", Length = 30, Width = 3, Speed = 120, Height = 6 }, 8)).toEqual({
+		kind = "Line",
+		length = 30,
+		width = 3,
+		speed = 120,
+		height = 6,
 	})
 end)
 

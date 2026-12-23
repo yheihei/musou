@@ -118,17 +118,19 @@ function ArashiDogu.katazukeru(dogu: Dogu, list: { Instance })
 	})
 end
 
--- 足もとの高さ ashimoto の近くの、点 (x, z) の地面の高さを返す関数
-function ArashiDogu.jimenOf(ashimoto: number): (x: number, z: number) -> number
+-- 足もとの高さ ashimoto の近くの、点 (x, z) の地面の高さを返す関数。坂を遠くまでたどる時は、手前の点の高さを moto に渡す
+-- （足もとから JIMEN_UE より高い地面は、moto なしでは見つからない）
+function ArashiDogu.jimenOf(ashimoto: number): (x: number, z: number, moto: number?) -> number
 	local nozoku = Ground.excludedOf()
-	return function(x: number, z: number): number
+	return function(x: number, z: number, moto: number?): number
+		local chikaku = moto or ashimoto
 		local hit = Ground.raycast(
-			Vector3.new(x, ashimoto + JIMEN_UE, z),
+			Vector3.new(x, chikaku + JIMEN_UE, z),
 			Vector3.new(0, -(JIMEN_UE + JIMEN_SHITA), 0),
 			nozoku,
 			true
 		)
-		return if hit then hit.Position.Y else ashimoto
+		return if hit then hit.Position.Y else chikaku
 	end
 end
 

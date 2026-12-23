@@ -559,93 +559,94 @@ def nemu_sosa(h):
         K(1.24, d6, hy=y0 - 0.14),
     ], fm, (0.05, 0.56), "ネムの C6。虎の屏風。足を踏み替えながら右の上・左・右・左の下と全身で大きく虎を描き、筆を引いて右膝を上げ、深く踏み込んで前を指す。最後は左手を虎の爪にして決める")
 
-    # ----- 奥義 動植綵絵（2.3 秒。0.7・0.86・1.02 で牡丹、1.3 で魚と小鳥、1.75 で鳳凰） -----
+    # ----- 奥義 動植綵絵（2.3 秒。0.7 で牡丹、1.3 で魚と小鳥、1.75 で鳳凰を、前へ放つ。#623） -----
+    # 大筆を右の後ろへ深く引いて溜め、右から左へ横いっぱいに薙ぎ、左から右へ返し、頭の上から前へ振り下ろして指す
     a = M(P(
-        sugu, spin=-30, hy=-0.56, hpitch=30, cyaw=-20, cpitch=18, hdpitch=-12,
-        ro=0.62, ru=-0.66, rf=0.3, relb=45, relbz=0.4, lo=0.62, lu=-0.36, lf=0.1, lelb=72, lelbz=0.6,
-    ), r=((0.6, -0.76, 0.3), (-0.3, -0.5, 0.8)), l=SOTO_SHITA)
-
-    def en(spin, hy, ue):
-        # 円を描く途中。ue は起きた割合
-        return M(P(
-            sugu, spin=spin, hy=hy, hpitch=28 - 14 * ue, cyaw=-14 + 10 * ue, cpitch=16 - 10 * ue, hdpitch=-10,
-            ro=0.72, ru=-0.62 + 0.1 * ue, rf=0.24, relb=48, relbz=0.4, lo=0.72, lu=-0.2 + 0.2 * ue, lf=0.1, lelb=66, lelbz=0.5,
-        ), r=((0.7, -0.68, 0.2), (-0.3, -0.5, 0.8)), l=SOTO_SHITA)
-
-    z = M(P(
-        sugu, spin=360, hy=-0.6, hpitch=30, cpitch=18, hdpitch=-10,
-        ro=0.24, ru=-0.4, rf=0.64, relb=54, relbz=0.0, lo=0.56, lu=-0.3, lf=0.3, lelb=60, lelbz=0.3,
-    ), r=((-0.2, 0.3, 0.93), (-0.9, -0.2, 0)), l=SOTO_SHITA)
-    kakage = ((0.15, 0.97, 0.1), (-0.95, 0.15, 0.1))
+        sugu, hx=-0.1, hy=-0.4, hz=-0.16, hyaw=-36, hpitch=12, hroll=-4, cyaw=-66, cpitch=6, croll=-12, hdyaw=48, hdpitch=-8,
+        ro=0.86, ru=0.14, rf=-0.32, relb=74, relbz=0.5, lo=0.0, lu=0.1, lf=0.92, lelb=44, lelbz=0.0,
+    ), r=((0.7, 0.35, -0.62), (0.2, 0.3, 0.93)), l=MAE_SHITA)
+    fukaku = P(a, hy=-0.5, hz=-0.2, hyaw=-40, cyaw=-74, croll=-15, rf=-0.36, ru=0.1)
     b = M(P(
-        sugu, spin=360, hy=0.0, hyaw=-8, hpitch=-8, cyaw=-14, cpitch=-20, hdpitch=-18,
-        ro=0.48, ru=0.86, rf=0.1, relb=80, relbz=0.2, lo=0.8, lu=-0.06, lf=-0.2, lelb=55, lelbz=0.7,
-    ), r=kakage, l=SOTO_SHITA)
-    b2 = P(b, hy=y0 - 0.06, cpitch=-15, ru=0.82, croll=5, hdroll=-5)
+        sugu, hx=0.0, hy=-0.44, hz=0.24, hyaw=10, hpitch=16, cyaw=12, cpitch=8, croll=4, hdpitch=-12,
+        ro=0.1, ru=0.0, rf=0.98, relb=70, relbz=0.0, **ushiro,
+    ), r=((0.0, 0.02, 1), (-0.97, 0.0, 0.0)), l=SOTO_SHITA)
+    c = M(P(
+        sugu, hx=0.08, hy=-0.3, hz=0.28, hyaw=38, hpitch=8, hroll=4, cyaw=64, cpitch=-2, croll=14, hdyaw=-40, hdpitch=-8,
+        ro=-0.7, ru=0.24, rf=0.52, relb=72, relbz=0.0, **ushiro,
+    ), r=((-0.86, 0.42, 0.0), (-0.1, -0.3, -0.93)), l=SOTO_SHITA)
+    s = P(c, hy=-0.24, hyaw=42, cyaw=74, croll=17, ru=0.32, rf=0.42)
+    # 返す前に、左の低い所へ筆を沈めて溜める
+    e = M(P(
+        sugu, hx=0.08, hy=-0.48, hz=0.16, hyaw=36, hpitch=16, cyaw=66, cpitch=10, croll=14, hdyaw=-40, hdpitch=-10,
+        ro=-0.7, ru=-0.42, rf=0.38, relb=60, relbz=0.0, lo=0.7, lu=-0.24, lf=0.06, lelb=50, lelbz=0.6,
+    ), r=((-0.84, -0.4, -0.2), (0, -0.8, -0.55)), l=SOTO_SHITA)
     f = M(P(
-        sugu, spin=360, hy=y0 - 0.06, hz=0.06, hpitch=0, cpitch=-12, hdpitch=-12,
-        ro=0.86, ru=0.36, rf=0.26, relb=72, relbz=0.3, lo=0.86, lu=0.34, lf=0.26, lelb=72, lelbz=0.3,
-    ), r=((0.8, 0.5, 0.3), (-0.3, -0.5, 0.8)), l=((0.8, 0.5, 0.3), (-0.3, -0.5, 0.8)))
+        sugu, hy=-0.3, hz=0.26, hyaw=-4, hpitch=10, cyaw=-8, cpitch=0, croll=-2, hdpitch=-10,
+        ro=0.14, ru=0.12, rf=0.96, relb=66, relbz=0.0, **ushiro,
+    ), r=((0.2, 0.2, 0.95), (-0.94, 0.1, 0.3)), l=SOTO_SHITA)
+    g = M(P(
+        sugu, hx=-0.06, hy=-0.14, hz=0.16, hyaw=-30, hpitch=-4, cyaw=-52, cpitch=-14, croll=-14, hdyaw=30, hdpitch=-8,
+        ro=0.86, ru=0.46, rf=-0.04, relb=74, relbz=0.4, lo=0.3, lu=-0.4, lf=0.62, lelb=40, lelbz=0.2,
+    ), r=((0.75, 0.62, -0.1), (-0.15, 0.2, 0.95)), l=MAE_SHITA)
+    # 頭の上へ振りかぶり、左膝を引き上げて伸び上がる
     tame = M(P(
-        sugu, spin=360, hy=-0.5, hpitch=28, cyaw=16, cpitch=16, hdpitch=-12,
-        ro=0.0, ru=-0.46, rf=0.66, relb=54, relbz=0.0, lo=0.62, lu=-0.36, lf=-0.06, lelb=64, lelbz=0.7,
-    ), r=((-0.4, -0.6, 0.7), (-0.6, -0.5, -0.6)), l=SOTO_SHITA)
-    tobu = M(P(
-        sugu, spin=360, hy=0.44, hyaw=-10, hpitch=-14, cyaw=-18, cpitch=-26, hdpitch=-22,
-        ro=0.5, ru=0.84, rf=0.06, relb=80, relbz=0.2, lo=0.78, lu=0.2, lf=-0.16, lelb=66, lelbz=0.6,
-    ), r=kakage, l=SOTO_SHITA)
-    n = P(b, hy=y0 - 0.3, hpitch=8, cpitch=-4, hdpitch=-14)
-    do = P(d, spin=360, hy=y0 - 0.02)
+        sugu, hx=-0.02, hy=-0.12, hz=0.0, hyaw=-20, hpitch=-10, cyaw=-30, cpitch=-24, croll=-4, hdyaw=16, hdpitch=-2,
+        ro=0.42, ru=0.88, rf=-0.16, relb=80, relbz=0.2, lo=0.2, lu=0.2, lf=0.88, lelb=44, lelbz=0.0,
+    ), r=((0.16, 0.6, -0.78), (-0.95, 0.15, 0.0)), l=MAE_SHITA)
+    hanatsu = M(P(
+        sugu, hx=0.02, hy=-0.56, hz=0.4, hyaw=18, hpitch=24, cyaw=26, cpitch=16, croll=2, hdyaw=-14, hdpitch=-24,
+        ro=0.12, ru=0.12, rf=0.98, relb=72, relbz=0.0, lo=0.78, lu=0.0, lf=-0.46, lelb=46, lelbz=0.7,
+    ), r=((0.0, 0.06, 1), (-0.97, 0.0, 0.0)), l=SOTO_SHITA)
+    nobi = P(hanatsu, hy=-0.62, hz=0.44, hpitch=27, cyaw=32, ru=0.18, lu=0.06)
+    orosu = P(aida(nobi, d, 0.4, 0.34, 0.3), lo=0.84, lu=-0.3, lf=-0.24, lelb=60, lelbz=0.7)
+    do = P(d, hy=y0 - 0.02)
     fm = Fumi(tachi, 0.0, 1.9)
     (
-        fm.oku("r", 0.05, p=30).oku("r", 0.11, f=-0.06, o=0.12, u=0.08, p=40).oku("r", 0.17, f=-0.1, o=0.18, u=0.0, p=40, y=34)
-        .oku("l", 0.17, f=0.06, o=0.06, p=20, y=14)
+        # 右足を後ろへ引いて溜め、左足の踵を浮かせてから、右足で大きく踏み込む
+        fm.fumu("r", 0.04, 0.2, -0.42, o=0.1, y=26, takasa=0.12, p=10, keru=34).kakato("l", 0.3, 16)
+        .fumu("r", 0.52, 0.68, 0.5, o=0.04, y=6, takasa=0.24, p=0, keru=48).kakato("l", 0.7, 40).kakato("l", 0.9, 30)
+        # 返しは左足で踏み込む
+        .fumu("l", 1.12, 1.28, 0.5, o=0.06, y=8, takasa=0.2, p=0, keru=50).kakato("r", 1.3, 34)
+        .fumu("r", 1.31, 1.44, -0.12, o=0.08, y=20, takasa=0.14, p=8, keru=44)
+        # 締めは左膝を引き上げ、床を踏み鳴らして前へ
+        .oku("l", 1.46, p=40).oku("l", 1.54, f=0.24, u=0.34, p=40).oku("l", 1.64, f=0.3, u=0.5, p=30).oku("l", 1.735, f=0.72, u=0.0, p=0, y=6)
+        .kakato("r", 1.5, 26).kakato("r", 1.64, 34).kakato("r", 1.75, 52).kakato("r", 2.0, 48)
+        # 足を戻す
+        .fumu("l", 2.06, 2.17, 0.1, o=0.06, y=10, takasa=0.12, p=0, keru=26).fumu("r", 2.15, 2.27, -0.08, o=0.08, y=22, takasa=0.1, p=14, keru=40)
     )
-    # 円を描く間は、しゃがんだまま小さく踏み替えて回る
-    for i in range(4):
-        t0 = 0.19 + i * 0.085
-        p = "l" if i % 2 == 0 else "r"
-        fm.oku(p, t0 + 0.045, u=0.17, p=50).oku(p, t0 + 0.09, u=0.1, p=44)
-    (
-        fm.oku("l", 0.62, f=0.06, o=0.14, p=24, y=16).oku("r", 0.62, f=-0.08, o=0.16, p=30, y=26)
-        .oku("l", 0.72, p=54).oku("r", 0.72, p=54).oku("l", 0.92, p=20).oku("r", 0.92, p=30)
-        .oku("l", 1.2, p=26).oku("r", 1.2, p=34).oku("l", 1.32, p=0).oku("r", 1.32, p=20)
-        .oku("l", 1.56, p=10).oku("r", 1.56, p=30).oku("l", 1.64, p=50).oku("r", 1.64, p=54)
-        .oku("l", 1.68, u=0.24, p=58).oku("r", 1.68, u=0.26, p=60)
-        .oku("l", 1.73, f=0.04, o=0.06, u=0.52, p=66).oku("r", 1.73, f=-0.1, o=0.08, u=0.58, p=70)
-        .oku("l", 1.8, f=0.0, o=0.04, u=0.54, p=60).oku("r", 1.8, f=-0.16, o=0.08, u=0.64, p=74)
-        .oku("l", 1.92, f=0.06, o=0.08, u=0.12, p=34).oku("r", 1.92, f=-0.1, o=0.1, u=0.14, p=40)
-        .oku("l", 1.97, f=0.08, o=0.08, u=0.0, p=0, y=10).oku("r", 1.97, f=-0.1, o=0.1, u=0.0, p=18, y=24)
-    )
-    ougi = waza("Ougi", 2.3, [0.7, 0.86, 1.02, 1.3, 1.75], [
+    ougi = waza("Ougi", 2.3, [0.7, 1.3, 1.75], [
         K(0.0, tachi),
-        K(0.08, aida(tachi, a, 0.55, 0.45, 0.4)),
-        K(0.17, a),
-        K(0.27, en(60, -0.56, 0.0)),
-        K(0.37, en(165, -0.54, 0.3)),
-        K(0.47, en(275, -0.52, 0.5)),
-        K(0.56, en(345, -0.54, 0.5)),
-        K(0.61, z),
-        K(0.655, aida(z, b, 0.42, 0.34, 0.26)),
-        K(0.7, aida(z, b, 0.92, 0.84, 0.8)),
-        K(0.75, b),
-        K(0.86, b2),
-        K(0.95, b, hy=-0.03),
-        K(1.05, b2, croll=-5, hdroll=5),
-        K(1.17, b, hy=y0 - 0.02, cyaw=-22),
-        K(1.23, aida(b, f, 0.5, 0.4, 0.34)),
+        K(0.08, aida(tachi, a, 0.6, 0.5, 0.4, False)),
+        K(0.2, a),
+        K(0.36, fukaku),
+        K(0.52, fukaku, hy=-0.54, cyaw=-77),
+        K(0.59, aida(fukaku, b, 0.4, 0.22, 0.08)),
+        K(0.65, aida(fukaku, b, 0.8, 0.62, 0.42)),
+        K(0.7, b),
+        K(0.735, aida(b, c, 0.75, 0.62, 0.55)),
+        K(0.77, c),
+        K(0.84, s),
+        K(0.96, s, hy=-0.28, ru=0.28, croll=15),
+        K(1.08, aida(s, e, 0.6, 0.5, 0.42)),
+        K(1.17, e),
+        K(1.22, aida(e, f, 0.42, 0.25, 0.1)),
+        K(1.265, aida(e, f, 0.82, 0.64, 0.45)),
         K(1.3, f),
-        K(1.4, f, hy=y0 - 0.12, cpitch=-16),
-        K(1.5, aida(f, tame, 0.6, 0.5, 0.45)),
-        K(1.57, tame),
-        K(1.62, tame, hy=-0.54, hpitch=30),
-        K(1.67, aida(tame, tobu, 0.32, 0.26, 0.2)),
-        K(1.71, aida(tame, tobu, 0.68, 0.6, 0.52)),
-        K(1.75, aida(tame, tobu, 0.95, 0.9, 0.84)),
-        K(1.8, tobu),
-        K(1.9, aida(tobu, n, 0.75, 0.6, 0.5)),
-        K(1.97, n),
-        K(2.06, aida(n, do, 0.8, 0.7, 0.6, False)),
-    ] + kururi(2.1, 0.2, do, haba=40, kazu=4), fm, (0.17, 0.6), "ネムの奥義。動植綵絵。しゃがんで筆先を地面へ付け、くるりとひと回りして足もとへ大きな円を描き、筆を高く掲げて牡丹を咲かせる。両腕を開いて魚と小鳥を放ち、沈んでから高く跳ねて筆を突き上げ、鳳凰を舞い上がらせる")
+        K(1.335, aida(f, g, 0.75, 0.62, 0.55)),
+        K(1.37, g),
+        K(1.43, g, hy=-0.12, cyaw=-58, ru=0.52),
+        K(1.52, aida(g, tame, 0.62, 0.56, 0.5)),
+        K(1.59, tame),
+        K(1.64, tame, hy=-0.08, cpitch=-28, ru=0.92),
+        K(1.68, aida(tame, hanatsu, 0.4, 0.3, 0.14)),
+        K(1.72, aida(tame, hanatsu, 0.82, 0.72, 0.56)),
+        K(1.75, hanatsu),
+        K(1.81, nobi),
+        K(1.95, nobi, hy=-0.6, cyaw=30),
+        K(2.02, nobi, hy=-0.58, cyaw=29, ru=0.16),
+        K(2.12, orosu),
+        K(2.21, aida(orosu, do, 0.62, 0.55, 0.5)),
+        K(2.3, do),
+    ], fm, (0.55, 1.86), "ネムの奥義。動植綵絵。右足を引いて大筆を右の後ろへ深く構え、踏み込みながら右から左へ横いっぱいに薙いで牡丹を咲かせ、左足を継いで左から右へ薙ぎ返して魚と小鳥を放つ。左膝を引き上げて筆を頭の上へ振りかぶり、床を踏み鳴らして前へ振り下ろし、鳳凰を放った先を指したまま残す")
 
     return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi]
