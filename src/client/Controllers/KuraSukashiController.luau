@@ -6,6 +6,8 @@
 --   子 1 つを 1 棟として扱う（Model でも Folder でも、部品がじかに置かれていてもよい）。Kura が無い区画では何もしない
 -- - 蔵の部品は CanQuery を切ってあるので Raycast を使わず、部品の CFrame と Size の箱と、カメラから体の点への線分で確かめる。
 --   Kankaku 秒ごとに、棟をまとめた箱で先に絞り、当たった棟だけ部品の今の CFrame を読む（戸はイベントシーンで動く）
+-- - 自分の近く（TekiHani）の敵の体が棟の中にあれば、その敵の点も足して、カメラと敵の間の部品を同じように透かす（#239。敵の動きは
+--   変えない）。敵の下忍と将の体（workspace の Enemies・JoninKotai のうち、軍が味方軍でない物）を見る
 -- - 透かすのは LocalTransparencyModifier だけ（Transparency と、サーバーの値には触れない）。値を変えるフレームにだけ書き、
 --   0 に戻った部品は手放す
 -- - 遮らなくなった部品は、ModoshiMachi 秒待ってから Hayasa で戻す。倒れている間（体が無い）も同じ道で戻る
@@ -14,7 +16,7 @@
 -- - 窓口の SetKuraSukashi が workspace の Attribute KuraSukashi に書いた真偽を、Config より先に見る
 -- - 確認用に、LocalPlayer の Attribute へ状態を書く（変わったときだけ）。KuraSukashiYuko は今の設定、KuraSukashiTaisho は
 --   見ている棟の数、KuraSukashiMune と KuraSukashiBuhin は今透かしている（戻る途中も含む）棟と部品の数、
---   KuraSukashiNaka は体の中心が蔵の部品の中にあるか
+--   KuraSukashiNaka は体の中心が蔵の部品の中にあるか、KuraSukashiTeki は今、蔵の中に見ている敵の数
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +33,9 @@ local KuraSukashiController = {}
 
 local FOLDER = "Kura"
 local ATTRIBUTE = "KuraSukashi"
+-- 敵の体の置き場と、味方の軍（KogekiHosei などと同じ読み方。軍は体の Attribute の Gun）
+local TEKI_FOLDER = { "Enemies", "JoninKotai" }
+local PLAYER_GUN = "Mikatagun"
 
 type Mune = {
 	instance: Instance,
@@ -185,6 +190,42 @@ local function rootOf(): BasePart?
 	return nil
 end
 
+-- 自分の体 karada から水平に hani 以内の敵の体の点（近い順）
+local function tekiTen(karada: Vector3, hani: number): { KuraSukashi.Vec }
+	local retsu: { { kyori: number, ten: KuraSukashi.Vec } } = {}
+	for _, name in TEKI_FOLDER do
+		local folder = workspace:FindFirstChild(name)
+		if not folder then
+			continue
+		end
+		for _, model in folder:GetChildren() do
+			if model:IsA("Model") and model:GetAttribute("Gun") ~= PLAYER_GUN then
+				local ichi = model:GetPivot().Position
+				local kyori = Vector3.new(ichi.X - karada.X, 0, ichi.Z - karada.Z).Magnitude
+				if kyori <= hani then
+					table.insert(retsu, { kyori = kyori, ten = vecOf(ichi) })
+				end
+			end
+		end
+	end
+	table.sort(retsu, function(a, b)
+		return a.kyori < b.kyori
+	end)
+	local ten: { KuraSukashi.Vec } = {}
+	for index, item in retsu do
+		ten[index] = item.ten
+	end
+	return ten
+end
+
+-- 体 karada から水平に hani 以内に、まとめた箱が掛かる棟か（敵の体を探すかを先に絞る）
+local function chikaiKa(item: Mune, karada: Vector3, hani: number): boolean
+	local soto = item.keisan.soto
+	local dx = math.max(math.abs(karada.X - soto.c.x) - soto.h.x, 0)
+	local dz = math.max(math.abs(karada.Z - soto.c.z) - soto.h.z, 0)
+	return dx * dx + dz * dz <= hani * hani
+end
+
 local function hantei()
 	local folder = kuraOf()
 	if folder ~= kura then
@@ -201,6 +242,7 @@ local function hantei()
 		kaku("KuraSukashiMune", 0)
 		kaku("KuraSukashiBuhin", 0)
 		kaku("KuraSukashiNaka", false)
+		kaku("KuraSukashiTeki", 0)
 		return
 	end
 	local retsu = mune
@@ -213,6 +255,7 @@ local function hantei()
 		buhin.saegiru = false
 	end
 	local naka = false
+	local tekiKazu = 0
 	local camera = workspace.CurrentCamera
 	local root = rootOf()
 	if camera and root then
@@ -220,8 +263,18 @@ local function hantei()
 		local me = vecOf(cf.Position)
 		local karada = vecOf(root.Position)
 		local ten = KuraSukashi.tenOf(karada, vecOf(cf.RightVector), Config.KuraSukashi.Ten)
+		local hani = Config.KuraSukashi.TekiHani
+		-- 敵の体は、近くに棟がある時だけ探す（1 回の判定で 1 度）
+		local teki: { KuraSukashi.Vec }? = nil
 		for _, item in retsu do
-			local kekka = KuraSukashi.saegiru(item.keisan, me, ten)
+			local tenMune = ten
+			if hani > 0 and chikaiKa(item, root.Position, hani) then
+				local list = teki or tekiTen(root.Position, hani)
+				teki = list
+				tenMune = KuraSukashi.tekiWoTasu(item.keisan, ten, list, Config.KuraSukashi.TekiKazu)
+				tekiKazu += #tenMune - #ten
+			end
+			local kekka = KuraSukashi.saegiru(item.keisan, me, tenMune)
 			if not kekka then
 				continue
 			end
@@ -253,6 +306,7 @@ local function hantei()
 	kaku("KuraSukashiMune", muneKazu)
 	kaku("KuraSukashiBuhin", buhinKazu)
 	kaku("KuraSukashiNaka", naka)
+	kaku("KuraSukashiTeki", tekiKazu)
 end
 
 function KuraSukashiController.start()

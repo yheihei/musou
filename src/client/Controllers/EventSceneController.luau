@@ -30,7 +30,8 @@
 -- - フェーズがイベントシーンでなくなったら（長さが過ぎたか全員がスキップした）、すぐに片付けて元に戻す。
 --   台本を終えてもフェーズが変わらなければ、シーンの長さに END_TIMEOUT 秒を足した時刻で元に戻す
 -- - 途中で人が抜けても、写した役者で最後まで進める
--- - 倒れた姿・起き上がり・目の光・手を取る（Appear の taoreta・Okiru・MeHikari・Tsukamu。#590）は YakushaShigusa が動かす。
+-- - 倒れた姿・起き上がり・目の光・手を取る・腕を下ろす（Appear の taoreta・Okiru・MeHikari・Tsukamu・UdeOrosu。#590・#611）は
+--   YakushaShigusa が動かす。
 --   倒れた姿は上空で待たせる間に作っておき、起き上がるか、下がると終わる
 -- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す
 
@@ -679,7 +680,7 @@ local function say(playback: Playback, step: EventScenes.Step)
 	)
 end
 
--- 出ている役者の仕草の手順（Okiru・MeHikari・Tsukamu。#590）
+-- 出ている役者の仕草の手順（Okiru・MeHikari・Tsukamu・UdeOrosu。#590・#611）
 local function shigusa(playback: Playback, step: EventScenes.Step)
 	local actor = playback.actors[step.yakusha or ""]
 	if not actor or not actor.deta then
@@ -693,6 +694,8 @@ local function shigusa(playback: Playback, step: EventScenes.Step)
 		end
 	elseif step.kind == "MeHikari" then
 		table.insert(actor.shigusa, YakushaShigusa.meHikari(actor.model, playback.folder, time))
+	elseif step.kind == "UdeOrosu" then
+		table.insert(actor.shigusa, YakushaShigusa.udeOrosu(actor.model, time))
 	elseif step.kind == "Tsukamu" then
 		local aite = playback.actors[step.aite or ""]
 		if aite and aite.deta then
@@ -712,7 +715,7 @@ local function execute(playback: Playback, step: EventScenes.Step)
 		exit(playback, step)
 	elseif step.kind == "Move" then
 		move(playback, step)
-	elseif step.kind == "Okiru" or step.kind == "MeHikari" or step.kind == "Tsukamu" then
+	elseif step.kind == "Okiru" or step.kind == "MeHikari" or step.kind == "Tsukamu" or step.kind == "UdeOrosu" then
 		shigusa(playback, step)
 	elseif step.kind == "Serifu" then
 		say(playback, step)

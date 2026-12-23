@@ -940,31 +940,47 @@ local function kayakuTaru(k: Kumi, _sugata: string): { [string]: Fushi }
 	return {}
 end
 
--- 呪いの釘（#407。伊賀4 の瀬織の罠。罠の地域の見た目替え）。注連縄を巻いた高い杭に、藁人形を五寸釘で打ち付け、杭の頭に
--- 呪いの札。足もとの地面に、太い釘が輪になって斜めに刺さる。上の端 9.1。動かす節は無い
-local WARA = { 196, 170, 104 }
+-- 呪いの釘（#407。伊賀4 の瀬織の罠。罠の地域の見た目替え）。注連縄を巻いた太い杭に、杭より大きい藁人形を五寸釘で打ち付け、
+-- 藁人形の胸に呪いの札、足もとに紫の鬼火を 3 つ灯す（#613。前の細い藁人形は、30 離れると草と丸太の柵にまぎれた）。足もとの
+-- 地面に、太い釘が輪になって斜めに刺さる。上の端 11.2。動かす節は無い。鬼火の色は効果の色（Config の Noroi.Kugi.Iro）
+local WARA = { 222, 188, 104 }
+local WARA_KOI = { 150, 112, 56 }
 local NOROI_FUDA = { 110, 70, 160 }
 local function noroiKugi(k: Kumi, _sugata: string): { [string]: Fushi }
-	maru(k, KARADA, "Kui", 0, 4.5, 0, 9, 1.1, "Y", KI_KOI, "Wood")
-	for _, y in { 2, 7.9 } do
-		maru(k, KARADA, "Shimenawa", 0, y, 0, 0.4, 1.7, "Y", NAWA, "Fabric")
+	maru(k, KARADA, "Kui", 0, 5.4, 0, 10.8, 1.6, "Y", KI_KOI, "Wood")
+	for _, y in { 1.6, 10 } do
+		maru(k, KARADA, "Shimenawa", 0, y, 0, 0.6, 2.4, "Y", NAWA, "Fabric")
 	end
-	-- 藁人形（胴・頭・両腕・両脚）。杭の前（+z）の面
-	maru(k, KARADA, "WaraDo", 0, 5.1, 0.9, 2.2, 0.85, "Y", WARA, "Fabric")
-	tama(k, KARADA, "WaraAtama", 0, 6.65, 0.9, 0.95, WARA, "Fabric")
-	maru(k, KARADA, "WaraUde", 0, 5.75, 0.9, 2.8, 0.45, "X", WARA, "Fabric")
+	-- 藁人形（胴・腰の縄・頭・両腕・両脚）。杭の前（+z）の面
+	maru(k, KARADA, "WaraDo", 0, 6.1, 1.5, 3.6, 1.7, "Y", WARA, "Fabric")
+	maru(k, KARADA, "WaraObi", 0, 5.2, 1.5, 0.5, 1.9, "Y", WARA_KOI, "Fabric")
+	tama(k, KARADA, "WaraAtama", 0, 8.7, 1.5, 1.9, WARA, "Fabric")
+	maru(k, KARADA, "WaraKubi", 0, 7.8, 1.5, 0.4, 1.4, "Y", WARA_KOI, "Fabric")
+	maru(k, KARADA, "WaraUde", 0, 7.1, 1.5, 5.2, 0.9, "X", WARA, "Fabric")
 	for _, muki in { -1, 1 } do
-		bo(k, KARADA, "WaraAshi", muki * 0.3, 4.1, 0.9, muki * 0.8, 2.8, 0.9, 0.4, WARA, "Fabric")
+		maru(k, KARADA, "WaraTe", muki * 2.1, 7.1, 1.5, 0.35, 1.1, "X", WARA_KOI, "Fabric")
+		bo(k, KARADA, "WaraAshi", muki * 0.5, 4.6, 1.5, muki * 1.4, 2.3, 1.5, 0.85, WARA, "Fabric")
 	end
-	-- 胸に打った五寸釘（前へ突き出す）と、杭の頭の呪いの札
-	maru(k, KARADA, "Gosunkugi", 0, 5.3, 1.75, 1.3, 0.24, "Z", TETSU, "Metal")
-	hako(k, KARADA, "Fuda", 0, 7.6, 0.62, 1, 1.5, 0.08, NOROI_FUDA, "Fabric")
+	-- 胸に打った五寸釘（前へ突き出す）と、釘で留めた呪いの札
+	hako(k, KARADA, "Fuda", 0, 5.4, 2.42, 1.2, 1.9, 0.08, NOROI_FUDA, "Fabric")
+	maru(k, KARADA, "Gosunkugi", 0, 6.9, 3, 1.9, 0.36, "Z", TETSU, "Metal")
 	-- 足もとの釘（6 本。頭を外へ倒して刺さる）
 	for i = 0, 5 do
 		local kaku = math.rad(i * 60 + 30)
 		local c, s = math.cos(kaku), math.sin(kaku)
 		bo(k, KARADA, "Kugi", 2.2 * c, 0, 2.2 * s, 2.9 * c, 2.3, 2.9 * s, 0.32, TETSU, "Metal")
 		tama(k, KARADA, "KugiAtama", 2.95 * c, 2.4, 2.95 * s, 0.7, TETSU, "Metal")
+	end
+	-- 紫の鬼火（光る玉と、上へ細る尾）。草より高く、藁人形の左右と前に浮かべる。前の 1 つだけ周りを照らす
+	local onibi = Config.Wana.Noroi.Kugi.Iro
+	for i, ichi in { { -3.4, 4.2, 1.2 }, { 3.4, 5.4, 1.2 }, { 0.9, 3.6, 3.6 } } do
+		local x, y, z = ichi[1], ichi[2], ichi[3]
+		D.oku(k, KARADA, "Onibi", x, y, z, 1.1, 1.1, 1.1, onibi, "Neon", {
+			shape = "Ball",
+			akari = if i == 3 then { range = 14, brightness = 1.6, color = onibi } else nil,
+		})
+		tama(k, KARADA, "OnibiO", x + 0.1, y + 0.7, z, 0.7, onibi, "Neon")
+		tama(k, KARADA, "OnibiO", x - 0.05, y + 1.2, z, 0.4, onibi, "Neon")
 	end
 	return {}
 end

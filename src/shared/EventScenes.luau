@@ -16,6 +16,7 @@
 -- | Okiru | 倒れた姿で出した役者を、time 秒で起き上がらせる（#590） | 0 |
 -- | MeHikari | 役者の両目を time 秒だけ赤く光らせる（#590） | 0 |
 -- | Tsukamu | 役者が相手（aite）の手を取る。二人の近い側の腕を time 秒で互いの間へ伸ばし、どちらかが下がるまで続ける（#590） | 0 |
+-- | UdeOrosu | 役者が右腕（武器の手）を time 秒で体の横へ下ろし、下がるまで続ける。構えの武器が顔に重なる人物の顔を見せる（#611） | 0 |
 -- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text。出す文は hyojiOf が今の言語の表から引く） | 文を送るまで（Serifu.lineTime。どの言語でも台本の文の長さ） |
 -- | Wait | 待つ。sento を true にすると、戦闘の画面で流す開始の会話（KaishiKaiwa.luau の Sento）でも同じ秒数を空ける | time |
 -- | Narukami | 鷹ナルカミを役者（yakusha）の腕に止める（dousa = Tomaru）か、太陽の方へ飛び立たせる（Tobitatsu）。#184 | 0 |
@@ -50,12 +51,13 @@ export type StepKind =
 	| "Okiru"
 	| "MeHikari"
 	| "Tsukamu"
+	| "UdeOrosu"
 
 export type Step = {
 	kind: StepKind,
 	-- Camera のショットの名前（目印の Camera の下のパーツの名前）
 	shot: string?,
-	-- Appear・Exit・Move・Okiru・MeHikari・Tsukamu の役者の名前
+	-- Appear・Exit・Move・Okiru・MeHikari・Tsukamu・UdeOrosu の役者の名前
 	yakusha: string?,
 	-- Move で歩く先と、Appear でずらす先。役者の立ち位置から見て右へ x、前へ z スタッド
 	x: number?,
@@ -70,7 +72,7 @@ export type Step = {
 	hashiru: boolean?,
 	-- Tsukamu で手を取る相手の役者の名前
 	aite: string?,
-	-- Camera・Move・Okiru・Tsukamu にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数、MeHikari で光る秒数
+	-- Camera・Move・Okiru・Tsukamu・UdeOrosu にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数、MeHikari で光る秒数
 	time: number?,
 	-- Serifu の話者（役者の名前）・表情・文
 	speaker: string?,
@@ -455,6 +457,8 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Camera", shot = "Toride" },
 			{ kind = "Appear", yakusha = "KariKongaKo", x = -2, z = -2, muki = 35 },
 			{ kind = "Appear", yakusha = "KariOtoKo", x = 1.5, z = -0.5, muki = 35 },
+			-- 於兎の構えは巻物を顔の前に立てるので、下ろして表情を見せる
+			{ kind = "UdeOrosu", yakusha = "KariOtoKo" },
 			{ kind = "Appear", yakusha = "KariKohakuKo", x = 3, muki = 90, taoreta = true },
 			{ kind = "Appear", yakusha = "KariSakuyaKo", x = -6, muki = -90 },
 			{ kind = "Wait", time = 0.8 },

@@ -610,6 +610,7 @@ local function kataSo(so: So, hit: Config.HitDef, at: number, kumi: Kumi, bamen:
 			GamenByo = 0,
 			Yure = 0,
 			Ushiro = so.Ushiro,
+			O = so.O,
 		},
 		kata = kata,
 		timeline = timeline,

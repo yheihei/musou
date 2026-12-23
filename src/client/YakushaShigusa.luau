@@ -1,6 +1,6 @@
 --!strict
--- イベントシーンの役者の仕草（#590）。倒れた姿と起き上がり、両目の赤い光、相手の手を取る腕。手順は ReplicatedStorage.Shared.EventScenes の
--- Appear の taoreta・Okiru・MeHikari・Tsukamu で、EventSceneController が呼ぶ。どのシーンのどの役者にも使える。
+-- イベントシーンの役者の仕草（#590）。倒れた姿と起き上がり、両目の赤い光、相手の手を取る腕、下ろした腕。手順は ReplicatedStorage.Shared.EventScenes の
+-- Appear の taoreta・Okiru・MeHikari・Tsukamu・UdeOrosu で、EventSceneController が呼ぶ。どのシーンのどの役者にも使える。
 --
 -- - 倒れた姿は、倒された体と同じモーション（Motions.BoneGenin の Taore）の終わりの姿で止める。優先度が Action 以上なので、
 --   人物ごとの立ち姿（TachiKarada の入口で書く UgokiController など）は譲る。寝姿は地面へ沈むので、サーバーの Hanno と同じ
@@ -40,6 +40,9 @@ local ME_DEIRI = 0.25
 local ME_MYAKU = 2
 -- 手を取る高さ（二人の肩の高さの真ん中から下げるスタッド）
 local TE_SAGE = 0.4
+-- 下ろした右腕の向き（体から見て。右が +X、前が -Z）。上腕は体の横の斜め下、前腕は少し前
+local OROSU_UDE = Vector3.new(0.4, -1, 0.05)
+local OROSU_HIJI = Vector3.new(0.25, -1, -0.3)
 
 export type Taore = {
 	track: AnimationTrack,
@@ -214,6 +217,49 @@ local function mukeru(hone: Bone, saki: Vector3, omomi: number)
 	if direction.Magnitude > 1e-3 then
 		hone.Transform = hone.Transform:Lerp(HoneKaki.mukeru(base, direction), omomi)
 	end
+end
+
+-- 体 model の右腕（武器の手）を、time 秒で体の横の斜め下へ下ろし、止めるまで続ける（構えの武器が顔に重なる人物の顔を見せる。
+-- #611）。止める関数を返す
+function YakushaShigusa.udeOrosu(model: Model, time: number): () -> ()
+	local ude, hiji = boneOf(model, "RightArm"), boneOf(model, "RightForeArm")
+	local root = model.PrimaryPart
+	if not ude or not hiji or not root then
+		return function() end
+	end
+	local hajime = os.clock()
+	local connection: { RBXScriptConnection } = {}
+	local function yameru()
+		for _, item in connection do
+			item:Disconnect()
+		end
+		table.clear(connection)
+	end
+	local function kaku()
+		if #connection == 0 then
+			return
+		end
+		if not model:IsDescendantOf(workspace) then
+			yameru()
+			return
+		end
+		local omomi = if time > 0 then math.clamp((os.clock() - hajime) / time, 0, 1) else 1
+		omomi = 1 - (1 - omomi) ^ 2
+		for _, item in { { hone = ude, muki = OROSU_UDE }, { hone = hiji, muki = OROSU_HIJI } } do
+			local kara = item.hone.TransformedWorldCFrame.Position
+			mukeru(item.hone, kara + root.CFrame:VectorToWorldSpace(item.muki), omomi)
+		end
+	end
+	-- 手の武器は物理を進める時に骨へ付くので、その前にも書く（描く前だけだと、腕だけ下りて武器が構えの位置に残る）。立ち姿も
+	-- PreSimulation で骨へ書かれ、後からつないだこちらが先に呼ばれるので、全員が書き終えた後へ送る
+	table.insert(
+		connection,
+		RunService.PreSimulation:Connect(function()
+			task.defer(kaku)
+		end)
+	)
+	table.insert(connection, RunService.PreRender:Connect(kaku))
+	return yameru
 end
 
 -- 体 model が相手 aite の手を取る。model の左腕（武器は右手に持つ）と、それに近い側の相手の腕を、time 秒で二人の間の 1 点へ伸ばし、

@@ -319,9 +319,25 @@ export type BukishuSection = {
 	Gofu: BukishuDef,
 }
 
+-- 体の後ろに開く尾の見た目の置き方（#612。今は宇迦の九尾。操作キャラの真後ろから見る普段のカメラで、体を隠さないため）。
+-- Ne は尾の付け根の高さ（足もとから）、Ushiro は後ろへの離れ、Uchi は付け根から空ける半径（尾は、この輪の外から始まる）、
+-- Hiraki は真上から左右へ開く角度（度）、Toumei はいちばん濃い時の透明度、Akarusa は色の明るさの倍率（光る素材の白飛びを抑える）、
+-- Saki は尾の先の色を型の主の色から副の色へ寄せる割合（先の玉も、白い芯でなくこの色になる）
+export type OMitameDef = {
+	Ne: number,
+	Ushiro: number,
+	Uchi: number,
+	Hiraki: number,
+	Toumei: number,
+	Akarusa: number,
+	Saki: number,
+}
+
 -- プレイヤーの技の見た目の層 1 つ（判定の見た目 Waza。#596）。層は合わせる判定の時刻に出し、判定の範囲の中に収める。
 -- 向きは体の前が 0 度で、Yoko（水平の面）は右が正、Tate（縦の面）は上が正
 export type WazaMitameSoDef = {
+	-- Kata の描き手が体の後ろに開く尾の置き方（KataEnshutsuDef の O と同じ。省くと描き手の値。#612）
+	O: OMitameDef?,
 	-- 合わせる判定（ActionState.hits の並びの番号。1 から）
 	Hit: number,
 	-- 種類。Fude は筆の跡の弧の帯、Obi は前へまっすぐ伸びる紙の帯、Kami は体の周りで回って広がる紙の輪、Usagi・Kitsune は前の
@@ -793,6 +809,8 @@ export type KuraSukashiSection = {
 	Kankaku: number,
 	SotoYoyu: number,
 	Ten: { { Yoko: number, Takasa: number } },
+	TekiHani: number,
+	TekiKazu: number,
 }
 
 -- 無刀取りの見た目の弧の種類ごとの値。Haba は芯の太さ、KasaHaba は外の光の太さ（どちらもスタッド）、Nokori は走り出してから消えるまでの秒
@@ -1485,6 +1503,8 @@ export type KataEnshutsuDef = {
 	Kasane: string?,
 	-- 体の後ろへずらして置く物の離れ（スタッド。負なら前。省くと描き手の値。今は於兎の乱舞の大兎）
 	Ushiro: number?,
+	-- 体の後ろに開く尾の置き方（#612。省くと描き手の値。今は宇迦の九尾）
+	O: OMitameDef?,
 }
 
 export type KataDef = {
@@ -6986,6 +7006,8 @@ local Config: Config = {
 						Subete = true,
 						Kazu = 9,
 						Hankei = 22,
+						-- 尾は、体の周りの輪の外から開く（根が腰だと、真後ろのカメラと体の間に扇が立って体を隠す。#612）
+						O = { Ne = 3, Ushiro = 0.4, Uchi = 2.9, Hiraki = 84, Toumei = 0.25, Akarusa = 0.6, Saki = 0.25 },
 						Nobi = 0.2,
 						Nokori = 0.45,
 					},
@@ -7850,6 +7872,7 @@ local Config: Config = {
 	-- までの秒、Kankaku は判定し直す秒、SotoYoyu は 1 棟をまとめた箱を外へ広げるスタッド（先に絞るためだけの値）。
 	-- Ten は体の点（Yoko はカメラから見た右、Takasa は体の中心からの高さ。カメラからこの点への線分を部品が遮るかを見る）。
 	-- 体は全高 5 で、頭・胴・足元と両肩を見る。画を見る前に置いた値で、遊んで確かめた値ではない
+	-- TekiHani は、蔵の中の敵も見えるように透かす、自分の体からの水平の距離（#239。0 は敵を見ない）。TekiKazu は 1 棟で見る敵の数の上限
 	KuraSukashi = {
 		Yuko = true,
 		Tomeido = 0.75,
@@ -7864,6 +7887,8 @@ local Config: Config = {
 			{ Yoko = 1, Takasa = 0.5 },
 			{ Yoko = -1, Takasa = 0.5 },
 		},
+		TekiHani = 20,
+		TekiKazu = 8,
 	},
 
 	-- 石舟斎の奥義の見た目（#141 #106 の PM判断 2026-11-02 17:53。形と予定は MutoDoriMitame.luau、描くのはクライアントの MutoDoriController）。

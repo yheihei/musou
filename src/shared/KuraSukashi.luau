@@ -8,6 +8,8 @@
 -- - WedgePart（屋根・妻・庇）も箱として扱う（斜めに欠けた側を通る線も遮ると数える）
 -- - 1 棟の部品をまとめた箱（ワールドの軸に沿う）で先に絞り、当たった棟だけ部品ごとに確かめる
 -- - 箱を体の側へ膨らませない（体のすぐ後ろの蔵を透かさないため）。体の幅は、体の点を横にも置いて見る（tenOf）
+-- - 近くの敵が蔵の中にいるときは、その敵の点も体の点に足して同じ計算で透かす（#239。敵味方は蔵を通り抜けるので、壁の中の敵が
+--   見えないまま残っていた）。蔵の外の敵の点は足さない（蔵の向こうの敵では透かさない）
 -- - 遮らなくなっても ModoshiMachi 秒は透かしたまま待ち、その後 Hayasa で戻す（出入りと角でちらつかせない）
 
 local KuraSukashi = {}
@@ -125,6 +127,25 @@ function KuraSukashi.tenOf(karada: Vec, migi: Vec, okikata: { Ten }): { Vec }
 		})
 	end
 	return ten
+end
+
+-- 体の点 ten に、まとめた箱の中にいる敵の点を足す（teki は近い順。kazu 体まで）。中に敵がいなければ ten をそのまま返す
+function KuraSukashi.tekiWoTasu(mune: Mune, ten: { Vec }, teki: { Vec }, kazu: number): { Vec }
+	local tashita = ten
+	local nokori = kazu
+	for _, p in teki do
+		if nokori <= 0 then
+			break
+		end
+		if KuraSukashi.tenNaka(mune.soto, p) then
+			if tashita == ten then
+				tashita = table.clone(ten)
+			end
+			table.insert(tashita, p)
+			nokori -= 1
+		end
+	end
+	return tashita
 end
 
 -- 1 棟の部品のうち、カメラ me から体の点 ten のどれかへの線分を遮る部品（部品の並びと同じ並びの真偽）。

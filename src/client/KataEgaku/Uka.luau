@@ -58,6 +58,9 @@ local O_AKI = 0.42
 local O_NOBIRU = 0.16
 local O_FURU_MAE = 0.14
 local O_FURU = 0.2
+-- 尾の付け根の後ろへの離れと、いちばん濃い時の透明度（どちらも、根の高さ・開きと同じく型の Enshutsu の O で替えられる。#612）
+local O_USHIRO = 0.7
+local O_TOUMEI = 0.12
 -- 護符の絵（KataKazari.E.OFUDA。2×2 の格子に 4 種）。1 コマのピクセル、コマの中の札の幅と長さ（コマに対する割合）、コマごとの
 -- 格子の位置と絵の中の札の傾き（度。同じだけ回して、板にまっすぐ貼る）
 local FUDA_E_PX = 256
@@ -715,7 +718,17 @@ Uka.UkaKyubi = {
 		local kazu = math.clamp(math.floor(def.Kazu), 1, 12)
 		local iro = dogu.iroOf(def.Iro)
 		local iro2 = dogu.iroOf(def.Iro2)
-		local fushiIro = { iro, iro:Lerp(iro2, 0.5), iro2 }
+		-- 尾の置き方（操作キャラの奥義だけが渡す。#612）。無ければ腰から開く
+		local oki = def.O
+		local neTakasa = if oki then oki.Ne else O_NE
+		local neUshiro = if oki then oki.Ushiro else O_USHIRO
+		local uchi = if oki then oki.Uchi else 0
+		local hiraki = if oki then oki.Hiraki else O_HIRAKI
+		local koi = if oki then oki.Toumei else O_TOUMEI
+		local kurai = Color3.new(0, 0, 0)
+		local oIro = if oki then kurai:Lerp(iro, oki.Akarusa) else iro
+		local oIro2 = if oki then kurai:Lerp(iro:Lerp(iro2, oki.Saki), oki.Akarusa) else iro2
+		local fushiIro = { oIro, oIro:Lerp(oIro2, 0.5), oIro2 }
 		local naka = (kazu + 1) / 2
 		local oList: { O } = {}
 		for j = 1, kazu do
@@ -726,13 +739,13 @@ Uka.UkaKyubi = {
 			for index = 1, 3 do
 				fushi[index] = dogu.buhin(Vector3.new(O_FUTOSA[index], 0.45, 1), fushiIro[index], 1)
 			end
-			local saki = dogu.buhin(Vector3.new(0.9, 0.9, 0.9), SHIN, 1)
+			local saki = dogu.buhin(Vector3.new(0.9, 0.9, 0.9), if oki then oIro2 else SHIN, 1)
 			saki.Shape = Enum.PartType.Ball
 			local ban = kumiOf(j, kazu, kai)
 			oList[j] = {
 				fushi = fushi,
 				saki = saki,
-				kaku = if kazu > 1 then O_HIRAKI * (1 - 2 * (j - 1) / (kazu - 1)) else 0,
+				kaku = if kazu > 1 then hiraki * (1 - 2 * (j - 1) / (kazu - 1)) else 0,
 				deru = O_HAJIME + math.max(yobi - O_HAJIME - O_AKI, 0) * (if kazu > 1 then jun / (kazu - 1) else 0),
 				furu = toki[ban] or yobi,
 				ban = ban,
@@ -758,7 +771,7 @@ Uka.UkaKyubi = {
 			local here = root.Position
 			local mae = mukiOf(root)
 			local migi = mae:Cross(UP)
-			local ne = Vector3.new(here.X, ashimoto + O_NE, here.Z) - mae * 0.7
+			local ne = Vector3.new(here.X, ashimoto + neTakasa, here.Z) - mae * neUshiro
 			hinoko.Position = ne
 			emitter.Enabled = t >= O_HAJIME and t <= owari
 			-- 振り下ろす先（前・少し上）
@@ -784,11 +797,12 @@ Uka.UkaKyubi = {
 				local nagasa = O_NAGASA * (1 - (1 - nobi) ^ 2) * (1 + 0.45 * furi)
 				local fukurami = 1.3 * (1 - furi)
 				local kosa = nobi * (1 - math.clamp((furi - 0.55) / 0.45, 0, 1))
-				local toumei = dogu.toumeiOf(0.12, kosa)
-				local mae0 = ne
+				local toumei = dogu.toumeiOf(koi, kosa)
+				local moto = ne + muki * uchi
+				local mae0 = moto
 				for index, part in o.fushi do
 					local s = index / 3
-					local ten = ne + muki * (nagasa * s) - mae * (fukurami * math.sin(math.pi * s * 0.9))
+					local ten = moto + muki * (nagasa * s) - mae * (fukurami * math.sin(math.pi * s * 0.9))
 					local sa = ten - mae0
 					local fushiNagasa = sa.Magnitude
 					if fushiNagasa > 0.02 then
