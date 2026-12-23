@@ -67,6 +67,7 @@ local HikeiMejirushiController = require(Controllers:WaitForChild("HikeiMejirush
 local LabelSentakuController = require(Controllers:WaitForChild("LabelSentakuController"))
 local NafudaZurashiController = require(Controllers:WaitForChild("NafudaZurashiController"))
 local NarukamiController = require(Controllers:WaitForChild("NarukamiController"))
+local OtomoController = require(Controllers:WaitForChild("OtomoController"))
 local NakamaTairyokuController = require(Controllers:WaitForChild("NakamaTairyokuController"))
 local HikeiNoticeController = require(Controllers:WaitForChild("HikeiNoticeController"))
 local MokuhyoHikariController = require(Controllers:WaitForChild("MokuhyoHikariController"))
@@ -184,6 +185,8 @@ LabelSentakuController.start()
 NafudaZurashiController.start()
 -- 味方首領ハヤテの相棒の鷹ナルカミを、個体の周りに自分の画面でだけ描く（#143）
 NarukamiController.start()
+-- 操作キャラクターに付いてくる相棒（ネムのピヨチとウサピ）を、自分の画面でだけ描く（#598）
+OtomoController.start()
 -- 同じパーティーで出撃しているほかのプレイヤーの名札の下に、細い体力バーを自分の画面でだけ出す（自分の頭上には出さない。#183）
 NakamaTairyokuController.start()
 HikeiNoticeController.start()

@@ -66,6 +66,8 @@ local genga: { [string]: Genga } = {
 	KariSeori = { ninja = "#032", assetId = 104217756861241 },
 	-- 甲賀1 のゴコウ（#589。2026-12-23 に登録）
 	KariGoko = { ninja = "#040", assetId = 71036663674805 },
+	-- 操作キャラクターのネム（#598）。画像はまだ登録していない（0 の間は顔が出ない）
+	Nemu = { ninja = "#026", assetId = 0 },
 }
 
 -- 旧の生成画像（Codex で作った5表情。公式原画を登録するまでの代わりと、戻すときのために残す）
@@ -155,6 +157,7 @@ local ji: { [string]: string } = {
 	Sekishusai = "2c7f8f",
 	Torika = "673a7c",
 	KariOto = "a9822b",
+	Nemu = "892c49",
 }
 local JI_KIHON = "4a4438"
 

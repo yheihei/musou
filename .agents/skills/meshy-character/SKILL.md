@@ -99,7 +99,8 @@ Read で3枚を開いて目で見る。次のどれかに当たれば、その1�
    ファイルを渡す時に作業用の場所が拒まれたら、そのフォルダを会話に足してもらう（`request_directory`）
 3. 小物（武器）: 公式の絵を添えて Codex に「武器 1 つだけ・白背景・真横・縦向き」の絵を作らせ、「画像から 3D」で生成する（30 クレジット）
 4. 四方から見て崩れが無ければリメッシュする（0 クレジット、三角面。上忍・首領・操作キャラは 10K、武器は 3K）。色は残る。元は 20 万〜85 万面なので、リメッシュしないと Roblox に入らない
-5. 体は アニメーション化 → リギング → ヒューマノイド（0 クレジット）。走りの動きで崩れを見て、FBX（MeshyRig・リグドキャラクターをオン）と GLB を `$WORK/web/` に落とす。武器は GLB を落とす
+5. 体は アニメーション化 → リギング → ヒューマノイド（0 クレジット）。走りの動きで崩れを見て、FBX（MeshyRig・リグドキャラクターをオン）と GLB を `$WORK/web/` に落とす。武器は GLB を落とす。
+   形式を FBX に変えるとリグの種類が Mixamo に戻るので、落とす直前に MeshyRig を選び直す
 6. 一覧は新しい物が左上に入って並びがずれる。落とす前に面数を読み、リメッシュの後の物を開いているかを確かめる（#589 で元の 19.7 万面を開いた）。終わったらタブを閉じ、残りのクレジットを記録する
 
 画面のリグは fal のリグと、骨の軸まわりの向き・単位・指と髪の骨が違う。そのまま型紙にすると公開済みのモーションがねじれるので、fal の骨組みに組み直してから 5 節へ進む。
@@ -107,6 +108,9 @@ Read で3枚を開いて目で見る。次のどれかに当たれば、その1�
 ```bash
 # 組み直す（最後が ALL OK になること）。書いた FBX が、この後の道具が読む元になる
 python3 -I "$SKILL/scripts/web_rig_fal.py" "$WORK/web/rig.rigged_character_fbx.fbx" "$WORK/rig.rigged_character_fbx.fbx"
+
+# 肩の骨が大きく開いている時（ネムは 29 度）は、台の体の傾きへ合わせて組む。つま先の骨が無いリグは自動で補う
+python3 -I "$SKILL/scripts/web_rig_fal.py" --kata "$WORK/web/rig.rigged_character_fbx.fbx" "$WORK/rig.rigged_character_fbx.fbx"
 
 # ほかの体と骨の軸の開きを比べる。#589 は肩が 22 度で、fal どうしの最大 16.3 度を超えたが、走り・のけぞり・倒れで崩れは見えなかった
 python3 -I "$SKILL/scripts/web_rig_fal.py" --kurabe "$WORK/rig.rigged_character_fbx.fbx" "$HOME/musou-work/characters/jin/rig.rigged_character_fbx.fbx"

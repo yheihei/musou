@@ -49,6 +49,7 @@ Buki.ids = {
 	"Fude",
 	"Kizuchi",
 	"Kogatana",
+	"Efude",
 }
 
 -- 下忍の体が持つ武器のモデルの ID（#142）。軍とクランによらず同じ。試験の上忍と首領も持つ（#143）。武器種（bukishuOf）は無い
@@ -116,6 +117,8 @@ Buki.names = {
 	-- ゴコウの小刀（#589）。公式の絵の、反った刃に黒い柄の小刀を両手に 1 本ずつ。Meshy のメッシュの見た目（下の mitame）で、
 	-- 武器種は無い（Characters.luau の teBuki・hidariBuki）。公式の設定に武器の名前は無いので、ここで決めた名前
 	Kogatana = "小刀",
+	-- ネムの絵筆（#598）。公式の絵の、虹色の穂に赤い軸の筆。Meshy のメッシュの見た目（下の mitame）。武器種は Efude（#600）
+	Efude = "絵筆",
 } :: { [string]: string }
 
 -- 刃の軌跡（端末が振りの間だけ引く Trail。UgokiController）の両端にする、武器の Handle の子の Attachment の名前（刃の根元と切っ先）。
@@ -220,6 +223,16 @@ Buki.mitame = {
 		mae = vector.create(0, 1, 0),
 		ue = vector.create(-1, 0, 0),
 		nigiri = vector.create(-0.008, -0.64, 0),
+	},
+	-- ネムの絵筆（#598。2026-12-23 に Meshy で作り、Open Cloud の Model 121734062026503 として上げた）。全長 1.90 の縦の筆で、穂が +Y、
+	-- 穂の先は -X へ曲がる。握りから穂先まで 2.10、手の後ろへ出る尻は 0.56
+	Efude = {
+		mesh = "rbxassetid://88262439983654",
+		texture = "rbxassetid://79245131621062",
+		bairitsu = 1.4,
+		mae = vector.create(0, 1, 0),
+		ue = vector.create(-1, 0, 0),
+		nigiri = vector.create(0.01, -0.55, 0),
 	},
 } :: { [string]: Mitame }
 
@@ -430,6 +443,13 @@ Buki.boneMigi = {
 		mae = MIGI_YUBI,
 	},
 	Fude = {
+		ichi = 0.5,
+		migi = MIGI_HIRA,
+		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),
+		mae = MIGI_YUBI,
+	},
+	-- ネムの絵筆（#598）も穂先が指の向き。ネムの動き（#600）の右手の向きはこの握りで作る
+	Efude = {
 		ichi = 0.5,
 		migi = MIGI_HIRA,
 		ue = vector.cross(MIGI_HIRA, MIGI_YUBI),

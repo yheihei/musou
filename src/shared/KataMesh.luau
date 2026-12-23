@@ -28,7 +28,16 @@ KataMesh.IWA = "Iwa"
 KataMesh.HOCHO = "Hocho"
 KataMesh.GYUTO = "Gyuto"
 
+-- ネムの相棒のピヨチ（ひよこ）とウサピ（桃色の兎）（#598）。体の左右に浮いて付いてくる（client の Otomo。値は Config.luau の Otomo 節）。
+-- 顔の向きは MeshPart の前（-Z）、頭が上（+Y）
+KataMesh.PIYOCHI = "Piyochi"
+KataMesh.USAPI = "Usapi"
+
 KataMesh.HYO = {
+	-- 本人の Meshy（2026-12-23。元の絵は公式原画を添えて Codex で描いた 1 体ずつの絵）を 3,000 面へリメッシュし、Open Cloud の
+	-- Model 126279767443265（ピヨチ）・111615226832611（ウサピ）として上げた
+	[KataMesh.PIYOCHI] = { mesh = "rbxassetid://72793965345226", texture = "rbxassetid://104518925970356" },
+	[KataMesh.USAPI] = { mesh = "rbxassetid://86050506298012", texture = "rbxassetid://108848633203503" },
 	-- 本人の Meshy（2026-12-15）で作った古い和釘。600 面へリメッシュし、Open Cloud で Model 70760583150604 として上げた
 	[KataMesh.KUGI] = { mesh = "rbxassetid://81790590618469", texture = "rbxassetid://132349445151905" },
 	-- 本人の Meshy（2026-12-15）で作った、地面から剥がれた岩。600 面へリメッシュし、Model 118388102676966 として上げた

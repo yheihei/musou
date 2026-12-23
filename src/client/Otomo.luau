@@ -1,0 +1,197 @@
+--!strict
+-- 操作キャラクターに付いてくる相棒（#598。ネムのピヨチとウサピ）。だれが何を連れるかと付いてき方は Config.luau の Otomo 節、
+-- メッシュは KataMesh（サーバーが作った元を写す）。骨は無く、体の左右に浮かせてコードで揺らす。
+--
+-- - 見た目だけ。固定した部品を自分の画面にだけ置き、当たり・接触・空間クエリ・影から外す（複製しない。ほかのプレイヤーの相棒は、
+--   それぞれの画面が Attribute の CharacterId を読んで描く）
+-- - 体の部品（骨の体の char1）を隠している間は、相棒も同じだけ透かす（イベントシーン・手前の透かし）
+-- - 技の描き手は tanomu で居場所を頼める（#600 の突進・頭突き）。毎フレーム呼んでいる間だけそこに置き、呼ばなくなったら体の横へ戻る
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local KataMesh = require(ReplicatedStorage.Shared.KataMesh)
+
+local Otomo = {}
+
+local FOLDER_NAME = "Otomo"
+-- 骨の体のメッシュの部品（KaradaService が組む）
+local KARADA_BUHIN = "char1"
+-- tanomu が途切れてから戻り始めるまでの秒（1 フレームの抜けで戻らないように）
+local TANOMI_KIRE = 0.05
+
+type Hitotsu = {
+	def: Config.OtomoDef,
+	part: MeshPart,
+	moto: Vector3,
+	ichi: Vector3,
+	muki: number,
+	tanomi: CFrame?,
+	tanomiBairitsu: number,
+	tanomiAt: number,
+	bairitsu: number,
+}
+
+type Kumi = { characterId: string, otomo: { Hitotsu } }
+
+local kumi: { [Model]: Kumi } = {}
+
+local function folderOf(): Folder
+	local folder = workspace:FindFirstChild(FOLDER_NAME)
+	if folder and folder:IsA("Folder") then
+		return folder
+	end
+	local created = Instance.new("Folder")
+	created.Name = FOLDER_NAME
+	created.Parent = workspace
+	return created
+end
+
+-- 元のメッシュを写して高さ nagasa にする。まだ届いていなければ nil（次のフレームに作り直す）
+local function utsusu(def: Config.OtomoDef): MeshPart?
+	local oki = ReplicatedStorage:FindFirstChild(KataMesh.FOLDER)
+	local moto = if oki then oki:FindFirstChild(def.Mesh) else nil
+	if not moto or not moto:IsA("MeshPart") then
+		return nil
+	end
+	local part = moto:Clone()
+	part.Size = moto.MeshSize * (def.Nagasa / moto.MeshSize.Y)
+	part.Parent = folderOf()
+	return part
+end
+
+local function kesu(character: Model)
+	local item = kumi[character]
+	if item then
+		kumi[character] = nil
+		for _, hitotsu in item.otomo do
+			hitotsu.part:Destroy()
+		end
+	end
+end
+
+local function kumiOf(character: Model, characterId: string, root: BasePart): Kumi?
+	local item = kumi[character]
+	if item and item.characterId == characterId then
+		return item
+	end
+	kesu(character)
+	local otomo: { Hitotsu } = {}
+	for _, def in Config.Otomo.Hito[characterId] do
+		local part = utsusu(def)
+		if not part then
+			for _, hitotsu in otomo do
+				hitotsu.part:Destroy()
+			end
+			return nil
+		end
+		table.insert(otomo, {
+			def = def,
+			part = part,
+			moto = part.Size,
+			ichi = root.Position,
+			muki = 0,
+			tanomiBairitsu = 1,
+			tanomiAt = -math.huge,
+			bairitsu = 1,
+		})
+	end
+	local atarashii: Kumi = { characterId = characterId, otomo = otomo }
+	kumi[character] = atarashii
+	return atarashii
+end
+
+-- 体 character の相棒 mesh を、このフレームは cframe に bairitsu 倍で置く（技の描き手が毎フレーム呼ぶ）
+function Otomo.tanomu(character: Model, mesh: string, cframe: CFrame, bairitsu: number)
+	local item = kumi[character]
+	if not item then
+		return
+	end
+	for _, hitotsu in item.otomo do
+		if hitotsu.def.Mesh == mesh then
+			hitotsu.tanomi = cframe
+			hitotsu.tanomiBairitsu = bairitsu
+			hitotsu.tanomiAt = os.clock()
+		end
+	end
+end
+
+-- 体 character の相棒を 1 フレーム進める。相棒の無い人物・消えた体・遠い体は片付ける
+function Otomo.koshin(character: Model, characterId: string?, dt: number)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local kamera = workspace.CurrentCamera
+	if
+		not characterId
+		or not Config.Otomo.Hito[characterId]
+		or not root
+		or not root:IsA("BasePart")
+		or not humanoid
+		or not kamera
+		or (kamera.CFrame.Position - root.Position).Magnitude > Config.Otomo.Mieru
+	then
+		kesu(character)
+		return
+	end
+	local item = kumiOf(character, characterId, root)
+	if not item then
+		return
+	end
+	local section = Config.Otomo
+	local ima = os.clock()
+	local look = root.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local yoko = CFrame.Angles(0, yaw, 0)
+	local ashimoto = root.Position - Vector3.yAxis * (root.Size.Y / 2 + humanoid.HipHeight)
+	local hayasa = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+	local karada = character:FindFirstChild(KARADA_BUHIN)
+	local sukashi = if karada and karada:IsA("BasePart")
+		then math.max(karada.LocalTransparencyModifier, karada.Transparency)
+		else 0
+	for _, hitotsu in item.otomo do
+		local def = hitotsu.def
+		local part = hitotsu.part
+		part.LocalTransparencyModifier = sukashi
+		local tanomi = hitotsu.tanomi
+		local bairitsu = 1
+		if tanomi and ima - hitotsu.tanomiAt < TANOMI_KIRE then
+			bairitsu = hitotsu.tanomiBairitsu
+			hitotsu.ichi = tanomi.Position
+			local mae = tanomi.LookVector
+			hitotsu.muki = math.atan2(-mae.X, -mae.Z)
+			part.CFrame = tanomi
+		else
+			hitotsu.tanomi = nil
+			local shu = (ima / section.YureByo + def.Zure) * 2 * math.pi
+			local basho = ashimoto
+				+ yoko:VectorToWorldSpace(Vector3.new(def.Migi, def.Ue + math.sin(shu) * section.YureHaba, -def.Mae))
+			hitotsu.ichi = if (basho - hitotsu.ichi).Magnitude > section.Hanare
+				then basho
+				else hitotsu.ichi:Lerp(basho, 1 - math.exp(-section.Yose * dt))
+			local sa = (yaw - hitotsu.muki + math.pi) % (2 * math.pi) - math.pi
+			hitotsu.muki += sa * (1 - math.exp(-section.MukiYose * dt))
+			local mae = math.rad(section.HashiriKaku) * math.min(hayasa / section.HashiriHayasa, 1)
+			part.CFrame = CFrame.new(hitotsu.ichi)
+				* CFrame.Angles(0, hitotsu.muki, 0)
+				* CFrame.Angles(-mae, 0, math.cos(shu) * math.rad(section.YureKaku))
+		end
+		if hitotsu.bairitsu ~= bairitsu then
+			hitotsu.bairitsu += (bairitsu - hitotsu.bairitsu) * (1 - math.exp(-24 * dt))
+			if math.abs(bairitsu - hitotsu.bairitsu) < 0.01 then
+				hitotsu.bairitsu = bairitsu
+			end
+			part.Size = hitotsu.moto * hitotsu.bairitsu
+		end
+	end
+end
+
+-- 体が workspace から消えた相棒を片付ける
+function Otomo.katazuke()
+	for character in kumi do
+		if not character:IsDescendantOf(workspace) then
+			kesu(character)
+		end
+	end
+end
+
+return Otomo

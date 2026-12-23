@@ -12,6 +12,7 @@ local gyo: { { string } } = {
 	{ "Character.Oto.Initial", "兎", "O" },
 	{ "Character.Uka.Name", "宇迦", "Uka" },
 	{ "Character.Uka.Initial", "宇", "U" },
+	{ "Character.Nemu.Name", "ネム", "Nemu" },
 	{ "Character.Hayate.Name", "ハヤテ", "Hayate" },
 	{ "Character.Karma.Name", "カルマ", "Karma" },
 	{ "Character.Aun.Name", "アウン", "Aum" },

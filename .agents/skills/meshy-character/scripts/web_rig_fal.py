@@ -13,9 +13,13 @@
   - 骨の向き: 台の同じ名前の骨の向きを、Y 軸が子の骨を向くよう最小の回転で向け直す（軸まわりの向きは台のまま）。
     手と頭は画面のリグの Y 軸へ、つま先は台の向きのまま
   - 重み: 画面のリグの物。台に無い骨（指・髪・裾など）の重みは、名前のある一番近い親の骨へ足す
+  - 画面のリグにつま先の骨が無い時（#598。2026-12-23 のネムは足首で終わっていた）は、足の頂点から補う。位置は床の高さで、
+    足首から靴の先までの TSUMASAKI の所。そこから先の足の重みを、幅 TSUMASAKI_HABA でなだらかにつま先へ移す
   - head_end は頭の頂点のいちばん上、headfront は頭の骨の前。どちらも重みは持たない（クラスタを消す）
 
-使い方: python3 -I web_rig_fal.py <画面のリグの FBX> <書く FBX> [台の FBX（既定 ~/musou-work/characters/jin/rig.rigged_character_fbx.fbx）]
+使い方: python3 -I web_rig_fal.py [--kata] <画面のリグの FBX> <書く FBX> [台の FBX（既定 ~/musou-work/characters/jin/rig.rigged_character_fbx.fbx）]
+          --kata … 肩の骨の付け根を、腕の付け根との長さを保ったまま、台と同じ傾きになる所へ動かす。画面のリグの肩が下がって
+          付いていて（#598 のネムは 29 度）、公開済みのモーションで腕の向きがずれる時に付ける
         python3 -I web_rig_fal.py --kurabe <FBX> <比べる FBX>   … 2 つの骨組みの、骨ごとの軸の開き（度）と位置の差を出す
         python3 -I web_rig_fal.py --glb <画面のリグの GLB> <組み直した FBX> <書く GLB>   … GLB の頂点を FBX の位置（m）に合わせる。
           karada_narabi.py・me_takasa.py・render_glb.py が色を読む rig.rigged_character_glb.glb にする
@@ -47,6 +51,9 @@ KO = {
 # 子の無い骨のうち、画面のリグの Y 軸へ向けるもの
 SAKI = ("LeftHand", "RightHand", "Head")
 KAZARI = ("head_end", "headfront")
+# つま先の骨を補う時の、足首から靴の先までの割合と、重みを移す帯の幅（高さ 170 の単位）
+TSUMASAKI = 0.6
+TSUMASAKI_HABA = 5.0
 
 
 # 4x4 は列優先の 16 個（FBX の行列と同じ並び）。(行 r, 列 c) は m[4*c + r]
@@ -179,17 +186,25 @@ class Rig:
         return dict(zip(cl.child(b"Indexes").props[0].values(), cl.child(b"Weights").props[0].values()))
 
 
-def kumu(web_path, dst, dai_path):
+def kumu(web_path, dst, dai_path, kata=False):
     dai, web = Rig(dai_path), Rig(web_path)
     G0, W = dai.globals(), web.globals()
     names = [n for n in dai.bones() if n not in KAZARI]
     nai = [n for n in names if n not in W]
-    assert not nai, f"画面のリグに無い骨: {nai}"
+    assert all(n.endswith("ToeBase") for n in nai), f"画面のリグに無い骨: {nai}"
 
     ys = web.verts[1::3]
     s, y0 = TAKASA / (max(ys) - min(ys)), min(ys)
     ten = [s * (v - (y0 if i % 3 == 1 else 0.0)) for i, v in enumerate(web.verts)]
-    pos = {n: [s * W[n][12], s * (W[n][13] - y0), s * W[n][14]] for n in names}
+    pos = {n: [s * W[n][12], s * (W[n][13] - y0), s * W[n][14]] for n in names if n in W}
+
+    if kata:
+        for m in ("Left", "Right"):
+            a, b = pos[f"{m}Shoulder"], pos[f"{m}Arm"]
+            nagasa = math.sqrt(sum((y - x) ** 2 for x, y in zip(a, b)))
+            muki = norm([G0[f"{m}Arm"][12 + i] - G0[f"{m}Shoulder"][12 + i] for i in range(3)])
+            pos[f"{m}Shoulder"] = [b[i] - nagasa * muki[i] for i in range(3)]
+            print(f"{m}Shoulder を動かした: {[round(v, 1) for v in a]} → {[round(v, 1) for v in pos[f'{m}Shoulder']]}")
 
     # 重み: 台に無い骨は、名前のある一番近い親へ
     omomi: dict[str, dict[int, float]] = {n: {} for n in names}
@@ -204,6 +219,22 @@ def kumu(web_path, dst, dai_path):
             yose.setdefault(to, []).append(b)
         for k, x in w.items():
             omomi[to][k] = omomi[to].get(k, 0.0) + x
+
+    # つま先の骨が無ければ、足の頂点から補う
+    for n in nai:
+        ashi = n.replace("ToeBase", "Foot")
+        kutsu = [k for k, x in omomi[ashi].items() if x > 0.5 and ten[3 * k + 1] < pos[ashi][1]]
+        z0, z1 = pos[ashi][2], max(ten[3 * k + 2] for k in kutsu)
+        saki = [k for k in kutsu if ten[3 * k + 2] > z0 + 0.5 * (z1 - z0)]
+        z = z0 + TSUMASAKI * (z1 - z0)
+        pos[n] = [sum(ten[3 * k] for k in saki) / len(saki), 0.0, z]
+        for k, x in list(omomi[ashi].items()):
+            t = max(0.0, min(1.0, (ten[3 * k + 2] - z) / TSUMASAKI_HABA + 0.5))
+            t = t * t * (3 - 2 * t)
+            if t > 0:
+                omomi[n][k] = x * t
+                omomi[ashi][k] = x * (1 - t)
+        print(f"{n} を補った: 位置 {[round(v, 1) for v in pos[n]]}、靴の先 {z1:.1f}、移した重み {sum(omomi[n].values()):.1f}")
 
     # 骨の向き
     newG = dict(G0)
@@ -355,4 +386,6 @@ if __name__ == "__main__":
         sys.exit(kurabe(sys.argv[2], sys.argv[3]))
     if sys.argv[1] == "--glb":
         sys.exit(awase_glb(sys.argv[2], sys.argv[3], sys.argv[4]))
-    sys.exit(kumu(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else DAI))
+    kata = "--kata" in sys.argv
+    hiki = [a for a in sys.argv[1:] if a != "--kata"]
+    sys.exit(kumu(hiki[0], hiki[1], hiki[2] if len(hiki) > 2 else DAI, kata))

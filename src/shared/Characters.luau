@@ -158,6 +158,15 @@ local definitions: { [string]: Character } = {
 		ougi = "KyubiNoHomura",
 		initial = "宇",
 	},
+	-- ネム（#598。NINJAMCP #026）。将としては出ないので、体の型紙（assets/karada/Nemu.rbxmx）・顔・色・構えも自分の ID の行を持つ。
+	-- 相棒のピヨチとウサピは Config.luau の Otomo 節。技は #600 で、できるまで選べない
+	Nemu = {
+		id = "Nemu",
+		displayName = "ネム",
+		clan = "Koga",
+		playable = false,
+		buki = "Efude",
+	},
 	Hayate = {
 		id = "Hayate",
 		displayName = "ハヤテ",

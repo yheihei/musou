@@ -3443,6 +3443,33 @@ export type NarukamiHabatakiDef = {
 	Hineri: number,
 }
 
+-- 操作キャラクターに付いてくる相棒 1 体（#598）。Mesh は KataMesh の名前、Nagasa は高さ（スタッド）、Migi・Mae は体の右と前への離れ、
+-- Ue は足もとから中心までの高さ、Zure は上下の揺れの始まりのずれ（0〜1。2 体が同じ動きにならないように）
+export type OtomoDef = {
+	Mesh: string,
+	Nagasa: number,
+	Migi: number,
+	Mae: number,
+	Ue: number,
+	Zure: number,
+}
+
+-- 相棒の付いてき方（描くのは client の Otomo）。Yose・MukiYose は居場所と向きへ寄る速さ（1/秒）、Hanare はこれより離れたら飛び越えて
+-- 追い付く距離、YureHaba・YureByo は上下の揺れの幅と 1 往復の秒、YureKaku は揺れに合わせた傾き（度）、HashiriKaku は走る時に前へ倒す
+-- 角度（度。HashiriHayasa で最大）、Mieru はカメラからこの距離まで描く
+export type OtomoSection = {
+	Yose: number,
+	MukiYose: number,
+	Hanare: number,
+	YureHaba: number,
+	YureByo: number,
+	YureKaku: number,
+	HashiriKaku: number,
+	HashiriHayasa: number,
+	Mieru: number,
+	Hito: { [string]: { OtomoDef } },
+}
+
 export type NarukamiSection = {
 	Scale: number,
 	Buhin: { NarukamiBuhinDef },
@@ -3861,6 +3888,7 @@ export type Config = {
 	Bukishu: BukishuSection,
 	Ougi: OugiSection,
 	WazaMitame: WazaMitameSection,
+	Otomo: OtomoSection,
 	Poison: PoisonSection,
 	Action: ActionSection,
 	Jump: JumpSection,
@@ -14940,6 +14968,24 @@ local Config: Config = {
 	-- 上忍と首領の個体の体力バー（Appearance.luau。幅 100・高さ 8 の軍の色）より細く短くして見分ける。
 	-- 名札の文字（見せる距離 120）と同じく画面のピクセルの大きさなので、名札より手前の距離で消し、遠いほど短くする。
 	-- 本人の2人プレイと狭い画面で見直す仮の値
+	-- 操作キャラクターの相棒（#598。キャラクター ID ごと）。ネムは右にピヨチ、左にウサピ（公式の絵と同じ側）。Studio で見て直す仮の値
+	Otomo = {
+		Yose = 18,
+		MukiYose = 8,
+		Hanare = 14,
+		YureHaba = 0.2,
+		YureByo = 1.6,
+		YureKaku = 7,
+		HashiriKaku = 16,
+		HashiriHayasa = 26,
+		Mieru = 220,
+		Hito = {
+			Nemu = {
+				{ Mesh = "Piyochi", Nagasa = 1.15, Migi = 1.9, Mae = -0.35, Ue = 3.5, Zure = 0 },
+				{ Mesh = "Usapi", Nagasa = 1.45, Migi = -1.9, Mae = -0.35, Ue = 3.6, Zure = 0.45 },
+			},
+		},
+	},
 	-- 味方首領ハヤテの相棒の鷹ナルカミ（#143）。クライアントの NarukamiController が Part を組んで自分の画面にだけ描く見た目で、判定・AI・
 	-- 体力・撃破には触れない。動きの計算は Narukami.luau。形と動きは Studio で見て直す仮の値
 	Narukami = {

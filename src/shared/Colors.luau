@@ -51,6 +51,8 @@ Colors.Character = {
 	Oto = Color3.fromRGB(214, 110, 150),
 	-- 宇迦の狐火の橙
 	Uka = Color3.fromRGB(226, 104, 44),
+	-- ネムの着物の紫
+	Nemu = Color3.fromRGB(150, 84, 206),
 	Hayate = Color3.fromRGB(52, 140, 90),
 	-- 赤い瞳の瞳術（NINJAMCP）。軍の赤とは別の暗い赤
 	Karma = Color3.fromRGB(140, 30, 60),
