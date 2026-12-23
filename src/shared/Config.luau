@@ -9060,6 +9060,8 @@ local Config: Config = {
 				Kuon = { Takasa = 0.73, Katamuki = 8 },
 				Seori = { Takasa = 0.81, Katamuki = -6 },
 				Ichiya = { Takasa = 0.43, Katamuki = 3 },
+				-- 甲賀1 のゴコウ（#589。同じ測り方）。頭の後ろ・背・かかとが同じ高さで着く傾き
+				Goko = { Takasa = 0.35, Katamuki = 3 },
 			},
 		},
 		JoninScale = 0.5, -- 上忍の吹き飛び・打ち上げ・浮かせ直しの初速に掛ける倍率（飛ぶ距離は下忍の 0.25 倍）

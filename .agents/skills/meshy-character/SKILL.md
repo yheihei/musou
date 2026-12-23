@@ -269,8 +269,9 @@ python3 -I "$SKILL/scripts/karada_kijun.py" --kensa
    ```
 
 3. 武器は `InsertService:LoadAsset`（親なし。読んだら Destroy）で MeshId・TextureID・大きさ・頂点の形を読み、`Buki.mitame` に書く。Roblox に入ると GLB から Y 軸まわりに 180 度回っている。両手に持つ刃物は `boneNigiri` に右手の値を書き、`boneHidari` は `nigiriNoMount` で鏡にする（Kogatana）
-4. つなぐ所: `Buki.luau`（ids・names・mitame・握り）、`assets/weapons/<武器>.model.json`、`Characters.luau`（teBuki・hidariBuki）、`Stages.luau` の karada、`KaoGraphic.luau`、`assets/faces/prompt.md`、`docs/map/`
-5. テストプレイで見る: `SetMaxKotai 1` で下忍を減らして出撃 → `SetJoninAI false` → `WarpToJonin` → `DamageJonin <ID> 1 <プレイヤー名> Flinch`・`Knockback`（のけぞる・倒れる・起きる）→ 34 離れて `SetJoninAI true`（走る）。例 `~/musou-work/qa/r-1223b/goko3.py`。上げた直後は体が白い・出ないことがあり、数秒後か次のテストプレイで出る
+4. つなぐ所: `Buki.luau`（ids・names・mitame・握り）、`assets/weapons/<武器>.model.json`、`Characters.luau`（teBuki・hidariBuki）、`Stages.luau` の karada、`KaoGraphic.luau`、`assets/faces/prompt.md`、`docs/map/`、`Config.luau` の `Seni.Ne`（倒れた寝姿の高さと傾き。行が無いと地面から 0.5 前後浮く）。最後に `grep -rn Seori src` のように前の人物の ID で引き、行の無い表が残っていないかを見る
+5. テストプレイで見る: `SetMaxKotai 1` で下忍を減らして出撃 → `SetJoninAI false` → `WarpToJonin` → `DamageJonin <ID> 1 <プレイヤー名> Flinch`・`Knockback`（のけぞる・倒れる・起きる）→ 34 離れて `SetJoninAI true`（走る）。例 `~/musou-work/qa/r-1223b/goko3.py`。窓口で急に近くへ飛ぶと体が 1〜3 秒白い（絵の読み込み待ち）ので、色は 120 手前で待ってから近づいて見る
+6. 寝姿は `DamageJonin <ID> 1 <プレイヤー名> Launch` で倒した骨の写しを横から撮り、頭・背・かかとの下端がそろう傾きと、地面に着く高さを決める。例 `~/musou-work/qa/r-1223b/goko5.py`（`"-3,0,3,6" 1` で傾きを振り、`"<傾き>" <高さ>` で確かめる）
 
 ## 6. Studio の画面で取り込む（前の作り方。モーションの公開は今もここ）
 
