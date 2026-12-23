@@ -166,7 +166,7 @@ export type Reaction = "None" | "Flinch" | "Knockback" | "Launch" | "Kizetsu"
 
 -- 攻撃判定の形。HitShape.luau の形に直して使う。Kind ごとに使う寸法（スタッド）が違う
 -- Box は Range・Width・Height、Sector は Radius・Angle（度）・Height、Sphere は Radius、
--- Line は Length・Width・Speed（スタッド/秒。Height を書くと断面が円でなく幅と高さの四角。#623）、Ring は Inner（内側の半径。省くと 0）・Radius（外側の半径）・Height、
+-- Line は Length・Width・Speed（スタッド/秒。Height を書くと、断面が四角で、真横には当たらない幅の広い波。#623）、Ring は Inner（内側の半径。省くと 0）・Radius（外側の半径）・Height、
 -- Hemisphere は Radius（足もとを平らな面の中心にした半球）。Line のほかは、Height を省くと Hitbox 節の Height を使う
 export type ShapeDef = {
 	Kind: "Box" | "Sector" | "Sphere" | "Line" | "Ring" | "Hemisphere",

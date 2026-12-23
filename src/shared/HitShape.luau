@@ -42,7 +42,8 @@ export type Line = {
 	width: number,
 	-- 飛ぶ速さ（スタッド/秒）
 	speed: number,
-	-- 断面の高さ。省くと断面は太さの円、書くと幅と高さの四角（幅の広い波が、坂で横の端だけ外れない。#623）
+	-- 断面の高さ。省くと断面は太さの円。書くと前へ走る幅の広い波になり（#623）、断面は幅と高さの四角（坂で横の端だけ外れない）、
+	-- 当たるのは体が丸ごと前にある対象だけ（幅が広いので、真横に並んだ対象を巻き込まない）。原点に重なる対象には当たる
 	height: number?,
 }
 
@@ -176,11 +177,14 @@ function HitShape.test(shape: Shape, origin: Origin, position: vector, radius: n
 		local margin = math.deg(math.asin(math.min(r / distance, 1)))
 		return angle <= shape.angle / 2 + margin, distance
 	else
-		local inside = forward >= -r and forward <= shape.length + r
+		local inside = forward <= shape.length + r
 		if shape.height then
-			inside = inside and math.abs(side) <= shape.width / 2 + r and math.abs(up) <= shape.height / 2 + r
+			inside = inside
+				and (forward >= r or math.sqrt(forward * forward + side * side) <= r)
+				and math.abs(side) <= shape.width / 2 + r
+				and math.abs(up) <= shape.height / 2 + r
 		else
-			inside = inside and math.sqrt(side * side + up * up) <= shape.width / 2 + r
+			inside = inside and forward >= -r and math.sqrt(side * side + up * up) <= shape.width / 2 + r
 		end
 		return inside, math.max(forward, 0)
 	end
