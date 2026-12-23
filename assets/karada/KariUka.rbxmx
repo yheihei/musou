@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">KariUka</string>
-      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAADAsmCiPwcAAABNZXNoVXJpAhwAAAByYnhhc3NldGlkOi8vMTIzMzc5ODk3MDE2MDUzCgAAAFRleHR1cmVVcmkCHAAAAHJieGFzc2V0aWQ6Ly8xMjU3OTYwNDY2NTM2ODY=</BinaryString>
+      <BinaryString name="AttributesSerialize">AwAAAAsAAABJbXBvcnRTY2FsZQYAAADAsmCiPwcAAABNZXNoVXJpAhsAAAByYnhhc3NldGlkOi8vOTA4ODk5MjcwMzk5MTQKAAAAVGV4dHVyZVVyaQIcAAAAcmJ4YXNzZXRpZDovLzEyNTc5NjA0NjY1MzY4Ng==</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
     </Properties>
     <Item class="Part" referent="1">
