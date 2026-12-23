@@ -3,11 +3,13 @@
 
   python3 -I kami_omomi.py SRC.fbx            今の具合を数えるだけ
   python3 -I kami_omomi.py SRC.fbx OUT.fbx    付け直して書き、読み直して確かめる
+  python3 -I kami_omomi.py SRC.fbx OUT.fbx 0.35 0.6   混ぜ始めと頭だけになる境目を変える
 
 Meshy の自動のリグは、肩の近くまで下がる髪（ボブ・鉢巻の結びなど）に腕と肩の重みを混ぜる。腕を上げると髪が縮み、下げると伸びて、
 攻撃の間ずっと頭が揺れて見える。髪は体の面とつながっていない（頭の皮を通ってだけ首へ続く）ので、メッシュの辺をたどった長さで
 頭に近い頂点と体に近い頂点を分け、頭に近い側だけを Head の重み 1 へ寄せる。首の途中はなだらかに混ぜる。
-髪が服の面とくっついている体では、くっついた所の近くが体の側に残る（数えた「残り」を見て、絵で確かめる）。
+襟足が首の途中から生える体（宇迦）は、毛先が頭と体の中間と判定されて体の重みが残るので、境目を下げる（宇迦 0.35 0.6）。
+於兎は元の境目のほうが首の伸びが小さい。どちらにするかは、首より上の辺の伸びと絵で決める。
 
 変えるのはクラスタの Indexes と Weights だけ。頂点・面・UV・骨は同じ。
 """
@@ -89,13 +91,31 @@ def atama_wari(pos, omomi, hen, hone):
         tonari[b].append((a, l))
     atama = [k for k, p in enumerate(moto) if p[1] > hone["Head"][1] + 0.03 * h]
     karada = [k for k, p in enumerate(moto) if p[1] < hone["neck"][1] - 0.02 * h and kao[k] < 0.05]
+    # 首の線より下へ垂れた毛先は、腕の重みが付いていても体ではない
+    karada = ookii_katamari(karada, tonari)
     da, dk = nagasa(len(na), tonari, atama), nagasa(len(na), tonari, karada)
     # 体とつながっていない部品（離れた飾り）は、体までの長さが無限になる = 頭
     return [1.0 if dk[k] == float("inf") else 0.0 if da[k] == float("inf") else dk[k] / max(da[k] + dk[k], 1e-9) for k in wel]
 
 
-def kazoeru(fuda, omomi, wari):
-    kami = [i for i, s in enumerate(wari) if s > OWARI]
+def ookii_katamari(ks, tonari):
+    """頂点の集まり ks を、その中だけの辺でつながるかたまりに分け、いちばん大きいもの（胴と手足）を返す"""
+    nokori, ichiban = set(ks), []
+    while nokori:
+        st = [nokori.pop()]
+        kata = list(st)
+        while st:
+            for b, _ in tonari[st.pop()]:
+                if b in nokori:
+                    nokori.discard(b)
+                    kata.append(b)
+                    st.append(b)
+        ichiban = max(ichiban, kata, key=len)
+    return ichiban
+
+
+def kazoeru(fuda, omomi, wari, owari):
+    kami = [i for i, s in enumerate(wari) if s > owari]
     kake = [1.0 - sum(omomi[i].get(b, 0.0) for b in ATAMA) for i in kami]
     print(f"{fuda}: 頭の側の頂点 {len(kami)}、頭でない骨の重みが 0.1 より多い {sum(k > 0.1 for k in kake)}、最大 {max(kake):.2f}")
     return max(kake)
@@ -103,15 +123,16 @@ def kazoeru(fuda, omomi, wari):
 
 def main():
     src = sys.argv[1]
+    hajime, owari = (float(v) for v in sys.argv[3:5]) if len(sys.argv) > 4 else (HAJIME, OWARI)
     fbx, clusters, pos, omomi, hen, hone = yomu(src)
     wari = atama_wari(pos, omomi, hen, hone)
-    kazoeru("今", omomi, wari)
+    kazoeru("今", omomi, wari, owari)
     if len(sys.argv) < 3:
         return
     out = sys.argv[2]
     kaeta = 0
     for i, s in enumerate(wari):
-        t = max(0.0, min(1.0, (s - HAJIME) / (OWARI - HAJIME)))
+        t = max(0.0, min(1.0, (s - hajime) / (owari - hajime)))
         t = t * t * (3 - 2 * t)
         if t <= 0:
             continue
@@ -135,7 +156,7 @@ def main():
     _, _, pos2, omomi2, hen2, hone2 = yomu(out)
     assert pos2 == pos and hen2 == hen and hone2 == hone, "頂点・面・骨が変わった"
     assert all(abs(sum(w.values()) - 1.0) < 1e-3 for w in omomi2), "重みの合計が 1 でない"
-    assert kazoeru("後", omomi2, wari) < 0.01
+    assert kazoeru("後", omomi2, wari, owari) < 0.01
     print(f"重みを変えた頂点 {kaeta} / {len(pos)} -> {out}")
 
 
