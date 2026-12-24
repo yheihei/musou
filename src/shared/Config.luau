@@ -3173,7 +3173,21 @@ export type SoundSection = {
 	RollOffMinDistance: number,
 	RollOffMaxDistance: number,
 	HitInterval: number,
-	HitIntervalBukishu: { [string]: number },
+	-- プレイヤーの攻撃が敵に当たった音（MeichuOto.luau）
+	Meichu: {
+		Karui: number,
+		Omoi: number,
+		HokaKarui: number,
+		HokaOmoi: number,
+		HokaKankaku: number,
+		Kankaku: number,
+		KankakuOugi: number,
+		OmoiNoAto: number,
+		OugiDb: number,
+		Ninzu: { { Kazu: number, Db: number } },
+		HayasaYure: { Karui: number, Omoi: number },
+		Uchi: { [string]: boolean },
+	},
 	FuriMae: { [string]: number },
 	HokokuKankaku: number,
 	-- 環境音（#338。Sounds.luau の kankyo の表）。Fade は場面が変わったときに上げきる・下げきる秒、Kankaku は時々鳴らす
@@ -19345,17 +19359,25 @@ local Config: Config = {
 		},
 		RollOffMinDistance = 10, -- 戦闘の効果音が小さくなり始める距離（スタッド）
 		RollOffMaxDistance = 150, -- 戦闘の効果音が聞こえなくなる距離（スタッド）
-		HitInterval = 0.06, -- 1人の攻撃の命中の音を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
-		-- 武器種ごとの HitInterval（#138。表に無い武器種は HitInterval）。長い素材ほど広げて、同時に重なる数（素材の長さ ÷ 間隔）を
-		-- 刃の Hit（0.45 秒 ÷ 0.06 秒 = 7.5）より増やさない。斬馬刀は1振りで群れを薙ぐので、さらに間を空けて1発ずつ重く聞かせる
-		HitIntervalBukishu = {
-			Katana = 0.07,
-			Zanbato = 0.2,
-			Doku = 0.1,
-			Makimono = 0.1,
-			Gofu = 0.1,
-			Efude = 0.09,
-			Taikyoku = 0.09,
+		HitInterval = 0.06, -- 上忍の攻撃が下忍に当たった音（Hit）を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
+		-- プレイヤーの攻撃が敵に当たった音（MeichuOto.luau。鳴らすのはクライアントの MeichuOtoController）。Karui と Omoi は当てた本人に
+		-- 鳴らす軽い音と重い音の音量（距離で小さくならない）、HokaKarui と HokaOmoi はほかの人の当たりの音量（当てた人の所から鳴り、
+		-- 距離で小さくなる）。Kankaku と KankakuOugi は軽い音を続けて鳴らす最短の秒（奥義は多段なので広げる）、HokaKankaku はほかの人の
+		-- 軽い音をまとめた最短の秒、OmoiNoAto は重い音の後に軽い音を鳴らさない秒。Ninzu は判定 1 つで Kazu 体以上に当てたときに足す dB、
+		-- OugiDb は奥義の途中の軽い音に足す dB。HayasaYure は鳴らすたびに速さ（高さ）を変える幅、Uchi は軽い音を打撃にする武器種
+		Meichu = {
+			Karui = 0.75,
+			Omoi = 1,
+			HokaKarui = 0.2,
+			HokaOmoi = 0.35,
+			HokaKankaku = 0.15,
+			Kankaku = 0.07,
+			KankakuOugi = 0.11,
+			OmoiNoAto = 0.1,
+			OugiDb = -3,
+			Ninzu = { { Kazu = 5, Db = 1 }, { Kazu = 15, Db = 2 } },
+			HayasaYure = { Karui = 0.05, Omoi = 0.03 },
+			Uchi = { Zanbato = true, Taikyoku = true },
 		},
 		-- 振りかぶりの長い武器種の振り音（Swing・ChargeKogeki）を、最初の判定のこの秒数前に鳴らす（#141。読み直しの指摘。行動の始めに
 		-- 鳴らすと、金鬼の1段目で音が判定の 0.5 秒前に来た）。表に無い武器種（発生の短い刃・酉花）は行動の始めのまま。

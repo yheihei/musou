@@ -223,6 +223,8 @@ require(Controllers:WaitForChild("WazaEgakuController")).start()
 HibanaController.start()
 -- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）
 KameraYureController.start()
+-- 攻撃が敵に当たった音（通常は軽く、締めは重く）。ローカル変数を増やさないよう、その場で読む
+require(Controllers:WaitForChild("MeichuOtoController")).start()
 KataEnshutsuController.start()
 YamiController.start()
 -- 闇の間と、区画の景色の行に欄がある間、足元の予兆の線を太く明るくする（#318）。ローカル変数を増やさないよう、その場で読む

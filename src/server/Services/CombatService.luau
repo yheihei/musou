@@ -42,9 +42,10 @@
 --   クライアントも軌跡を引かないので、今までどおり技の仮エフェクト（仮の板）を出す（#49 の PM判断 2026-10-30 17:45 の1）。
 --   決めるのは行動の始め（perform）で、窓口の SetMotion の差し替えも含める
 -- - 効果音は、技を出したときに技の音（通常攻撃は Swing、チャージ攻撃は ChargeKogeki、
---   奥義は Ougi）を、当てたときに Hit を鳴らす。命中の音は1人の攻撃につき Config.Sound.HitInterval 秒に1回まで。
---   Swing・ChargeKogeki・Hit と間隔は、キャラクターの武器種の音に読み替える（Sounds.bukishuOtoOf・hitIntervalOf。#138。
+--   奥義は Ougi）を鳴らす。Swing・ChargeKogeki は、キャラクターの武器種の音に読み替える（Sounds.bukishuOtoOf。#138。
 --   ガードカウンターの Swing も。刃の手裏剣は読み替えず今までの音のまま）
+--   当てたときの音（通常は軽く、締めは重く）は、判定ごとに当てた人の Attribute で知らせ、クライアントの MeichuOtoController が
+--   鳴らす（決め方は MeichuOto.luau）
 --   振りかぶりの長い武器種（Config の Sound 節の FuriMae。刀・斬馬刀）の Swing・ChargeKogeki は、最初の判定の手前まで待って鳴らし、
 --   それまでに別の行動へ移ったら鳴らさない（#141。Sounds.furiOtoMachiOf）
 -- - 当てたと決まった体には、白い光（Vfx.hit）に重ねて、攻撃元の側に短い火花（Vfx.hibana）を出す（#49 の PM判断 2026-10-30
@@ -92,6 +93,7 @@ local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local MusouOto = require(ReplicatedStorage.Shared.MusouOto)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
 local KintonMitame = require(ReplicatedStorage.Shared.KintonMitame)
+local MeichuOto = require(ReplicatedStorage.Shared.MeichuOto)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local MutoDoriMitame = require(ReplicatedStorage.Shared.MutoDoriMitame)
@@ -160,8 +162,8 @@ local oshiYuko = true
 local AITE_GUN: Gun.Gun = "Tekigun"
 
 local combos: { [Player]: Combo.State } = {}
--- 命中の音を最後に鳴らした時刻
-local lastHitSound: { [Player]: number } = {}
+-- 当たりの音の覚え（MeichuOto.luau）と、Attribute に書いた番号。1人ごと
+local meichuOtoJotai: { [Player]: { oto: MeichuOto.State, bango: number } } = {}
 -- 命中の火花を出した数（Hibana.luau。1人の攻撃ごと）
 local hibanaJotai: { [Player]: Hibana.State } = {}
 -- 当てたときのカメラの揺れの覚え（KameraYure.luau。1人ごと）
@@ -391,15 +393,27 @@ local function scaled(player: Player, timeline: ActionState.Timeline): ActionSta
 	return ActionState.scale(timeline, PlayerService.getStats(player).AttackSpeed)
 end
 
--- 命中の音を鳴らす。まとめて当てたときに重ならないよう、1人の攻撃につき間隔を空ける
-local function playHitSound(player: Player, model: Model)
-	local now = os.clock()
-	local bukishu = bukishuNameOf(player)
-	if now - (lastHitSound[player] or -math.huge) < Sounds.hitIntervalOf(bukishu) then
+-- 判定 1 つで kazu 体に当てた音を、当てた人の Attribute で知らせる（鳴らすのはクライアントの MeichuOtoController）。waza は 1 回の技を
+-- 見分ける文字列、shime は締めの当たりか
+local function shiraseruMeichuOto(player: Player, waza: string, shime: boolean, ougi: boolean, kazu: number)
+	local jotai = meichuOtoJotai[player]
+	if not jotai then
+		jotai = { oto = MeichuOto.new(), bango = 0 }
+		meichuOtoJotai[player] = jotai
+	end
+	local omosa = MeichuOto.omosaOf(jotai.oto, os.clock(), shime, waza, ougi)
+	if not omosa then
 		return
 	end
-	lastHitSound[player] = now
-	SoundPlayer.playAt(Sounds.bukishuOtoOf(bukishu, "Hit"), model:GetPivot().Position)
+	jotai.bango += 1
+	player:SetAttribute(
+		MeichuOto.ATTRIBUTE,
+		MeichuOto.kaku(
+			jotai.bango,
+			MeichuOto.shuruiOf(bukishuNameOf(player), omosa),
+			MeichuOto.bairitsuOf(omosa, kazu, ougi)
+		)
+	)
 end
 
 -- 当てた体 model を毒にする（酉花の奥義と C4〜C6。下忍の個体は EnemyService.poison、上忍と首領は JoninService.poison）
@@ -486,7 +500,6 @@ local function hitOne(
 		Vfx.hit(model, hantei.hikari)
 		showHibana(player, origin, model, hantei)
 		yurasu(player, hantei)
-		playHitSound(player, model)
 		if style.gauge then
 			PlayerService.addOugiGauge(player, Config.Ougi.GainPerHit)
 		end
@@ -507,7 +520,8 @@ end
 -- waza は技、hajime は行動を始めた時刻で、負荷の記録の間は判定の当てた数と倒した下忍の数を知らせる。
 -- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）。
 -- kisekiKari なら、斬る・蹴る判定（見た目 Kiseki）にも技の仮エフェクトを出す（手足を動かすモーションの無い体。kisekiKariOf）。
--- shime はこの判定が締めか（HibanaHade.isShime）、label は記録に書く技（命中の火花の強さと記録。Vfx.Hantei）
+-- shime はこの判定が締めか（HibanaHade.isShime）、label は記録に書く技（命中の火花の強さと記録。Vfx.Hantei）、
+-- otoShime は重い当たりの音を鳴らす判定か
 local function doHit(
 	player: Player,
 	root: BasePart,
@@ -519,7 +533,8 @@ local function doHit(
 	look: Vector3?,
 	kisekiKari: boolean?,
 	shime: boolean?,
-	label: string?
+	label: string?,
+	otoShime: boolean?
 )
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local base = Hitbox.originFor(shape, root)
@@ -552,6 +567,20 @@ local function doHit(
 	-- 影分身（#411）の写しに届いたら写しを、本体に届いたら全部を消す（写しは見た目だけで、当てた数に数えない）。
 	-- このファイルの頭の require を増やさないよう、その場に書く
 	require(script.Parent.KagebunshinService).utsu(shape, origin)
+	-- 当たりの音は、すぐに当たったぶんを 1 回にまとめ、後から届いたぶん（飛び道具）は届くたびに知らせる
+	local kazoechu, sugu = true, 0
+	local function atariOto(kazu: number)
+		if kazu > 0 then
+			shiraseruMeichuOto(player, `{waza}:{hajime}`, otoShime == true, style.kogeki == Actions.Ougi, kazu)
+		end
+	end
+	local function atatta()
+		if kazoechu then
+			sugu += 1
+		else
+			atariOto(1)
+		end
+	end
 	local attack = PlayerService.getStats(player).Attack
 	-- 壊せる物（#565。罠の置物）にも同じ形と向きで当てる（撃破数・奥義のゲージには数えない。HitOnce は once で 1 回）。
 	-- 上の影分身と同じく、このファイルの頭の require を増やさないよう、その場に書く。当たった時は、下忍を斬った時と同じ火花と
@@ -566,7 +595,7 @@ local function doHit(
 		once,
 		function(model: Model)
 			showHibana(player, origin.position, model, hantei)
-			playHitSound(player, model)
+			atatta()
 		end
 	)
 	local position: Vector3 = origin.position
@@ -579,6 +608,7 @@ local function doHit(
 	local function count(landed: boolean, killed: boolean)
 		if landed then
 			ateta += 1
+			atatta()
 		end
 		if killed then
 			taoshita += 1
@@ -616,6 +646,8 @@ local function doHit(
 			count(hitOne(player, position, target.ref, attack, hit, style, hantei))
 		end
 	end
+	kazoechu = false
+	atariOto(sugu)
 	report()
 end
 
@@ -736,6 +768,8 @@ local function perform(
 		then HibanaHade.shimeAtOf(timeline)
 		else HibanaHade.shimeOf(bukishuNameOf(player), waza, step, timeline)
 	local label = if step then `{waza} {step}` else waza
+	-- 重い当たりの音は、どの奥義も最後の一段で鳴らす（見た目の締めを持たない奥義も）
+	local otoShimeAt = if style.kogeki == Actions.Ougi then HibanaHade.shimeAtOf(timeline) else shimeAt
 	for _, scheduled in ActionState.hits(timeline) do
 		local once: { [Model]: boolean }? = nil
 		if hitOnce then
@@ -752,7 +786,8 @@ local function perform(
 				end
 				local look = if steer then hitLookOf(current, steer) else nil
 				local shime = HibanaHade.isShime(scheduled.at, shimeAt)
-				doHit(player, current, scheduled.hit, style, once, waza, t, look, kisekiKari, shime, label)
+				local otoShime = HibanaHade.isShime(scheduled.at, otoShimeAt)
+				doHit(player, current, scheduled.hit, style, once, waza, t, look, kisekiKari, shime, label, otoShime)
 			end
 		end
 		if scheduled.at <= 0 then
@@ -1397,7 +1432,7 @@ function CombatService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		combos[player] = nil
-		lastHitSound[player] = nil
+		meichuOtoJotai[player] = nil
 		hibanaJotai[player] = nil
 		yureJotai[player] = nil
 		ougiLogs[player] = nil

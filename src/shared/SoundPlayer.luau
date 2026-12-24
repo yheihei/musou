@@ -223,6 +223,30 @@ function SoundPlayer.playUi(name: string, tomerareru: boolean?)
 	end
 end
 
+-- 攻撃が当たった音 name を、音量 volume・速さ hayasa で鳴らす。クライアントから呼ぶ（MeichuOtoController）。where を渡すとその
+-- 場所から、省くと本人に距離で小さくならない音で鳴らす
+function SoundPlayer.playMeichu(name: string, volume: number, hayasa: number, where: BasePart?)
+	local definition = definitionOf(name)
+	if not definition then
+		return
+	end
+	if where then
+		local sound = create(name, definition)
+		sound.Volume = volume
+		sound.PlaybackSpeed = hayasa
+		narasu(name, sound, definition.duration / hayasa + CLEANUP_MARGIN, where)
+		return
+	end
+	local sound = localSound(name)
+	if sound then
+		sound.Volume = volume
+		sound.PlaybackSpeed = hayasa
+		sound.TimePosition = 0
+		sound:Play()
+		log(name, "画面")
+	end
+end
+
 -- playUi で tomerareru を付けて鳴らしている画面の効果音 name を止める（長い音を、場面が変わった後へ残さない。目標の指示の音。
 -- #184）。鳴っていなければ何もしない。同じ名前を tomerareru なしで鳴らした音（SoundService:PlayLocalSound）は止めない
 function SoundPlayer.stopUi(name: string)

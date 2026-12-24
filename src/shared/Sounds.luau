@@ -10,8 +10,9 @@
 -- - 拠点の制圧の音は kyotenSceneFor が、拠点の軍の変化と自分の軍から決める
 -- - 素材の途中から鳴らす効果音は、鳴らし始めの位置を Config.luau の Sound 節の Hajime に置く（hajimeOf。SoundPlayer が使う）
 -- - 祝賀・良報の短い歓声（OtoLogic の素材）はこの表に入れず、Kanki.luau と Config.luau の Kanki 節に置く
--- - 攻撃の音は武器種ごとに替える（#138。#141 の PM判断 2026-11-01 16:07）。武器種から音の名前を引くのは bukishuOtoOf、命中の音の
---   間隔は hitIntervalOf。表に無い武器種（刃の手裏剣）は今までの音のまま。上忍と首領は武器種を問わず今までの音を鳴らす
+-- - 攻撃の振りの音は武器種ごとに替える（#138。#141 の PM判断 2026-11-01 16:07）。武器種から音の名前を引くのは bukishuOtoOf。
+--   表に無い武器種（刃の手裏剣）は今までの音のまま。上忍と首領は武器種を問わず今までの音を鳴らす
+-- - プレイヤーの攻撃が敵に当たった音は Meichu で始まる 9 本（自作。軽い刃物・軽い打撃・重い、の別テイク 3 本ずつ）。選び方は MeichuOto.luau
 -- - 環境音（#338）は、BGM の場面（Bgm.luau の Scene）ごとの表 kankyo に、登録表の名前で置く。その場面の間だけ本人の画面で
 --   鳴らす（鳴らし続ける音と、時々鳴らす音。SoundPlayer.setKankyo。場面はクライアントの BgmController が BGM と同じ判断で
 --   渡す）。場所には依らない。今はロビーの庭の水・鳥・鹿威しだけ。アセット ID が 0 の効果音は、欄だけあって鳴らさない（aruKa）
@@ -79,7 +80,7 @@ end
 local definitions: { [string]: Definition } = {
 	-- 攻撃の空振り（通常攻撃を出したとき）
 	Swing = proSoundEffects(9126013776, "Swish Med High End Sharp Swords Fast Punches (SFX)", 0.44),
-	-- 攻撃が当たったとき
+	-- 上忍の攻撃が下忍に当たったとき
 	Hit = proSoundEffects(9113520887, "Body Hit With Rubber Glove 7 (SFX)", 0.45),
 	-- チャージ攻撃を出したとき
 	ChargeKogeki = proSoundEffects(9120728815, "Whoosh Heavy Punches 1 (SFX)", 0.67),
@@ -119,6 +120,16 @@ local definitions: { [string]: Definition } = {
 	-- 障子が閉まる音（0.4 秒で戸が当たる）と、開く音
 	ShojiShimaru = jisaku(71746882305880, "shoji shimaru", 1.2),
 	ShojiHiraku = jisaku(120257580497495, "shoji hiraku", 1.2),
+	-- プレイヤーの攻撃が敵に当たった音（MeichuOto.luau。assets/oto/meichu）。軽い刃物・軽い打撃・重い、の別テイク 3 本ずつ
+	MeichuKaruiKiri1 = jisaku(119319780304427, "karui kiri 1", 0.2),
+	MeichuKaruiKiri2 = jisaku(81734319648211, "karui kiri 2", 0.2),
+	MeichuKaruiKiri3 = jisaku(120028406064668, "karui kiri 3", 0.2),
+	MeichuKaruiUchi1 = jisaku(124058324088192, "karui uchi 1", 0.2),
+	MeichuKaruiUchi2 = jisaku(127368338088453, "karui uchi 2", 0.2),
+	MeichuKaruiUchi3 = jisaku(86599940346258, "karui uchi 3", 0.2),
+	MeichuOmoi1 = jisaku(109525327884155, "omoi 1", 0.6),
+	MeichuOmoi2 = jisaku(111673330174064, "omoi 2", 0.6),
+	MeichuOmoi3 = jisaku(131715158610256, "omoi 3", 0.6),
 	-- 武器種ごとの攻撃の音（#138）。名前と説明から選んだ。まだ誰も聞いていない
 	-- 刀の振り（鋭く空気を切る）
 	KatanaSwing = proSoundEffects(9119750447, "Sword Swishes 9 (SFX)", 0.6),
@@ -157,19 +168,19 @@ local definitions: { [string]: Definition } = {
 
 Sounds.definitions = definitions
 
--- 武器種ごとの攻撃の音の名前。刃の音の名前（Swing・ChargeKogeki・Hit）から、その武器種の音の名前を引く
+-- 武器種ごとの攻撃の音の名前。刃の音の名前（Swing・ChargeKogeki）から、その武器種の音の名前を引く
 local bukishuOto: { [string]: { [string]: string } } = {
-	Katana = { Swing = "KatanaSwing", ChargeKogeki = "KatanaChargeKogeki", Hit = "KatanaHit" },
-	Zanbato = { Swing = "ZanbatoSwing", ChargeKogeki = "ZanbatoChargeKogeki", Hit = "ZanbatoHit" },
-	Doku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
+	Katana = { Swing = "KatanaSwing", ChargeKogeki = "KatanaChargeKogeki" },
+	Zanbato = { Swing = "ZanbatoSwing", ChargeKogeki = "ZanbatoChargeKogeki" },
+	Doku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
 	-- 巻物（於兎。#596）は、紙を振る軽い風切り。専用の音は無いので、腕で撒く酉花の音を使う
-	Makimono = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
+	Makimono = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
 	-- 護符（宇迦。#597）も専用の音が無いので、紙を振る音は巻物と同じにする
-	Gofu = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
+	Gofu = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
 	-- 絵筆（ネム。#600）も巻物と同じ
-	Efude = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
-	-- 太極拳（シャオラン。#601）。素手なので、命中は体を打つ音
-	Taikyoku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "Hit" },
+	Efude = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
+	-- 太極拳（シャオラン。#601）も、振りは袖の軽い風切り
+	Taikyoku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
 }
 
 Sounds.bukishuOto = bukishuOto
@@ -276,11 +287,6 @@ function Sounds.furiOtoMachiOf(bukishu: string, oto: string, firstAt: number?): 
 		return 0
 	end
 	return math.max(firstAt - mae, 0)
-end
-
--- 武器種 bukishu の命中の音を続けて鳴らす最短の間隔（秒）。Config.luau の Sound 節の HitIntervalBukishu に無ければ HitInterval
-function Sounds.hitIntervalOf(bukishu: string): number
-	return Config.Sound.HitIntervalBukishu[bukishu] or Config.Sound.HitInterval
 end
 
 -- 拠点の軍が before から after に変わったときに、mine の軍の人の画面で鳴らす効果音の名前。
