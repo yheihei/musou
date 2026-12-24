@@ -113,27 +113,26 @@ Kiseki.TEASHI = {
 			[1] = { "RightHand" }, -- 受けた構えから右の拳を前へ突き出す
 		},
 	},
-	-- 巻物（#596）。技の見た目は WazaEgaku の描き手が描くので、手足の軌跡は返しだけ
+	-- 甲賀の 4 武器種（#596・#597・#600・#601）。技の見た目は WazaMitame 節の層を描くので、手足の軌跡は返しだけ。成功の合図の閃きは
+	-- 並びの 1 つ目から出る
 	Makimono = {
 		GuardCounter = {
-			[1] = { "RightHand" }, -- 右から前へ払って返す
+			[1] = { "RightHand" }, -- 張った巻物を頭の上から腰へ引く
 		},
 	},
-	-- 護符（#597）・絵筆（#600）。巻物と同じく、手の軌跡は返しだけ
 	Gofu = {
 		GuardCounter = {
-			[1] = { "RightHand" }, -- 右から前へ払って返す
+			[1] = { "RightHand" }, -- 札を下から跳ね上げる
 		},
 	},
 	Efude = {
 		GuardCounter = {
-			[1] = { "RightHand" }, -- 右から前へ払って返す
+			[1] = { "RightHand" }, -- バツを二筆で描く
 		},
 	},
-	-- 太極拳（#601）。掌の風と相棒は WazaMitame 節で描くので、軌跡は返しだけ
 	Taikyoku = {
 		GuardCounter = {
-			[1] = { "RightHand" }, -- 右から前へ払って返す
+			[1] = { "RightHand", "LeftFoot" }, -- 掌で受け流して、左の後ろ回し蹴り
 		},
 	},
 	Katana = {

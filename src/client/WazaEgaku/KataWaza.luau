@@ -1,5 +1,5 @@
 --!strict
--- 武器種と奥義ごとの技の見た目（Config の WazaMitame 節。#596）の描き手。通常攻撃・チャージ攻撃の段と奥義ごとに書いた「層」を、
+-- 武器種と奥義ごとの技の見た目（Config の WazaMitame 節。#596）の描き手。通常攻撃・チャージ攻撃の段と返し・奥義に書いた「層」を、
 -- 層の合わせる判定（Hit）の時刻に描く。武器種・人物の分岐は書かず、足りる種類（Shu）を組み合わせる。
 --
 -- - Fude 筆の跡の弧。横（Yoko）は右が正、縦（Tate）は上が正の角度で、Kara から Made へ走る。体の周りの大きい弧は数本に分ける。
@@ -20,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Config = require(ReplicatedStorage.Shared.Config)
+local GuardCounter = require(ReplicatedStorage.Shared.GuardCounter)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
@@ -134,6 +135,8 @@ local function sosOf(bamen: Bamen): ({ So }?, Kumi?)
 	end
 	if bamen.action == "Ougi" then
 		return kumi.Ougi, kumi
+	elseif bamen.action == GuardCounter.ACTION then
+		return kumi.GuardCounter, kumi
 	end
 	local dan = if bamen.action == "Attack"
 		then kumi.Attack

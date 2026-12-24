@@ -1144,26 +1144,6 @@ do
 			-- 溜め・返し・復帰。腕を横に開いて後ろへ引き、右から前へ払って振り抜く（id133）
 			koma(sources.Doku.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
 		},
-		-- 於兎。巻物を横へ引いて溜め、右から前へ払い返す（酉花と同じクリップ。#596）
-		Makimono = {
-			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.4, 0.1),
-			koma(sources.Makimono.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
-		},
-		-- 宇迦。護符を横へ引いて溜め、右から前へ払い返す（於兎と同じ。#597）
-		Gofu = {
-			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.4, 0.1),
-			koma(sources.Gofu.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
-		},
-		-- ネム。絵筆を横へ引いて溜め、右から前へ払い返す（於兎と同じ。#600）
-		Efude = {
-			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.4, 0.1),
-			koma(sources.Efude.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
-		},
-		-- シャオラン。掌を横へ引いて溜め、右から前へ払い返す（於兎と同じ。#601）
-		Taikyoku = {
-			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.4, 0.1),
-			koma(sources.Taikyoku.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
-		},
 		-- 石舟斎。両手の刀で受け流して一閃
 		Katana = {
 			-- 受け（fallback。受けて押し下がる GuardHit の前半。受け流す専用のクリップは無い）

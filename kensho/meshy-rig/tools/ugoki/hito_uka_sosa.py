@@ -648,4 +648,51 @@ def uka_sosa(h):
         K(2.2, d, hy=y0 - 0.1, cpitch=-6),
     ], fm, (0.88, 1.68), "宇迦（操作）の奥義。九尾の焔。印を結んで深く沈み、両腕を下から左右へ開いて頭の上へ掲げ、踏み込みながら右腕で左へ、左腕で右へ薙ぎ、跳び上がって両腕を前へ叩きつける。護符を頬の横へ戻して決める")
 
-    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi]
+    # ----- 返し（ガードカウンター。1.35 秒、1.0 秒で当たる。攻撃の速さで縮まない）。その場で受けて返す -----
+    ukeru = M(P(
+        sugu, hy=y0 - 0.18, hz=-0.08, hyaw=6, hpitch=8, cyaw=10, cpitch=8, hdyaw=-6, hdpitch=-8,
+        ro=0.06, ru=0.16, rf=0.68, relb=70, relbz=0.0, lo=0.04, lu=-0.06, lf=0.56, lelb=66, lelbz=0.0,
+    ), r=UE_MAE, l=UE_UCHI)
+    shizumu = P(ukeru, hy=y0 - 0.32, hz=-0.12, hpitch=14, cpitch=14, rf=0.5, lf=0.42)
+    # 右の腕を真横へ伸ばして札を伏せ、左の手は口もとで狐の印を結ぶ
+    fuseru = M(P(
+        sugu, hx=-0.04, hy=y0 - 0.32, hz=-0.06, hyaw=-26, hpitch=8, cyaw=-30, cpitch=2, croll=-6, hdyaw=26, hdpitch=-4,
+        ro=0.94, ru=-0.14, rf=-0.1, relb=60, relbz=0.5, lo=-0.02, lu=0.2, lf=0.44, lelb=76, lelbz=0.0,
+    ), r=((0.98, -0.1, 0.1), (0, -1, 0)), l=UE_UCHI)
+    b = M(P(
+        sugu, hx=0.0, hy=y0 - 0.1, hz=0.12, hyaw=14, hpitch=4, cyaw=24, cpitch=-6, croll=-4, hdyaw=-8, hdpitch=-6,
+        ro=0.62, ru=0.3, rf=0.7, relb=66, relbz=0.1, lo=0.5, lu=-0.24, lf=0.36, lelb=56, lelbz=0.4,
+    ), r=((0.5, 0.45, 0.74), (0, 0.86, -0.5)), l=SOTO_SHITA)
+    c = M(P(
+        sugu, hx=0.03, hy=0.0, hz=0.12, hyaw=20, hpitch=-4, cyaw=20, cpitch=-16, croll=-10, hdyaw=-12, hdpitch=-8,
+        ro=0.72, ru=0.68, rf=0.16, relb=78, relbz=0.3, lo=0.84, lu=-0.42, lf=-0.12, lelb=46, lelbz=0.7,
+    ), r=((0.62, 0.74, 0.25), (0.1, 0.4, -0.9)), l=SOTO_SHITA)
+    c["rtw"] += 360  # b から続けて同じ向きへ返す（反対へ戻すと、振り抜きで手首が裏返る）
+    s = P(c, hy=-0.03, cpitch=-20, croll=-12, ru=0.74, rf=0.04)
+    # 手首だけをゆっくり伏せる
+    fuse = P(s, hy=-0.06, cpitch=-14, ru=0.62, rwf=-58)
+    fm = (
+        Fumi(tachi, 0.0, 1.0)
+        .kakato("l", 0.1, 10).fumu("r", 0.2, 0.36, -0.3, o=0.1, y=30, takasa=0.1, p=6, keru=34).kakato("l", 0.44, 20).kakato("l", 0.8, 26)
+        .fumu("l", 0.82, 0.97, 0.28, o=0.04, y=6, takasa=0.16, keru=36).kakato("r", 1.0, 40).kakato("r", 1.06, 52).kakato("r", 1.24, 48)
+    )
+    kaeshi = waza("GuardCounter", 1.35, 1.0, [
+        K(0.0, aida(tachi, ukeru, 0.6, 0.6, 0.6)),
+        K(0.05, ukeru),
+        K(0.13, shizumu),
+        K(0.22, shizumu, hy=y0 - 0.34),
+        K(0.34, aida(shizumu, fuseru, 0.6, 0.5, 0.45, False)),
+        K(0.45, fuseru),
+        K(0.62, fuseru, hy=y0 - 0.37, cyaw=-36),
+        K(0.8, fuseru, hy=y0 - 0.39, cyaw=-40, hyaw=-29),
+        K(0.88, aida(fuseru, b, 0.34, 0.24, 0.14, False)),
+        K(0.94, aida(fuseru, b, 0.76, 0.62, 0.52, False)),
+        K(1.0, b),
+        K(1.035, aida(b, c, 0.6, 0.55, 0.52)),
+        K(1.075, c),
+        K(1.14, s),
+        K(1.24, fuse),
+        K(1.35, aida(fuse, ukeru, 0.45, 0.4, 0.35, False)),
+    ], fm, (0.88, 1.1), "宇迦（操作）の返し。裏札・狐の尾。護符を立てて受け、右の腕を真横へ伸ばして札を伏せ、口もとで狐の印を結んで溜める。踏み込みながら腕を下から跳ね上げて掌を返し、手首だけをゆっくり伏せて残す")
+
+    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, kaeshi]

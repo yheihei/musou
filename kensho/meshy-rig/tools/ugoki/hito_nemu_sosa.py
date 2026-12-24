@@ -649,4 +649,72 @@ def nemu_sosa(h):
         K(2.3, do),
     ], fm, (0.55, 1.86), "ネムの奥義。動植綵絵。右足を引いて大筆を右の後ろへ深く構え、踏み込みながら右から左へ横いっぱいに薙いで牡丹を咲かせ、左足を継いで左から右へ薙ぎ返して魚と小鳥を放つ。左膝を引き上げて筆を頭の上へ振りかぶり、床を踏み鳴らして前へ振り下ろし、鳳凰を放った先を指したまま残す")
 
-    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi]
+    # ----- 返し（ガードカウンター。1.35 秒、1.0 秒で当たる。攻撃の速さで縮まない）。その場で受けて返す -----
+    YOKO = ((-0.96, 0.15, 0.2), (0, -0.15, 0.98))  # 筆の軸を横にして受ける
+    ukeru = M(P(
+        sugu, hx=-0.04, hy=y0 - 0.18, hz=-0.1, hpitch=6, cpitch=6, croll=-6, hdpitch=-6, hdroll=-6,
+        ro=0.34, ru=0.12, rf=0.58, relb=88, relbz=0.0, lo=0.34, lu=0.08, lf=0.58, lelb=88, lelbz=0.0,
+    ), r=YOKO, l=YOKO)
+    shizumu = P(ukeru, hy=y0 - 0.32, hz=-0.14, hpitch=12, cpitch=14, rf=0.4, lf=0.4)
+    # 1 筆目の始め（右の上）。左足を後ろへ跳ね上げて、片足で狙う
+    ru = M(P(
+        sugu, hx=-0.1, hy=y0 - 0.14, hz=-0.02, hyaw=-22, hpitch=2, hroll=-4, cyaw=-36, cpitch=-8, croll=-12, hdyaw=28, hdpitch=-4, hdroll=-8,
+        ro=0.78, ru=0.62, rf=-0.14, relb=80, relbz=0.4, lo=0.12, lu=0.08, lf=0.9, lelb=46, lelbz=0.0,
+    ), r=((0.5, 0.82, -0.25), (0.1, 0.3, 0.94)), l=MAE_SHITA)
+    naka = M(P(
+        sugu, hy=y0 - 0.16, hz=0.08, hyaw=6, hpitch=10, cyaw=8, cpitch=4, hdpitch=-8,
+        ro=0.12, ru=0.06, rf=0.96, relb=68, relbz=0.0, **ushiro,
+    ), r=((0.0, 0.05, 1), (-0.97, 0.0, 0.0)), l=SOTO_SHITA)
+    ld = M(P(
+        sugu, hx=0.05, hy=y0 - 0.26, hz=0.1, hyaw=26, hpitch=14, cyaw=44, cpitch=8, croll=10, hdyaw=-20, hdpitch=-8,
+        ro=-0.56, ru=-0.42, rf=0.58, relb=56, relbz=0.0, **ushiro,
+    ), r=((-0.8, -0.5, 0.2), (-0.1, -0.6, -0.8)), l=SOTO_SHITA)
+    lu = M(P(
+        sugu, hx=0.06, hy=y0 - 0.08, hz=0.06, hyaw=20, hpitch=2, cyaw=36, cpitch=-8, croll=8, hdyaw=-16, hdpitch=-4,
+        ro=-0.44, ru=0.5, rf=0.66, relb=78, relbz=0.0, **ushiro,
+    ), r=((-0.7, 0.66, 0.2), (-0.3, -0.1, -0.94)), l=SOTO_SHITA)
+    b = P(naka, hyaw=-4, cyaw=-8, hy=y0 - 0.18)
+    rd = M(P(
+        sugu, hx=-0.06, hy=y0 - 0.24, hz=0.1, hyaw=-26, hpitch=12, cyaw=-46, cpitch=4, croll=-10, hdyaw=24, hdpitch=-8,
+        ro=0.86, ru=-0.36, rf=0.04, relb=60, relbz=0.6, lo=0.62, lu=0.3, lf=0.3, lelb=66, lelbz=0.4,
+    ), r=((0.86, -0.48, 0.1), (0.1, 0.1, 0.98)), l=SOTO_SHITA)
+    s = P(rd, hy=y0 - 0.28, cyaw=-52, rf=-0.06, ru=-0.3)
+    # 筆を肩へ担ぎ、左の手を腰に当てて出来を眺める
+    d = M(P(
+        sugu, hx=-0.05, hy=y0 - 0.06, hz=0.02, hyaw=-10, hroll=-4, cyaw=-10, cpitch=-6, croll=4, hdyaw=8, hdpitch=-6, hdroll=8,
+        ro=0.5, ru=0.1, rf=0.3, relb=60, relbz=0.6, lo=0.46, lu=-0.56, lf=0.0, lelb=88, lelbz=0.8,
+    ), r=((0.3, 0.94, -0.1), (-0.6, 0.2, 0.75)), l=KOSHI_KOBUSHI)
+    fm = (
+        Fumi(tachi, 0.0, 1.0)
+        .kakato("r", 0.1, 10).fumu("r", 0.18, 0.32, 0.02, o=0.04, y=14, takasa=0.08, keru=30)
+        .oku("l", 0.3, p=40).oku("l", 0.4, f=-0.2, u=0.2, p=62).oku("l", 0.5, f=-0.3, u=0.36, p=70).oku("l", 0.74, f=-0.3, u=0.38, p=70)
+        .oku("l", 0.8, f=0.0, u=0.24, p=30).oku("l", 0.86, f=0.26, u=0.0, p=0, y=6)
+        .kakato("r", 0.44, 8).kakato("r", 0.74, 12).kakato("r", 0.86, 40).kakato("r", 0.98, 50)
+        .oku("r", 1.04, f=-0.2, u=0.14, p=66).oku("r", 1.1, f=-0.34, u=0.32, p=70).oku("r", 1.18, f=-0.32, u=0.3, p=66)
+        .oku("r", 1.28, f=-0.1, u=0.0, p=24, y=18).kakato("r", 1.35, 14)
+    )
+    kaeshi = waza("GuardCounter", 1.35, 1.0, [
+        K(0.0, aida(tachi, ukeru, 0.6, 0.6, 0.6)),
+        K(0.05, ukeru),
+        K(0.13, shizumu),
+        K(0.2, shizumu, hy=y0 - 0.34),
+        K(0.32, aida(shizumu, ru, 0.55, 0.5, 0.5, False)),
+        K(0.44, ru),
+        K(0.58, ru, hy=y0 - 0.18, ru=0.66),
+        K(0.74, ru, hy=y0 - 0.2, ru=0.68, cyaw=-41),
+        K(0.78, aida(ru, naka, 0.46, 0.36, 0.3)),
+        K(0.815, naka),
+        K(0.86, ld),
+        K(0.9, aida(ld, lu, 0.55, 0.5, 0.5)),
+        K(0.94, lu),
+        K(0.97, aida(lu, b, 0.52, 0.48, 0.46)),
+        K(1.0, b),
+        K(1.035, aida(b, rd, 0.66, 0.56, 0.54)),
+        K(1.07, rd),
+        K(1.13, s),
+        K(1.2, s, hy=y0 - 0.24),
+        K(1.28, aida(s, d, 0.62, 0.56, 0.56, False)),
+        K(1.35, d),
+    ], fm, (0.77, 1.12), "ネムの返し。バツ返し。筆の軸で受けて片足で跳ね、右の上から左の下、左の上から右の下へと、目の前に大きなバツを二筆で描く。右足を後ろへ跳ね上げ、筆を立てて腰に手を当てる")
+
+    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, kaeshi]

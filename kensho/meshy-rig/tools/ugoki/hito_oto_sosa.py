@@ -642,4 +642,53 @@ def oto_sosa(h):
         K(2.0, d, hy=y0 - 0.16, cpitch=-5),
     ], fm, (0.18, 0.6), "於兎（操作）の奥義。口寄せ・百兎走。胸の前で巻物を取って高く跳ねながら頭の上へ引き開き、両の掌を足もとの陣へ叩きつける。しゃがんで群れを見送り、跳ね起きて巻物を高く掲げて決める")
 
-    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi]
+    # ----- 返し（ガードカウンター。1.35 秒、1.0 秒で当たる。攻撃の速さで縮まない）。その場で受けて返す -----
+    # 巻物を横一文字に張る両手。どの姿でも同じ手首の角度にする（姿ごとに向きから解くと、頭の上から腰へ引く間に手首が裏返る）
+    YOKO = dict(rtw=-90, rwf=-75, rws=0, ltw=-90, lwf=-75, lws=0)
+    ukeru = P(
+        sugu, hy=y0 - 0.2, hz=-0.08, hpitch=8, cpitch=8, hdpitch=-8,
+        ro=0.36, ru=0.12, rf=0.6, relb=88, relbz=0.0, lo=0.36, lu=0.12, lf=0.6, lelb=88, lelbz=0.0, **YOKO,
+    )
+    shizumu = P(ukeru, hy=y0 - 0.34, hz=-0.12, hpitch=14, cpitch=14, hdpitch=-14, rf=0.42, lf=0.42, ru=0.04, lu=0.04)
+    kagamu = P(
+        sugu, hy=y0 - 0.44, hz=-0.04, hpitch=20, cpitch=2, hdpitch=-14,
+        ro=0.34, ru=0.92, rf=0.12, relb=88, relbz=0.0, lo=0.34, lu=0.92, lf=0.12, lelb=88, lelbz=0.0, **YOKO,
+    )
+    haneru = P(kagamu, hy=0.2, hz=0.04, hpitch=-6, cpitch=-16, hdpitch=-8, ru=0.97, lu=0.97, rf=-0.04, lf=-0.04)
+    orosu = P(
+        sugu, hy=y0 - 0.02, hz=0.08, hyaw=-6, hpitch=6, cyaw=-4, cpitch=-6, hdyaw=6, hdpitch=-12,
+        ro=0.44, ru=0.36, rf=0.6, relb=90, relbz=0.0, lo=0.44, lu=0.36, lf=0.6, lelb=90, lelbz=0.0, **YOKO,
+    )
+    hiku = P(
+        sugu, hy=y0 - 0.36, hz=0.08, hyaw=-14, hpitch=14, cyaw=-8, cpitch=-10, hdyaw=14, hdpitch=-14,
+        ro=0.52, ru=-0.5, rf=0.36, relb=92, relbz=0.9, lo=0.52, lu=-0.5, lf=0.36, lelb=92, lelbz=0.9, **YOKO,
+    )
+    soru = P(hiku, hy=y0 - 0.16, hz=0.1, hpitch=0, cyaw=-12, cpitch=-22, hdpitch=-4, ro=0.58, lo=0.58, ru=-0.46, lu=-0.46, rf=0.2, lf=0.2)
+    fm = Fumi(tachi, 0.0, 1.0)
+    fm.fumu("l", 0.02, 0.12, 0.12, o=0.08, y=12, takasa=0.05, keru=24).fumu("r", 0.16, 0.3, -0.1, o=0.1, y=22, takasa=0.08, keru=34)
+    for p, f in (("l", 0.1), ("r", -0.08)):
+        (
+            fm.kakato(p, 0.36, 26).kakato(p, 0.78, 34).oku(p, 0.83, u=0.03, p=56).oku(p, 0.88, f=f, o=0.1, u=0.24, p=58)
+            .oku(p, 0.94, f=f * 2, o=0.14, u=0.2, p=30).oku(p, 1.0, f=f * 3, o=0.18, u=0.0, p=0, y=22).kakato(p, 1.35, 0)
+        )
+    kaeshi = waza("GuardCounter", 1.35, 1.0, [
+        K(0.0, aida(tachi, ukeru, 0.6, 0.6, 0.6)),
+        K(0.05, ukeru),
+        K(0.13, shizumu),
+        K(0.22, shizumu, hy=y0 - 0.36),
+        K(0.34, aida(shizumu, kagamu, 0.6, 0.55, 0.5)),
+        K(0.46, kagamu),
+        K(0.62, kagamu, hy=y0 - 0.48, cpitch=5),
+        K(0.78, kagamu, hy=y0 - 0.5, cpitch=6),
+        K(0.83, aida(kagamu, haneru, 0.55, 0.5, 0.5)),
+        K(0.88, haneru),
+        K(0.905, haneru, hy=0.17),
+        K(0.95, orosu),
+        K(1.0, hiku),
+        K(1.04, hiku, hy=y0 - 0.46, hpitch=18),
+        K(1.12, soru),
+        K(1.22, soru, hy=y0 - 0.18, cpitch=-24),
+        K(1.35, aida(soru, ukeru, 0.5, 0.45, 0.4, False)),
+    ], fm, (0.9, 1.06), "於兎（操作）の返し。兎跳ね返し。巻物を横一文字に張って受け、頭の上へ掲げて兎のように深く縮み、ひと跳ねして両足で踏み締めながら巻物を腰まで一気に引き下ろす。胸を張って残す")
+
+    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, kaeshi]

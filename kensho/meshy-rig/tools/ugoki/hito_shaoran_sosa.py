@@ -1,4 +1,4 @@
-"""操作キャラクターのシャオラン（太極拳。#601）の攻撃とガード・返しの出だし・のけぞりの動きのキー。hito_clips.py の SOSA が読む。
+"""操作キャラクターのシャオラン（太極拳。#601）の攻撃とガード・返し・のけぞりの動きのキー。hito_clips.py の SOSA が読む。
 
 動きの名前は行動と段（Attack1〜6・ChargeKogeki1〜6・Ougi。Ugoki.luau の actionMeiOf）で、秒は Config.luau の
 Bukishu.Taikyoku と Ougi.Timelines.RiriKuchiyose の、攻撃の速さで割る前の値（長さ = 発生 + 持続 + 復帰）。
@@ -706,7 +706,7 @@ def shaoran_sosa(h):
 
 
 def uke(h, tachi, sugu, y0):
-    """ガードとガードで受けた瞬間（両掌で球を抱えて受ける掤の構え）、返しの受けと溜め、のけぞり。共通のクリップは腰を大きくひねる半身で、腰の骨の休息が前後に 18 度傾いた
+    """ガードとガードで受けた瞬間（両掌で球を抱えて受ける掤の構え）、返し、のけぞり。共通のクリップは腰を大きくひねる半身で、腰の骨の休息が前後に 18 度傾いた
     シャオランの体では、体ごと左へ 10 度倒れた。真後ろのカメラで守りと分かるように、腰を落とし、両肘を胴の左右へ丸く張る。体の中心は両足の
     真ん中に置き、左右へは揺らさない。リーリーが左肩の後ろに居るので、左の掌は低く、右の掌を頬の外へ立てる"""
     M = h.mukeru
@@ -723,26 +723,76 @@ def uke(h, tachi, sugu, y0):
     osu = P(mamoru, hy=y0 - 0.13, hz=0.03, cpitch=1, lf=0.66, rf=0.56)
     guard_hit = Clip("GuardHit", 0.3, [K(0.0, aida(mamoru, tojiru, 0.6, 0.6, 0.6)), K(0.04, tojiru), K(0.1, tojiru, hy=y0 - 0.27), K(0.2, osu), K(0.3, mamoru)],
                      fps=60, tsunagu=True, memo="シャオランがガードで受けた瞬間。両腕を胸へ引き付けて深く沈み、掌で押し返して構えへ戻る")
-    # 返し（GuardCounter）の受けと溜めだけ。共通のクリップ（id140）の受けは左へ大きくかわす振り付けで、この体では 43 度倒れた。振り出し
-    # （0.75 秒。GuardCounterJikan の Furi）からは、下で流れている共通のクリップ（id133）の払いをそのまま見せるので、表はそこで終わる
+    # 返し（GuardCounter。1.35 秒、1.0 秒で当たる）。左の後ろ回し蹴り。受けて沈み、足を踏み替えて敵へ背中を向け、膝を畳んだまま一度止まる。
+    # 通常の 3 段目（右脚・右回り）とは逆に回り、伸ばすのは最後の 0.06 秒だけにして、溜めた力が踵へ抜けるように見せる
+    def mawari(spin, hyaw, kubi, **over):
+        """左へ回る間の姿。上体は蹴る脚と反対（体の右）へ倒し、頭は左肩ごしに先へ回す"""
+        return M(P(
+            sugu, spin=spin, hyaw=hyaw, hdyaw=hyaw + kubi, **{**dict(
+                hx=-0.06, hz=0.02, cpitch=-4, hdpitch=-2,
+                lo=0.7, lu=-0.42, lf=0.2, lelb=14, lelbz=1.0, ro=0.8, ru=0.3, rf=0.2, relb=60, relbz=0.3,
+            ), **over},
+        ), l=OSAE, r=HIRAKU)
+
     nagasu = M(P(
-        mamoru, hy=y0 - 0.2, hz=-0.06, hyaw=-26, hpitch=5, cyaw=-12, cpitch=5, hdyaw=6, hdpitch=-6,
-        lo=0.16, lu=-0.02, lf=0.6, lelb=70, ro=0.62, ru=0.12, rf=0.3, relb=72, relbz=0.4,
+        mamoru, hy=y0 - 0.2, hz=0.0, hyaw=-14, hpitch=5, cyaw=-10, cpitch=5, hdyaw=4, hdpitch=-6,
+        lo=0.16, lu=-0.02, lf=0.6, lelb=70, ro=0.68, ru=0.14, rf=0.3, relb=72, relbz=0.4,
     ), l=TATE, r=((0.3, 0.85, 0.42), (0.1, -0.4, 0.9)))
-    tame = M(P(
-        mamoru, hy=y0 - 0.22, hz=-0.08, hyaw=-30, hpitch=4, cyaw=-28, cpitch=4, hdyaw=4, hdpitch=-6,
-        lo=0.1, lu=0.0, lf=0.68, lelb=60, ro=0.74, ru=0.14, rf=0.02, relb=70, relbz=0.9,
-    ), l=TATE, r=((0.4, 0.85, 0.3), (0.2, -0.3, 0.9)))
-    kaeshi = Clip("GuardCounter", 0.75, [
+    tame = mawari(96, 26, 56, hx=0.0, hz=0.0, hy=y0 - 0.32, hpitch=12, hroll=4, cyaw=20, cpitch=8, croll=4, lo=0.34, lu=-0.3, lf=0.56, lelb=50, ro=0.34, ru=-0.06, rf=0.72)
+    agaru = mawari(146, 24, 60, hx=-0.03, hy=y0 - 0.2, hpitch=6, hroll=12, cyaw=22, cpitch=4, croll=12, hdroll=8, lo=0.42, lu=-0.36, lf=0.44, ro=0.5, ru=0.06, rf=0.56)
+    b = mawari(212, 20, 58, hy=y0 - 0.03, hpitch=-6, hroll=28, cyaw=22, croll=24, hdroll=20)
+    c = mawari(322, 10, 22, hy=y0 + 0.02, hpitch=-8, hroll=28, cyaw=-2, croll=24, hdroll=18, lo=0.76, lu=-0.36, lf=-0.2, ro=0.86, ru=0.2, rf=0.24)
+    s = M(P(
+        sugu, spin=360, hx=0.0, hy=y0 - 0.38, hz=0.0, hyaw=10, hpitch=12, cyaw=8, cpitch=4, croll=2, hdyaw=-6, hdpitch=-10,
+        lo=0.62, lu=-0.22, lf=0.1, lelb=56, lelbz=0.6, ro=0.42, ru=0.04, rf=0.68, relb=52, relbz=0.2,
+    ), l=OSAE, r=TATE)
+    mamoru1 = P(mamoru, spin=360)
+    keys = [
         K(0.0, aida(mamoru, tojiru, 0.6, 0.6, 0.6)),
         K(0.05, tojiru),
         K(0.14, tojiru, hy=y0 - 0.27),
         K(0.24, aida(tojiru, nagasu, 0.7, 0.55, 0.45)),
-        K(0.34, nagasu),
-        K(0.48, tame),
-        K(0.6, tame, hy=y0 - 0.24),
-        K(0.75, tame, hy=y0 - 0.24, hyaw=-16, cyaw=-22),
-    ], fps=60, memo="シャオランの返しの受けと溜め。両腕で受けて沈み、右の掌を外へ回して受け流しながら引き、左の掌を前に残して溜める。払いからは共通のクリップ")
+        K(0.32, nagasu),
+        K(0.42, aida(nagasu, tame, 0.55, 0.45, 0.45)),
+        K(0.53, tame),
+        K(0.66, tame, hy=y0 - 0.35, spin=102),
+        K(0.8, tame, hy=y0 - 0.36, spin=106),
+        K(0.91, agaru),
+        K(0.96, aida(agaru, b, 0.5, 0.42, 0.42)),
+        K(1.0, b),
+        K(1.04, aida(b, c, 0.44, 0.44, 0.46)),
+        K(1.085, c),
+        K(1.135, aida(c, s, 0.6, 0.42, 0.4)),
+        K(1.19, s),
+        K(1.24, s, hy=y0 - 0.42),
+        K(1.35, aida(s, mamoru1, 0.7, 0.7, 0.7, False)),
+    ]
+    fm = AshiFumi(mamoru, 0.0, 1.0)
+    fm.harau("r", 0.17, p=30).harau("r", 0.25, f=0.0, o=0.02, u=0.1, p=24, y=-24).harau("r", 0.34, f=0.13, o=-0.04, u=0.0, p=6, y=-58)
+    ima = fm.keys["r"][-1][1]
+    fm.keys["r"] += [(t, dict(ima, p=p, y=y)) for t, p, y in (
+        (0.53, 10, -96), (0.8, 10, -106), (0.91, 16, -148), (1.0, 22, -210), (1.085, 30, -308), (1.16, 28, -344), (1.24, 22, -346), (1.35, 8, -350),
+    )]
+    fm.harau("l", 0.33, p=26).harau("l", 0.41, f=-0.02, o=0.1, u=0.06, p=30, y=50).harau("l", 0.49, f=-0.18, o=0.08, u=0.0, p=34, y=78).harau("l", 0.8, p=44, y=92)
+    karada = Clip("GuardCounter", 1.35, keys, lag=LAG)
+    keru(h, karada, fm, 0.82, 1.19, [
+        # 秒, 向き（正面 0・左 90・真後ろ 180・右 270・正面 360・左 450）, 高さの角度, 伸び, つま先の外向き, 踵。0.96 秒までは膝を畳んで運ぶ
+        (0.88, 206, -44, 0.68, 134, 44),
+        (0.93, 236, -20, 0.6, 170, 30),
+        (0.965, 266, 6, 0.66, 200, 14),
+        (1.0, 300, 28, 0.985, 234, 4),
+        (1.027, 334, 38, 0.985, 268, 4),
+        (1.047, 368, 41, 0.985, 302, 4),
+        (1.07, 414, 39, 0.985, 348, 4),
+        (1.092, 442, 31, 0.985, 378, 6),
+        (1.12, 456, 10, 0.95, 394, 10),
+        (1.15, 452, -28, 0.86, 390, 12),
+    ], dict(f=0.02, o=0.2, y=374, p=8), ashi="l")
+    fm.kakato("l", 1.24, 0)
+    kaeshi = Clip(
+        "GuardCounter", 1.35, keys, utsu=1.0, fps=60, furi=(0.92, 1.12), lag=LAG, tsunagu=True, ashi=mawaru_ashi(h, karada, fm, 1.35),
+        memo="シャオランの返し。左の後ろ回し蹴り。両腕で受けて沈み、右の掌で外へ受け流しながら右足を継いで敵へ背中を向け、膝を畳んで止まる。左回りに腰から回り、最後に左の踵を走らせて右から左まで頭の高さで払い、深く沈んで回転を止める",
+    )
     # のけぞり（0.35 秒）。胸を突かれて後ろへ反る。1 コマ目から大きく変え、左右へは倒さない
     noke = P(
         sugu, lgo=0.1, lgf=0.16, lgy=6, rgo=0.1, rgf=-0.2, rgy=18, rgp=14, hy=y0 - 0.1, hz=-0.14, hyaw=8, hpitch=-6, cyaw=6, cpitch=-22, hdyaw=0, hdpitch=-16,
