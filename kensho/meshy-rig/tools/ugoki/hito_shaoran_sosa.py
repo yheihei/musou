@@ -1,4 +1,4 @@
-"""操作キャラクターのシャオラン（太極拳。#601）の攻撃とガードの動きのキー。hito_clips.py の SOSA が読む。
+"""操作キャラクターのシャオラン（太極拳。#601）の攻撃とガード・返しの出だし・のけぞりの動きのキー。hito_clips.py の SOSA が読む。
 
 動きの名前は行動と段（Attack1〜6・ChargeKogeki1〜6・Ougi。Ugoki.luau の actionMeiOf）で、秒は Config.luau の
 Bukishu.Taikyoku と Ougi.Timelines.RiriKuchiyose の、攻撃の速さで割る前の値（長さ = 発生 + 持続 + 復帰）。
@@ -702,11 +702,11 @@ def shaoran_sosa(h):
         K(2.5, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
     ], fm, (0.6, 1.9), "シャオランの奥義。リーリーの口寄せ。両手を大きく開いて胸の前で合わせ、印を結んで沈む。右足の踏み込みで両掌を押し出して玉になったリーリーを転がし、両手ですくい上げて立ち上がらせ、床を踏み鳴らして両手を振り下ろす。地響きで弾んでから、両手を臍の前へ収める")
 
-    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, *uke(h, sugu, y0)]
+    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, *uke(h, tachi, sugu, y0)]
 
 
-def uke(h, sugu, y0):
-    """ガードとガードで受けた瞬間（両掌で球を抱えて受ける掤の構え）。共通のクリップは腰を大きくひねる半身で、腰の骨の休息が前後に 18 度傾いた
+def uke(h, tachi, sugu, y0):
+    """ガードとガードで受けた瞬間（両掌で球を抱えて受ける掤の構え）、返しの受けと溜め、のけぞり。共通のクリップは腰を大きくひねる半身で、腰の骨の休息が前後に 18 度傾いた
     シャオランの体では、体ごと左へ 10 度倒れた。真後ろのカメラで守りと分かるように、腰を落とし、両肘を胴の左右へ丸く張る。体の中心は両足の
     真ん中に置き、左右へは揺らさない。リーリーが左肩の後ろに居るので、左の掌は低く、右の掌を頬の外へ立てる"""
     M = h.mukeru
@@ -723,4 +723,40 @@ def uke(h, sugu, y0):
     osu = P(mamoru, hy=y0 - 0.13, hz=0.03, cpitch=1, lf=0.66, rf=0.56)
     guard_hit = Clip("GuardHit", 0.3, [K(0.0, aida(mamoru, tojiru, 0.6, 0.6, 0.6)), K(0.04, tojiru), K(0.1, tojiru, hy=y0 - 0.27), K(0.2, osu), K(0.3, mamoru)],
                      fps=60, tsunagu=True, memo="シャオランがガードで受けた瞬間。両腕を胸へ引き付けて深く沈み、掌で押し返して構えへ戻る")
-    return [guard, guard_hit]
+    # 返し（GuardCounter）の受けと溜めだけ。共通のクリップ（id140）の受けは左へ大きくかわす振り付けで、この体では 43 度倒れた。振り出し
+    # （0.75 秒。GuardCounterJikan の Furi）からは、下で流れている共通のクリップ（id133）の払いをそのまま見せるので、表はそこで終わる
+    nagasu = M(P(
+        mamoru, hy=y0 - 0.2, hz=-0.06, hyaw=-26, hpitch=5, cyaw=-12, cpitch=5, hdyaw=6, hdpitch=-6,
+        lo=0.16, lu=-0.02, lf=0.6, lelb=70, ro=0.62, ru=0.12, rf=0.3, relb=72, relbz=0.4,
+    ), l=TATE, r=((0.3, 0.85, 0.42), (0.1, -0.4, 0.9)))
+    tame = M(P(
+        mamoru, hy=y0 - 0.22, hz=-0.08, hyaw=-30, hpitch=4, cyaw=-28, cpitch=4, hdyaw=4, hdpitch=-6,
+        lo=0.1, lu=0.0, lf=0.68, lelb=60, ro=0.74, ru=0.14, rf=0.02, relb=70, relbz=0.9,
+    ), l=TATE, r=((0.4, 0.85, 0.3), (0.2, -0.3, 0.9)))
+    kaeshi = Clip("GuardCounter", 0.75, [
+        K(0.0, aida(mamoru, tojiru, 0.6, 0.6, 0.6)),
+        K(0.05, tojiru),
+        K(0.14, tojiru, hy=y0 - 0.27),
+        K(0.24, aida(tojiru, nagasu, 0.7, 0.55, 0.45)),
+        K(0.34, nagasu),
+        K(0.48, tame),
+        K(0.6, tame, hy=y0 - 0.24),
+        K(0.75, tame, hy=y0 - 0.24, hyaw=-16, cyaw=-22),
+    ], fps=60, memo="シャオランの返しの受けと溜め。両腕で受けて沈み、右の掌を外へ回して受け流しながら引き、左の掌を前に残して溜める。払いからは共通のクリップ")
+    # のけぞり（0.35 秒）。胸を突かれて後ろへ反る。1 コマ目から大きく変え、左右へは倒さない
+    noke = P(
+        sugu, lgo=0.1, lgf=0.16, lgy=6, rgo=0.1, rgf=-0.2, rgy=18, rgp=14, hy=y0 - 0.1, hz=-0.14, hyaw=8, hpitch=-6, cyaw=6, cpitch=-22, hdyaw=0, hdpitch=-16,
+        lo=0.74, lu=-0.12, lf=0.34, lelb=62, lelbz=0.4, ro=0.76, ru=0.12, rf=0.28, relb=66, relbz=0.4,
+    )
+    kagamu = P(
+        noke, hy=y0 - 0.2, hz=-0.1, hyaw=-6, hpitch=10, cyaw=-2, cpitch=14, hdyaw=4, hdpitch=14,
+        lo=0.4, lu=-0.42, lf=0.4, ro=0.42, ru=-0.4, rf=0.4,
+    )
+    nokezori = Clip("Flinch", 0.35, [
+        K(0.0, aida(tachi, noke, 0.7, 0.7, 0.6)),
+        K(0.04, noke),
+        K(0.1, noke, hz=-0.18, cpitch=-25, hdpitch=-24),
+        K(0.21, kagamu),
+        K(0.35, aida(kagamu, tachi, 0.6, 0.6, 0.6)),
+    ], fps=60, tsunagu=True, memo="シャオランののけぞり。胸を突かれて頭と両腕が後ろへ跳ね、腰を引いて前へかがんで踏みとどまる。左右へは倒れない")
+    return [guard, guard_hit, kaeshi, nokezori]

@@ -261,7 +261,7 @@ Ugoki.HITO = {
 } :: { [string]: string }
 
 -- 操作キャラクターの攻撃の動き（キャラクター ID ごと。#596）。動きの名前は actionMeiOf（Attack1〜6・ChargeKogeki1〜6・Ougi。
--- シャオランは Guard・GuardHit も持つ。#601）。
+-- シャオランは Guard・GuardHit・GuardCounter（受けと溜めだけ）・Flinch も持つ。#601）。
 -- 秒は攻撃の速さで割る前の Config.luau の Bukishu 節・Ougi 節と同じ長さで書いてある
 Ugoki.SOSA = {
 	Oto = UgokiOtoSosa,

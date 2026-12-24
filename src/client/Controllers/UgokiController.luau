@@ -471,7 +471,9 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	if sosa and humanoid.Health <= 0 then
 		mei, clip, at = nil, nil, nil
 	end
-	local yuzuru = not (sosa and clip) and actionNoOmomi(current.animator) > Config.Taiki.ActionGendo
+	-- 骨の動きの表が行動の途中までの時（シャオランの返し）は、下で公開したモーションも流れている。表が終わった後に構えを重ねない
+	local nagareru = actionNoOmomi(current.animator) > Config.Taiki.ActionGendo
+	local yuzuru = not (sosa and clip) and nagareru
 	local dosaMokuhyo = 0
 	if clip and at and mei then
 		if current.at ~= at then
@@ -542,7 +544,7 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	local hajime = current.hajime
 	current.hajime = false
 	current.tachi = Taiki.yoseru(current.tachi, if tomaru then 1 else 0, dt / Config.Taiki.Byo, hajime)
-	local kamaeMokuhyo = if kamae and tomaru and not yuzuru then 1 else 0
+	local kamaeMokuhyo = if kamae and tomaru and not nagareru then 1 else 0
 	current.kamae = Taiki.yoseru(current.kamae, kamaeMokuhyo, dt / Ugoki.KAMAE_IRI, hajime)
 	-- 持ち物を担ぐ腕は、動いていても立っている間は構えの姿のまま
 	local katsuguHone = Ugoki.katsuguOf(characterId)
