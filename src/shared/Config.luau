@@ -3469,9 +3469,11 @@ export type NarukamiHabatakiDef = {
 }
 
 -- 操作キャラクターに付いてくる相棒 1 体（#598）。Mesh は KataMesh の名前、Nagasa は高さ（スタッド）、Migi・Mae は体の右と前への離れ、
--- Ue は足もとから中心までの高さ、Zure は上下の揺れの始まりのずれ（0〜1。2 体が同じ動きにならないように）
+-- Ue は足もとから中心までの高さ、Zure は上下の揺れの始まりのずれ（0〜1。2 体が同じ動きにならないように）。Sugata は、同じ相棒の別の姿の
+-- 時に、元の姿の Mesh（#599。技が頼んでいる間だけ出し、その間は元の姿を消す）
 export type OtomoDef = {
 	Mesh: string,
+	Sugata: string?,
 	Nagasa: number,
 	Migi: number,
 	Mae: number,
@@ -16238,6 +16240,11 @@ local Config: Config = {
 			Nemu = {
 				{ Mesh = "Piyochi", Nagasa = 1.15, Migi = 1.9, Mae = -0.35, Ue = 3.5, Zure = 0 },
 				{ Mesh = "Usapi", Nagasa = 1.45, Migi = -1.9, Mae = -0.35, Ue = 3.6, Zure = 0.45 },
+			},
+			-- 左肩の後ろから顔を出す（公式の絵）
+			Shaoran = {
+				{ Mesh = "Riri", Nagasa = 1.6, Migi = -1.15, Mae = -0.75, Ue = 3.7, Zure = 0 },
+				{ Mesh = "RiriTama", Sugata = "Riri", Nagasa = 1.5, Migi = -1.15, Mae = -0.75, Ue = 3.7, Zure = 0 },
 			},
 		},
 	},

@@ -172,6 +172,15 @@ local definitions: { [string]: Character } = {
 		ougi = "DoshokuSaie",
 		initial = "ネ",
 	},
+	-- シャオラン（#599。NINJAMCP #028）。ネムと同じく自分の ID の行を持つ（体の型紙は assets/karada/Shaoran.rbxmx）。太極拳なので手には何も
+	-- 持たない。相棒のパンダのリーリーは Config.luau の Otomo 節。技は #601 で、できるまで選べない
+	Shaoran = {
+		id = "Shaoran",
+		displayName = "シャオラン",
+		clan = "Koga",
+		playable = false,
+		teBuki = false,
+	},
 	Hayate = {
 		id = "Hayate",
 		displayName = "ハヤテ",

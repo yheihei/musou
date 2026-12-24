@@ -1,5 +1,5 @@
 --!strict
--- 操作キャラクターに付いてくる相棒（#598。ネムのピヨチとウサピ）。だれが何を連れるかと付いてき方は Config.luau の Otomo 節、
+-- 操作キャラクターに付いてくる相棒（#598。ネムのピヨチとウサピ、シャオランのリーリー）。だれが何を連れるかと付いてき方は Config.luau の Otomo 節、
 -- メッシュは KataMesh（サーバーが作った元を写す）。骨は無く、体の左右に浮かせてコードで揺らす。
 --
 -- - 見た目だけ。固定した部品を自分の画面にだけ置き、当たり・接触・空間クエリ・影から外す（複製しない。ほかのプレイヤーの相棒は、
@@ -8,6 +8,7 @@
 -- - 技の描き手は tanomu で居場所を頼める（#600 の突進・頭突き）。毎フレーム呼んでいる間だけそこに置き、呼ばなくなったら体の横へ戻る。
 --   頼みは描く回ごとに 1 度で使い切る（描き手は Heartbeat、ここは RenderStepped で進む。秒で切ると、描画の遅い端末で途切れる）
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -93,6 +94,14 @@ local function kumiOf(character: Model, characterId: string, root: BasePart): Ku
 			bairitsu = 1,
 		})
 	end
+	-- 絵は映してから取りに行くので、隠れている姿（Sugata）は初めて出す技の数秒が灰色になる。先に読み込む
+	task.spawn(function()
+		local parts: { Instance } = {}
+		for _, hitotsu in otomo do
+			table.insert(parts, hitotsu.part)
+		end
+		ContentProvider:PreloadAsync(parts)
+	end)
 	local atarashii: Kumi = { characterId = characterId, otomo = otomo }
 	kumi[character] = atarashii
 	return atarashii
@@ -157,10 +166,18 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 	local sukashi = if karada and karada:IsA("BasePart")
 		then math.max(karada.LocalTransparencyModifier, karada.Transparency)
 		else 0
+	-- 同じ相棒の別の姿は、技が頼んだ回だけ出し、その間は元の姿を消す
+	local kakusu: { [string]: boolean } = {}
+	for _, hitotsu in item.otomo do
+		local moto = hitotsu.def.Sugata
+		if moto then
+			kakusu[if hitotsu.tanomi then moto else hitotsu.def.Mesh] = true
+		end
+	end
 	for _, hitotsu in item.otomo do
 		local def = hitotsu.def
 		local part = hitotsu.part
-		part.LocalTransparencyModifier = sukashi
+		part.LocalTransparencyModifier = if kakusu[def.Mesh] then 1 else sukashi
 		local tanomi = hitotsu.tanomi
 		local bairitsu = 1
 		if tanomi then

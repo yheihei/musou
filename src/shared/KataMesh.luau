@@ -32,12 +32,18 @@ KataMesh.GYUTO = "Gyuto"
 -- 顔の向きは MeshPart の前（-Z）、頭が上（+Y）
 KataMesh.PIYOCHI = "Piyochi"
 KataMesh.USAPI = "Usapi"
+-- シャオランの相棒のパンダのリーリー（#599）。両手を広げた姿と、転がる技の丸まった姿
+KataMesh.RIRI = "Riri"
+KataMesh.RIRI_TAMA = "RiriTama"
 
 KataMesh.HYO = {
 	-- 本人の Meshy（2026-12-23。元の絵は公式原画を添えて Codex で描いた 1 体ずつの絵）を 3,000 面へリメッシュし、Open Cloud の
 	-- Model 126279767443265（ピヨチ）・111615226832611（ウサピ）として上げた
 	[KataMesh.PIYOCHI] = { mesh = "rbxassetid://72793965345226", texture = "rbxassetid://104518925970356" },
 	[KataMesh.USAPI] = { mesh = "rbxassetid://86050506298012", texture = "rbxassetid://108848633203503" },
+	-- 同じ作り方（2026-12-24。#599）。Model 130937753011934（両手を広げた姿）・132940809253213（玉）
+	[KataMesh.RIRI] = { mesh = "rbxassetid://134954720365268", texture = "rbxassetid://115515627718438" },
+	[KataMesh.RIRI_TAMA] = { mesh = "rbxassetid://109509699791955", texture = "rbxassetid://137731911312312" },
 	-- 本人の Meshy（2026-12-15）で作った古い和釘。600 面へリメッシュし、Open Cloud で Model 70760583150604 として上げた
 	[KataMesh.KUGI] = { mesh = "rbxassetid://81790590618469", texture = "rbxassetid://132349445151905" },
 	-- 本人の Meshy（2026-12-15）で作った、地面から剥がれた岩。600 面へリメッシュし、Model 118388102676966 として上げた
