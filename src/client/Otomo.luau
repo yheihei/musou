@@ -19,6 +19,8 @@ local Otomo = {}
 local FOLDER_NAME = "Otomo"
 -- 骨の体のメッシュの部品（KaradaService が組む）
 local KARADA_BUHIN = "char1"
+-- 出番でない別の姿（Sugata）を、元の姿の体の中へしまう大きさ（ふだんの高さに対して）
+local SHIMAU = 0.35
 
 type Hitotsu = {
 	def: Config.OtomoDef,
@@ -31,6 +33,8 @@ type Hitotsu = {
 	-- 頼みの形の潰れ（縦横の倍率）。あれば、大きさも頼みの値をすぐに使う
 	tanomiKatachi: Vector3?,
 	bairitsu: number,
+	-- この回に、技の頼みで置いたか
+	deta: boolean,
 }
 
 type Kumi = { characterId: string, otomo: { Hitotsu } }
@@ -94,9 +98,10 @@ local function kumiOf(character: Model, characterId: string, root: BasePart): Ku
 			muki = 0,
 			tanomiBairitsu = 1,
 			bairitsu = 1,
+			deta = false,
 		})
 	end
-	-- 絵は映してから取りに行くので、隠れている姿（Sugata）は初めて出す技の数秒が灰色になる。先に読み込む
+	-- 絵は映してから取りに行くので、先に読み込む（別の姿 Sugata は、これに加えて shimau でいつも描いておく）
 	task.spawn(function()
 		local parts: { Instance } = {}
 		for _, hitotsu in otomo do
@@ -141,6 +146,24 @@ function Otomo.tanomu(character: Model, mesh: string, cframe: CFrame, takasa: nu
 		hitotsu.tanomi = cframe
 		hitotsu.tanomiBairitsu = takasa / hitotsu.def.Nagasa
 		hitotsu.tanomiKatachi = katachi
+	end
+end
+
+-- 出番でない別の姿（Sugata）を、元の姿の体の中へ小さくしまう。透明にして隠すと描かれず、先に読み込んでも、初めて出す技の間
+-- ずっと灰色のことがある（#601）。体を透かしている間だけは中が見えるので消す
+local function shimau(item: Kumi, sukashi: number)
+	for _, hitotsu in item.otomo do
+		local sugata = hitotsu.def.Sugata
+		if sugata and not hitotsu.deta then
+			for _, moto in item.otomo do
+				if moto.def.Mesh == sugata then
+					hitotsu.part.CFrame = moto.part.CFrame
+				end
+			end
+			hitotsu.bairitsu = SHIMAU
+			hitotsu.part.Size = hitotsu.moto * SHIMAU
+			hitotsu.part.LocalTransparencyModifier = if sukashi > 0 then 1 else 0
+		end
 	end
 end
 
@@ -189,6 +212,7 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 		local part = hitotsu.part
 		part.LocalTransparencyModifier = if kakusu[def.Mesh] then 1 else sukashi
 		local tanomi = hitotsu.tanomi
+		hitotsu.deta = tanomi ~= nil
 		local bairitsu = 1
 		if tanomi then
 			hitotsu.tanomi = nil
@@ -224,6 +248,7 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 			part.Size = hitotsu.moto * hitotsu.bairitsu
 		end
 	end
+	shimau(item, sukashi)
 end
 
 -- 体が workspace から消えた相棒を片付ける
