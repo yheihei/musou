@@ -7,12 +7,16 @@ Bukishu.Taikyoku と Ougi.Timelines.RiriKuchiyose の、攻撃の速さで割る
 胸 → 掌の順に遅らせ、出し切った後も掌で押し続けて止めない。武器は無いので、右手・左手の向きは (指の向き, 掌の向く向き)
 """
 
+import math
+
 from hito import Clip, K, P
 from hito_fumikomi import aida
 from hito_oto_sosa import ASHI as OTO_ASHI
 from hito_oto_sosa import LAG, Fumi, owari
 from hito_shaoran import OSAE, TATE, UKE, shaoran
 from hito_yose import YoseFumi
+from rig import add, length, qaxis, qmul, qrot, sub
+from solve import Curve
 
 # 脚の長さ（スタッド）
 ASHI = 1.98
@@ -38,6 +42,40 @@ class AshiFumi(YoseFumi):
         Fumi.oku(self, ashi, t, **kae)
         self.keys[ashi][-1][1]["yose"] = True
         return self
+
+
+def keru(h, karada, fm, t0, t1, michi, tsuku):
+    """右脚を高く振る間の足を、股関節から見た向き・高さ・伸びで書く。足の前後左右で書くと、振る途中で脚が縮むか届かなくなる。
+    karada は足のキーの無い体の動き、t0 は離す秒、t1 は着ける秒、michi は間の (秒, 向き（正面 0・右 90）, 高さの角度, 伸び（脚の
+    長さの比）, つま先の外向き, 踵)、tsuku は着ける足の値（f・o・y・p）。離す所と着ける所は、地面の足の位置から逆に解く"""
+    rig, cur = h.rig, karada.curves()
+    ne_ashi, ne_yubi = rig.rest_pos["RightFoot"], rig.rest_pos["RightToeBase"]
+
+    def mata(t):
+        return h.pose(karada.channels_at(cur, t))[1]["RightUpLeg"]
+
+    def kubi(y, p):
+        """親指の付け根から足首まで"""
+        return qrot(qmul(qaxis((0, 1, 0), -y), qaxis((1, 0, 0), p)), sub(ne_ashi, ne_yubi))
+
+    def jimen(t, f, o, y, p, saki):
+        """地面の足を (秒, 向き, 高さの角度, 伸び, つま先, 踵) に直す。saki は続く向き（近い側の角度を選ぶ）"""
+        x, u, z = sub(add(add(ne_yubi, (-o * h.leg, 0.0, f * h.leg)), kubi(y, p)), mata(t))
+        muki = math.degrees(math.atan2(-x, z))
+        muki += 360 * round((saki - muki) / 360)
+        return (t, muki, math.degrees(math.atan2(u, math.hypot(x, z))), length((x, u, z)) / h.leg, y, p)
+
+    ima = fm.keys["r"][-1][1]
+    ten = [jimen(t0, ima["f"] - fm.b(t0), ima["o"], ima["y"], ima["p"], michi[0][1]), *michi, jimen(t1, saki=michi[-1][1], **tsuku)]
+    sen = [Curve([(k[0], k[i]) for k in ten]) for i in range(1, 6)]
+    koma = [i / 60 for i in range(math.ceil(t0 * 60 + 0.01), math.ceil(t1 * 60 - 0.01))]
+    for t in koma:
+        muki, taka, nobi, y, p = (c.at(t) for c in sen)
+        m, k, n = math.radians(muki), math.radians(taka), nobi * h.leg
+        ashi = add(mata(t), (-math.sin(m) * math.cos(k) * n, math.sin(k) * n, math.cos(m) * math.cos(k) * n))
+        x, u, z = sub(sub(ashi, kubi(y, p)), ne_yubi)
+        fm.harau("r", t, f=z / h.leg, o=-x / h.leg, u=max(u / h.leg, 0.05), y=y, p=p)  # 着く前に地面へ潜らせない
+    fm.harau("r", t1, u=0.0, **tsuku)
 
 
 def shaoran_sosa(h):
@@ -111,39 +149,60 @@ def shaoran_sosa(h):
         K(0.43, aida(s, sugu, 0.1, 0.12, 0.1, False, hy=s["hy"] - 0.04)),
     ], fm, (0.08, 0.24), "シャオランの 2 段目。左の円。右の腰へ巻いた左手を、顔の前を通る円で左の外へ払い、掌を返して開く")
 
-    # ----- 3 段目 足払い（0.47 秒、0.17 で当たる）。左足 1 本に深く沈み、右足で前の地面を右から左へ掃く -----
+    # ----- 3 段目 回し蹴り（0.47 秒、0.17 で当たる）。左足を軸に、伸ばし切った右脚を頭の高さで右の外から左まで振り抜く -----
     ha = owari(a2)
     a = M(P(
-        sugu, hx=0.05, hy=y0 - 0.36, hz=-0.02, hyaw=-24, hpitch=14, cyaw=-6, cpitch=8, croll=6, hdyaw=16, hdpitch=-12,
-        ro=0.6, ru=-0.3, rf=0.46, relb=46, relbz=0.4, lo=0.62, lu=0.1, lf=0.34, lelb=52, lelbz=0.5,
-    ), r=OSAE, l=HIRAKU)
+        sugu, hx=-0.03, hy=y0 - 0.32, hz=0.0, hyaw=-26, hpitch=12, hroll=0, cyaw=-26, cpitch=6, croll=6, hdyaw=30, hdpitch=-8,
+        ro=0.82, ru=-0.02, rf=-0.22, relb=10, relbz=1.2, lo=0.0, lu=0.06, lf=0.82, lelb=50, lelbz=0.0,
+    ), r=HIRAKU, l=TATE)
     b = M(P(
-        sugu, hx=0.08, hy=y0 - 0.52, hz=-0.06, hyaw=6, hpitch=16, cyaw=-14, cpitch=10, croll=8, hdyaw=6, hdpitch=-16,
-        ro=0.56, ru=-0.5, rf=0.5, relb=44, relbz=0.4, lo=0.76, lu=0.34, lf=-0.06, lelb=58, lelbz=0.6,
+        sugu, hx=0.1, hy=y0 + 0.03, hz=0.02, hyaw=34, hpitch=-8, hroll=-30, cyaw=-18, cpitch=-12, croll=-26, hdyaw=10, hdpitch=-2, hdroll=-24,
+        ro=0.72, ru=-0.5, rf=-0.32, relb=10, relbz=1.2, lo=0.8, lu=0.48, lf=0.12, lelb=66, lelbz=0.3,
     ), r=OSAE, l=HIRAKU)
-    c = P(b, hyaw=34, cyaw=4, hdyaw=-20, hy=y0 - 0.5, hz=-0.02, ro=0.68, ru=-0.42, rf=0.3, lu=0.44)
-    s = P(c, hyaw=38, cyaw=8, hy=y0 - 0.44, hz=0.04)
+    c = P(b, hyaw=82, hroll=-28, hpitch=-6, cyaw=-8, croll=-22, hy=y0, hdyaw=18, hdroll=-18, lo=0.9, lu=0.2, lf=-0.26, ro=0.74, ru=-0.44, rf=0.12)
+    s = M(P(
+        sugu, hx=0.02, hy=y0 - 0.4, hz=0.06, hyaw=46, hpitch=14, hroll=0, cyaw=10, cpitch=4, croll=4, hdyaw=-20, hdpitch=-12,
+        ro=0.56, ru=-0.38, rf=0.52, relb=52, relbz=0.4, lo=0.86, lu=0.08, lf=-0.3, lelb=60, lelbz=0.6,
+    ), r=OSAE, l=HIRAKU)
+    keys = [
+        K(0.0, ha),
+        K(0.035, aida(ha, a, 0.62, 0.58, 0.55)),
+        K(0.07, a),
+        K(0.105, aida(a, b, 0.42, 0.3, 0.34)),
+        K(0.14, aida(a, b, 0.84, 0.74, 0.76)),
+        K(0.17, b),
+        K(0.21, aida(b, c, 0.62, 0.5, 0.45)),
+        K(0.26, c),
+        K(0.31, aida(c, s, 0.42, 0.4, 0.4)),
+        K(0.36, s),
+        K(0.4, s, hy=y0 - 0.44),
+        K(0.455, aida(s, sugu, 0.36, 0.34, 0.26, False, hy=y0 - 0.31)),
+        K(0.47, aida(s, sugu, 0.38, 0.36, 0.28, False, hy=y0 - 0.3)),
+    ]
     fm = (
         AshiFumi(ha, 2.0, 0.25)
-        .fumu("l", 0.02, 0.1, 0.08, y=14, takasa=0.06, keru=26)
-        .harau("r", 0.04, p=40).harau("r", 0.09, f=-0.1, o=0.42, u=0.06, p=10, y=40)
-        .harau("r", 0.13, f=0.4, o=0.54, u=0.05, p=0, y=24).harau("r", 0.17, f=0.74, o=0.26, u=0.05, p=-8, y=0)
-        .harau("r", 0.21, f=0.76, o=-0.16, u=0.06, p=-6, y=-24).harau("r", 0.25, f=0.62, o=-0.4, u=0.08, p=0, y=-34)
-        .harau("r", 0.33, f=0.44, o=-0.12, u=0.05, p=6, y=-8).harau("r", 0.38, f=0.36, o=-0.02, u=0.0, p=0, y=4)
-        .kakato("l", 0.17, 14).kakato("l", 0.34, 20)
+        .harau("l", 0.02, p=24).harau("l", 0.065, f=0.3, o=0.0, u=0.12, p=14, y=16).harau("l", 0.105, f=0.44, u=0.0, p=4, y=30)
+        .kakato("r", 0.03, 30).kakato("r", 0.055, 46)
     )
-    a3 = waza("Attack3", 0.47, 0.17, [
-        K(0.0, ha),
-        K(0.045, aida(ha, a, 0.6, 0.55, 0.5)),
-        K(0.09, a),
-        K(0.13, aida(a, b, 0.55, 0.5, 0.5)),
-        K(0.17, b),
-        K(0.21, aida(b, c, 0.66, 0.56, 0.5)),
-        K(0.25, c),
-        K(0.31, s),
-        K(0.39, s, hy=y0 - 0.34, hz=0.06),
-        K(0.47, aida(s, sugu, 0.4, 0.36, 0.3, False, hy=y0 - 0.26)),
-    ], fm, (0.09, 0.26), "シャオランの 3 段目。足払い。左足 1 本に深く沈んで、右足で前の地面を右から左へ大きく掃き、そのまま右足を前へ着く")
+    ima = fm.keys["l"][-1][1]
+    fm.keys["l"] += [(0.17, dict(ima, p=20, y=46)), (0.25, dict(ima, p=30, y=76)), (0.31, dict(ima, p=28, y=60)), (0.4, dict(ima, p=24, y=26))]
+    keru(h, Clip("Attack3", 0.47, keys, lag=LAG, adv=fm.adv()), fm, 0.055, 0.36, [
+        # 秒, 向き（正面 0・右 90・左 -90）, 高さの角度, 伸び, つま先の外向き, 踵
+        (0.1, 130, -24, 0.8, 78, 34),
+        (0.133, 94, 18, 0.95, 54, 28),
+        (0.17, 66, 40, 0.985, 26, 24),
+        (0.19, 38, 45, 0.985, -4, 24),
+        (0.21, -10, 40, 0.985, -52, 24),
+        # 左へ抜けた後は腰の高さへ下げる（左肩の後ろのリーリーの下に、脚が見える）
+        (0.235, -62, 20, 0.985, -106, 24),
+        (0.258, -88, 0, 0.985, -130, 24),
+        (0.29, -92, -13, 0.96, -134, 22),
+        (0.32, -66, -36, 0.86, -106, 16),
+        (0.343, -30, -46, 0.78, -72, 10),
+    ], dict(f=0.36, o=-0.08, y=-44, p=6))
+    fm.kakato("r", 0.38, 0)
+    fm.keys["r"] += [(0.44, dict(fm.keys["r"][-1][1], y=-18))]
+    a3 = waza("Attack3", 0.47, 0.17, keys, fm, (0.09, 0.28), "シャオランの 3 段目。回し蹴り。右へ巻いて沈み、左足で踏み込んで、上体を左の後ろへ倒しながら、伸ばし切った右脚を頭の高さで右の外から左まで振り抜き、右足を前へ着いて低く残る")
 
     # ----- 4 段目 靠（0.52 秒、0.18 で当たる）。右足で深く踏み込み、右の肩から体ごと当たる -----
     ha = owari(a3)
@@ -160,7 +219,7 @@ def shaoran_sosa(h):
     fm = (
         AshiFumi(ha, 3.4, 0.28)
         .fumu("r", 0.03, 0.18, 0.7, y=2, takasa=0.18, keru=46)
-        .fumu("l", 0.12, 0.31, -0.36, y=26, takasa=0.07, p=42, keru=54)
+        .fumu("l", 0.12, 0.31, -0.36, y=26, takasa=0.12, p=42, keru=54)
     )
     a4 = waza("Attack4", 0.52, 0.18, [
         K(0.0, ha),

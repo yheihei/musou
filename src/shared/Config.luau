@@ -6425,7 +6425,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 3段目 足払い。沈んで低く払う。左右に広い
+				-- 3段目 回し蹴り。右脚を頭の高さで右から左へ振り抜く。左右に広い
 				{
 					Startup = 0.17,
 					Active = 0.08,
@@ -8465,7 +8465,7 @@ local Config: Config = {
 							Nokori = 0.17,
 						},
 					},
-					-- 低い黄の弧
+					-- 回し蹴りの黄の弧。足の高さ
 					{
 						{
 							Hit = 1,
@@ -8475,7 +8475,7 @@ local Config: Config = {
 							Men = "Yoko",
 							Kara = 95,
 							Made = -95,
-							Takasa = 0.9,
+							Takasa = 3.4,
 							Hankei = 7.4,
 							Haba = 2.4,
 							Nobi = 0.1,
