@@ -19300,7 +19300,7 @@ local Config: Config = {
 		Volume = {
 			Swing = 0.5,
 			Hit = 0.6,
-			ChargeKogeki = 0.6,
+			ChargeKogeki = 0.25, -- 出だしの音。重い当たりの音（Meichu.Omoi）より小さくする（本人 2026-12-25）
 			Ougi = 0.8,
 			Hurt = 0.7,
 			Confirm = 0.5,
@@ -19319,14 +19319,14 @@ local Config: Config = {
 			ShojiShimaru = 0.7,
 			ShojiHiraku = 0.5,
 			Cursor = 0.4, -- 続けて何度も鳴るので、決定と取り消し（0.5）より下げる
-			-- 武器種ごとの攻撃の音（#138）。音を聞いて合わせる前の仮の値。連打で耳が疲れないよう、刃の同じ音（Swing 0.5・
-			-- ChargeKogeki 0.6・Hit 0.6）より上げず、細く高い毒の音は特に下げる
-			KatanaSwing = 0.45,
+			-- 武器種ごとの攻撃の音（#138）。音を聞いて合わせる前の仮の値。振りは軽い当たりの音、チャージの出だしは重い当たりの音より
+			-- 小さくする（素材の大きさが違うので、値でなく PlaybackLoudness × 音量で比べる。本人 2026-12-25）
+			KatanaSwing = 0.22,
 			KatanaChargeKogeki = 0.55,
 			KatanaHit = 0.5,
-			ZanbatoSwing = 0.15, -- 素材が大きく、当たりの音（Meichu）を消していたので下げた（本人 2026-12-25）。当たりの音より小さくする
+			ZanbatoSwing = 0.15,
 			TousekiHanatsu = 0.5,
-			ZanbatoChargeKogeki = 0.6,
+			ZanbatoChargeKogeki = 0.25,
 			ZanbatoHit = 0.55,
 			DokuSwing = 0.4,
 			DokuChargeKogeki = 0.45,
