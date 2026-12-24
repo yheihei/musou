@@ -252,17 +252,17 @@ def shaoran_sosa(h):
         memo="シャオランの 3 段目。右の後ろ回し蹴り。前へ継いだ左足を軸に、右回りで敵へ背中を向け、上体を大きく倒しながら、伸ばし切った右脚の踵を左の外から右まで頭の高さで払い、ひと回りして右足を横へ着く",
     )
 
-    # ----- 4 段目 靠（0.52 秒、0.18 で当たる）。右足で深く踏み込み、右の肩から体ごと当たる -----
+    # ----- 4 段目 靠（0.52 秒、0.18 で当たる）。右足で深く踏み込み、右の肩から体ごと当たる。体は真横まで開くが、顔は敵へ向けたまま -----
     ha = owari(a3)
     a = M(P(
-        sugu, hx=-0.02, hy=y0 - 0.34, hz=-0.14, hyaw=-24, hpitch=16, cyaw=-26, cpitch=10, croll=-4, hdyaw=26, hdpitch=-12,
+        sugu, hx=-0.02, hy=y0 - 0.34, hz=-0.14, hyaw=-24, hpitch=16, cyaw=-26, cpitch=10, croll=-4, hdyaw=0, hdpitch=-12,
         ro=0.3, ru=-0.5, rf=0.36, relb=56, relbz=0.8, lo=0.12, lu=0.02, lf=0.7, lelb=52, lelbz=0.1,
     ), r=OSAE, l=TATE)
     b = M(P(
-        sugu, hx=0.0, hy=y0 - 0.4, hz=0.3, hyaw=42, hpitch=10, hroll=-6, cyaw=44, cpitch=4, croll=-14, hdyaw=-46, hdpitch=-6,
+        sugu, hx=0.0, hy=y0 - 0.4, hz=0.3, hyaw=42, hpitch=10, hroll=-6, cyaw=44, cpitch=4, croll=-14, hdyaw=0, hdpitch=-6,
         ro=0.16, ru=-0.78, rf=0.28, relb=34, relbz=0.3, lo=-0.2, lu=0.06, lf=0.46, lelb=62, lelbz=0.0,
     ), r=((-0.1, -0.8, 0.5), (-0.9, 0, -0.2)), l=((-0.4, 0.85, 0.2), (0.0, -0.2, 0.95)))
-    c = P(b, hy=y0 - 0.46, hz=0.28, hyaw=50, cyaw=52, croll=-18, hdyaw=-54)
+    c = P(b, hy=y0 - 0.46, hz=0.28, hyaw=50, cyaw=52, croll=-18)
     s = P(c, hy=y0 - 0.42, hz=0.1, croll=-12)
     fm = (
         AshiFumi(ha, 3.4, 0.28)
@@ -662,7 +662,7 @@ def shaoran_sosa(h):
     ), r=((0.0, 0.3, 0.95), (0, -0.95, 0.3)), l=((0.0, 0.3, 0.95), (0, -0.95, 0.3)))
     haneru = P(otosu, hy=y0 - 0.36, hz=0.54, hpitch=22, cpitch=10, ru=-0.24, lu=-0.24)
     s = P(otosu, hy=y0 - 0.5, hz=0.6, hpitch=27, cpitch=15)
-    fm = AshiFumi(tachi, 0.0, 2.05)
+    fm = AshiFumi(P(tachi, lgf=0.13), 0.0, 2.05)  # 左足は立ち姿より少し前に着いて始める（1.1 秒まで動かさないので、溜めの足幅が決まる）
     (
         fm.fumu("r", 0.06, 0.2, 0.02, o=0.06, y=14, takasa=0.08, p=0, keru=24).kakato("l", 0.2, 0)
         .fumu("r", 0.6, 0.74, 0.52, o=0.04, y=6, takasa=0.22, p=0, keru=46).kakato("l", 0.6, 20).kakato("l", 0.76, 44)
