@@ -1160,7 +1160,7 @@ local TEIGI: { [string]: Teigi } = {
 			kemuriKazu = 20,
 			kemuriOkisa = 5,
 			hiByo = 0,
-			hanatsuOto = "ZanbatoSwing",
+			hanatsuOto = "TousekiHanatsu",
 			chakudanOto = "ZanbatoHit",
 		},
 	},

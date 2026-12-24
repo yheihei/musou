@@ -139,6 +139,8 @@ local definitions: { [string]: Definition } = {
 	KatanaHit = proSoundEffects(9114483731, "Flesh Slash 10 (SFX)", 0.5),
 	-- 斬馬刀の振り（重い風切り）
 	ZanbatoSwing = proSoundEffects(9126229715, "Whoosh By Fast Airy Swooshing Whipping Thuds (SFX)", 1),
+	-- 投石機が石を放つ音（素材は斬馬刀の振りと同じ。音量を別に決めるため名前を分ける）
+	TousekiHanatsu = proSoundEffects(9126229715, "Whoosh By Fast Airy Swooshing Whipping Thuds (SFX)", 1),
 	-- 斬馬刀のチャージ攻撃（巨大な物が通る低い唸り）
 	ZanbatoChargeKogeki = proSoundEffects(9120727623, "Whoosh Giant Swish By 6 (SFX)", 1.8),
 	-- 斬馬刀の命中（低い打撃の後に響きが残る）
