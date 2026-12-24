@@ -4208,6 +4208,8 @@ local Config: Config = {
 			Uka = { MaxHealth = 260, Attack = 13, Defense = 7, WalkSpeed = 25, AttackSpeed = 1 },
 			-- ネム（#600 の PM判断）。体力は低めで、足と手数が速い
 			Nemu = { MaxHealth = 260, Attack = 12, Defense = 8, WalkSpeed = 27, AttackSpeed = 1.1 },
+			-- シャオラン（#601 の PM判断）。間合いが短いので、体力と防御で踏み込む
+			Shaoran = { MaxHealth = 300, Attack = 12, Defense = 10, WalkSpeed = 25, AttackSpeed = 1.05 },
 		},
 		-- 上忍と首領（NPC）の基本の能力値。役目で決める
 		Jonin = { MaxHealth = 600, Attack = 14, Defense = 12, WalkSpeed = 14, AttackSpeed = 1 },
@@ -9252,8 +9254,8 @@ local Config: Config = {
 						E = "RiriTama",
 						Ugoki = "Korogaru",
 						HabaKara = 1.6,
-						Fukuramu = 0.46,
-						Zenpo = 4,
+						Fukuramu = 0.18 + 18 / RIRI_OUGI.Hayasa,
+						Zenpo = 3,
 						Hankei = RIRI_OUGI.Nagasa,
 						Yoko = RIRI_OUGI.Haba,
 						Haba = 9.6,

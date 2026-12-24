@@ -11,7 +11,7 @@
 - 選択画面の札の絵は `Stages.luau` の `eyecatch = "MistyFort"`（#617。`StageEyecatch.luau` の画像と影絵。元の絵と指示文は `assets/eyecatch/koga1`）
 - 段の表は `src/shared/Dankai.luau` の `Koga1`、目標の文は `Serifu.luau` の `DankaiKoga1…`
 - 味方軍は甲賀。敵軍は根の国（`tekigun = "NeNoKuni"`。#587）で、名は伏せる（`tekigunFuseru`。負けの副題は「謎の軍勝利」）。兵は暗い赤の下忍（`GeninNeNoKuni`）
-- 操作キャラクターは甲賀の 4 人だけ（#624。シャオラン（#601）が入るまでは於兎・宇迦・ネムの 3 人）
+- 操作キャラクターは甲賀の 4 人だけ（於兎・宇迦・ネム・シャオラン。#624）
 - 区画 `Workspace.Stages.Koga1`（世界の (0, -14500)）は、道具 `tools/place/koga1_kukaku.luau` と `koga1_keshiki.luau` でプレースに置く（下の「区画と景色を置く道具」）。置くまでは、Studio のテストプレイで、サーバーが起動のたびに灰箱（平らな床・外周の壁・範囲の目印）を同じ所に作る
 
 ## 図

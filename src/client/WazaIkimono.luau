@@ -39,6 +39,8 @@ local E: { [string]: ArashiDogu.E } = {
 	Botan = hitotsu("83355863148542"),
 	Tora = hitotsu("88588676345230"),
 	Hoo = hitotsu("113690226739594"),
+	-- 太極の紋（#601。墨と山吹の筆の跡）
+	Taikyoku = hitotsu("112070674666119"),
 }
 -- 寝かせて飛ばす絵（Neru。Beam に貼るので、頭を上に向けた絵）
 local E_NERU: { [string]: string } = {

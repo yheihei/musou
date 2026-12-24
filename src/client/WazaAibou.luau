@@ -400,7 +400,8 @@ function WazaAibou.dasu(so: So, base: CFrame, bamen: WazaEgakuDogu.Bamen, root: 
 		nagasa = so.Nobi + so.Nokori,
 		koshin = function(t: number)
 			local u = if fukuramu > 0 then math.clamp(t / fukuramu, 0, 1) else 1
-			local okisa = chijimuOf(so, t, habaKara + (haba - habaKara) * (1 - (1 - u) ^ 2), futsu)
+			-- はじめは小さいまま離れ、遠くで大きくなる（手前で大きいと、体と正面の敵を隠す）
+			local okisa = chijimuOf(so, t, habaKara + (haba - habaKara) * u * u, futsu)
 			local cf, katachi = ugoki(t, okisa)
 			Otomo.tanomu(character, mesh, cf, okisa, katachi)
 			if tsuchi then
