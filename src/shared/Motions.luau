@@ -324,6 +324,7 @@ do
 	}
 	-- 巻物（於兎。#596）・護符（宇迦。#597）・絵筆（ネム。#600）・太極拳（シャオラン。#601）の武器種。通常攻撃・チャージ攻撃・奥義は公開したクリップを使わず、骨の動きの表
 	-- （Ugoki.actionClipOf）を UgokiController が流す。ガード・返し・回避・反応だけ、公開済みの写しを使う
+	-- （シャオランのガードは骨の動きの表が先）
 	for _, bukishu in { "Makimono", "Gofu", "Efude", "Taikyoku" } do
 		Motions.BoneBukishu[bukishu] = {
 			Attack = { 0, 0, 0, 0, 0, 0 },

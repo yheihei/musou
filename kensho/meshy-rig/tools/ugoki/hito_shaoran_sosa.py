@@ -1,4 +1,4 @@
-"""操作キャラクターのシャオラン（太極拳。#601）の攻撃の動きのキー。hito_clips.py の SOSA が読む。
+"""操作キャラクターのシャオラン（太極拳。#601）の攻撃とガードの動きのキー。hito_clips.py の SOSA が読む。
 
 動きの名前は行動と段（Attack1〜6・ChargeKogeki1〜6・Ougi。Ugoki.luau の actionMeiOf）で、秒は Config.luau の
 Bukishu.Taikyoku と Ougi.Timelines.RiriKuchiyose の、攻撃の速さで割る前の値（長さ = 発生 + 持続 + 復帰）。
@@ -702,4 +702,25 @@ def shaoran_sosa(h):
         K(2.5, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
     ], fm, (0.6, 1.9), "シャオランの奥義。リーリーの口寄せ。両手を大きく開いて胸の前で合わせ、印を結んで沈む。右足の踏み込みで両掌を押し出して玉になったリーリーを転がし、両手ですくい上げて立ち上がらせ、床を踏み鳴らして両手を振り下ろす。地響きで弾んでから、両手を臍の前へ収める")
 
-    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi]
+    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, *uke(h, sugu, y0)]
+
+
+def uke(h, sugu, y0):
+    """ガードとガードで受けた瞬間（両掌で球を抱えて受ける掤の構え）。共通のクリップは腰を大きくひねる半身で、腰の骨の休息が前後に 18 度傾いた
+    シャオランの体では、体ごと左へ 10 度倒れた。真後ろのカメラで守りと分かるように、腰を落とし、両肘を胴の左右へ丸く張る。体の中心は両足の
+    真ん中に置き、左右へは揺らさない。リーリーが左肩の後ろに居るので、左の掌は低く、右の掌を頬の外へ立てる"""
+    M = h.mukeru
+    ashi = dict(lgo=0.13, lgf=0.22, lgy=6, rgo=0.13, rgf=-0.2, rgy=22, rgp=8)
+    mamoru = M(P(
+        sugu, **ashi, hy=y0 - 0.11, hz=0.0, hyaw=-18, hpitch=3, cyaw=6, cpitch=3, hdyaw=12, hdpitch=-5,
+        lo=0.3, lu=-0.1, lf=0.56, lelb=84, lelbz=0.1, ro=0.44, ru=0.22, rf=0.46, relb=78, relbz=0.0,
+    ), l=((-0.55, 0.55, 0.6), (-0.1, -0.35, 0.93)), r=TATE)
+    iki = P(mamoru, hy=mamoru["hy"] - 0.012, cpitch=4, lf=0.585, rf=0.485)
+    guard = Clip("Guard", 2.4, [K(0.0, mamoru), K(1.2, iki), K(2.4, mamoru)], loop=True, fps=20, tsunagu=True,
+                 memo="シャオランのガード。腰を落とし、左の掌を胸の前、右の掌を頬の外へ立て、両肘を丸く張って球を抱えるように受ける。左右へは揺れない")
+    # 受けた 1 コマ目から、両腕を胸へ引き付けて深く沈む。ガードの硬直（Action 節の GuardHit。0.25 秒）の終わりに構えへ戻る
+    tojiru = P(mamoru, hy=y0 - 0.25, hz=-0.14, hpitch=12, cpitch=14, hdpitch=-12, lf=0.36, lu=-0.02, lo=0.16, rf=0.3, ru=0.16, ro=0.3)
+    osu = P(mamoru, hy=y0 - 0.13, hz=0.03, cpitch=1, lf=0.66, rf=0.56)
+    guard_hit = Clip("GuardHit", 0.3, [K(0.0, aida(mamoru, tojiru, 0.6, 0.6, 0.6)), K(0.04, tojiru), K(0.1, tojiru, hy=y0 - 0.27), K(0.2, osu), K(0.3, mamoru)],
+                     fps=60, tsunagu=True, memo="シャオランがガードで受けた瞬間。両腕を胸へ引き付けて深く沈み、掌で押し返して構えへ戻る")
+    return [guard, guard_hit]

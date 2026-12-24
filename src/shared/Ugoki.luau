@@ -260,7 +260,8 @@ Ugoki.HITO = {
 	Shaoran = "Shaoran",
 } :: { [string]: string }
 
--- 操作キャラクターの攻撃の動き（キャラクター ID ごと。#596）。動きの名前は actionMeiOf（Attack1〜6・ChargeKogeki1〜6・Ougi）。
+-- 操作キャラクターの攻撃の動き（キャラクター ID ごと。#596）。動きの名前は actionMeiOf（Attack1〜6・ChargeKogeki1〜6・Ougi。
+-- シャオランは Guard・GuardHit も持つ。#601）。
 -- 秒は攻撃の速さで割る前の Config.luau の Bukishu 節・Ougi 節と同じ長さで書いてある
 Ugoki.SOSA = {
 	Oto = UgokiOtoSosa,
@@ -418,7 +419,7 @@ function Ugoki.actionMeiOf(action: string, step: number?): string
 end
 
 -- 操作キャラクター characterId の、行動 action（段 step）の動き。その段の動きがまだ無ければ 1 段目の動きで代える（棒立ちにしない）。
--- 骨の表で動かさないキャラクターと、攻撃でない行動（ガード・回避・被弾など）は nil（公開したモーションのまま）
+-- 骨の表で動かさないキャラクターと、表に無い行動（回避・被弾など）は nil（公開したモーションのまま）
 function Ugoki.actionClipOf(characterId: string, action: string, step: number?): Clip?
 	local hyo = Ugoki.SOSA[characterId]
 	if not hyo then
@@ -583,11 +584,14 @@ function Ugoki.mazeru(out: { number }, mae: { number }, wari: number)
 	end
 end
 
--- くり返さない動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒で抜ける。範囲の外は 0。
+-- 動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒で抜ける。範囲の外は 0。
 -- tsuzuki は前の段から続けて始めたか（入りの溶かし込みをしない）。次の段へつなぐ動き（tsunagu）は終わりで抜けず、合図を待つ間
--- （TSUNAGI.MACHI）も 1 のまま
+-- （TSUNAGI.MACHI）も 1 のまま。くり返す動き（ガード）は、行動が続く間ずっと 1 のまま
 function Ugoki.omomiOf(clip: Clip, t: number, tsuzuki: boolean?): number
 	local iri = if tsuzuki then 1 else math.clamp(t / Ugoki.IRI, 0, 1)
+	if clip.loop then
+		return if t < 0 then 0 else iri
+	end
 	if clip.tsunagu then
 		return if t < 0 or t > clip.length + Ugoki.TSUNAGI.MACHI then 0 else iri
 	end
