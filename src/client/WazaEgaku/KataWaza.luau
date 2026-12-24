@@ -701,6 +701,9 @@ local function ikimonoSo(so: So, momo: Color3, bamen: Bamen): Egaki
 		atari = function(root: BasePart, ashimoto: number)
 			WazaIkimono.dasu(so, mukiCf(root, ashimoto, so.Takasa or 3, so.Yaw or 0), bamen, root, momo)
 		end,
+		koshin = function()
+			WazaIkimono.kamaeru(so, bamen)
+		end,
 		kesu = function() end,
 	}
 end

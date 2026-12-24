@@ -1,6 +1,7 @@
 --!strict
 -- 操作キャラクターに付いてくる相棒（#598。ネムのピヨチとウサピ、シャオランのリーリー）。だれが何を連れるかと付いてき方は Config.luau の Otomo 節、
--- メッシュは KataMesh（サーバーが作った元を写す）。骨は無く、体の左右に浮かせてコードで揺らす。
+-- メッシュは KataMesh（サーバーが作った元を写す）。骨は無く、体の左右に浮かせてコードで揺らす。Config に Hashiru のある相棒（リーリー）は、
+-- 浮かせずに、骨を動かして地面を走らせる（OtomoHashiri。#599）。技の描き手が yobu を呼んでいる間だけ、浮く相棒と同じ体の横の場所へ飛び乗る。
 --
 -- - 見た目だけ。固定した部品を自分の画面にだけ置き、当たり・接触・空間クエリ・影から外す（複製しない。ほかのプレイヤーの相棒は、
 --   それぞれの画面が Attribute の CharacterId を読んで描く）
@@ -13,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local KataMesh = require(ReplicatedStorage.Shared.KataMesh)
+local OtomoHashiri = require(script.Parent.OtomoHashiri)
 
 local Otomo = {}
 
@@ -35,9 +37,14 @@ type Hitotsu = {
 	bairitsu: number,
 	-- この回に、技の頼みで置いたか
 	deta: boolean,
+	-- 地面を走っている間の様子（体の横にいる間と、技の間は nil）
+	hashiri: OtomoHashiri.Jotai?,
+	-- 骨と、ふだんの高さの時の休息の置き方（骨の無いメッシュは空）
+	hone: { [Bone]: CFrame },
 }
 
-type Kumi = { characterId: string, otomo: { Hitotsu } }
+-- yobareta は、次に描く回に体の横へ呼ばれているか
+type Kumi = { characterId: string, otomo: { Hitotsu }, yobareta: boolean }
 
 local kumi: { [Model]: Kumi } = {}
 
@@ -52,6 +59,25 @@ local function folderOf(): Folder
 	return created
 end
 
+-- ふだんの高さに対して bairitsu 倍（katachi は縦横の潰れ）にする。骨の位置は部品の大きさに付いてこないので、一緒に直す
+local function ookisa(hitotsu: Hitotsu, bairitsu: number, katachi: Vector3?)
+	local size = hitotsu.moto * bairitsu * (katachi or Vector3.one)
+	if hitotsu.part.Size == size then
+		return
+	end
+	hitotsu.part.Size = size
+	for bone, cf in hitotsu.hone do
+		bone.CFrame = CFrame.new(cf.Position * bairitsu) * cf.Rotation
+	end
+end
+
+-- 骨に姿を当てる。sugata に無い骨は休息の姿
+local function sugataWo(hitotsu: Hitotsu, sugata: OtomoHashiri.Sugata?)
+	for bone in hitotsu.hone do
+		bone.Transform = if sugata then sugata[bone.Name] or CFrame.identity else CFrame.identity
+	end
+end
+
 -- 元のメッシュを写して高さ nagasa にする。まだ届いていなければ nil（次のフレームに作り直す）
 local function utsusu(def: Config.OtomoDef): MeshPart?
 	local oki = ReplicatedStorage:FindFirstChild(KataMesh.FOLDER)
@@ -60,7 +86,15 @@ local function utsusu(def: Config.OtomoDef): MeshPart?
 		return nil
 	end
 	local part = moto:Clone()
-	part.Size = moto.MeshSize * (def.Nagasa / moto.MeshSize.Y)
+	local bairitsu = def.Nagasa / moto.MeshSize.Y
+	part.Size = moto.MeshSize * bairitsu
+	for _, bone in part:GetDescendants() do
+		if bone:IsA("Bone") then
+			bone.CFrame = CFrame.new(bone.Position * bairitsu) * bone.CFrame.Rotation
+		end
+	end
+	-- 地面を走る相棒は、影が無いと浮いて見える
+	part.CastShadow = def.Hashiru ~= nil
 	part.Parent = folderOf()
 	return part
 end
@@ -90,6 +124,12 @@ local function kumiOf(character: Model, characterId: string, root: BasePart): Ku
 			end
 			return nil
 		end
+		local hone: { [Bone]: CFrame } = {}
+		for _, bone in part:GetDescendants() do
+			if bone:IsA("Bone") then
+				hone[bone] = bone.CFrame
+			end
+		end
 		table.insert(otomo, {
 			def = def,
 			part = part,
@@ -99,6 +139,7 @@ local function kumiOf(character: Model, characterId: string, root: BasePart): Ku
 			tanomiBairitsu = 1,
 			bairitsu = 1,
 			deta = false,
+			hone = hone,
 		})
 	end
 	-- 絵は映してから取りに行くので、先に読み込む（別の姿 Sugata は、これに加えて shimau でいつも描いておく）
@@ -109,7 +150,7 @@ local function kumiOf(character: Model, characterId: string, root: BasePart): Ku
 		end
 		ContentProvider:PreloadAsync(parts)
 	end)
-	local atarashii: Kumi = { characterId = characterId, otomo = otomo }
+	local atarashii: Kumi = { characterId = characterId, otomo = otomo, yobareta = false }
 	kumi[character] = atarashii
 	return atarashii
 end
@@ -149,20 +190,46 @@ function Otomo.tanomu(character: Model, mesh: string, cframe: CFrame, takasa: nu
 	end
 end
 
--- 出番でない別の姿（Sugata）を、元の姿の体の中へ小さくしまう。透明にして隠すと描かれず、先に読み込んでも、初めて出す技の間
--- ずっと灰色のことがある（#601）。体を透かしている間だけは中が見えるので消す
+-- 体 character の相棒を、次に描く回は体の横（Config の Migi・Mae・Ue）へ呼ぶ（相棒の出る技の間、描き手が毎フレーム呼ぶ）。
+-- 地面を走る相棒が、構えの手もとへ飛び乗ってから技に出るように。もともと浮いている相棒は変わらない
+function Otomo.yobu(character: Model)
+	local item = kumi[character]
+	if item then
+		item.yobareta = true
+	end
+end
+
+-- 別の姿（Sugata）が技に出ている間は、元の姿の居場所を合わせておく（技が終わったら、そこから戻る）。出番でない別の姿は、今見えている
+-- 姿の体の中へ小さくしまう。透明にして隠すと描かれず、先に読み込んでも、初めて出す技の間ずっと灰色のことがある（#601）。
+-- 体を透かしている間だけは中が見えるので消す
 local function shimau(item: Kumi, sukashi: number)
-	for _, hitotsu in item.otomo do
-		local sugata = hitotsu.def.Sugata
-		if sugata and not hitotsu.deta then
-			for _, moto in item.otomo do
-				if moto.def.Mesh == sugata then
-					hitotsu.part.CFrame = moto.part.CFrame
-				end
+	for _, moto in item.otomo do
+		if moto.def.Sugata then
+			continue
+		end
+		local mieru = moto
+		for _, hitotsu in item.otomo do
+			if hitotsu.def.Sugata == moto.def.Mesh and hitotsu.deta then
+				mieru = hitotsu
+				moto.ichi, moto.muki, moto.hashiri = hitotsu.ichi, hitotsu.muki, nil
+				moto.bairitsu = hitotsu.bairitsu * hitotsu.def.Nagasa / moto.def.Nagasa
 			end
-			hitotsu.bairitsu = SHIMAU
-			hitotsu.part.Size = hitotsu.moto * SHIMAU
-			hitotsu.part.LocalTransparencyModifier = if sukashi > 0 then 1 else 0
+		end
+		local naka = mieru.part.CFrame
+		for bone, cf in mieru.hone do
+			-- 根の骨が傾けた分だけ、しまう所も動かす
+			if bone.Parent == mieru.part then
+				naka *= cf * bone.Transform * cf:Inverse()
+			end
+		end
+		for _, hitotsu in item.otomo do
+			if hitotsu.def.Sugata == moto.def.Mesh and not hitotsu.deta then
+				hitotsu.part.CFrame = naka
+				hitotsu.ichi, hitotsu.muki = moto.ichi, moto.muki
+				hitotsu.bairitsu = SHIMAU
+				ookisa(hitotsu, SHIMAU)
+				hitotsu.part.LocalTransparencyModifier = if sukashi > 0 then 1 else 0
+			end
 		end
 	end
 end
@@ -203,10 +270,12 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 	local kakusu: { [string]: boolean } = {}
 	for _, hitotsu in item.otomo do
 		local moto = hitotsu.def.Sugata
-		if moto then
-			kakusu[if hitotsu.tanomi then moto else hitotsu.def.Mesh] = true
+		if moto and hitotsu.tanomi then
+			kakusu[moto] = true
 		end
 	end
+	local yobareta = item.yobareta
+	item.yobareta = false
 	for _, hitotsu in item.otomo do
 		local def = hitotsu.def
 		local part = hitotsu.part
@@ -214,6 +283,27 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 		local tanomi = hitotsu.tanomi
 		hitotsu.deta = tanomi ~= nil
 		local bairitsu = 1
+		local hashiru = def.Hashiru
+		-- 走りの足もとの置き方と、骨の回転
+		local ashi: CFrame?, sugata: OtomoHashiri.Sugata? = nil, nil
+		if tanomi or yobareta or not hashiru then
+			hitotsu.hashiri = nil
+		else
+			local jotai = hitotsu.hashiri
+				or OtomoHashiri.hajime(
+					hitotsu.ichi - Vector3.yAxis * hitotsu.moto.Y * hitotsu.bairitsu / 2,
+					hitotsu.muki
+				)
+			hitotsu.hashiri = jotai
+			ashi, sugata = OtomoHashiri.koshin(
+				jotai,
+				hashiru,
+				{ ashimoto = ashimoto, yaw = yaw, joge = root.AssemblyLinearVelocity.Y },
+				section.Hanare,
+				dt
+			)
+		end
+		sugataWo(hitotsu, sugata)
 		if tanomi then
 			hitotsu.tanomi = nil
 			bairitsu = hitotsu.tanomiBairitsu
@@ -221,6 +311,10 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 			local mae = tanomi.LookVector
 			hitotsu.muki = math.atan2(-mae.X, -mae.Z)
 			part.CFrame = tanomi
+		elseif ashi and hitotsu.hashiri then
+			local cframe = ashi * CFrame.new(0, hitotsu.moto.Y * hitotsu.bairitsu / 2, 0)
+			hitotsu.ichi, hitotsu.muki = cframe.Position, hitotsu.hashiri.muki
+			part.CFrame = cframe
 		else
 			local shu = (ima / section.YureByo + def.Zure) * 2 * math.pi
 			local basho = ashimoto
@@ -238,14 +332,14 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 		local katachi = hitotsu.tanomiKatachi
 		if tanomi and katachi then
 			hitotsu.bairitsu = bairitsu
-			part.Size = hitotsu.moto * bairitsu * katachi
-		elseif hitotsu.bairitsu ~= bairitsu or katachi then
+			ookisa(hitotsu, bairitsu, katachi)
+		else
 			hitotsu.tanomiKatachi = nil
 			hitotsu.bairitsu += (bairitsu - hitotsu.bairitsu) * (1 - math.exp(-24 * dt))
 			if math.abs(bairitsu - hitotsu.bairitsu) < 0.01 then
 				hitotsu.bairitsu = bairitsu
 			end
-			part.Size = hitotsu.moto * hitotsu.bairitsu
+			ookisa(hitotsu, hitotsu.bairitsu)
 		end
 	end
 	shimau(item, sukashi)

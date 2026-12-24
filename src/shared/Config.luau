@@ -3482,12 +3482,37 @@ export type NarukamiHabatakiDef = {
 	Hineri: number,
 }
 
+-- 地面を走る相棒の走り方（#599。動かすのは client の OtomoHashiri。メッシュに骨が要る）。Migi・Mae は主の足もとから右と前への離れ、
+-- Hajimeru はそこからこれより離れたら走り出す距離、Tomaru は止まる距離、Yose は寄る速さ（1/秒）、Saidai は走る速さの上限（スタッド/秒）、
+-- Yokeru は主の体から離しておく半径、MukiYose は向きの寄る速さ（1/秒）。姿は Hayasa（スタッド/秒）で一番大きくなり、HoSukunai〜HoOoi は
+-- 1 秒の歩数、Haneru は 1 歩で跳ねる高さ、Ashi・Ude は足と腕を前後へ振る角度、Furu は体を左右へ振る角度、Maenomeri は前への傾き（度）
+export type OtomoHashiruDef = {
+	Migi: number,
+	Mae: number,
+	Hajimeru: number,
+	Tomaru: number,
+	Yose: number,
+	Saidai: number,
+	Yokeru: number,
+	MukiYose: number,
+	Hayasa: number,
+	HoSukunai: number,
+	HoOoi: number,
+	Haneru: number,
+	Ashi: number,
+	Ude: number,
+	Furu: number,
+	Maenomeri: number,
+}
+
 -- 操作キャラクターに付いてくる相棒 1 体（#598）。Mesh は KataMesh の名前、Nagasa は高さ（スタッド）、Migi・Mae は体の右と前への離れ、
 -- Ue は足もとから中心までの高さ、Zure は上下の揺れの始まりのずれ（0〜1。2 体が同じ動きにならないように）。Sugata は、同じ相棒の別の姿の
--- 時に、元の姿の Mesh（#599。技が頼んでいる間だけ出し、その間は元の姿を消す）
+-- 時に、元の姿の Mesh（#599。技が頼んでいる間だけ出し、その間は元の姿を消す）。Hashiru があれば、ふだんは地面を走って付いてきて、
+-- Migi・Mae・Ue の場所には相棒の出る技の間だけ飛び乗る
 export type OtomoDef = {
 	Mesh: string,
 	Sugata: string?,
+	Hashiru: OtomoHashiruDef?,
 	Nagasa: number,
 	Migi: number,
 	Mae: number,
@@ -17541,10 +17566,36 @@ local Config: Config = {
 				{ Mesh = "Piyochi", Nagasa = 1.15, Migi = 1.9, Mae = -0.35, Ue = 3.5, Zure = 0 },
 				{ Mesh = "Usapi", Nagasa = 1.45, Migi = -1.9, Mae = -0.35, Ue = 3.6, Zure = 0.45 },
 			},
-			-- 左肩の後ろから顔を出す（公式の絵）
+			-- ふだんは左の横を走り（本人 2026-12-24）、技では左肩の後ろへ飛び乗ってから出る
 			Shaoran = {
-				{ Mesh = "Riri", Nagasa = 1.6, Migi = -1.15, Mae = -0.75, Ue = 3.7, Zure = 0 },
-				{ Mesh = "RiriTama", Sugata = "Riri", Nagasa = 1.5, Migi = -1.15, Mae = -0.75, Ue = 3.7, Zure = 0 },
+				{
+					Mesh = "RiriHone",
+					Nagasa = 1.6,
+					Migi = -1.15,
+					Mae = -0.75,
+					Ue = 3.7,
+					Zure = 0,
+					Hashiru = {
+						Migi = -2.8,
+						Mae = 0.4,
+						Hajimeru = 1.2,
+						Tomaru = 0.3,
+						Yose = 12,
+						Saidai = 48,
+						Yokeru = 1.8,
+						MukiYose = 12,
+						Hayasa = 25,
+						HoSukunai = 3.5,
+						HoOoi = 5.5,
+						Haneru = 0.45,
+						Ashi = 62,
+						Ude = 45,
+						Furu = 9,
+						Maenomeri = 16,
+					},
+				},
+				{ Mesh = "Riri", Sugata = "RiriHone", Nagasa = 1.6, Migi = -1.15, Mae = -0.75, Ue = 3.7, Zure = 0 },
+				{ Mesh = "RiriTama", Sugata = "RiriHone", Nagasa = 1.5, Migi = -1.15, Mae = -0.75, Ue = 3.7, Zure = 0 },
 			},
 		},
 	},

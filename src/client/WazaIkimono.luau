@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local ArashiDogu = require(script.Parent.ArashiDogu)
 local KataKazari = require(script.Parent.KataKazari)
+local Otomo = require(script.Parent.Otomo)
 local WazaAibou = require(script.Parent.WazaAibou)
 local WazaEgakuDogu = require(script.Parent.WazaEgakuDogu)
 local WazaSaka = require(script.Parent.WazaSaka)
@@ -346,6 +347,13 @@ function WazaIkimono.dasu(so: So, base: CFrame, bamen: WazaEgakuDogu.Bamen, root
 		end
 	end
 	e(so, base, root, iro)
+end
+
+-- 層 so の技の間、毎フレーム呼ぶ。相棒の層なら、構えの手もと（体の横）へ呼び寄せる
+function WazaIkimono.kamaeru(so: So, bamen: WazaEgakuDogu.Bamen)
+	if so.E and not E[so.E] then
+		Otomo.yobu(bamen.character)
+	end
 end
 
 -- 絵を先に読み、宙の小さい札（BillboardGui）に貼ったまま持っておく。読んだだけの絵は、宙の札に初めて貼ってから約 0.3 秒のあいだ

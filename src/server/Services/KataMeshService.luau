@@ -31,6 +31,14 @@ function KataMeshService.start()
 				part.CanQuery = false
 				part.CanTouch = false
 				part.CastShadow = false
+				local bones: { [string]: Bone } = {}
+				for _, hone in def.hone or {} do
+					local bone = Instance.new("Bone")
+					bone.Name = hone.na
+					bone.CFrame = hone.cf
+					bone.Parent = if hone.oya then bones[hone.oya] else part
+					bones[hone.na] = bone
+				end
 				part.Parent = folder
 			end)
 			if not ok then

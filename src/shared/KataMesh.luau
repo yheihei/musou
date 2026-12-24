@@ -13,7 +13,10 @@ local KataMesh = {}
 
 KataMesh.FOLDER = "KataMesh"
 
-export type Def = { mesh: string, texture: string, hosei: CFrame?, nagasa: number? }
+-- 骨 1 本。oya は親の骨の名前（省くと部品）、cf は元のメッシュの大きさで見た、親からの休息の置き方
+export type Hone = { na: string, oya: string?, cf: CFrame }
+-- hone は骨のあるメッシュの骨の並び（親が先）。KataMeshService が元の部品に付ける
+export type Def = { mesh: string, texture: string, hosei: CFrame?, nagasa: number?, hone: { Hone }? }
 
 -- まだ上げていないメッシュの仮の ID
 KataMesh.KARI = "rbxassetid://0"
@@ -32,7 +35,9 @@ KataMesh.GYUTO = "Gyuto"
 -- 顔の向きは MeshPart の前（-Z）、頭が上（+Y）
 KataMesh.PIYOCHI = "Piyochi"
 KataMesh.USAPI = "Usapi"
--- シャオランの相棒のパンダのリーリー（#599）。両手を広げた姿と、転がる技の丸まった姿
+-- シャオランの相棒のパンダのリーリー（#599）。ふだん走る骨のある姿、技の両手を広げた姿と、転がる技の丸まった姿。技の姿は大きさと
+-- 潰れを変えるので、骨のない物を使う
+KataMesh.RIRI_HONE = "RiriHone"
 KataMesh.RIRI = "Riri"
 KataMesh.RIRI_TAMA = "RiriTama"
 
@@ -42,8 +47,22 @@ KataMesh.HYO = {
 	[KataMesh.PIYOCHI] = { mesh = "rbxassetid://72793965345226", texture = "rbxassetid://104518925970356" },
 	[KataMesh.USAPI] = { mesh = "rbxassetid://86050506298012", texture = "rbxassetid://108848633203503" },
 	-- 同じ作り方（2026-12-24。#599）。Model 130937753011934（両手を広げた姿）・132940809253213（玉）
-	[KataMesh.RIRI] = { mesh = "rbxassetid://134954720365268", texture = "rbxassetid://115515627718438" },
+	-- 両手を広げた姿の絵は、首の布の左右に垂れた端を消して三角だけにした物（RIRI_HONE と同じ絵。本人 2026-12-24）
+	[KataMesh.RIRI] = { mesh = "rbxassetid://134954720365268", texture = "rbxassetid://136358882552797" },
 	[KataMesh.RIRI_TAMA] = { mesh = "rbxassetid://109509699791955", texture = "rbxassetid://137731911312312" },
+	-- 両手を広げた姿と同じメッシュに、手元で骨と重みを付けた物（2026-12-24）。Model 129292075133470。L は体の左
+	[KataMesh.RIRI_HONE] = {
+		mesh = "rbxassetid://113755949019567",
+		texture = "rbxassetid://136358882552797",
+		hone = {
+			{ na = "Koshi", cf = CFrame.new(0, -0.5207, 0) * CFrame.Angles(0, math.pi, 0) },
+			{ na = "Atama", oya = "Koshi", cf = CFrame.new(0, 0.54, 0) },
+			{ na = "UdeL", oya = "Koshi", cf = CFrame.new(0.42, 0.42, 0) },
+			{ na = "UdeR", oya = "Koshi", cf = CFrame.new(-0.42, 0.42, 0) },
+			{ na = "AshiL", oya = "Koshi", cf = CFrame.new(0.25, -0.08, 0) },
+			{ na = "AshiR", oya = "Koshi", cf = CFrame.new(-0.25, -0.08, 0) },
+		},
+	},
 	-- 本人の Meshy（2026-12-15）で作った古い和釘。600 面へリメッシュし、Open Cloud で Model 70760583150604 として上げた
 	[KataMesh.KUGI] = { mesh = "rbxassetid://81790590618469", texture = "rbxassetid://132349445151905" },
 	-- 本人の Meshy（2026-12-15）で作った、地面から剥がれた岩。600 面へリメッシュし、Model 118388102676966 として上げた
