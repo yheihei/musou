@@ -19366,10 +19366,10 @@ local Config: Config = {
 		-- 軽い音をまとめた最短の秒、OmoiNoAto は重い音の後に軽い音を鳴らさない秒。Ninzu は判定 1 つで Kazu 体以上に当てたときに足す dB、
 		-- OugiDb は奥義の途中の軽い音に足す dB。HayasaYure は鳴らすたびに速さ（高さ）を変える幅、Uchi は軽い音を打撃にする武器種
 		Meichu = {
-			Karui = 0.75,
-			Omoi = 1,
-			HokaKarui = 0.2,
-			HokaOmoi = 0.35,
+			Karui = 0.32,
+			Omoi = 0.5,
+			HokaKarui = 0.1,
+			HokaOmoi = 0.18,
 			HokaKankaku = 0.15,
 			Kankaku = 0.07,
 			KankakuOugi = 0.11,

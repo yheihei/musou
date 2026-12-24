@@ -1,6 +1,8 @@
 """攻撃が敵に当たった音 9 本（MeichuOto.luau）。素材を使わず計算で作る。Codex（gpt-6.3-astra）が作った。
 
-使い方: python3.11 atari.py <出力フォルダ>（測るのは hakaru.py <出力フォルダ>）。
+狙いは「ザンッ」。一太刀のノイズ「ザ」と、180〜450Hz の詰まった共鳴「ン」を重ね、尾を短く切る。
+使い方: python3.11 atari.py <出力フォルダ>（測るのは hakaru.py <出力フォルダ>）。NumPy と標準ライブラリだけを使う。
+聞き比べの kurabe.wav は、A = 登録した音、B = 共鳴を太く低く、C = 頭を鋭く短く。
 """
 import sys
 import wave
@@ -15,20 +17,60 @@ def attack(t, ms):
     return np.clip((t + 1/SR*1000)/ms, 0, 1)**.72
 
 
-def burst(t, start, fall, rise=.4):
-    u = t-start
-    return attack(u, rise)*np.exp(-np.maximum(u-rise, 0)/fall)
+def hit(kind, i, variant='A'):
+    heavy = kind == 'omoi'
+    blunt = kind == 'karui_uchi'
+    thick, sharp = variant == 'B', variant == 'C'
+    rng = np.random.default_rng((1200 if heavy else 910 if blunt else 600)+i)
+    length = ([360, 340, 380] if heavy else [162, 150, 174])[i]
+    t = np.arange(round(SR*length/1000))*1000/SR
+    tune = [1., 1.055, .95][i]
+    u = t*tune
 
+    def band(lo, hi):
+        # 滑らかな肩の帯域雑音。局所的な音量の偏りを緩める
+        n = 1 << (len(t)+4095).bit_length()
+        f = np.fft.rfftfreq(n, 1/SR)/tune
+        filt = (1-np.exp(-(f/lo)**8))*np.exp(-(f/hi)**6)
+        z = np.fft.irfft(np.fft.rfft(rng.normal(size=n))*filt)
+        w = min(2048, round(SR*max(.004, 1.8/lo)))
+        s = np.cumsum(np.r_[0., z*z])
+        j = np.arange(len(t))+2048
+        return z[j]/np.sqrt(.85*(s[j+w]-s[j-w])/(2*w)+.15*z.var())
 
-def finish(x, t, heavy, drive):
-    # 包絡の山を打点に置き、飽和は立ち上がり付近を中心にかける
-    p = 9 if heavy else 5
-    edge = np.minimum(attack(t, p), np.exp(-np.maximum(t-p, 0)/(39 if heavy else 17)))
-    end = np.sin(np.pi/2*np.clip((t[-1]-t)/(42 if heavy else 12), 0, 1))**2
-    level = .28+.72*edge
-    y = level*np.tanh(drive*x/level)*end
-    # 両端に段差を作らず平均をゼロにする
-    w = end*edge
+    def env(rise, span):
+        # 前半は密度を残し、終端で急に絞る
+        a = np.maximum(0, (u-rise)/span)
+        return attack(u, rise)*np.exp(-1.6*a-0.76*a**6)
+
+    # 刃先と切り口は同じ山。細かな粒はノイズ同士の積で作る
+    rise = 5 if heavy else 3.6 if blunt else 2.6
+    span = 52 if heavy else 24 if sharp else 33
+    grain = 1+[.29,.36,.24][i]*np.tanh(band(320, 1050))
+    edge = band(1150 if heavy else 1350, 4800 if blunt else 5100 if heavy else 6850 if sharp else 5950)
+    bite = band(720, 2130)
+    brightness = .99 if blunt else 1.4 if sharp else 1.12 if heavy else 1.21
+    head = (brightness*edge*grain+.69*bite)*env(rise, span)
+
+    # 帯域雑音の芯に、ごく短い非整数倍の揺らぎを混ぜる
+    center = 234 if heavy else 262 if blunt else 249 if thick else 316
+    freq = center*tune*(1+.12*np.exp(-u/15)+.055*band(16, 71))
+    phase = np.cumsum(freq)*2*np.pi/SR
+    modes = sum(np.sin(r*phase+rng.uniform(-np.pi,np.pi)) for r in (1,1.31,1.89))
+    body = band((.89 if kind == "karui_kiri" and not thick else .80)*center,1.48*center)+.18*modes+.34*band(405,725)
+    weight = 1.26 if thick else .80 if blunt else .83
+    x = head+weight*body*env(rise+1, 166 if heavy else 81)
+    if heavy:
+        x += 1.12*band(67, 143)*env(6, 106)
+    else:
+        x += .14*band(98, 174)*env(3, 43)
+
+    # 柔らかくピークを抑え、終端をゼロへ
+    limit = .55+.45*env(rise, 70 if heavy else 15 if blunt else 21)
+    y = limit*np.tanh(([.62,.52,.60] if heavy else [.60,.63,.58])[i]*x/limit)
+    fade = np.sin(np.pi/2*np.clip((t[-1]-t)/24, 0, 1))**2
+    y *= fade
+    w = env(rise, 110 if heavy else 60)*fade
     y -= w*(y.sum()/w.sum())
     a = np.rint(y*(PEAK/np.max(abs(y)))).astype(np.int32)
     # 量子化で生じる端数も分配して補正
@@ -38,56 +80,6 @@ def finish(x, t, heavy, drive):
         a[idx[np.linspace(0, len(idx)-1, abs(err), dtype=int)]] -= np.sign(err)
     assert a[0] and a[-1] == 0 and a.sum() == 0
     return a.astype('<i2')
-
-
-def hit(kind, i):
-    h = kind == 'omoi'
-    k = kind == 'karui_kiri'
-    rng = np.random.default_rng((331 if k else 823 if h else 513)+i)
-    length = ([490, 465, 515] if h else [152, 138, 164] if k else [144, 132, 157])[i]
-    t = np.arange(round(SR*length/1000))*1000/SR
-    tune = [1., 1.075, .94][i]
-    u = t*tune
-
-    def band(lo, hi):
-        # 余白付きの乱数列から、両肩が滑らかな帯域を切り出す
-        n = len(t)+4096
-        f = np.fft.rfftfreq(n, 1/SR)/tune
-        filt = (1-np.exp(-(f/lo)**6))*np.exp(-(f/hi)**4)
-        z = np.fft.irfft(np.fft.rfft(rng.normal(size=n))*filt, n)[2048:-2048]
-        return z/np.std(z)
-
-    def grains(count, a, b, width):
-        env = np.zeros_like(t)
-        for pos in rng.uniform(a, b, count):
-            env += rng.uniform(.3, 1)*burst(u, pos, width*rng.uniform(.55, 1.5), .25)
-        return env
-
-    if k:
-        # 刃先、切り口の擦れ、遅れて潰れる芯
-        tip = .53*band(2450, 5300)*burst(u, 0, 8, 4)
-        rub = np.exp(-u/29)
-        scrape = (rub*band(1650, 4250)+(1-rub)*band(790, 2470))
-        cloth = scrape*(.48+.24*grains(17, 3, 62, 2.5))*burst(u, 1, 26, 5)
-        flesh = .48*band(475, 990)*burst(u, 3, 23, 4)
-        x = tip+cloth+flesh
-    elif not h:
-        palm = .39*band(1830, 4530)*burst(u, 0, 9, 4)
-        crack = band(720, 1850)*(.32+.18*grains(10, 2, 38, 2))*burst(u, 1, 18, 4)
-        body = .60*band(275, 620)*burst(u, 0, 24, 5)
-        x = palm+crack+body+.16*band(155, 340)*burst(u, 4, 21, 3)
-    else:
-        snap = .59*band(1460, 4300)*burst(u, 0, 6, 5)*np.clip((24-u)/7, 0, 1)
-        crush = (.53*band(185, 417)+.31*band(465, 1300))*burst(u, 0, 48, 8)*np.clip((145-u)/40, 0, 1)
-        gravel = .23*band(740, 3450)*grains(27, 6, 146, 4)*np.exp(-u/68)
-        # 低い共鳴を複数重ね、位相と周波数を揺らす
-        freq = (65+55*np.exp(-u/118))*tune*(1+.032*band(7, 35))
-        phase = np.cumsum(freq)*2*np.pi/SR
-        low = sum(amp*np.sin(r*phase+rng.uniform(-2, 2)) for r, amp in
-                  [(1,.59), (1.093,.24), (2.04,.23), (2.93,.19)])
-        bass = (.55*low+.31*band(68, 146)+.15*band(184, 380))*burst(u, 0, [118,111,98][i], 10)
-        x = snap+crush+gravel+bass
-    return finish(x, t, h, [1.02,1.39,1.32][i] if h else 1.2 if k else 1.36)
 
 
 def write(path, data):
@@ -120,6 +112,19 @@ def main(folder):
             parts.append(np.zeros(round(.8*SR), dtype=np.int32))
         parts.append(mix)
     write(folder/'tameshi.wav', np.concatenate(parts))
+
+    parts = []
+    for variant in 'ABC':
+        sounds = bank['karui_kiri'] if variant == 'A' else [
+            hit('karui_kiri', i, variant) for i in range(3)]
+        step = round(.28*SR)
+        mix = np.zeros(3*step+len(sounds[0]), dtype='<i2')
+        for p, idx in enumerate([0,1,2,0]):
+            mix[p*step:p*step+len(sounds[idx])] = sounds[idx]
+        if parts:
+            parts.append(np.zeros(SR, dtype='<i2'))
+        parts.append(mix)
+    write(folder/'kurabe.wav', np.concatenate(parts))
 
 
 if __name__ == '__main__':
