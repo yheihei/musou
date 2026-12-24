@@ -4080,12 +4080,12 @@ local MOJI_NIJI = {
 
 -- ネムの絵筆の 6 色（#600。桃・橙・黄・緑・青・紫。通常の 6 段で 1 色ずつ積み上がる）。Usu は筆の入り、Koi は止め
 local EFUDE = {
-	Momo = { Usu = { 255, 120, 180 }, Koi = { 255, 70, 150 } },
-	Daidai = { Usu = { 255, 165, 70 }, Koi = { 255, 118, 20 } },
-	Ki = { Usu = { 255, 228, 90 }, Koi = { 250, 196, 20 } },
-	Midori = { Usu = { 115, 220, 105 }, Koi = { 45, 175, 80 } },
-	Ao = { Usu = { 95, 170, 255 }, Koi = { 40, 110, 245 } },
-	Murasaki = { Usu = { 185, 115, 255 }, Koi = { 135, 60, 235 } },
+	Momo = { Usu = { 230, 136, 158 }, Koi = { 196, 66, 104 } },
+	Daidai = { Usu = { 232, 150, 92 }, Koi = { 206, 94, 38 } },
+	Ki = { Usu = { 234, 204, 122 }, Koi = { 204, 156, 52 } },
+	Midori = { Usu = { 116, 176, 126 }, Koi = { 38, 108, 72 } },
+	Ao = { Usu = { 108, 156, 192 }, Koi = { 32, 88, 140 } },
+	Murasaki = { Usu = { 172, 126, 186 }, Koi = { 110, 58, 134 } },
 }
 local EFUDE_NIJI =
 	{ EFUDE.Momo.Koi, EFUDE.Daidai.Koi, EFUDE.Ki.Koi, EFUDE.Midori.Koi, EFUDE.Ao.Koi, EFUDE.Murasaki.Koi }
