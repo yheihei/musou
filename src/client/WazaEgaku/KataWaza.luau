@@ -6,7 +6,7 @@
 --   前の面（Mae。#600）は、Zenpo だけ前に立てた面に、上を 0 度・右を正として描く
 -- - Obi 前へまっすぐ伸びる紙の帯。真ん中の太い帯と、左右へふくらむ細い帯。Zenpo から始め、Ue 度だけ上へ向ける
 -- - Kami 体の周りへ広がる紙の輪。Mae があれば、当たりまで頭の上で小さく回す
--- - Usagi・Kitsune 前の地面から跳ね上がる兎・狐火の粒
+-- - Usagi・Kitsune・Doku・Hinoko 前の地面から跳ね上がる兎・狐火・毒の雫・火の粉の粒
 -- - Fuda 体から Kara〜Made の向きへ、同じ間隔で並んで飛ぶ呪符（#597。360 度なら周りへ一回り）
 -- - Honoo Kara〜Made の扇か輪の中を、内から外へ噴き上がる炎（#597）
 -- - Ikimono 描いた生き物が動いて当たる（WazaIkimono。#600）
@@ -68,15 +68,19 @@ local WA_MAWARU = 5
 local WA_MAE_MAWARU = 14
 local WA_MAE_TAKASA = 6.6
 local WA_MAE_BYO = 0.12
--- 兎: 大きさ・跳ね上がる速さ・落ちる速さ・土煙の数
+-- 兎: 大きさ・散る角度（度）・跳ね上がる速さ・落ちる速さ・土煙の数
 local USAGI_OKISA = 2.6
+local USAGI_CHIRU = 12
 local USAGI_HAYASA = NumberRange.new(20, 30)
 local USAGI_OCHIRU = 46
 local USAGI_KEMURI = 6
--- 地面から跳ね上がる粒の絵（種類 Shu ごと。2 つの粒の元に 1 つずつ）
-local HANERU: { [string]: { ArashiDogu.E } } = {
-	Usagi = { ArashiDogu.USAGI, ArashiDogu.USAGI_HIDARI },
-	Kitsune = { ArashiDogu.KITSUNE_AKA, ArashiDogu.HONOO_AKA },
+-- 地面から跳ね上がる粒（種類 Shu ごと）: 2 つの粒の元の絵・大きさ・散る角度（度）と、白黒の絵を層の 2 色で染めるか
+type Haneru = { e: { ArashiDogu.E }, okisa: number, chiru: number, someru: boolean? }
+local HANERU: { [string]: Haneru } = {
+	Usagi = { e = { ArashiDogu.USAGI, ArashiDogu.USAGI_HIDARI }, okisa = USAGI_OKISA, chiru = USAGI_CHIRU },
+	Kitsune = { e = { ArashiDogu.KITSUNE_AKA, ArashiDogu.HONOO_AKA }, okisa = USAGI_OKISA, chiru = USAGI_CHIRU },
+	Doku = { e = { ArashiDogu.DOKU_EKI, ArashiDogu.DOKU_SHIBUKI }, okisa = 1.9, chiru = 34, someru = true },
+	Hinoko = { e = { ArashiDogu.HIBANA, ArashiDogu.HIBANA }, okisa = 0.8, chiru = 48 },
 }
 -- 飛ぶ呪符: 絵（2×2 の格子に 4 種）と絵の中の札の傾き（度。同じだけ回してまっすぐにする）・絵の大きさ・体からの始まり・
 -- 端の札の遅れ（飛ぶ秒に対して）・飛ぶ間の持ち上がり・燃える色へ染める割合・残光の幅と秒・着いた所の火の粉の数
@@ -403,18 +407,23 @@ end
 -- 前の地面から跳ね上がる粒（絵は種類ごとの HANERU）。粒の元は、行動の始めに作っておく（作ったフレームの粒は、置き直す前の所から出る）
 local function haneruSo(so: So, kami: Color3, momo: Color3): Egaki
 	local hirosa = so.Haba or 5
+	local haneru = HANERU[so.Shu]
+	local okisa = haneru.okisa
 	local dai: { Part } = {}
 	local tsubu: { ParticleEmitter } = {}
-	for index, e in HANERU[so.Shu] do
+	for index, e in haneru.e do
 		local part = WazaEgakuDogu.dai("KataWazaHaneru")
 		part.Size = Vector3.new(hirosa, 0.2, hirosa)
 		dai[index] = part
 		tsubu[index] = ArashiDogu.tsubu(part, {
 			Size = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, USAGI_OKISA * 0.5),
-				NumberSequenceKeypoint.new(0.15, USAGI_OKISA),
-				NumberSequenceKeypoint.new(1, USAGI_OKISA),
+				NumberSequenceKeypoint.new(0, okisa * 0.5),
+				NumberSequenceKeypoint.new(0.15, okisa),
+				NumberSequenceKeypoint.new(1, okisa),
 			}),
+			Color = ColorSequence.new(
+				if haneru.someru then (if index == 1 then momo else kami) else Color3.new(1, 1, 1)
+			),
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0),
 				NumberSequenceKeypoint.new(0.75, 0),
@@ -423,7 +432,7 @@ local function haneruSo(so: So, kami: Color3, momo: Color3): Egaki
 			Lifetime = NumberRange.new(so.Nokori * 0.8, so.Nokori),
 			Speed = USAGI_HAYASA,
 			EmissionDirection = Enum.NormalId.Top,
-			SpreadAngle = Vector2.new(12, 12),
+			SpreadAngle = Vector2.new(haneru.chiru, haneru.chiru),
 			Acceleration = Vector3.new(0, -USAGI_OCHIRU, 0),
 			Rotation = NumberRange.new(-14, 14),
 		}, e)

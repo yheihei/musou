@@ -358,10 +358,10 @@ export type WazaMitameSoDef = {
 	O: OMitameDef?,
 	-- 合わせる判定（ActionState.hits の並びの番号。1 から）
 	Hit: number,
-	-- 種類。Fude は筆の跡の弧の帯、Obi は前へまっすぐ伸びる紙の帯、Kami は体の周りで回って広がる紙の輪、Usagi・Kitsune は前の
-	-- 地面から跳ね上がる兎・狐火の粒、Fuda は体から Kara〜Made の向きへ並んで飛ぶ呪符、Honoo は Kara〜Made の扇か輪の中を内から外へ
+	-- 種類。Fude は筆の跡の弧の帯、Obi は前へまっすぐ伸びる紙の帯、Kami は体の周りで回って広がる紙の輪、Usagi・Kitsune・Doku・
+	-- Hinoko は前の地面から跳ね上がる兎・狐火・毒の雫・火の粉の粒、Fuda は体から Kara〜Made の向きへ並んで飛ぶ呪符、Honoo は Kara〜Made の扇か輪の中を内から外へ
 	-- 噴き上がる炎（Haba は炎の大きさ）、Kata は敵将の型の見た目（Kata の種類の描き手。KataEnshutsuDef の Kind）をそのまま使う
-	Shu: "Fude" | "Obi" | "Kami" | "Usagi" | "Kitsune" | "Fuda" | "Honoo" | "Ikimono" | "Kata",
+	Shu: "Fude" | "Obi" | "Kami" | "Usagi" | "Kitsune" | "Doku" | "Hinoko" | "Fuda" | "Honoo" | "Ikimono" | "Kata",
 	-- Fude の面。Mae は体の前に立てた面で、上が 0 度・右が正（#600）
 	Men: ("Yoko" | "Tate" | "Mae")?,
 	-- Ikimono（描いた生き物。#600。WazaIkimono.luau）の、絵の名前（Koi・Sakana・Kotori・Botan・Tora・Hoo・Taikyoku）か相棒のメッシュ
@@ -4714,7 +4714,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 1.5,
 							Knockback = 8,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -4732,7 +4732,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 1.5,
 							Knockback = 8,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -4768,7 +4768,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 1.5,
 							Knockback = 10,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -4819,7 +4819,7 @@ local Config: Config = {
 							Power = 2.2,
 							Reaction = "Knockback",
 							Knockback = 45,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -4838,7 +4838,7 @@ local Config: Config = {
 							Power = 2,
 							Reaction = "Knockback",
 							Knockback = 40,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -4855,7 +4855,7 @@ local Config: Config = {
 							Power = 1.6,
 							Reaction = "Launch",
 							Knockback = 50,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -4873,7 +4873,7 @@ local Config: Config = {
 							Power = 1.2,
 							Reaction = "Launch",
 							Knockback = 45,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 8, Height = 18 },
@@ -4883,7 +4883,7 @@ local Config: Config = {
 							Power = 0.5,
 							Reaction = "Launch",
 							Knockback = 20,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5063,7 +5063,7 @@ local Config: Config = {
 							Power = 3,
 							Reaction = "Knockback",
 							Knockback = 60,
-							Mitame = "Shogeki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5092,7 +5092,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 2,
 							Knockback = 8,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5110,7 +5110,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 2,
 							Knockback = 8,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5128,7 +5128,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 2,
 							Knockback = 10,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5146,7 +5146,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 2,
 							Knockback = 12,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5164,7 +5164,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 2,
 							Knockback = 12,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5181,7 +5181,7 @@ local Config: Config = {
 							Power = 2.8,
 							Reaction = "Knockback",
 							Knockback = 45,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5200,7 +5200,7 @@ local Config: Config = {
 							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 45,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5217,7 +5217,7 @@ local Config: Config = {
 							Power = 1.9,
 							Reaction = "Launch",
 							Knockback = 55,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5234,7 +5234,7 @@ local Config: Config = {
 							Power = 1.5,
 							Reaction = "Launch",
 							Knockback = 45,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
@@ -5242,7 +5242,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Launch",
 							Knockback = 20,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
@@ -5250,7 +5250,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Launch",
 							Knockback = 20,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 18 },
@@ -5258,7 +5258,7 @@ local Config: Config = {
 							Power = 0.9,
 							Reaction = "Launch",
 							Knockback = 30,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5276,7 +5276,7 @@ local Config: Config = {
 							Power = 2.2,
 							Reaction = "Knockback",
 							Knockback = 55,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5293,7 +5293,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
@@ -5301,7 +5301,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
@@ -5309,7 +5309,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
@@ -5317,7 +5317,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
@@ -5325,7 +5325,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Flinch",
 							Knockback = 5,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							-- 最後の払いは斬る弧に合わせた前の扇（本人の判断 2026-11-02。届く距離は片手の斬りの箱と同じ 12）
@@ -5334,7 +5334,7 @@ local Config: Config = {
 							Power = 1.9,
 							Reaction = "Knockback",
 							Knockback = 45,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5351,7 +5351,7 @@ local Config: Config = {
 							Power = 3.6,
 							Reaction = "Knockback",
 							Knockback = 65,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
@@ -5359,7 +5359,7 @@ local Config: Config = {
 							Power = 1.7,
 							Reaction = "Knockback",
 							Knockback = 50,
-							Mitame = "Shogeki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5394,7 +5394,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 4,
 							Knockback = 10,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5413,7 +5413,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 4,
 							Knockback = 10,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5432,7 +5432,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 5,
 							Knockback = 14,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5451,7 +5451,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 4,
 							Knockback = 12,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5470,7 +5470,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 4,
 							Knockback = 12,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5488,7 +5488,7 @@ local Config: Config = {
 							Power = 2.4,
 							Reaction = "Knockback",
 							Knockback = 45,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
@@ -5496,7 +5496,7 @@ local Config: Config = {
 							Power = 0.7,
 							Reaction = "Knockback",
 							Knockback = 40,
-							Mitame = "Shogeki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5516,7 +5516,7 @@ local Config: Config = {
 							Power = 2.8,
 							Reaction = "Knockback",
 							Knockback = 50,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5534,7 +5534,7 @@ local Config: Config = {
 							Power = 2.2,
 							Reaction = "Launch",
 							Knockback = 55,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5552,7 +5552,7 @@ local Config: Config = {
 							Power = 1.7,
 							Reaction = "Launch",
 							Knockback = 45,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Box", Range = 13, Width = 14, Height = 20 },
@@ -5562,7 +5562,7 @@ local Config: Config = {
 							Power = 0.9,
 							Reaction = "Launch",
 							Knockback = 20,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5580,7 +5580,7 @@ local Config: Config = {
 							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 55,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5599,7 +5599,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 2,
 							Knockback = 6,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
@@ -5608,7 +5608,7 @@ local Config: Config = {
 							Reaction = "Flinch",
 							Oshi = 2,
 							Knockback = 6,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Sector", Radius = 15, Angle = 240 },
@@ -5616,7 +5616,7 @@ local Config: Config = {
 							Power = 2,
 							Reaction = "Knockback",
 							Knockback = 50,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -5634,7 +5634,7 @@ local Config: Config = {
 							Power = 3.6,
 							Reaction = "Knockback",
 							Knockback = 65,
-							Mitame = "Kiseki",
+							Mitame = "Waza",
 						},
 						{
 							Shape = { Kind = "Sphere", Radius = 15 },
@@ -5642,7 +5642,7 @@ local Config: Config = {
 							Power = 1.8,
 							Reaction = "Knockback",
 							Knockback = 55,
-							Mitame = "Shogeki",
+							Mitame = "Waza",
 						},
 					},
 				},
@@ -11149,66 +11149,6 @@ local Config: Config = {
 		},
 		Waza = {
 			Shuriken = {
-				Attack = {
-					-- 1段目 斬り払い。右から左へ払う
-					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 1 },
-					},
-					-- 2段目 斬り返し。左から右へ上がりながら払う
-					[2] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 15, Takasa = 1.2 },
-					},
-					-- 4段目 回し蹴り。右から左へ高く払う
-					[4] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 1.4 },
-					},
-					-- 6段目 宙返り。頭上から前の下へ縦に払う。連撃の締め
-					[6] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 120,
-							Made = -15,
-							Takasa = 0.5,
-							Shime = true,
-							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -30 },
-						},
-					},
-				},
-				ChargeKogeki = {
-					-- C1 前蹴り。前へ突き出す。締め
-					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 1, Shime = true },
-					},
-					-- C2 蹴り上げ。左の下から右の上へ払う。締め
-					[2] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = -90,
-							Made = 90,
-							Katamuki = 25,
-							Takasa = 0.6,
-							Shime = true,
-						},
-					},
-					-- C3 前へ蹴り出し、追い打ちの3回は前の高い所まで縦に突き上げる。最後の追い打ちが締め
-					[3] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0 },
-						{
-							Hit = 2,
-							Men = "Tate",
-							Ugoki = "Tsuki",
-							Kara = -10,
-							Made = 60,
-							Takasa = 0,
-							Shime = true,
-							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
-						},
-					},
-				},
 				-- ガードカウンター（段は GuardCounter.STEP）。溜めた構えから右の拳を顎の高さで前へ突き出す（Motions の id200 の4発目）
 				-- のに合わせ、前の扇（140 度の中に縮める）を内から外へ一気に広げる衝撃
 				GuardCounter = {
@@ -11219,66 +11159,6 @@ local Config: Config = {
 			},
 			-- 酉花（#141）。腕で振り撒く動きに合わせる（Motions.luau の Doku）
 			Doku = {
-				Attack = {
-					-- 1段目 踏み込んで右手を前へ突く
-					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 1 },
-					},
-					-- 2段目 右から左へ腕を払って撒く
-					[2] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Katamuki = -8, Takasa = 1.2 },
-					},
-					-- 4段目 左から右へ上がりながら返す
-					[4] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -90, Made = 90, Katamuki = 15, Takasa = 1.2 },
-					},
-					-- 6段目 回りながら膝の高さを左から右へ大きく払う。連撃の締め
-					[6] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = -135,
-							Made = 135,
-							Katamuki = 8,
-							Takasa = 0.4,
-							Shime = true,
-						},
-					},
-				},
-				ChargeKogeki = {
-					-- C1 踏み込んで回し蹴り。右から左へ高く払う。締め
-					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 1.4, Shime = true },
-					},
-					-- C2 跳び上がって蹴り上げる。左の下から右の上へ払う。締め
-					[2] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = -90,
-							Made = 90,
-							Katamuki = 25,
-							Takasa = 0.6,
-							Shime = true,
-						},
-					},
-					-- C3 跳んで回り、追い打ちの3回は前の高い所まで縦に突き上げる。最後の追い打ちが締め
-					[3] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0 },
-						{
-							Hit = 2,
-							Men = "Tate",
-							Ugoki = "Tsuki",
-							Kara = -10,
-							Made = 60,
-							Takasa = 0,
-							Shime = true,
-							Hade = { Men = "Yoko", Kara = -90, Made = 90, Taoshi = 30 },
-						},
-					},
-				},
 				-- ガードカウンター。返しの衝撃は手裏剣セットと同じ（モーションは腕を横に開いて前へ払う id133）
 				GuardCounter = {
 					[1] = {
@@ -11288,118 +11168,6 @@ local Config: Config = {
 			},
 			-- 刀セット（石舟斎。#141）。弧は切っ先の通る向きに合わせた（Motions.luau の打つコマの所の切っ先。GLB からの見積もり）
 			Katana = {
-				Attack = {
-					-- 1段目 正面打ち。頭上から前へ縦に斬り下ろす
-					[1] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 90,
-							Made = -15,
-							Takasa = 0.5,
-							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -20 },
-						},
-					},
-					-- 2段目 袈裟斬り。右の上から左の下へ斬り抜ける
-					[2] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 75, Made = -75, Katamuki = 25, Takasa = 0.6 },
-					},
-					-- 3段目 胴。水平に左から右へ払う
-					[3] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = -70, Made = 70, Takasa = 0.4 },
-					},
-					-- 4段目 突き。前の細い箱の先へ内から外へ広げる
-					[4] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -30, Made = 30, Takasa = 0.4 },
-					},
-					-- 5段目 回転斬り。右から後ろを回って一周する
-					[5] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 180, Made = -180, Takasa = 0.2 },
-					},
-					-- 6段目 唐竹割り。頭上から前の下へ縦に斬り下ろす。連撃の締め
-					[6] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 100,
-							Made = -15,
-							Takasa = 0.5,
-							Shime = true,
-							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -25 },
-						},
-					},
-				},
-				ChargeKogeki = {
-					-- C1 脇構えから飛び込み、右から左へ一文字に斬る。締め
-					[1] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 90, Made = -90, Takasa = 0.4, Shime = true },
-					},
-					-- C2 斬り上げ。前の低い所から上へ縦に振り上げる。締め
-					[2] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = -15,
-							Made = 70,
-							Takasa = 0,
-							Shime = true,
-							Hade = { Mawashi = -20 }, -- 後ろのカメラから面が見えるよう、派手な弧の面を回す（金鬼の C2 と同じ）
-						},
-					},
-					-- C3 斬り上げは前へ広げ（判定の箱が低く、縦の弧は入らない）、右袈裟と左袈裟は斜めに払い、締めの面は縦に斬り下ろす
-					[3] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Tsuki", Kara = -90, Made = 90, Takasa = 0.4 },
-						{ Hit = 2, Men = "Yoko", Ugoki = "Harai", Kara = 75, Made = -75, Katamuki = 25, Takasa = 0.6 },
-						{ Hit = 3, Men = "Yoko", Ugoki = "Harai", Kara = -75, Made = 75, Katamuki = -25, Takasa = 0.6 },
-						{
-							Hit = 4,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 90,
-							Made = -15,
-							Takasa = 0.5,
-							Shime = true,
-							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -20 },
-						},
-					},
-					-- C4 回転斬り。右から後ろを回って一周する。締め
-					[4] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 180, Made = -180, Takasa = 0, Shime = true },
-					},
-					-- C5 片手の斬りは右上から左下、左下から右上、右から左、左から右、右上から左下。締めは両手で左から右へ払う
-					[5] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 60, Made = -60, Katamuki = 25, Takasa = 0.6 },
-						{ Hit = 2, Men = "Yoko", Ugoki = "Harai", Kara = -60, Made = 60, Katamuki = 25, Takasa = 0.6 },
-						{ Hit = 3, Men = "Yoko", Ugoki = "Harai", Kara = 70, Made = -70, Takasa = 0.4 },
-						{ Hit = 4, Men = "Yoko", Ugoki = "Harai", Kara = -70, Made = 70, Takasa = 0.6 },
-						{ Hit = 5, Men = "Yoko", Ugoki = "Harai", Kara = 60, Made = -60, Katamuki = 25, Takasa = 0.6 },
-						{
-							Hit = 6,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = -90,
-							Made = 90,
-							Takasa = 1.2,
-							Shime = true,
-						},
-					},
-					-- C6 大上段。頭上から前の下へ縦に斬り下ろす。衝撃波の球は地面の輪（見た目 Shogeki）で、弧は出さない
-					[6] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 100,
-							Made = -15,
-							Takasa = 0.5,
-							Shime = true,
-							Hade = { Kara = 65, Takasa = -0.5, Mawashi = -20 },
-						},
-					},
-				},
 				-- ガードカウンター（段は GuardCounter.STEP）。受け流した構えからの一閃（C1 と同じ 1111）に合わせ、前の扇を内から外へ広げる
 				GuardCounter = {
 					[1] = {
@@ -11409,180 +11177,6 @@ local Config: Config = {
 			},
 			-- 斬馬刀セット（金鬼。#141）。弧を判定の半径まで広げ、太さ（Futosa）で牛刀の幅と重さを見せる
 			Zanbato = {
-				Attack = {
-					-- 1段目 右の低い所から前を通って左の上へ払う
-					[1] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = 100,
-							Made = -100,
-							Katamuki = -10,
-							Takasa = 0,
-							Futosa = 1.5,
-						},
-					},
-					-- 2段目 左の上から前を通って右へ払い返す
-					[2] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = -100,
-							Made = 100,
-							Katamuki = -10,
-							Takasa = 1,
-							Futosa = 1.5,
-						},
-					},
-					-- 3段目 頭の上から前の地面へ縦に叩きつける
-					[3] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 90,
-							Made = -15,
-							Takasa = 0,
-							Futosa = 1.5,
-							Hade = { Kara = 60, Takasa = -0.5, Mawashi = -20 },
-						},
-					},
-					-- 4段目 左の下から前を通って右の上へ払い上げる
-					[4] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = -110,
-							Made = 110,
-							Katamuki = 8,
-							Takasa = 0.6,
-							Futosa = 1.5,
-						},
-					},
-					-- 5段目 回って右から後ろへ低く一周する（判定は全周）
-					[5] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = 180,
-							Made = -180,
-							Takasa = 1,
-							Futosa = 1.5,
-						},
-					},
-					-- 6段目 頭の上から右前の地面へ縦に叩き下ろす。連撃の締め。着地の衝撃の球は地面の輪で、弧は出さない
-					[6] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 90,
-							Made = -15,
-							Takasa = 0,
-							Shime = true,
-							Futosa = 1.5,
-							Hade = { Kara = 60, Takasa = -0.5, Mawashi = 25 },
-						},
-					},
-				},
-				ChargeKogeki = {
-					-- C1 右から前を通って左へ大きく払う。締め
-					[1] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = 100,
-							Made = -100,
-							Takasa = 0,
-							Shime = true,
-							Futosa = 1.5,
-						},
-					},
-					-- C2 前の低い所から上へ縦に振り上げる。締め
-					[2] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = -15,
-							Made = 70,
-							Takasa = 0,
-							Shime = true,
-							Futosa = 1.5,
-							Hade = { Mawashi = 20 },
-						},
-					},
-					-- C3 右から左へ払い、続く2回は頭の上から縦に叩きつける。最後の叩きつけが締め
-					[3] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = 100,
-							Made = -100,
-							Takasa = 1,
-							Futosa = 1.5,
-						},
-						{
-							Hit = 2,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 90,
-							Made = -15,
-							Takasa = 0,
-							Shime = true,
-							Futosa = 1.5,
-							Hade = { Kara = 60, Takasa = -0.5, Mawashi = -20 },
-						},
-					},
-					-- C4 右から後ろを回って一周する。締め
-					[4] = {
-						{
-							Hit = 1,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = 180,
-							Made = -180,
-							Takasa = 0,
-							Shime = true,
-							Futosa = 1.5,
-						},
-					},
-					-- C5 右から左へ、左から右へ払い、締めは右から左へ広く払い飛ばす
-					[5] = {
-						{ Hit = 1, Men = "Yoko", Ugoki = "Harai", Kara = 100, Made = -100, Takasa = 0.2, Futosa = 1.5 },
-						{ Hit = 2, Men = "Yoko", Ugoki = "Harai", Kara = -100, Made = 100, Takasa = 0.4, Futosa = 1.5 },
-						{
-							Hit = 3,
-							Men = "Yoko",
-							Ugoki = "Harai",
-							Kara = 120,
-							Made = -120,
-							Takasa = 0.2,
-							Shime = true,
-							Futosa = 1.5,
-						},
-					},
-					-- C6 頭の上から前の地面へ縦に叩きつける。衝撃の球は地面の輪で、弧は出さない
-					[6] = {
-						{
-							Hit = 1,
-							Men = "Tate",
-							Ugoki = "Harai",
-							Kara = 100,
-							Made = -15,
-							Takasa = 0,
-							Shime = true,
-							Futosa = 1.5,
-							Hade = { Kara = 65, Takasa = -0.5, Mawashi = 15 },
-						},
-					},
-				},
 				-- ガードカウンター（段は GuardCounter.STEP）。判定は武器種で共通の前の扇で、担ぎ上げた刃の叩き落とし（1224）に合わせる
 				GuardCounter = {
 					[1] = {
@@ -21318,6 +20912,256 @@ do
 			},
 		},
 	}
+end
+
+-- 伊賀の 4 人の技の見た目（#629）。甲賀の 4 人と同じ筆の跡（Fude・Obi・Kami）で描き、人物の差は筆づかい（幅・長さ・本数・走る速さ・
+-- 消える速さ・2 色）で付ける。刃は細い筆を 2 本すばやく、酉花は長く残る毒の筆、石舟斎は細く長い一筆、金鬼は太く重い一筆。
+-- 物は締めの段だけに出す（酉花は毒の雫、金鬼は火の粉。刃は飛ぶ手裏剣）。角度は手付けのモーションの切っ先の通り道に合わせてある。
+-- 描き込んだ絵の帯は甲賀とタッチが合わず、濃く見えた。金鬼の叩きつけに地割れは出さない（どちらも本人 2026-12-25）。
+-- 刃と酉花の C4 は Bakuen が描くので空
+do
+	type So = WazaMitameSoDef
+	type Kae = { [string]: any }
+	type Tsukuru = (hit: number, kara: number, made: number, kae: Kae?) -> So
+	local function kasaneru(moto: Kae, kae: Kae?): Kae
+		local so = table.clone(moto)
+		for key, value in kae or {} :: Kae do
+			so[key] = value
+		end
+		return so
+	end
+	-- 人物の筆 moto で描く、横の弧・縦の弧（面を倒して、真後ろのカメラからも弧に見せる）・前への突き・体の周りの輪
+	local function fudeOf(moto: Kae): (Tsukuru, Tsukuru, (hit: number, kae: Kae?) -> So, (hit: number, kae: Kae?) -> So)
+		local function yoko(hit: number, kara: number, made: number, kae: Kae?): So
+			local so = kasaneru(moto, { Hit = hit, Shu = "Fude", Men = "Yoko", Kara = kara, Made = made })
+			return kasaneru(so, kae) :: any
+		end
+		local function tate(hit: number, kara: number, made: number, kae: Kae?): So
+			return yoko(hit, kara, made, kasaneru({ Men = "Tate", Katamuki = 32, Takasa = 2.4 }, kae))
+		end
+		local function tsuki(hit: number, kae: Kae?): So
+			return kasaneru(kasaneru(moto, { Hit = hit, Shu = "Obi", Hankei = 12 }), kae) :: any
+		end
+		local function wa(hit: number, kae: Kae?): So
+			local so = kasaneru(moto, { Hit = hit, Shu = "Kami", Takasa = 1.2, Nobi = 0.16, Nokori = 0.22 })
+			return kasaneru(so, kae) :: any
+		end
+		return yoko, tate, tsuki, wa
+	end
+	-- 前の地面から跳ね上がる粒
+	local function haneru(hit: number, shu: string, hankei: number, kazu: number): So
+		return { Hit = hit, Shu = shu, Hankei = hankei, Haba = 5, Kazu = kazu, Nobi = 0.1, Nokori = 0.5 } :: any
+	end
+
+	-- 刃。2 本目の筆は細く、少し内側と上を通る
+	do
+		local yoko, tate, tsuki, wa =
+			fudeOf({ Takasa = 3, Hankei = 7.4, Haba = 1.3, Hayame = 0.03, Nobi = 0.07, Nokori = 0.1 })
+		local function nihon(egaku: Tsukuru, hit: number, kara: number, made: number, kae: Kae): (So, So)
+			local futoi = egaku(hit, kara, made, kae) :: any
+			local hosoi = kasaneru(futoi, {
+				Takasa = futoi.Takasa + 0.9,
+				Hankei = futoi.Hankei - 1.3,
+				Haba = futoi.Haba * 0.6,
+				Hayame = 0,
+			})
+			return futoi, hosoi :: any
+		end
+		Config.WazaMitame.Bukishu.Shuriken = {
+			Iro = { 120, 205, 255 },
+			Iro2 = { 235, 248, 255 },
+			Attack = {
+				{ nihon(yoko, 1, 68, -60, { Katamuki = -10 }) },
+				{ nihon(yoko, 1, -68, 60, { Katamuki = 16 }) },
+				{ tsuki(1, { Takasa = 3.4, Haba = 1.6 }) },
+				{ nihon(yoko, 1, 80, -80, { Katamuki = -6, Takasa = 2.2, Hankei = 8, Haba = 1.6 }) },
+				{
+					tsuki(1, { Takasa = 3.4, Haba = 1.6 }),
+					tsuki(1, { Yaw = -16, Takasa = 3.4, Haba = 1 }),
+					tsuki(1, { Yaw = 16, Takasa = 3.4, Haba = 1 }),
+				},
+				-- 宙返り。頭の上から前へ落ちる筆と、体の周りを一周する筆
+				{
+					tate(1, 105, -10, { Hankei = 8, Haba = 2, Senko = 4, Nokori = 0.16 }),
+					yoko(1, 60, -300, { Katamuki = -6, Takasa = 2.4, Hankei = 8.6, Nobi = 0.13, Nokori = 0.14 }),
+				},
+			},
+			ChargeKogeki = {
+				-- 蹴り飛ばした足の先へ、風が抜ける
+				{
+					tsuki(1, { Haba = 2.6, Senko = 5, Nokori = 0.18 }),
+					nihon(yoko, 1, -58, 58, { Hankei = 8.6, Haba = 1.8, Nokori = 0.18 }),
+				},
+				{ nihon(tate, 1, -12, 100, { Hankei = 8, Haba = 2, Senko = 4, Nokori = 0.18 }) },
+				{
+					tate(1, -12, 90, { Hankei = 7.6, Haba = 1.8 }),
+					yoko(2, 65, -55, { Katamuki = -22, Takasa = 5.4 }),
+					yoko(3, -65, 55, { Katamuki = 22, Takasa = 6 }),
+					tsuki(4, { Ue = 24, Takasa = 5, Haba = 2.4, Senko = 5, Nokori = 0.18 }),
+				},
+				{},
+				{
+					yoko(1, 60, -300, { Hankei = 6.4, Nobi = 0.12 }),
+					yoko(9, -60, 300, { Katamuki = 8, Takasa = 3.6, Hankei = 7, Nobi = 0.12 }),
+					yoko(17, 60, -300, { Katamuki = -8, Hankei = 8, Haba = 1.7, Nobi = 0.12, Nokori = 0.16 }),
+				},
+				{
+					yoko(1, 60, -50, { Katamuki = -12, Takasa = 3.6, Hankei = 6.6 }),
+					yoko(6, -60, 50, { Katamuki = 12, Takasa = 3.6, Hankei = 6.6 }),
+					yoko(11, 60, -50, { Katamuki = -12, Takasa = 3.6, Hankei = 6.6 }),
+					wa(16, { Hankei = 12, Haba = 1.8 }),
+				},
+			},
+		}
+	end
+
+	-- 酉花。しなる筆がゆっくり消える
+	do
+		local yoko, tate, _, wa =
+			fudeOf({ Takasa = 3, Hankei = 7.6, Haba = 1.9, Hayame = 0.03, Nobi = 0.1, Nokori = 0.2 })
+		Config.WazaMitame.Bukishu.Doku = {
+			Iro = { 190, 130, 235 },
+			Iro2 = { 160, 235, 100 },
+			Attack = {
+				{ yoko(1, 60, -30, { Katamuki = -6, Takasa = 3.4 }) },
+				{ yoko(1, 68, -62, { Katamuki = -12 }) },
+				{ yoko(1, 55, -40, { Katamuki = -12, Takasa = 3.6, Hankei = 6.4, Haba = 1.5 }) },
+				{ yoko(1, -72, 68, { Katamuki = 16, Hankei = 8, Haba = 2.2 }) },
+				{ yoko(1, 62, -62, { Katamuki = -8, Takasa = 3.6, Hankei = 6.8, Haba = 1.6 }) },
+				{
+					yoko(1, -60, 300, { Katamuki = 8, Takasa = 2.2, Hankei = 9, Haba = 2.2, Nobi = 0.14 }),
+					haneru(1, "Doku", 5.5, 8),
+				},
+			},
+			ChargeKogeki = {
+				{
+					yoko(
+						1,
+						78,
+						-76,
+						{ Katamuki = -8, Takasa = 3.4, Hankei = 9.4, Haba = 2.8, Senko = 5, Nokori = 0.26 }
+					),
+				},
+				{ tate(1, -12, 100, { Katamuki = -32, Hankei = 8.4, Haba = 2.6, Senko = 5, Nokori = 0.26 }) },
+				{
+					yoko(1, -66, 66, { Katamuki = 20 }),
+					yoko(2, 62, -52, { Katamuki = -24, Takasa = 5.2 }),
+					yoko(3, -62, 52, { Katamuki = 24, Takasa = 6 }),
+					yoko(
+						4,
+						70,
+						-66,
+						{ Katamuki = -18, Takasa = 6.2, Hankei = 8.6, Haba = 2.6, Senko = 5, Nokori = 0.26 }
+					),
+				},
+				{},
+				{
+					yoko(1, 60, -300, { Hankei = 6.8, Haba = 1.5, Nobi = 0.13, Nokori = 0.14 }),
+					yoko(
+						9,
+						-60,
+						300,
+						{ Katamuki = 8, Takasa = 3.6, Hankei = 7.4, Haba = 1.5, Nobi = 0.13, Nokori = 0.14 }
+					),
+					yoko(17, 60, -300, { Katamuki = -8, Hankei = 8.2, Haba = 2, Nobi = 0.13 }),
+				},
+				{
+					yoko(1, 60, -50, { Katamuki = -12, Takasa = 3.6, Hankei = 6.8, Haba = 1.5 }),
+					yoko(6, -60, 50, { Katamuki = 12, Takasa = 3.6, Hankei = 6.8, Haba = 1.5 }),
+					yoko(11, 60, -50, { Katamuki = -12, Takasa = 3.6, Hankei = 6.8, Haba = 1.5 }),
+					wa(16, { Hankei = 12, Haba = 2.2 }),
+					haneru(16, "Doku", 6, 12),
+				},
+			},
+		}
+	end
+
+	-- 石舟斎。細く長い一筆が鋭く走って、すっと消える
+	do
+		local yoko, tate, tsuki, wa =
+			fudeOf({ Takasa = 3.2, Hankei = 8.8, Haba = 1.5, Hayame = 0.03, Nobi = 0.08, Nokori = 0.13 })
+		Config.WazaMitame.Bukishu.Katana = {
+			Iro = { 238, 243, 250 },
+			Iro2 = { 80, 120, 190 },
+			Attack = {
+				-- 正面打ちは左の上から。次の右袈裟と交わって見える
+				{ tate(1, 105, -12, { Katamuki = -26 }) },
+				{ yoko(1, 62, -70, { Katamuki = -30, Takasa = 3.6 }) },
+				{ yoko(1, -75, 75, { Hankei = 9.2 }) },
+				{ tsuki(1, { Hankei = 14, Senko = 4, Nokori = 0.18 }) },
+				{ yoko(1, 60, -300, { Katamuki = 4, Hankei = 9.2, Nobi = 0.14 }) },
+				{ tate(1, 105, -14, { Hankei = 9.4, Haba = 2, Senko = 5, Nokori = 0.18 }) },
+			},
+			ChargeKogeki = {
+				{ yoko(1, 85, -85, { Hankei = 10.5, Haba = 2.2, Senko = 5, Nobi = 0.1, Nokori = 0.22 }) },
+				{ tate(1, -12, 100, { Hankei = 9.4, Haba = 2, Senko = 5, Nobi = 0.1, Nokori = 0.22 }) },
+				{
+					tate(1, -12, 95),
+					yoko(2, 65, -65, { Katamuki = -30, Takasa = 3.8 }),
+					yoko(3, -65, 65, { Katamuki = -30, Takasa = 3.8 }),
+					tate(4, 105, -14, { Hankei = 9.4, Haba = 2, Senko = 5, Nokori = 0.18 }),
+				},
+				{ yoko(1, 60, -300, { Takasa = 2.6, Hankei = 11, Haba = 2, Nobi = 0.15, Nokori = 0.22 }) },
+				{
+					yoko(1, 65, -60, { Katamuki = -30, Takasa = 3.8 }),
+					yoko(2, -65, 60, { Katamuki = 30, Takasa = 3.8 }),
+					yoko(3, 65, -65, { Katamuki = -16, Takasa = 4 }),
+					yoko(4, -70, 65, { Katamuki = 4 }),
+					yoko(5, 70, -65, { Katamuki = -12, Takasa = 4 }),
+					yoko(6, -90, 90, { Hankei = 10.5, Haba = 2.2, Senko = 5, Nobi = 0.1, Nokori = 0.22 }),
+				},
+				-- 大上段。落ちた刃から、足もとを一周する輪
+				{
+					tate(1, 112, -14, { Hankei = 10.2, Haba = 2.4, Senko = 6, Nobi = 0.1, Nokori = 0.24 }),
+					wa(2, { Hankei = 13, Haba = 1.6 }),
+				},
+			},
+		}
+	end
+
+	-- 金鬼。太く長い一筆が重く走る
+	do
+		local yoko, tate, _, wa =
+			fudeOf({ Takasa = 2.8, Hankei = 10.4, Haba = 2.6, Hayame = 0.05, Nobi = 0.13, Nokori = 0.18 })
+		Config.WazaMitame.Bukishu.Zanbato = {
+			Iro = { 255, 158, 84 },
+			Iro2 = { 205, 70, 35 },
+			Attack = {
+				{ yoko(1, 85, -88) },
+				{ yoko(1, -88, 88) },
+				{ tate(1, 100, -14, { Hankei = 9.4, Senko = 5 }) },
+				{ yoko(1, -85, 90, { Katamuki = 16, Takasa = 3.6 }) },
+				{ yoko(1, 60, -300, { Hankei = 11.4, Nobi = 0.17 }) },
+				-- 跳んで叩き下ろし、足もとを一周する輪と火の粉
+				{
+					tate(1, 102, -14, { Hankei = 9.8, Haba = 3, Senko = 6, Nokori = 0.22 }),
+					wa(2, { Hankei = 12, Haba = 2 }),
+					haneru(1, "Hinoko", 6, 14),
+				},
+			},
+			ChargeKogeki = {
+				{ yoko(1, 95, -95, { Hankei = 11.8, Haba = 3.4, Senko = 6, Nokori = 0.26 }) },
+				{ tate(1, -14, 98, { Hankei = 9.8, Haba = 3, Senko = 6, Nokori = 0.26 }) },
+				{
+					yoko(1, 85, -85),
+					tate(2, 100, -14, { Hankei = 9.4 }),
+					tate(3, 100, -14, { Katamuki = -32, Hankei = 9.8, Haba = 3, Senko = 6, Nokori = 0.24 }),
+				},
+				{ yoko(1, 60, -300, { Hankei = 12.8, Haba = 3.2, Nobi = 0.18, Nokori = 0.24 }) },
+				{
+					yoko(1, 85, -85),
+					yoko(2, -85, 87),
+					yoko(3, 95, -95, { Hankei = 12.2, Haba = 3.4, Senko = 6, Nokori = 0.26 }),
+				},
+				-- 渾身の叩きつけ
+				{
+					tate(1, 105, -14, { Hankei = 10.4, Haba = 3.3, Senko = 7, Nokori = 0.28 }),
+					wa(2, { Hankei = 15, Haba = 2.4 }),
+					haneru(1, "Hinoko", 6.5, 22),
+				},
+			},
+		}
+	end
 end
 
 return Config

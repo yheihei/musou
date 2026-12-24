@@ -81,34 +81,12 @@ Kiseki.KANSETSU = {
 -- 武器種・行動・段ごとの、軌跡を引く手足。ここに無い技には引かない（判定に Kiseki が付いた技と同じ並び。spec で確かめる）
 Kiseki.TEASHI = {
 	Shuriken = {
-		Attack = {
-			[1] = { "RightHand" }, -- 斬り払い
-			[2] = { "RightHand" }, -- 斬り返し
-			[4] = { "LeftFoot" }, -- 回し蹴り
-			[6] = { "RightHand", "LeftHand" }, -- 宙返りして周りを斬る
-		},
-		ChargeKogeki = {
-			[1] = { "RightFoot" }, -- 踏み込んで蹴り飛ばす
-			[2] = { "LeftFoot" }, -- 蹴り上げる
-			[3] = { "RightFoot", "LeftFoot" }, -- 蹴り上げてから跳んで追い打ち
-		},
 		GuardCounter = {
 			[1] = { "RightHand" }, -- 受けた構えから右の拳を前へ突き出す
 		},
 	},
 	-- 酉花（#141）。Motions.luau の Doku の手足
 	Doku = {
-		Attack = {
-			[1] = { "RightHand" }, -- 踏み込んで突く
-			[2] = { "RightHand" }, -- 腕を払って撒く
-			[4] = { "RightHand" }, -- 上がりながら返す
-			[6] = { "RightHand" }, -- 回りながら大きく払う
-		},
-		ChargeKogeki = {
-			[1] = { "LeftFoot" }, -- 踏み込んで回し蹴り
-			[2] = { "LeftFoot" }, -- 跳び上がって蹴り上げる
-			[3] = { "RightHand", "LeftHand" }, -- 跳んで回って周りを払う
-		},
 		GuardCounter = {
 			[1] = { "RightHand" }, -- 受けた構えから右の拳を前へ突き出す
 		},
@@ -136,43 +114,11 @@ Kiseki.TEASHI = {
 		},
 	},
 	Katana = {
-		Attack = {
-			[1] = { "RightHand" }, -- 正面打ち
-			[2] = { "RightHand" }, -- 袈裟斬り
-			[3] = { "RightHand" }, -- 胴
-			[4] = { "RightHand" }, -- 諸手突き
-			[5] = { "RightHand" }, -- 回転斬り
-			[6] = { "RightHand" }, -- 唐竹割り
-		},
-		ChargeKogeki = {
-			[1] = { "RightHand" }, -- 脇構えに溜めて一文字に斬る
-			[2] = { "RightHand" }, -- 下段から斬り上げる
-			[3] = { "RightHand" }, -- 斬り上げてから、右袈裟、左袈裟、面
-			[4] = { "RightHand" }, -- 回転斬り
-			[5] = { "RightHand" }, -- 乱れ斬りの後に斬り払う
-			[6] = { "RightHand" }, -- 大上段から斬り下ろす（衝撃波の球は地面の輪）
-		},
 		GuardCounter = {
 			[1] = { "RightHand" }, -- 受けた構えから1段目の斬り
 		},
 	},
 	Zanbato = {
-		Attack = {
-			[1] = { "RightHand" }, -- 低く大きく払う
-			[2] = { "RightHand" }, -- 低く払い返す
-			[3] = { "RightHand" }, -- 地面へ叩きつける
-			[4] = { "RightHand" }, -- 右上へ払い上げる
-			[5] = { "RightHand" }, -- 低く回って薙ぐ
-			[6] = { "RightHand" }, -- 跳んで叩き下ろす
-		},
-		ChargeKogeki = {
-			[1] = { "RightHand" }, -- 振りかぶって低く払い飛ばす
-			[2] = { "RightHand" }, -- 振り上げて打ち上げる
-			[3] = { "RightHand" }, -- 払って打ち上げ、跳んで追い打ち
-			[4] = { "RightHand" }, -- 回って周りを吹き飛ばす
-			[5] = { "RightHand" }, -- 重い連撃の後に払い飛ばす
-			[6] = { "RightHand" }, -- 地面へ叩きつける（衝撃の球は地面の輪）
-		},
 		GuardCounter = {
 			[1] = { "RightHand" }, -- 受けた構えから払い下ろす
 		},
