@@ -6407,7 +6407,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 2段目 円の払い。左手で円を描いて払う。横に広い
+				-- 2段目 左の回し蹴り。左脚を左の低い所から右の上へ振り抜く。横に広い
 				{
 					Startup = 0.15,
 					Active = 0.08,
@@ -6425,7 +6425,7 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 3段目 回し蹴り。右脚を頭の高さで右から左へ振り抜く。左右に広い
+				-- 3段目 右の後ろ回し蹴り。背中から回り、右の踵を頭の高さで左から右へ払う。左右に広い
 				{
 					Startup = 0.17,
 					Active = 0.08,
@@ -8446,7 +8446,7 @@ local Config: Config = {
 							Nokori = 0.14,
 						},
 					},
-					-- 墨の弧
+					-- 左の回し蹴りの墨の弧。左の下から右の上へ
 					{
 						{
 							Hit = 1,
@@ -8455,17 +8455,17 @@ local Config: Config = {
 							Iro2 = TAIKYOKU.Sumi.Koi,
 							Hikari = 0,
 							Men = "Yoko",
-							Kara = 80,
-							Made = -80,
-							Katamuki = -10,
-							Takasa = 3.4,
+							Kara = -95,
+							Made = 95,
+							Katamuki = 8,
+							Takasa = 3,
 							Hankei = 7.2,
 							Haba = 2.6,
 							Nobi = 0.1,
 							Nokori = 0.17,
 						},
 					},
-					-- 回し蹴りの黄の弧。足の高さ
+					-- 後ろ回し蹴りの黄の弧。足の高さで左から右へ
 					{
 						{
 							Hit = 1,
@@ -8473,8 +8473,8 @@ local Config: Config = {
 							Iro = TAIKYOKU.Ki.Usu,
 							Iro2 = TAIKYOKU.Ki.Koi,
 							Men = "Yoko",
-							Kara = 95,
-							Made = -95,
+							Kara = -95,
+							Made = 95,
 							Takasa = 3.4,
 							Hankei = 7.4,
 							Haba = 2.4,
