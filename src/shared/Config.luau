@@ -1448,7 +1448,7 @@ export type TojoSection = {
 	Kasane: boolean,
 }
 
--- 拠点の守備の補充を拠点の中央から出す（#482）。決まりは ShubiChuo.luau
+-- 拠点の守備の補充を拠点の中央と四隅から出す（#482 #631）。決まりは ShubiChuo.luau
 export type ShubiChuoSection = {
 	Enabled: boolean,
 	SagasuHankei: number,
@@ -1458,6 +1458,14 @@ export type ShubiChuoSection = {
 	KaradaTakasa: number,
 	Hankei: number,
 	Kigen: number,
+	Chirasu: boolean,
+	SumiWariai: number,
+	SumiSagasu: number,
+	KatamariMin: number,
+	KatamariMax: number,
+	KatamariHankei: number,
+	MatsuNokori: number,
+	MemberHanare: number,
 }
 
 export type EventSceneMachiSection = {
@@ -11736,9 +11744,9 @@ local Config: Config = {
 		Kasane = true,
 	},
 
-	-- 拠点の守備の補充を拠点の中央から出す（#482。本人 2026-12-10「入口で敵拠点兵を倒したあと、拠点の外の背後から敵拠点兵が
+	-- 拠点の守備の補充を拠点の中央と四隅から出す（#482 #631。本人 2026-12-10「入口で敵拠点兵を倒したあと、拠点の外の背後から敵拠点兵が
 	-- 補充される。敵拠点の中央から湧くように全ステージ一律」）。分類 Shubi（HeitanHoju.bunruiOf）の個体だけ、部隊が拠点の範囲の
-	-- 中にいる間は、拠点の中央に一番近い歩ける点の周りに出す。視界の中なら、将の登場と同じ煙（Tojo 節の Okure・Takasa・Kasane）を
+	-- 中にいる間は、拠点の中央（に一番近い歩ける点）の周りと四隅に出す。視界の中なら、将の登場と同じ煙（Tojo 節の Okure・Takasa・Kasane）を
 	-- 先に出してから体を出す。決まりは ShubiChuo.luau、出すのは GeninKotaiService。どれも仮の値
 	ShubiChuo = {
 		Enabled = true,
@@ -11751,6 +11759,16 @@ local Config: Config = {
 		Hankei = 8, -- 歩ける点からこの半径の中に個体を出す（体が重ならない広さ）
 		-- 煙を出してから体を出すまでを待つ上限の秒。これを過ぎた煙の予約は捨てて、出し直すときに煙から出し直す
 		Kigen = 2,
+		-- 中央と四隅の 5 か所から、2〜3 体のかたまりで出す（#631。本人 2026-12-25「必ず真ん中から出るので単調」「2,3人かたまりずつで
+		-- 拠点の真ん中、四隅のどこからか出る」）。false で中央だけ（窓口の SetShubiChirasu で比べる）
+		Chirasu = true,
+		SumiWariai = 0.6, -- 四隅の点の、中心から範囲の縁までの割合（80 四方なら中心から東西・南北へ 24 ずつ）
+		SumiSagasu = 12, -- 隅の点から歩ける点を探す半径（スタッド）。この中に無ければその隅は使わない
+		KatamariMin = 2, -- 足りない数がこれより少ない間は、下の MatsuNokori まで待つ
+		KatamariMax = 3, -- 1 つのかたまりの体の数の上限
+		KatamariHankei = 4, -- かたまりを出す半径（スタッド。体の幅 3 が 3 体並ぶ広さ）
+		MatsuNokori = 4, -- 待つのは、場に出ている体がこの数より多い間だけ（少なければ 1 体でもすぐ出す）
+		MemberHanare = 20, -- 出撃メンバーからこの距離（スタッド）の内の場所からは出さない
 	},
 
 	-- イベントシーンでカメラを切り替える前に、新しく出す役者の体が見える状態になるのを待つ決まり（#521。EventSceneController）。

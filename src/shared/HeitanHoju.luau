@@ -10,7 +10,7 @@
 --   将の側やプレイヤーの目の前にも出ていた。来た側へ寄せる。便の数・間隔・速さ・合流は変えない
 -- - 変えないもの: Tsujo（敵将の部隊でメンバーが離れている。通常の個体化）、Hoka（将を失った部隊など）、
 --   Mikata（味方軍）と、空待ちの煙玉（部隊が kemuriOf の Karamachi のとき。呼ぶ側が今までの全周のまま出す）
--- - Shubi（拠点の守備）は、部隊が拠点の範囲の中にいる間は拠点の中央から出す（#482。決まりは ShubiChuo.luau。候補 Chuo）。
+-- - Shubi（拠点の守備）は、部隊が拠点の範囲の中にいる間は拠点の中央と四隅から出す（#482 #631。決まりは ShubiChuo.luau。候補 Chuo）。
 --   範囲の外にいる間は今までの全周のまま
 --
 -- 候補を試す順（junOf）
@@ -41,7 +41,7 @@ export type Michi = { kyoten: string, points: { Point } }
 -- 個体の出どころの分類（冒頭の切り分け）
 export type Bunrui = "Sho" | "Zoen" | "Tsujo" | "Shubi" | "Hoka" | "Mikata"
 
--- 出した位置を選んだ候補。Zenshu は今までの全周の決まりのまま、Chuo は拠点の中央（#482。ShubiChuo）
+-- 出した位置を選んだ候補。Zenshu は今までの全周の決まりのまま、Chuo は拠点の中央と四隅（#482 #631。ShubiChuo）
 export type Koho = "Ougi" | "Yoko" | "Michi" | "Kemuri" | "Kawari" | "Zenshu" | "Chuo"
 
 -- 候補を試す1段。OugiNear は扇の中の部隊の周り、OugiWide は扇の中の輪
@@ -90,8 +90,10 @@ export type Item = {
 	gawa: Gawa?,
 	-- 部隊の位置からの距離
 	kyori: number,
-	-- 拠点の中央から出した個体（候補 Chuo。#482）の拠点 ID と、拠点の中央（目印の中心）からの距離
+	-- 拠点の守備を出す場所から出した個体（候補 Chuo。#482 #631）の拠点 ID と、場所の番号（1 が中央、2〜5 が四隅）と、拠点の中央
+	-- （目印の中心）からの距離
 	kyoten: string?,
+	basho: number?,
 	chuoKyori: number?,
 	-- 一番近いメンバーからの距離と、そのメンバーのカメラの向きとの差（0 が画面の中央、180 が真後ろ。度）
 	playerKyori: number?,
