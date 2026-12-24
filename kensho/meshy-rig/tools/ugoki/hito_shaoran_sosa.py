@@ -1,0 +1,598 @@
+"""操作キャラクターのシャオラン（太極拳。#601）の攻撃の動きのキー。hito_clips.py の SOSA が読む。
+
+動きの名前は行動と段（Attack1〜6・ChargeKogeki1〜6・Ougi。Ugoki.luau の actionMeiOf）で、秒は Config.luau の
+Bukishu.Taikyoku と Ougi.Timelines.RiriKuchiyose の、攻撃の速さで割る前の値（長さ = 発生 + 持続 + 復帰）。
+
+つなぎ方・前進の扱いは於兎（hito_oto_sosa.py。#596）と同じ。所作は円でつなぐ: 溜めはゆっくり沈み、出る時だけ速い。突きは腰 →
+胸 → 掌の順に遅らせ、出し切った後も掌で押し続けて止めない。武器は無いので、右手・左手の向きは (指の向き, 掌の向く向き)
+"""
+
+from hito import Clip, K, P
+from hito_fumikomi import aida
+from hito_oto_sosa import ASHI as OTO_ASHI
+from hito_oto_sosa import LAG, Fumi, owari
+from hito_shaoran import OSAE, TATE, UKE, shaoran
+from hito_yose import YoseFumi
+
+# 脚の長さ（スタッド）
+ASHI = 1.98
+
+# 掌の向き（指の向き, 掌の向く向き）
+OSU = ((0.05, 0.86, 0.5), (0, -0.5, 0.86))  # 指を立てて掌を真っすぐ前へ
+SUKUU = ((-0.2, 0.2, 0.96), (0, 0.98, -0.2))  # 掌を上へ向けてすくう
+AGERU = ((-0.2, 0.8, 0.5), (0, 0.5, -0.86))  # 振り上げた手（掌は後ろの上）
+HIRAKU = ((0.7, 0.6, 0.3), (0.3, -0.3, 0.9))  # 横へ開いた手
+IN = ((-0.1, 0.98, 0.1), (-1, 0, 0))  # 印。指を立てて掌を合わせる
+
+
+class AshiFumi(YoseFumi):
+    """休息の足の幅が於兎と同じなので、内へは少ししか寄せない"""
+
+    uchi, muki_uchi = 0.03, 5.0
+
+    def __init__(self, hajime, susumu, made):
+        super().__init__(hajime, susumu * OTO_ASHI / ASHI, made)
+
+    def harau(self, ashi, t, **kae):
+        """足で払う・踏み替えて回る間の足。寄せずに、書いた値のまま置く"""
+        Fumi.oku(self, ashi, t, **kae)
+        self.keys[ashi][-1][1]["yose"] = True
+        return self
+
+
+def shaoran_sosa(h):
+    M = h.mukeru
+    tachi = dict(shaoran(h)[0].keys[0][1])
+    y0 = tachi["hy"]
+    sugu = P(
+        tachi, hx=0, hz=0, hyaw=0, hroll=0, hpitch=0, cyaw=0, cpitch=0, croll=0, hdyaw=0, hdpitch=-4, hdroll=0,
+        lgf=0, rgf=0, lgy=0, rgy=0, lgo=0, rgo=0, lgp=0, rgp=0,
+    )
+    hidari_koshi = dict(lo=0.36, lu=-0.46, lf=0.12, lelb=62, lelbz=0.9)  # 腰に引いた左の掌
+    hidari_ushiro = dict(lo=0.68, lu=-0.26, lf=-0.3, lelb=60, lelbz=0.8)  # 後ろの外へ張った左の掌（後ろのカメラから見える）
+    migi_ushiro = dict(ro=0.68, ru=-0.26, rf=-0.3, relb=60, relbz=0.8)
+    migi_koshi = dict(ro=0.36, ru=-0.46, rf=0.12, relb=62, relbz=0.9)
+
+    def waza(mei, nagasa, utsu, keys, fumi, furi, memo):
+        return Clip(mei, nagasa, keys, utsu=utsu, fps=60, furi=furi, memo=memo, lag=LAG, adv=fumi.adv(), tsunagu=True, ashi=fumi.made(nagasa))
+
+    # ----- 1 段目 右の掌（0.43 秒、0.15 で当たる）。一歩踏み込んで、右の掌で前を押す -----
+    a = M(P(
+        sugu, hx=-0.04, hy=y0 - 0.12, hz=-0.08, hyaw=-26, hpitch=4, cyaw=-38, cpitch=0, croll=-4, hdyaw=30,
+        ro=0.42, ru=-0.16, rf=0.06, relb=66, relbz=1.0, lo=0.06, lu=0.04, lf=0.86, lelb=44, lelbz=0.0,
+    ), r=((0.0, 0.8, 0.6), (-0.1, -0.6, 0.8)), l=TATE)
+    b = M(P(
+        sugu, hy=y0 - 0.22, hz=0.2, hyaw=10, hpitch=10, cyaw=16, cpitch=3, croll=2, hdyaw=-8, hdpitch=-8,
+        ro=0.1, ru=0.12, rf=0.95, relb=50, relbz=0.0, **{**hidari_ushiro, "lu": -0.12, "lf": 0.26},
+    ), r=OSU, l=OSAE)
+    c = P(b, hy=y0 - 0.26, hz=0.27, hyaw=20, cyaw=30, hdyaw=-18, hpitch=12, ru=0.16, rf=0.97, lu=-0.2, lf=0.0)
+    s = P(c, hz=0.24, cyaw=27, ru=0.19, rf=0.93, lu=-0.24, lf=-0.24)
+    fm = AshiFumi(tachi, 2.4, 0.23).fumu("r", 0.02, 0.16, 0.52, y=6, takasa=0.13, keru=36).fumu("l", 0.13, 0.3, -0.3, y=20, takasa=0.09, p=36, keru=52)
+    a1 = waza("Attack1", 0.43, 0.15, [
+        K(0.0, tachi),
+        K(0.03, aida(tachi, a, 0.55, 0.45, 0.4, False)),
+        K(0.075, a),
+        K(0.1, aida(a, b, 0.46, 0.34, 0.26, False)),
+        K(0.125, aida(a, b, 0.85, 0.72, 0.62, False)),
+        K(0.15, b),
+        K(0.19, c),
+        K(0.26, s),
+        K(0.35, s, hy=s["hy"] + 0.03, ru=0.15, rf=0.9, lu=-0.34, lf=-0.06),
+        K(0.43, aida(s, sugu, 0.12, 0.14, 0.1, False, hy=s["hy"] + 0.03, lo=0.5, lu=-0.44, lf=0.2)),
+    ], fm, (0.09, 0.22), "シャオランの 1 段目。右の掌。右の掌を脇へ引き、右足で一歩踏み込んで、腰の回りで掌を真っすぐ前へ押し出す")
+
+    # ----- 2 段目 左の円（0.43 秒、0.15 で当たる）。左手を右の腰から、円を描いて左の外へ払う。左足 -----
+    ha = owari(a1)
+    a = M(P(
+        ha, hx=-0.05, hy=y0 - 0.26, hz=0.02, hyaw=-22, hpitch=10, cyaw=-34, cpitch=6, croll=-8, hdyaw=26, hdpitch=-6,
+        lo=-0.34, lu=-0.42, lf=0.58, lelb=50, lelbz=0.2, ro=0.3, ru=0.02, rf=0.62, relb=60, relbz=0.3,
+    ), l=((-0.7, -0.3, 0.6), (-0.2, 0.7, -0.6)), r=OSAE)
+    b = M(P(
+        sugu, hx=0.0, hy=y0 - 0.16, hz=0.15, hyaw=4, hpitch=6, cyaw=2, cpitch=0, croll=0, hdpitch=-6,
+        lo=0.02, lu=0.12, lf=0.95, lelb=62, lelbz=0.0, ro=0.4, ru=-0.2, rf=0.4, relb=62, relbz=0.6,
+    ), l=((-0.4, 0.8, 0.4), (-0.5, -0.1, -0.86)), r=OSAE)
+    c = M(P(
+        sugu, hx=0.05, hy=y0 - 0.1, hz=0.17, hyaw=26, hpitch=3, cyaw=44, cpitch=-4, croll=8, hdyaw=-26, hdpitch=-6,
+        lo=0.82, lu=0.24, lf=0.36, lelb=62, lelbz=0.3, ro=0.34, ru=-0.44, rf=0.3, relb=66, relbz=0.8,
+    ), l=((0.2, 0.9, 0.3), (0.8, -0.2, 0.5)), r=OSAE)
+    s = P(c, hyaw=30, cyaw=51, lu=0.18, lf=0.28, hy=y0 - 0.14)
+    fm = AshiFumi(ha, 1.8, 0.23).fumu("l", 0.02, 0.16, 0.44, y=10, takasa=0.13, keru=38).fumu("r", 0.14, 0.31, -0.28, y=24, takasa=0.09, p=34, keru=50)
+    a2 = waza("Attack2", 0.43, 0.15, [
+        K(0.0, ha),
+        K(0.035, aida(ha, a, 0.6, 0.52, 0.52)),
+        K(0.075, a),
+        K(0.1, aida(a, b, 0.42, 0.27, 0.14)),
+        K(0.125, aida(a, b, 0.82, 0.66, 0.5)),
+        K(0.15, b),
+        K(0.18, aida(b, c, 0.74, 0.62, 0.56)),
+        K(0.21, c),
+        K(0.27, s),
+        K(0.35, s, lu=0.1, hy=s["hy"] - 0.02),
+        K(0.43, aida(s, sugu, 0.1, 0.12, 0.1, False, hy=s["hy"] - 0.04)),
+    ], fm, (0.08, 0.24), "シャオランの 2 段目。左の円。右の腰へ巻いた左手を、顔の前を通る円で左の外へ払い、掌を返して開く")
+
+    # ----- 3 段目 足払い（0.47 秒、0.17 で当たる）。左足 1 本に深く沈み、右足で前の地面を右から左へ掃く -----
+    ha = owari(a2)
+    a = M(P(
+        sugu, hx=0.05, hy=y0 - 0.36, hz=-0.02, hyaw=-24, hpitch=14, cyaw=-6, cpitch=8, croll=6, hdyaw=16, hdpitch=-12,
+        ro=0.6, ru=-0.3, rf=0.46, relb=46, relbz=0.4, lo=0.62, lu=0.1, lf=0.34, lelb=52, lelbz=0.5,
+    ), r=OSAE, l=HIRAKU)
+    b = M(P(
+        sugu, hx=0.08, hy=y0 - 0.52, hz=-0.06, hyaw=6, hpitch=16, cyaw=-14, cpitch=10, croll=8, hdyaw=6, hdpitch=-16,
+        ro=0.56, ru=-0.5, rf=0.5, relb=44, relbz=0.4, lo=0.76, lu=0.34, lf=-0.06, lelb=58, lelbz=0.6,
+    ), r=OSAE, l=HIRAKU)
+    c = P(b, hyaw=34, cyaw=4, hdyaw=-20, hy=y0 - 0.5, hz=-0.02, ro=0.68, ru=-0.42, rf=0.3, lu=0.44)
+    s = P(c, hyaw=38, cyaw=8, hy=y0 - 0.44, hz=0.04)
+    fm = (
+        AshiFumi(ha, 2.0, 0.25)
+        .fumu("l", 0.02, 0.1, 0.08, y=14, takasa=0.06, keru=26)
+        .harau("r", 0.04, p=40).harau("r", 0.09, f=-0.1, o=0.42, u=0.06, p=10, y=40)
+        .harau("r", 0.13, f=0.4, o=0.54, u=0.05, p=0, y=24).harau("r", 0.17, f=0.74, o=0.26, u=0.05, p=-8, y=0)
+        .harau("r", 0.21, f=0.76, o=-0.16, u=0.06, p=-6, y=-24).harau("r", 0.25, f=0.62, o=-0.4, u=0.08, p=0, y=-34)
+        .harau("r", 0.33, f=0.44, o=-0.12, u=0.05, p=6, y=-8).harau("r", 0.38, f=0.36, o=-0.02, u=0.0, p=0, y=4)
+        .kakato("l", 0.17, 14).kakato("l", 0.34, 20)
+    )
+    a3 = waza("Attack3", 0.47, 0.17, [
+        K(0.0, ha),
+        K(0.045, aida(ha, a, 0.6, 0.55, 0.5)),
+        K(0.09, a),
+        K(0.13, aida(a, b, 0.55, 0.5, 0.5)),
+        K(0.17, b),
+        K(0.21, aida(b, c, 0.66, 0.56, 0.5)),
+        K(0.25, c),
+        K(0.31, s),
+        K(0.39, s, hy=y0 - 0.34, hz=0.06),
+        K(0.47, aida(s, sugu, 0.4, 0.36, 0.3, False, hy=y0 - 0.26)),
+    ], fm, (0.09, 0.26), "シャオランの 3 段目。足払い。左足 1 本に深く沈んで、右足で前の地面を右から左へ大きく掃き、そのまま右足を前へ着く")
+
+    # ----- 4 段目 靠（0.52 秒、0.18 で当たる）。右足で深く踏み込み、右の肩から体ごと当たる -----
+    ha = owari(a3)
+    a = M(P(
+        sugu, hx=-0.02, hy=y0 - 0.34, hz=-0.14, hyaw=-24, hpitch=16, cyaw=-26, cpitch=10, croll=-4, hdyaw=26, hdpitch=-12,
+        ro=0.3, ru=-0.5, rf=0.36, relb=56, relbz=0.8, lo=0.12, lu=0.02, lf=0.7, lelb=52, lelbz=0.1,
+    ), r=OSAE, l=TATE)
+    b = M(P(
+        sugu, hx=0.0, hy=y0 - 0.4, hz=0.3, hyaw=42, hpitch=10, hroll=-6, cyaw=44, cpitch=4, croll=-14, hdyaw=-46, hdpitch=-6,
+        ro=0.16, ru=-0.78, rf=0.28, relb=34, relbz=0.3, lo=-0.2, lu=0.06, lf=0.46, lelb=62, lelbz=0.0,
+    ), r=((-0.1, -0.8, 0.5), (-0.9, 0, -0.2)), l=((-0.4, 0.85, 0.2), (0.0, -0.2, 0.95)))
+    c = P(b, hy=y0 - 0.46, hz=0.28, hyaw=50, cyaw=52, croll=-18, hdyaw=-54)
+    s = P(c, hy=y0 - 0.42, hz=0.1, croll=-12)
+    fm = (
+        AshiFumi(ha, 3.4, 0.28)
+        .fumu("r", 0.03, 0.18, 0.7, y=2, takasa=0.18, keru=46)
+        .fumu("l", 0.12, 0.31, -0.36, y=26, takasa=0.07, p=42, keru=54)
+    )
+    a4 = waza("Attack4", 0.52, 0.18, [
+        K(0.0, ha),
+        K(0.045, aida(ha, a, 0.6, 0.52, 0.5)),
+        K(0.09, a),
+        K(0.12, aida(a, b, 0.42, 0.3, 0.26)),
+        K(0.15, aida(a, b, 0.82, 0.72, 0.66)),
+        K(0.18, b),
+        K(0.22, c),
+        K(0.3, s),
+        K(0.4, s, hy=y0 - 0.37, hz=0.06),
+        K(0.52, aida(s, sugu, 0.4, 0.36, 0.34, False, hy=y0 - 0.26)),
+    ], fm, (0.1, 0.26), "シャオランの 4 段目。靠。低く縮めた体を、右足の深い踏み込みと一緒に開き、右の肩と背で前へ体ごと当たる")
+
+    # ----- 5 段目 大円（0.55 秒、0.19 で当たる）。両手で大きな玉を抱え、左へひと回りして周りを払う -----
+    ha = owari(a4)
+
+    def mau(spin, hy, migi, hidari, **over):
+        """回る間の姿。右手は上、左手は下で、大きな玉を抱える"""
+        return M(P(
+            sugu, spin=spin, hy=hy, hpitch=6, cpitch=2, hdpitch=-5,
+            ro=migi[0], ru=migi[1], rf=migi[2], relb=70, relbz=0.2, lo=hidari[0], lu=hidari[1], lf=hidari[2], lelb=54, lelbz=0.3, **over,
+        ), r=((0.0, 0.5, 0.86), (-0.2, -0.8, 0.5)), l=((-0.2, 0.0, 0.98), (-0.2, 0.96, 0.1)))
+
+    a = mau(-12, y0 - 0.4, (0.34, 0.02, 0.6), (0.2, -0.5, 0.56), hyaw=-8, cyaw=-22, hdyaw=16)
+    t = mau(360, y0 - 0.14, (0.78, 0.36, 0.42), (0.74, -0.2, 0.42), hyaw=8, cyaw=16, hdyaw=-10, croll=4)
+    s = P(t, hy=y0 - 0.2, cyaw=22, ru=0.28, lu=-0.24, rf=0.46)
+    fm = (
+        AshiFumi(ha, 1.4, 0.32)
+        .oku("l", 0.03, p=30).oku("r", 0.05, p=16)
+        .harau("l", 0.1, f=0.04, o=0.0, u=0.06, p=40).harau("r", 0.09, f=-0.06, o=0.06, u=0.06, p=36)
+        .harau("l", 0.19, f=0.06, o=0.0, u=0.12, p=44).harau("r", 0.19, f=-0.1, o=0.26, u=0.14, p=34)
+        .harau("l", 0.28, f=0.06, o=0.0, u=0.11, p=40).harau("r", 0.28, f=-0.12, o=0.28, u=0.14, p=30)
+        .harau("l", 0.36, f=0.13, o=0.0, u=0.0, p=4, y=8).harau("r", 0.4, f=-0.14, o=0.08, u=0.0, p=22, y=24)
+    )
+    a5 = waza("Attack5", 0.55, 0.19, [
+        K(0.0, ha),
+        K(0.06, a),
+        K(0.1, mau(18, y0 - 0.36, (0.5, 0.1, 0.62), (0.36, -0.44, 0.62), cyaw=-16)),
+        K(0.145, mau(88, y0 - 0.24, (0.64, 0.2, 0.62), (0.52, -0.36, 0.62), cyaw=-10)),
+        K(0.19, mau(168, y0 - 0.14, (0.74, 0.28, 0.56), (0.66, -0.3, 0.58), cyaw=-6)),
+        K(0.25, mau(262, y0 - 0.1, (0.8, 0.34, 0.46), (0.74, -0.24, 0.5), cyaw=0)),
+        K(0.3, mau(330, y0 - 0.1, (0.8, 0.36, 0.42), (0.76, -0.2, 0.44), cyaw=8)),
+        K(0.35, t),
+        K(0.41, s),
+        K(0.48, s, hy=s["hy"] - 0.04, ru=0.22),
+        K(0.55, aida(s, P(sugu, spin=360), 0.12, 0.14, 0.12, False, hy=s["hy"] - 0.06)),
+    ], fm, (0.09, 0.34), "シャオランの 5 段目。大円。両手で大きな玉を抱える形のまま、低く沈んで左へひと回りし、玉をふくらませるように両手を開く")
+
+    # ----- 6 段目 双掌（0.86 秒、0.32 で当たる）。両手を上から腰へ回して深く沈み、両掌を突き出す -----
+    ha = owari(a5)
+    hiraku = M(P(
+        sugu, hx=0.0, hy=y0 + 0.02, hz=-0.02, hyaw=-6, hpitch=-3, cyaw=-6, cpitch=-8, hdpitch=-2,
+        ro=0.6, ru=0.5, rf=0.42, relb=70, relbz=0.4, lo=0.6, lu=0.5, lf=0.42, lelb=70, lelbz=0.4,
+    ), r=((0.2, 0.9, 0.3), (-0.2, -0.2, 0.95)), l=((0.2, 0.9, 0.3), (-0.2, -0.2, 0.95)))
+    a = M(P(
+        sugu, hy=y0 - 0.46, hz=-0.16, hyaw=-10, hpitch=18, cyaw=-10, cpitch=10, hdyaw=8, hdpitch=-18, **{**migi_koshi, **hidari_koshi},
+    ), r=((0.0, 0.5, 0.86), (0, -0.86, 0.5)), l=((0.0, 0.5, 0.86), (0, -0.86, 0.5)))
+    a = P(a, ru=-0.34, lu=-0.34, rf=0.16, lf=0.16)
+    b = M(P(
+        sugu, hy=y0 - 0.32, hz=0.3, hyaw=2, hpitch=16, cyaw=2, cpitch=4, hdpitch=-16,
+        ro=0.36, ru=0.14, rf=0.9, relb=60, relbz=0.1, lo=0.36, lu=0.14, lf=0.9, lelb=60, lelbz=0.1,
+    ), r=OSU, l=OSU)
+    c = P(b, hy=y0 - 0.38, hz=0.38, hpitch=19, ro=0.42, lo=0.42, ru=0.22, lu=0.22, rf=0.9, lf=0.9)
+    osameru = M(P(
+        sugu, hy=y0 - 0.1, hz=0.02, hyaw=-10, hpitch=2, cyaw=-4, cpitch=-2, hdyaw=8, hdpitch=-5,
+        ro=0.24, ru=-0.5, rf=0.5, relb=66, relbz=0.4, lo=0.24, lu=-0.46, lf=0.52, lelb=66, lelbz=0.4,
+    ), r=OSAE, l=OSAE)
+    fm = (
+        AshiFumi(ha, 2.8, 0.42)
+        .kakato("r", 0.1, 34).kakato("l", 0.12, 8)
+        .fumu("r", 0.18, 0.31, 0.56, y=4, takasa=0.18, keru=44).fumu("l", 0.27, 0.42, -0.3, y=20, takasa=0.07, p=38, keru=52)
+        .fumu("l", 0.62, 0.76, 0.0, y=12, takasa=0.09, p=6, keru=34)
+    )
+    a6 = waza("Attack6", 0.86, 0.32, [
+        K(0.0, ha),
+        K(0.05, aida(ha, hiraku, 0.6, 0.55, 0.5, False)),
+        K(0.095, hiraku),
+        K(0.145, aida(hiraku, a, 0.55, 0.5, 0.5, False)),
+        K(0.195, a),
+        K(0.235, a, hy=a["hy"] - 0.05, hz=-0.18, hpitch=20),
+        K(0.265, aida(a, b, 0.42, 0.3, 0.22, False)),
+        K(0.293, aida(a, b, 0.84, 0.72, 0.62, False)),
+        K(0.32, b),
+        K(0.37, c),
+        K(0.47, c, hy=c["hy"] + 0.02, rf=0.87, lf=0.87),
+        K(0.58, c, hy=c["hy"] + 0.04, hz=0.34, rf=0.83, lf=0.83),
+        K(0.72, aida(c, osameru, 0.7, 0.62, 0.6, False)),
+        K(0.8, osameru),
+        K(0.86, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
+    ], fm, (0.25, 0.4), "シャオランの 6 段目。双掌。両手を頭の横へ開いてから腰へ回して深く沈み、右足の踏み込みで両掌を真っすぐ突き出す。押し切ってから両手を臍の前へ収める")
+
+    # ----- C1 リーリーの頭突き（0.84 秒、0.32 で当たる）。左の肩のリーリーへ手を添え、前へ送り出す -----
+    a = M(P(
+        sugu, hx=0.06, hy=y0 - 0.2, hz=-0.12, hyaw=26, hpitch=4, cyaw=40, cpitch=-4, croll=8, hdyaw=-34, hdpitch=-6,
+        lo=0.52, lu=0.4, lf=0.1, lelb=72, lelbz=0.7, ro=-0.28, ru=0.22, rf=0.56, relb=66, relbz=0.0,
+    ), l=((0.0, 0.8, 0.6), (-0.1, -0.5, 0.86)), r=((-0.6, 0.6, 0.5), (0.2, -0.4, 0.86)))
+    fukaku = P(a, hy=y0 - 0.28, hz=-0.16, hyaw=30, cyaw=46, lf=0.02, ro=0.0, ru=0.12, rf=0.6)
+    b = M(P(
+        sugu, hx=0.0, hy=y0 - 0.28, hz=0.26, hyaw=-12, hpitch=13, cyaw=-20, cpitch=4, croll=-2, hdyaw=14, hdpitch=-12,
+        lo=0.14, lu=0.16, lf=0.95, lelb=54, lelbz=0.0, **{**migi_ushiro, "ru": -0.12, "rf": 0.3},
+    ), l=OSU, r=OSAE)
+    c = P(b, hy=y0 - 0.34, hz=0.34, hyaw=-18, cyaw=-30, hdyaw=22, lu=0.19, lf=0.96, ru=-0.2, rf=0.0)
+    fm = (
+        AshiFumi(tachi, 3.0, 0.42)
+        .fumu("r", 0.03, 0.16, 0.2, y=20, takasa=0.1, keru=34).fumu("l", 0.18, 0.31, 0.56, y=4, takasa=0.17, keru=46)
+        .fumu("r", 0.34, 0.52, -0.22, y=22, takasa=0.1, p=30, keru=52)
+    )
+    c1 = waza("ChargeKogeki1", 0.84, 0.32, [
+        K(0.0, tachi),
+        K(0.07, aida(tachi, a, 0.55, 0.48, 0.45)),
+        K(0.14, a),
+        K(0.22, fukaku),
+        K(0.255, aida(fukaku, b, 0.42, 0.28, 0.16)),
+        K(0.288, aida(fukaku, b, 0.84, 0.7, 0.55)),
+        K(0.32, b),
+        K(0.38, c),
+        K(0.45, c, hy=c["hy"] + 0.01, ru=-0.26, rf=-0.24),
+        K(0.54, c, hy=c["hy"] + 0.03, lu=0.16, lf=0.93, ru=-0.34, rf=-0.06),
+        K(0.66, aida(c, osameru, 0.6, 0.52, 0.5, False, ro=0.5, ru=-0.4, rf=0.24)),
+        K(0.76, osameru),
+        K(0.84, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
+    ], fm, (0.24, 0.4), "シャオランの C1。リーリーの頭突き。左へ深く巻いて肩のリーリーへ左手を添え、左足の踏み込みで掌ごと前へ送り出す")
+
+    # ----- C2 すくい上げ（0.8 秒、0.26 で当たる）。地面まで沈み、両手ですくって頭の上まで持ち上げる -----
+    ha = owari(a1)
+    a = M(P(
+        sugu, hx=0.0, hy=y0 - 0.56, hz=-0.02, hyaw=-6, hpitch=26, cyaw=-6, cpitch=18, hdpitch=-22,
+        ro=0.14, ru=-0.86, rf=0.38, relb=40, relbz=0.4, lo=0.14, lu=-0.86, lf=0.38, lelb=40, lelbz=0.4,
+    ), r=((-0.3, -0.4, 0.86), (0, 0.9, 0.4)), l=((-0.3, -0.4, 0.86), (0, 0.9, 0.4)))
+    b = M(P(
+        sugu, hy=y0 - 0.2, hz=0.14, hyaw=0, hpitch=6, cyaw=0, cpitch=0, hdpitch=-14,
+        ro=0.14, ru=0.0, rf=0.92, relb=50, relbz=0.0, lo=0.14, lu=0.0, lf=0.92, lelb=50, lelbz=0.0,
+    ), r=SUKUU, l=SUKUU)
+    c = M(P(
+        sugu, hy=0.03, hz=0.04, hyaw=4, hpitch=-8, cyaw=4, cpitch=-20, hdpitch=-20,
+        ro=0.44, ru=0.84, rf=0.16, relb=78, relbz=0.3, lo=0.44, lu=0.84, lf=0.16, lelb=78, lelbz=0.3,
+    ), r=AGERU, l=AGERU)
+    s = P(c, hy=0.05, cpitch=-26, hpitch=-10, rf=0.06, lf=0.06, ro=0.5, lo=0.5)
+    fm = (
+        AshiFumi(ha, 1.8, 0.34)
+        .fumu("l", 0.02, 0.12, 0.44, y=12, takasa=0.09, p=0, keru=36)
+        .fumu("r", 0.12, 0.24, 0.16, y=14, takasa=0.09, p=10, keru=40).kakato("l", 0.26, 20).kakato("r", 0.26, 24).kakato("l", 0.33, 56).kakato("r", 0.33, 60)
+        .kakato("l", 0.44, 50).kakato("r", 0.44, 54).kakato("l", 0.58, 6).kakato("r", 0.58, 20)
+    )
+    c2 = waza("ChargeKogeki2", 0.8, 0.26, [
+        K(0.0, ha),
+        K(0.045, aida(ha, a, 0.4, 0.36, 0.34)),
+        K(0.09, aida(ha, a, 0.78, 0.74, 0.72)),
+        K(0.13, a),
+        K(0.18, a, hy=a["hy"] - 0.04, hpitch=28),
+        K(0.21, aida(a, b, 0.42, 0.32, 0.28)),
+        K(0.235, aida(a, b, 0.84, 0.72, 0.64)),
+        K(0.26, b),
+        K(0.3, aida(b, c, 0.68, 0.56, 0.48)),
+        K(0.35, c),
+        K(0.4, s),
+        K(0.48, s, hy=0.04, cpitch=-24),
+        K(0.62, aida(s, osameru, 0.6, 0.55, 0.45, False, hy=y0 - 0.12)),
+        K(0.72, osameru),
+        K(0.8, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
+    ], fm, (0.18, 0.36), "シャオランの C2。すくい上げ。両手が地面に着くまで深く沈み、つま先立ちになるまで伸び上がって、両手で頭の上まですくい上げる")
+
+    # ----- C3 玉ころがし（1.16 秒、0.3 で転がし始める）。両手で大きく円を描いて玉を丸め、押し出して、転がる間も手で送る -----
+    ha = owari(a2)
+
+    def en(ro, ru, rf, lo, lu, lf, w, hy, **over):
+        """円を描く手の拍。w は体の振り（正が左）"""
+        return M(P(
+            sugu, hx=0.04 * w, hy=hy, hz=over.pop("hz", 0.0), hyaw=14 * w, hpitch=over.pop("hpitch", 5), cyaw=22 * w, cpitch=2, croll=6 * w, hdyaw=-10 * w, hdpitch=-8,
+            ro=ro, ru=ru, rf=rf, relb=60, relbz=0.2, lo=lo, lu=lu, lf=lf, lelb=60, lelbz=0.2,
+        ), r=((-0.1, 0.5, 0.86), (-0.3, -0.7, 0.6)), l=((-0.1, 0.3, 0.94), (-0.3, 0.6, 0.6)))
+
+    e1 = en(0.62, 0.3, 0.46, -0.16, -0.24, 0.66, -0.9, y0 - 0.14)
+    e2 = en(0.12, 0.56, 0.62, 0.2, -0.5, 0.6, 0.0, y0 - 0.12)
+    e3 = en(-0.12, 0.0, 0.72, 0.62, -0.1, 0.44, 0.8, y0 - 0.3)
+    a = M(P(
+        sugu, hy=y0 - 0.44, hz=-0.12, hyaw=-14, hpitch=18, cyaw=-16, cpitch=8, hdyaw=14, hdpitch=-16,
+        ro=0.36, ru=-0.3, rf=0.2, relb=58, relbz=0.8, lo=0.26, lu=-0.34, lf=0.34, lelb=58, lelbz=0.7,
+    ), r=((0.0, 0.5, 0.86), (0, -0.86, 0.5)), l=((0.0, 0.5, 0.86), (0, -0.86, 0.5)))
+    b = M(P(
+        sugu, hy=y0 - 0.4, hz=0.28, hyaw=4, hpitch=20, cyaw=4, cpitch=8, hdpitch=-20,
+        ro=0.34, ru=-0.1, rf=0.9, relb=56, relbz=0.0, lo=0.34, lu=-0.12, lf=0.9, lelb=56, lelbz=0.0,
+    ), r=OSU, l=OSU)
+
+    def okuru(t0, w):
+        """転がる玉を手で送る 1 拍。右手と左手が前で上下に回る"""
+        ue, shita = (0.34, 0.82), (-0.24, 0.78)
+        migi, hidari = (ue, shita) if w > 0 else (shita, ue)
+        return K(t0, M(P(
+            sugu, hy=y0 - 0.3, hz=0.24, hyaw=10 * w, hpitch=13, cyaw=16 * w, cpitch=4, croll=4 * w, hdyaw=-8 * w, hdpitch=-14,
+            ro=0.4, ru=migi[0], rf=migi[1], relb=60, relbz=0.1, lo=0.4, lu=hidari[0], lf=hidari[1], lelb=60, lelbz=0.1,
+        ), r=OSU, l=OSU))
+
+    fm = (
+        AshiFumi(ha, 2.2, 0.8)
+        .kakato("r", 0.1, 24).fumu("r", 0.14, 0.29, 0.5, y=6, takasa=0.15, keru=44).fumu("l", 0.32, 0.5, -0.22, y=20, takasa=0.09, p=30, keru=48)
+        .kakato("l", 0.7, 40).fumu("l", 0.78, 0.94, 0.04, y=10, takasa=0.1, p=6, keru=40)
+    )
+    c3 = waza("ChargeKogeki3", 1.16, [0.3, 0.4, 0.5, 0.6], [
+        K(0.0, ha),
+        K(0.045, aida(ha, e1, 0.62, 0.56, 0.56, False)),
+        K(0.08, e1),
+        K(0.115, e2),
+        K(0.152, e3),
+        K(0.212, a),
+        K(0.235, a, hy=a["hy"] - 0.03),
+        K(0.258, aida(a, b, 0.44, 0.34, 0.28, False)),
+        K(0.28, aida(a, b, 0.84, 0.74, 0.66, False)),
+        K(0.3, b),
+        K(0.35, b, hz=0.34, hy=y0 - 0.44, rf=0.93, lf=0.93),
+        okuru(0.46, 1),
+        okuru(0.58, -1),
+        okuru(0.7, 1),
+        K(0.8, b, hy=y0 - 0.26, hz=0.24, hpitch=12, ru=0.06, lu=0.04),
+        K(0.94, aida(b, osameru, 0.7, 0.6, 0.6, False)),
+        K(1.05, osameru),
+        K(1.16, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
+    ], fm, (0.05, 0.36), "シャオランの C3。玉ころがし。両手で大きく円を描いて玉を丸め、深く踏み込んで低く押し出し、転がっていく玉を右手と左手で交互に送る")
+
+    # ----- C4 大振り（0.88 秒、0.28 で当たる）。リーリーの両手を取り、腕を伸ばしたまま左へひと回りして振り回す。その場 -----
+    ha = owari(a3)
+
+    def furu(spin, hy, te, hpitch=-6, **over):
+        """両手で前の物を握って振り回す姿。体は外へ引かれて反る。te は手の高さ"""
+        return M(P(
+            sugu, spin=spin, hy=hy, hz=-0.12, hpitch=hpitch, cpitch=-4, hdpitch=-2,
+            ro=0.08, ru=te, rf=0.96, relb=46, relbz=0.0, lo=0.08, lu=te, lf=0.96, lelb=46, lelbz=0.0, **over,
+        ), r=((-0.05, 0.1, 1), (-0.8, -0.5, 0)), l=((-0.05, 0.1, 1), (-0.8, -0.5, 0)))
+
+    a = M(P(
+        sugu, spin=-14, hy=y0 - 0.4, hz=-0.02, hyaw=-6, hpitch=12, cyaw=-26, cpitch=8, croll=-6, hdyaw=16, hdpitch=-8,
+        ro=0.3, ru=-0.3, rf=0.7, relb=50, relbz=0.4, lo=-0.24, lu=-0.24, lf=0.72, lelb=50, lelbz=0.0,
+    ), r=OSAE, l=OSAE)
+    tomeru = M(P(
+        sugu, spin=360, hy=y0 - 0.3, hz=0.12, hyaw=8, hpitch=8, cyaw=14, cpitch=2, hdyaw=-8, hdpitch=-10,
+        ro=0.3, ru=0.1, rf=0.86, relb=60, relbz=0.2, lo=0.6, lu=0.06, lf=0.62, lelb=60, lelbz=0.4,
+    ), r=OSU, l=HIRAKU)
+    fm = (
+        AshiFumi(ha, 0.0, 0.4)
+        .harau("l", 0.04, p=30).harau("r", 0.05, p=20)
+        .harau("l", 0.095, f=0.06, o=0.02, u=0.05, p=30).harau("r", 0.095, f=0.04, o=0.06, u=0.05, p=30)
+        .harau("l", 0.2, f=0.12, o=0.04, u=0.09, p=20).harau("r", 0.2, f=0.12, o=0.14, u=0.1, p=24)
+        .harau("l", 0.3, f=0.12, o=0.04, u=0.09, p=20).harau("r", 0.3, f=0.12, o=0.14, u=0.1, p=24)
+        .harau("l", 0.385, f=0.12, o=0.02, u=0.0, p=4, y=8).harau("r", 0.42, f=-0.14, o=0.06, u=0.0, p=20, y=24)
+    )
+    c4 = waza("ChargeKogeki4", 0.88, 0.28, [
+        K(0.0, ha),
+        K(0.05, aida(ha, a, 0.6, 0.55, 0.55)),
+        K(0.1, a),
+        K(0.15, furu(52, y0 - 0.3, -0.06, 0)),
+        K(0.2, furu(140, y0 - 0.2, 0.06)),
+        K(0.24, furu(216, y0 - 0.16, 0.12, -10)),
+        K(0.28, furu(288, y0 - 0.16, 0.14, -10)),
+        K(0.33, furu(346, y0 - 0.2, 0.1, -4)),
+        K(0.38, tomeru),
+        K(0.46, tomeru, hy=y0 - 0.34, hz=0.16, cyaw=20),
+        K(0.58, tomeru, hy=y0 - 0.28, cyaw=17),
+        K(0.72, P(aida(tomeru, P(osameru, spin=360), 0.7, 0.62, 0.62, False), spin=360)),
+        K(0.8, P(osameru, spin=360)),
+        K(0.88, P(osameru, spin=360), hy=y0 - 0.12, ru=-0.54, lu=-0.5),
+    ], fm, (0.1, 0.36), "シャオランの C4。大振り。リーリーの両手を取り、腕を伸ばして体を反らせながら、左へひと回り振り回す。止まる勢いで両手を開いて送り出す")
+
+    # ----- C5 連ね掌（1.24 秒。0.18・0.29・0.4・0.51・0.62 で右と左の掌を交互に、0.82 で両掌） -----
+    ha = owari(a4)
+
+    def tsuku(migi, ue=0.0, hy=0.0):
+        """片方の掌を突き出し、もう片方を腰へ引く拍。migi が真なら右の掌"""
+        w = 1 if migi else -1
+        deru = dict(o=0.16, u=0.1 + ue, f=0.92, elb=52, elbz=0.0)
+        hiku = dict(o=0.6, u=-0.24, f=0.06, elb=62, elbz=0.9)
+        r, l = (deru, hiku) if migi else (hiku, deru)
+        return M(P(
+            sugu, hx=0.03 * w, hy=y0 - 0.2 + hy, hz=0.18, hyaw=12 * w, hpitch=11, cyaw=24 * w, cpitch=3, croll=5 * w, hdyaw=-14 * w, hdpitch=-10,
+            **{"r" + c: v for c, v in r.items()}, **{"l" + c: v for c, v in l.items()},
+        ), r=OSU if migi else ((0, 0.6, 0.8), (0, -0.8, 0.6)), l=((0, 0.6, 0.8), (0, -0.8, 0.6)) if migi else OSU)
+
+    g0 = tsuku(False)
+    g0 = P(g0, lf=0.66, hz=0.0, hy=y0 - 0.24)
+    g = [tsuku(True, 0.02), tsuku(False, 0.12, 0.04), tsuku(True, -0.1, -0.05), tsuku(False, 0.02), tsuku(True, 0.14, 0.05)]
+    a = M(P(
+        sugu, hy=y0 - 0.44, hz=-0.1, hyaw=-10, hpitch=18, cyaw=-10, cpitch=8, hdyaw=8, hdpitch=-16,
+        ro=0.38, ru=-0.3, rf=0.16, relb=62, relbz=0.9, lo=0.38, lu=-0.3, lf=0.16, lelb=62, lelbz=0.9,
+    ), r=((0.0, 0.5, 0.86), (0, -0.86, 0.5)), l=((0.0, 0.5, 0.86), (0, -0.86, 0.5)))
+    b = M(P(
+        sugu, hy=y0 - 0.3, hz=0.28, hyaw=2, hpitch=15, cyaw=2, cpitch=4, hdpitch=-16,
+        ro=0.42, ru=0.2, rf=0.85, relb=62, relbz=0.1, lo=0.42, lu=0.2, lf=0.85, lelb=62, lelbz=0.1,
+    ), r=OSU, l=OSU)
+    c = P(b, hy=y0 - 0.36, hz=0.36, hpitch=18, ro=0.58, lo=0.58, ru=0.3, lu=0.3, rf=0.74, lf=0.74)
+    fm = AshiFumi(ha, 2.4, 0.86)
+    fm.fumu("r", 0.06, 0.2, 0.34, o=0.05, y=12, takasa=0.11, p=4, keru=40)
+    fm.fumu("l", 0.22, 0.4, 0.3, o=0.05, y=12, takasa=0.11, p=4, keru=42).kakato("r", 0.5, 26)
+    fm.fumu("r", 0.66, 0.81, 0.54, o=0.04, y=6, takasa=0.16, keru=42).kakato("l", 0.82, 36)
+    keys = [K(0.0, ha), K(0.06, aida(ha, g0, 0.7, 0.6, 0.6, False)), K(0.1, g0)]
+    mae, t_mae = g0, 0.1
+    for t_, p in zip((0.18, 0.29, 0.4, 0.51, 0.62), g):
+        keys += [K(round(t_mae + (t_ - t_mae) * 0.55, 4), aida(mae, p, 0.6, 0.5, 0.4, False)), K(t_, p)]
+        mae, t_mae = p, t_
+    c5 = waza("ChargeKogeki5", 1.24, [0.18, 0.29, 0.4, 0.51, 0.62, 0.82], keys + [
+        K(0.675, aida(mae, a, 0.6, 0.55, 0.55, False)),
+        K(0.72, a),
+        K(0.76, aida(a, b, 0.42, 0.28, 0.16, False)),
+        K(0.79, aida(a, b, 0.84, 0.7, 0.56, False)),
+        K(0.82, b),
+        K(0.87, c),
+        K(0.98, c, hy=c["hy"] + 0.03, rf=0.7, lf=0.7),
+        K(1.1, aida(c, osameru, 0.6, 0.55, 0.55, False)),
+        K(1.24, osameru),
+    ], fm, (0.12, 0.9), "シャオランの C5。連ね掌。二歩進みながら右と左の掌を交互に 5 つ突き、腰まで両手を引いて沈んでから、両掌を開いて押し飛ばす")
+
+    # ----- C6 空からリーリー（1.26 秒、0.54 で落ちる）。両手で真上へ放り投げて見上げ、下を指す -----
+    ha = owari(a5)
+    a = M(P(
+        sugu, hx=0.03, hy=y0 - 0.5, hz=0.0, hyaw=16, hpitch=20, cyaw=22, cpitch=14, croll=6, hdyaw=-18, hdpitch=-12,
+        ro=-0.1, ru=-0.72, rf=0.44, relb=44, relbz=0.1, lo=0.4, lu=-0.7, lf=0.3, lelb=44, lelbz=0.4,
+    ), r=((-0.3, -0.2, 0.9), (0, 0.95, 0.2)), l=((-0.2, -0.2, 0.9), (0, 0.95, 0.2)))
+    ue = M(P(
+        sugu, hy=0.08, hz=0.02, hyaw=-4, hpitch=-10, cyaw=-4, cpitch=-24, hdpitch=-26,
+        ro=0.36, ru=0.9, rf=0.1, relb=80, relbz=0.2, lo=0.36, lu=0.9, lf=0.1, lelb=80, lelbz=0.2,
+    ), r=AGERU, l=AGERU)
+    miru = M(P(
+        sugu, hx=-0.02, hy=y0 + 0.02, hz=-0.04, hyaw=-20, hpitch=-6, cyaw=-26, cpitch=-18, croll=-4, hdyaw=30, hdpitch=-24,
+        ro=0.5, ru=0.84, rf=0.0, relb=80, relbz=0.4, lo=0.4, lu=0.2, lf=0.66, lelb=60, lelbz=0.2,
+    ), r=((0.1, 0.98, 0.1), (-0.5, 0, 0.86)), l=TATE)
+    b = M(P(
+        sugu, hy=y0 - 0.44, hz=0.24, hyaw=16, hpitch=22, cyaw=24, cpitch=12, croll=4, hdyaw=-18, hdpitch=-20,
+        ro=0.06, ru=-0.3, rf=0.92, relb=46, relbz=0.0, lo=0.66, lu=-0.1, lf=-0.3, lelb=56, lelbz=0.8,
+    ), r=((-0.05, -0.36, 0.93), (-0.4, -0.86, -0.3)), l=HIRAKU)
+    haneru = P(b, hy=y0 - 0.24, hz=0.18, hpitch=14, cpitch=4, ru=-0.18, lu=0.06)
+    s = P(b, hy=y0 - 0.38, hz=0.24, hpitch=19, cpitch=9)
+    fm = (
+        AshiFumi(ha, 1.6, 0.74)
+        .kakato("r", 0.12, 20).kakato("l", 0.24, 54).kakato("r", 0.24, 58).kakato("l", 0.33, 6).kakato("r", 0.33, 24)
+        .fumu("r", 0.38, 0.53, 0.54, y=4, takasa=0.22, keru=42).kakato("l", 0.54, 40)
+        .fumu("l", 0.94, 1.08, 0.0, y=12, takasa=0.1, p=6, keru=40)
+    )
+    c6 = waza("ChargeKogeki6", 1.26, 0.54, [
+        K(0.0, ha),
+        K(0.055, aida(ha, a, 0.55, 0.5, 0.5)),
+        K(0.115, a),
+        K(0.15, a, hy=a["hy"] - 0.03),
+        K(0.18, aida(a, ue, 0.4, 0.3, 0.28)),
+        K(0.21, aida(a, ue, 0.8, 0.7, 0.68)),
+        K(0.245, ue),
+        K(0.32, aida(ue, miru, 0.6, 0.55, 0.5)),
+        K(0.39, miru),
+        K(0.45, miru, hy=y0 + 0.05, ru=0.88),
+        K(0.482, aida(miru, b, 0.42, 0.3, 0.2)),
+        K(0.512, aida(miru, b, 0.84, 0.72, 0.6)),
+        K(0.54, b),
+        K(0.6, haneru),
+        K(0.68, s),
+        K(0.82, s, hy=y0 - 0.35),
+        K(0.94, s, hy=y0 - 0.32, cyaw=22),
+        K(1.08, aida(s, osameru, 0.7, 0.62, 0.62, False)),
+        K(1.17, osameru),
+        K(1.26, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
+    ], fm, (0.46, 0.6), "シャオランの C6。空からリーリー。沈んで両手でリーリーを真上へ放り投げ、伸び上がって見上げてから、右手で前の地面をまっすぐ指す。落ちた地響きで体が弾む")
+
+    # ----- 奥義 リーリーの口寄せ（2.5 秒。0.75 で押し出し、1.8 で倒れ込む） -----
+    # 印: 両手を横へ開いて胸の前で合わせ、ゆっくり沈む
+    hiraku_o = M(P(
+        sugu, hy=y0 + 0.03, hz=-0.02, hpitch=-3, cpitch=-8, hdpitch=-4,
+        ro=0.82, ru=0.24, rf=0.28, relb=70, relbz=0.3, lo=0.82, lu=0.24, lf=0.28, lelb=70, lelbz=0.3,
+    ), r=HIRAKU, l=HIRAKU)
+    musubu = M(P(
+        sugu, hy=y0 - 0.12, hz=0.0, hpitch=4, cpitch=4, hdpitch=2,
+        ro=-0.1, ru=0.04, rf=0.52, relb=84, relbz=0.2, lo=-0.1, lu=0.04, lf=0.52, lelb=84, lelbz=0.2,
+    ), r=IN, l=IN)
+    shizumu = P(musubu, hy=y0 - 0.34, hpitch=9, hdpitch=0, ru=0.02, lu=0.02, rf=0.48, lf=0.48)
+    a = M(P(
+        sugu, hy=y0 - 0.52, hz=-0.2, hyaw=-12, hpitch=20, cyaw=-14, cpitch=10, hdyaw=12, hdpitch=-18,
+        ro=0.38, ru=-0.3, rf=0.12, relb=62, relbz=0.9, lo=0.38, lu=-0.3, lf=0.12, lelb=62, lelbz=0.9,
+    ), r=((0.0, 0.5, 0.86), (0, -0.86, 0.5)), l=((0.0, 0.5, 0.86), (0, -0.86, 0.5)))
+    b = M(P(
+        sugu, hy=y0 - 0.42, hz=0.36, hyaw=3, hpitch=20, cyaw=3, cpitch=6, hdpitch=-20,
+        ro=0.36, ru=0.1, rf=0.9, relb=60, relbz=0.0, lo=0.36, lu=0.1, lf=0.9, lelb=60, lelbz=0.0,
+    ), r=OSU, l=OSU)
+    c = P(b, hy=y0 - 0.48, hz=0.44, hpitch=23, ro=0.44, lo=0.44, rf=0.88, lf=0.88, ru=0.18, lu=0.18)
+    # 立ち上がらせる: 両手ですくい上げ、つま先立ちで頭の上へ
+    suku = M(P(
+        sugu, hy=y0 - 0.36, hz=0.34, hpitch=16, cpitch=10, hdpitch=-14,
+        ro=0.34, ru=-0.5, rf=0.7, relb=46, relbz=0.3, lo=0.34, lu=-0.5, lf=0.7, lelb=46, lelbz=0.3,
+    ), r=SUKUU, l=SUKUU)
+    ageru = M(P(
+        sugu, hy=0.02, hz=0.4, hpitch=-6, cpitch=-20, hdpitch=-18,
+        ro=0.62, ru=0.76, rf=0.06, relb=80, relbz=0.3, lo=0.62, lu=0.76, lf=0.06, lelb=80, lelbz=0.3,
+    ), r=((0.0, 0.9, 0.4), (0, -0.4, 0.9)), l=((0.0, 0.9, 0.4), (0, -0.4, 0.9)))
+    otosu = M(P(
+        sugu, hy=y0 - 0.56, hz=0.62, hpitch=30, cpitch=18, hdpitch=-28,
+        ro=0.46, ru=-0.36, rf=0.76, relb=60, relbz=0.2, lo=0.46, lu=-0.36, lf=0.76, lelb=56, lelbz=0.0,
+    ), r=((0.0, 0.3, 0.95), (0, -0.95, 0.3)), l=((0.0, 0.3, 0.95), (0, -0.95, 0.3)))
+    haneru = P(otosu, hy=y0 - 0.36, hz=0.54, hpitch=22, cpitch=10, ru=-0.24, lu=-0.24)
+    s = P(otosu, hy=y0 - 0.5, hz=0.6, hpitch=27, cpitch=15)
+    fm = AshiFumi(tachi, 0.0, 1.9)
+    (
+        fm.fumu("r", 0.06, 0.2, 0.02, o=0.06, y=14, takasa=0.08, p=0, keru=24).kakato("l", 0.2, 0)
+        .fumu("r", 0.6, 0.74, 0.52, o=0.04, y=6, takasa=0.22, p=0, keru=46).kakato("l", 0.6, 20).kakato("l", 0.76, 44)
+        .fumu("l", 1.0, 1.18, 0.34, o=0.04, y=8, takasa=0.09, p=6, keru=44).kakato("l", 1.42, 46).kakato("r", 1.42, 42)
+        .oku("l", 1.5, p=46).oku("l", 1.62, f=0.6, u=0.34, p=26).oku("l", 1.72, f=0.86, u=0.24, p=12).oku("l", 1.79, f=0.94, u=0.0, p=0, y=6)
+        .kakato("r", 1.6, 30).kakato("r", 1.8, 52).kakato("r", 2.05, 46)
+        .fumu("l", 2.1, 2.24, 0.12, o=0.0, y=6, takasa=0.1, p=4, keru=30).fumu("r", 2.24, 2.38, -0.1, o=0.05, y=24, takasa=0.1, p=0, keru=44)
+    )
+    ougi = waza("Ougi", 2.5, [0.75, 0.95, 1.15, 1.8], [
+        K(0.0, tachi),
+        K(0.1, aida(tachi, hiraku_o, 0.6, 0.55, 0.5, False)),
+        K(0.18, hiraku_o),
+        K(0.27, aida(hiraku_o, musubu, 0.6, 0.55, 0.55, False)),
+        K(0.34, musubu),
+        K(0.52, shizumu),
+        K(0.59, aida(shizumu, a, 0.7, 0.62, 0.6, False)),
+        K(0.645, a),
+        K(0.685, aida(a, b, 0.42, 0.28, 0.16, False)),
+        K(0.72, aida(a, b, 0.84, 0.7, 0.56, False)),
+        K(0.75, b),
+        K(0.81, c),
+        K(1.0, c, hy=c["hy"] + 0.04, rf=0.84, lf=0.84),
+        K(1.14, aida(c, suku, 0.6, 0.55, 0.55, False)),
+        K(1.23, suku),
+        K(1.32, aida(suku, ageru, 0.45, 0.4, 0.42)),
+        K(1.42, aida(suku, ageru, 0.85, 0.8, 0.82)),
+        K(1.5, ageru),
+        K(1.63, ageru, hy=0.05, cpitch=-25, hpitch=-10, rf=-0.02, lf=-0.02),
+        K(1.69, aida(ageru, otosu, 0.34, 0.26, 0.16)),
+        K(1.75, aida(ageru, otosu, 0.8, 0.7, 0.58)),
+        K(1.8, otosu),
+        K(1.87, haneru),
+        K(1.95, s),
+        K(2.12, s, hy=y0 - 0.46),
+        K(2.28, aida(s, osameru, 0.66, 0.6, 0.6, False)),
+        K(2.39, osameru),
+        K(2.5, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
+    ], fm, (0.6, 1.9), "シャオランの奥義。リーリーの口寄せ。両手を大きく開いて胸の前で合わせ、印を結んで沈む。右足の踏み込みで両掌を押し出して玉になったリーリーを転がし、両手ですくい上げて立ち上がらせ、床を踏み鳴らして両手を振り下ろす。地響きで弾んでから、両手を臍の前へ収める")
+
+    return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi]

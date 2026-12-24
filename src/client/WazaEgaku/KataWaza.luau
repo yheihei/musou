@@ -250,7 +250,7 @@ local function fude(so: So, kami: Color3, momo: Color3): Egaki
 					item.haba * hosoruOf(b),
 					if item.shitaji then "" else KataKazari.E.KASURE,
 					item.kara,
-					if item.shitaji then SHITAJI_HIKARI else HIKARI
+					so.Hikari or if item.shitaji then SHITAJI_HIKARI else HIKARI
 				)
 				obi.beam.FaceCamera = true
 				if index == 1 then
@@ -305,8 +305,16 @@ local function obiSo(so: So, kami: Color3, momo: Color3): Egaki
 				local iro = if futoi then kami else momo
 				local w = if shitaji then haba * SHITAJI_HABA elseif futoi then haba else haba * SOE_HABA
 				local image = if shitaji then "" else KataKazari.E.KASURE
-				local obi =
-					KataKazari.obi(dogu, a, b, w * 0.7, w, image, iro, if shitaji then SHITAJI_HIKARI else HIKARI)
+				local obi = KataKazari.obi(
+					dogu,
+					a,
+					b,
+					w * 0.7,
+					w,
+					image,
+					iro,
+					so.Hikari or if shitaji then SHITAJI_HIKARI else HIKARI
+				)
 				local moto, saki = obi.beam.Attachment0, obi.beam.Attachment1
 				if moto and saki then
 					-- Beam の曲がりは、Attachment の X 軸の向きへふくらむ
@@ -349,8 +357,8 @@ local function kamiSo(so: So, at: number, kami: Color3, momo: Color3): Egaki
 	local dogu = WazaEgakuDogu.dogu
 	local haba, hankei = so.Haba or 2, so.Hankei or 10
 	local wa: { KataKazari.Wa } = {
-		KataKazari.wa(dogu, haba, KataKazari.E.KASURE, kami, HIKARI),
-		KataKazari.wa(dogu, haba * WA_UCHI_HABA, KataKazari.E.KASURE, momo, HIKARI),
+		KataKazari.wa(dogu, haba, KataKazari.E.KASURE, kami, so.Hikari or HIKARI),
+		KataKazari.wa(dogu, haba * WA_UCHI_HABA, KataKazari.E.KASURE, momo, so.Hikari or HIKARI),
 	}
 	local def = so :: any
 	local mae = so.Mae

@@ -130,6 +130,12 @@ Kiseki.TEASHI = {
 			[1] = { "RightHand" }, -- 右から前へ払って返す
 		},
 	},
+	-- 太極拳（#601）。掌の風と相棒は WazaMitame 節で描くので、軌跡は返しだけ
+	Taikyoku = {
+		GuardCounter = {
+			[1] = { "RightHand" }, -- 右から前へ払って返す
+		},
+	},
 	Katana = {
 		Attack = {
 			[1] = { "RightHand" }, -- 正面打ち

@@ -28,6 +28,8 @@ type Hitotsu = {
 	muki: number,
 	tanomi: CFrame?,
 	tanomiBairitsu: number,
+	-- 頼みの形の潰れ（縦横の倍率）。あれば、大きさも頼みの値をすぐに使う
+	tanomiKatachi: Vector3?,
 	bairitsu: number,
 }
 
@@ -125,12 +127,20 @@ function Otomo.ichiOf(character: Model, mesh: string): Vector3?
 	return if hitotsu then hitotsu.ichi else nil
 end
 
--- 体 character の相棒 mesh を、次に描く回は cframe に高さ takasa（スタッド）で置く（技の描き手が毎フレーム呼ぶ）
-function Otomo.tanomu(character: Model, mesh: string, cframe: CFrame, takasa: number)
+-- 体 character の相棒 mesh の、ふだんの高さ（スタッド）。連れていなければ 1
+function Otomo.nagasaOf(character: Model, mesh: string): number
+	local hitotsu = hitotsuOf(character, mesh)
+	return if hitotsu then hitotsu.def.Nagasa else 1
+end
+
+-- 体 character の相棒 mesh を、次に描く回は cframe に高さ takasa（スタッド）で置く（技の描き手が毎フレーム呼ぶ）。
+-- katachi は形の潰れ（縦横の倍率）。省くと、大きさは今の値から滑らかに寄せる
+function Otomo.tanomu(character: Model, mesh: string, cframe: CFrame, takasa: number, katachi: Vector3?)
 	local hitotsu = hitotsuOf(character, mesh)
 	if hitotsu then
 		hitotsu.tanomi = cframe
 		hitotsu.tanomiBairitsu = takasa / hitotsu.def.Nagasa
+		hitotsu.tanomiKatachi = katachi
 	end
 end
 
@@ -201,7 +211,12 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 				* CFrame.Angles(0, hitotsu.muki, 0)
 				* CFrame.Angles(-mae, 0, math.cos(shu) * math.rad(section.YureKaku))
 		end
-		if hitotsu.bairitsu ~= bairitsu then
+		local katachi = hitotsu.tanomiKatachi
+		if tanomi and katachi then
+			hitotsu.bairitsu = bairitsu
+			part.Size = hitotsu.moto * bairitsu * katachi
+		elseif hitotsu.bairitsu ~= bairitsu or katachi then
+			hitotsu.tanomiKatachi = nil
 			hitotsu.bairitsu += (bairitsu - hitotsu.bairitsu) * (1 - math.exp(-24 * dt))
 			if math.abs(bairitsu - hitotsu.bairitsu) < 0.01 then
 				hitotsu.bairitsu = bairitsu

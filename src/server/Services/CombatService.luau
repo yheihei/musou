@@ -1008,6 +1008,8 @@ function CombatService.start()
 	CombatService.registerOugi("KyubiNoHomura", { draw = function() end, saigoShime = true })
 	-- ネムの動植綵絵（#623）。描いた動植物が幅いっぱいの波になって前へ飛ぶ。見た目は同じく WazaEgaku/KataWaza が描く
 	CombatService.registerOugi("DoshokuSaie", { draw = function() end, saigoShime = true })
+	-- シャオランのリーリーの口寄せ（#601）。大きくなった相棒が玉になって前へ転がる。見た目は同じく WazaEgaku/KataWaza が描く
+	CombatService.registerOugi("RiriKuchiyose", { draw = function() end, saigoShime = true })
 
 	DebugCommand.register(
 		"PlaySound",

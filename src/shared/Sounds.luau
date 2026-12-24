@@ -168,6 +168,8 @@ local bukishuOto: { [string]: { [string]: string } } = {
 	Gofu = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
 	-- 絵筆（ネム。#600）も巻物と同じ
 	Efude = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "DokuHit" },
+	-- 太極拳（シャオラン。#601）。素手なので、命中は体を打つ音
+	Taikyoku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki", Hit = "Hit" },
 }
 
 Sounds.bukishuOto = bukishuOto

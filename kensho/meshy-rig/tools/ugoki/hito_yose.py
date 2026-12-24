@@ -17,15 +17,11 @@ MUKI, MUKI_UCHI = 0.35, 10.0
 KERU = 0.6
 
 
-def yose_o(o):
-    return o * HIRAKI - UCHI
-
-
-def yose_y(y):
-    return y * MUKI - MUKI_UCHI
-
-
 class YoseFumi(Fumi):
+    """休息の足の幅が於兎に近い体（シャオラン。#601）は、内へ寄せる量 uchi と muki_uchi を小さくした子のクラスで使う"""
+
+    uchi, muki_uchi = UCHI, MUKI_UCHI
+
     def __init__(self, hajime, susumu, made):
         super().__init__(hajime, susumu, made)
         self.moto = {p: ks[0][1] for p, ks in self.keys.items()}
@@ -33,17 +29,17 @@ class YoseFumi(Fumi):
     def _kae(self, ashi, o, y, hanasu):
         """着け直す足の外への開きと向き。始めの足のまま着いている間は変えない"""
         mae = self.keys[ashi][-1][1]
-        uchi = mae.get("yose", False)
+        yotta = mae.get("yose", False)
         out = {}
         if o is not None:
-            out["o"] = yose_o(o)
-        elif hanasu and not uchi:
-            out["o"] = min(mae["o"], -UCHI)
+            out["o"] = o * HIRAKI - self.uchi
+        elif hanasu and not yotta:
+            out["o"] = min(mae["o"], -self.uchi)
         if y is not None:
-            out["y"] = yose_y(y)
-        elif hanasu and not uchi:
-            out["y"] = min(mae["y"], -MUKI_UCHI * 0.6)
-        if hanasu or uchi:
+            out["y"] = y * MUKI - self.muki_uchi
+        elif hanasu and not yotta:
+            out["y"] = min(mae["y"], -self.muki_uchi * 0.6)
+        if hanasu or yotta:
             out["yose"] = True
         return out
 

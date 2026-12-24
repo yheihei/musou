@@ -1,7 +1,7 @@
 --!strict
 -- 描いた生き物が動いて当たる見た目（Config の WazaMitame 節の種類 Ikimono。#600 のネム）。描き手は WazaEgaku/KataWaza が呼ぶ。
 --
--- - 生き物（so.E）は、1 枚絵を札（ArashiDogu.fuda）で出すか、相棒のメッシュ（Config の Otomo 節の Mesh の名前）を Otomo.tanomu で動かす
+-- - 生き物（so.E）は、1 枚絵を札（ArashiDogu.fuda）で出すか、相棒のメッシュ（Config の Otomo 節の Mesh の名前）を WazaAibou で動かす
 -- - 動き（so.Ugoki）は 6 つ。Tobu は体から Kara〜Made の向きへ Zenpo から Hankei まで飛ぶ（Agari があれば山なりに跳ぶ）、Noboru は
 --   前の Zenpo から Hankei へ寄りながら Agari まで昇る、Mawaru は体の周りの半径 Hankei を Kara から Made まで回る、Saku は Kara〜Made の
 --   向きの Hankei の所にその場で開く。Narabu と Sakinami は前へ走る波で、直線の判定（HitShape の Line）と同じく Hankei を Nobi 秒の
@@ -15,10 +15,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local ArashiDogu = require(script.Parent.ArashiDogu)
 local KataKazari = require(script.Parent.KataKazari)
-local Otomo = require(script.Parent.Otomo)
+local WazaAibou = require(script.Parent.WazaAibou)
 local WazaEgakuDogu = require(script.Parent.WazaEgakuDogu)
+local WazaSaka = require(script.Parent.WazaSaka)
 
 type So = Config.WazaMitameSoDef
+type Saka = WazaSaka.Saka
+type Sakamichi = WazaSaka.Sakamichi
+
+local sakaOf, sakamichiOf, shibuki = WazaSaka.sakaOf, WazaSaka.sakamichiOf, WazaSaka.shibuki
 
 local WazaIkimono = {}
 
@@ -59,8 +64,6 @@ local NAMI_BARATSUKI = 1.4
 local NAMI_TSUKURU = 0.05
 -- 並んで飛ぶ物の、互い違いに下げる長さ（スタッド。先頭が判定の先に合う）
 local NARABU_SAGARI = 2.5
--- 坂の高さを読む間隔（スタッド）
-local SAKA_KIZAMI = 6
 -- 寝かせた絵: 横に開ききる秒・始めの幅の割合・始めの長さ（スタッド）・羽ばたきの幅と速さ（ラジアン/秒）・光の足し込み
 local NERU_HIRAKU = 0.14
 local NERU_MOTO = 0.35
@@ -77,45 +80,13 @@ local YURE_HAYASA = 26
 local YOKO_MIN = 0.2
 -- 進む向きを読む、道のりの刻み
 local KIZAMI = 0.04
--- しぶきの数・大きさ・速さ
-local SHIBUKI = 7
-local SHIBUKI_OKISA = 0.9
-local SHIBUKI_HAYASA = 13
 -- 持っておく札の大きさ（画素）と透け具合
 local MOTSU_PX = 4
 local MOTSU_TOUMEI = 0.95
--- 相棒の体当たりの、頭から突っ込む傾き（度）
-local TSUKKOMI = 32
-
--- 着く所 ichi（足もとと同じ高さで見た所）の、足もとに対する地面の高さ。坂で、絵が土に埋まったり浮いたりしないように足す
-type Saka = (ichi: Vector3, chikaku: number?) -> number
--- 前への離れ → その所の地面の高さ（Saka と同じ、足もとからの差）
-type Sakamichi = (zenpo: number) -> number
-local function sakaOf(so: So, base: CFrame): Saka
-	local ashimoto = base.Position.Y - (so.Takasa or TAKASA)
-	local jimen = ArashiDogu.jimenOf(ashimoto)
-	return function(ichi: Vector3, chikaku: number?): number
-		return jimen(ichi.X, ichi.Z, if chikaku then ashimoto + chikaku else nil) - ashimoto
-	end
-end
 
 -- 道: 進み p（0〜1。少しはみ出てよい）の位置
 type Michi = (p: number) -> Vector3
 type Hiki = { michi: Michi, okure: number, okisa: number, fuda: ArashiDogu.Fuda, hidari: boolean, deta: boolean }
-
--- base から前へ hankei までの、道のりに沿った地面の高さ。始めに 1 回だけ、手前の高さをたどりながら読み、間は直線でつなぐ
-local function sakamichiOf(base: CFrame, saka: Saka, hankei: number): Sakamichi
-	local kazu = math.max(math.ceil(hankei / SAKA_KIZAMI), 1)
-	local takasa: { number } = {}
-	for index = 0, kazu do
-		takasa[index + 1] = saka(base.Position + base.LookVector * (hankei * index / kazu), takasa[index] or 0)
-	end
-	return function(zenpo: number): number
-		local x = math.clamp(zenpo / hankei, 0, 1) * kazu
-		local ban = math.min(math.floor(x), kazu - 1)
-		return takasa[ban + 1] + (takasa[ban + 2] - takasa[ban + 1]) * (x - ban)
-	end
-end
 
 -- 開く時の大きさの割合（0 秒で HIRAKU_MOTO、行き過ぎてから 1）
 local function hirakuOf(t: number): number
@@ -207,51 +178,12 @@ local function michiOf(
 	end
 end
 
-local function shibuki(ichi: Vector3, iro: { Color3 })
-	local dogu = WazaEgakuDogu.dogu
-	for _, color in iro do
-		dogu.chirasu(ichi, dogu.KIRAMEKI, color, SHIBUKI, SHIBUKI_OKISA, SHIBUKI_HAYASA)
-	end
-end
-
--- 相棒を、今いる所から kara の向きの Hankei まで体当たりさせる
-local function aibou(so: So, base: CFrame, bamen: WazaEgakuDogu.Bamen, momo: Color3)
-	local mesh = so.E :: string
-	local moto = Otomo.ichiOf(bamen.character, mesh)
-	if not moto then
-		return
-	end
-	local dogu = WazaEgakuDogu.dogu
-	local muki = WazaEgakuDogu.katamukeru(base.LookVector, math.rad(so.Kara or 0), 0)
-	local saki = base.Position + muki * (so.Hankei or 8)
-	saki += Vector3.yAxis * sakaOf(so, base)(saki)
-	local agari = so.Agari or 0
-	local tsuita = false
-	dogu.tasu({
-		hajime = os.clock(),
-		nagasa = so.Nobi + so.Nokori,
-		koshin = function(t: number)
-			local u = math.clamp(t / so.Nobi, 0, 1)
-			local p = 1 - (1 - u) ^ 2
-			local ichi = moto:Lerp(saki, p) + Vector3.yAxis * (agari * math.sin(math.pi * p))
-			local cf = CFrame.lookAt(ichi, ichi + muki)
-				* CFrame.Angles(-math.rad(TSUKKOMI) * math.sin(math.pi * u), 0, 0)
-			Otomo.tanomu(bamen.character, mesh, cf, so.Haba or 2)
-			if u >= 1 and not tsuita then
-				tsuita = true
-				shibuki(ichi, { momo })
-			end
-		end,
-		kesu = function() end,
-	})
-end
-
 -- 絵を地面の上に寝かせ、頭を奥へ向けて滑らせる。前の端が判定の先に合い、尾は体より後ろへ出さない（進んだ分だけ長くなる）。
 -- Neru は坂から前を起こす角度（度）。後ろの上から見るカメラに、背中の面を見せる
 local function neru(so: So, base: CFrame, image: string)
 	local dogu = WazaEgakuDogu.dogu
 	local haba, hankei = so.Haba or 8, so.Hankei or 8
-	local takasa = sakamichiOf(base, sakaOf(so, base), hankei)
+	local takasa = sakamichiOf(base, sakaOf(base, so.Takasa or TAKASA), hankei)
 	local okosu = math.rad(so.Neru or 0)
 	local obi = KataKazari.jimenObi(
 		dogu,
@@ -315,7 +247,7 @@ local function e(so: So, base: CFrame, root: BasePart, iro: { Color3 })
 		else so.Nobi * OKURE_TOBU
 	local dai = WazaEgakuDogu.dai("WazaIkimono")
 	dai.Position = base.Position
-	local saka = sakaOf(so, base)
+	local saka = sakaOf(base, so.Takasa or TAKASA)
 	local sakamichi = if nami or narabu then sakamichiOf(base, saka, so.Hankei or 8) else nil
 	local list: { Hiki } = {}
 	local function okureOf(ban: number): number
@@ -396,7 +328,7 @@ end
 -- 層 so を、体 root の今の向きで出す。base は足もとの上 Takasa に置いた、前へ向く CFrame
 function WazaIkimono.dasu(so: So, base: CFrame, bamen: WazaEgakuDogu.Bamen, root: BasePart, momo: Color3)
 	if so.E and not E[so.E] then
-		aibou(so, base, bamen, momo)
+		WazaAibou.dasu(so, base, bamen, root, momo)
 		return
 	end
 	local neruE = if so.Neru then E_NERU[so.E or ""] else nil

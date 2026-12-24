@@ -15,6 +15,7 @@ local gyo: { { string } } = {
 	{ "Character.Nemu.Name", "ネム", "Nemu" },
 	{ "Character.Nemu.Initial", "ネ", "N" },
 	{ "Character.Shaoran.Name", "シャオラン", "Xiaolan" },
+	{ "Character.Shaoran.Initial", "シ", "X" },
 	{ "Character.Hayate.Name", "ハヤテ", "Hayate" },
 	{ "Character.Karma.Name", "カルマ", "Karma" },
 	{ "Character.Aun.Name", "アウン", "Aum" },
@@ -213,6 +214,7 @@ local gyo: { { string } } = {
 	{ "Ougi.Hyakutoso.Name", "口寄せ・百兎走", "Kuchiyose: Rabbit Stampede" },
 	{ "Ougi.KyubiNoHomura.Name", "九尾の焔", "Nine-Tailed Blaze" },
 	{ "Ougi.DoshokuSaie.Name", "動植綵絵", "Living Canvas" },
+	{ "Ougi.RiriKuchiyose.Name", "リーリーの口寄せ", "Summon: Lili" },
 	-- ステージの名前（Stages.nameOf）と、敵軍をクランと別の軍として出すステージの軍の名前
 	{ "Stage.Iga1.Name", "風魔襲来", "The Fuma Raid" },
 	{ "Stage.Iga1Haiboku.Name", "伊賀1・敗北確認（敵上忍4）", "Iga 1, Defeat Test (4 Jonin)" },

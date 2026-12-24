@@ -243,6 +243,7 @@ Motions.Bukishu = {
 	Makimono = emptyBukishu(),
 	Gofu = emptyBukishu(),
 	Efude = emptyBukishu(),
+	Taikyoku = emptyBukishu(),
 } :: { [string]: BukishuMotions }
 
 -- 奥義のモーション。キャラクター定義の ougi（忍術の英名）ごとに置く。R15 の体で流す ID を入れる
@@ -254,6 +255,7 @@ Motions.Ougi = {
 	Hyakutoso = 0,
 	KyubiNoHomura = 0,
 	DoshokuSaie = 0,
+	RiriKuchiyose = 0,
 } :: { [string]: number }
 
 -- 骨の体で流す、武器種ごとの行動のモーションと奥義のモーション（項目は Bukishu・Ougi と同じ）。
@@ -320,9 +322,9 @@ do
 		Down = s.Down,
 		GetUp = s.GetUp,
 	}
-	-- 巻物（於兎。#596）・護符（宇迦。#597）・絵筆（ネム。#600）の武器種。通常攻撃・チャージ攻撃・奥義は公開したクリップを使わず、骨の動きの表
+	-- 巻物（於兎。#596）・護符（宇迦。#597）・絵筆（ネム。#600）・太極拳（シャオラン。#601）の武器種。通常攻撃・チャージ攻撃・奥義は公開したクリップを使わず、骨の動きの表
 	-- （Ugoki.actionClipOf）を UgokiController が流す。ガード・返し・回避・反応だけ、公開済みの写しを使う
-	for _, bukishu in { "Makimono", "Gofu", "Efude" } do
+	for _, bukishu in { "Makimono", "Gofu", "Efude", "Taikyoku" } do
 		Motions.BoneBukishu[bukishu] = {
 			Attack = { 0, 0, 0, 0, 0, 0 },
 			ChargeKogeki = { 0, 0, 0, 0, 0, 0 },
@@ -345,6 +347,7 @@ Motions.BoneOugi = {
 	Hyakutoso = 0, -- 骨の動きの表（Ugoki.actionClipOf）で流す（#596）
 	KyubiNoHomura = 0, -- 同じ（#597）
 	DoshokuSaie = 0, -- 同じ（#600）
+	RiriKuchiyose = 0, -- 骨の動きの表で流す（#601）
 } :: { [string]: number }
 
 -- 骨の体の写しを公開したクリップの ID（Meshy の番号ごと。2026-10-30 に公開した 20 本で、BoneBukishu.Shuriken と BoneOugi.Katon の
@@ -765,6 +768,18 @@ Motions.MeshySources = {
 			Down = meshy(190, 0.5, 2.4),
 			GetUp = meshy(3, 0, 1.867),
 		},
+		-- 太極拳（シャオラン。#601）。巻物と同じ
+		Taikyoku = {
+			Attack = {},
+			ChargeKogeki = {},
+			Guard = meshy(138, 0, 3.5),
+			GuardHit = meshy(140, 0.4, 1.1),
+			GuardCounter = { clip = 133, from = 0, to = 1.07, strip = "xz", utsu = { 0.64 }, kamae = 0.4 },
+			KinkyuKaihi = meshy(384, 0, 1.2),
+			Flinch = meshy(179, 0, 0.8),
+			Down = meshy(190, 0.5, 2.4),
+			GetUp = meshy(3, 0, 1.867),
+		},
 		-- 刀セット（石舟斎）。#141 の本人の感想（2026-11-01「剣道ベースで全面的に直した方がいい」）で、手で作ったクリップにした
 		-- （kensho/meshy-rig/tools/ugoki/sekishusai.py）。両手で柄を持ち（回転斬りと乱れ斬りは片手）、打つコマは判定の時刻（Startup）と同じ
 		Katana = {
@@ -873,6 +888,7 @@ Motions.KuchuUde = {
 	Makimono = { "Left", "Right" },
 	Gofu = { "Left", "Right" },
 	Efude = { "Left", "Right" },
+	Taikyoku = { "Left", "Right" },
 	Katana = { "Left" },
 } :: { [string]: { string } }
 
@@ -1142,6 +1158,11 @@ do
 			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.4, 0.1),
 			koma(sources.Efude.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
 		},
+		-- シャオラン。掌を横へ引いて溜め、右から前へ払い返す（於兎と同じ。#601）
+		Taikyoku = {
+			koma(meshy(140, 0.4, 0.62), "Tame", 0, "Tame", 0.4, 0.1),
+			koma(sources.Taikyoku.GuardCounter, "Tame", 0.4, "Owari", 0, 0.1),
+		},
 		-- 石舟斎。両手の刀で受け流して一閃
 		Katana = {
 			-- 受け（fallback。受けて押し下がる GuardHit の前半。受け流す専用のクリップは無い）
@@ -1218,7 +1239,7 @@ do
 end
 
 -- 取得元を並べる順。武器種の項目、奥義、下忍の項目（待機と移動を除く）
-local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato", "Makimono", "Gofu", "Efude" }
+local MESHY_BUKISHU = { "Shuriken", "Katana", "Doku", "Zanbato", "Makimono", "Gofu", "Efude", "Taikyoku" }
 local BUKISHU_ITEMS = {
 	"Attack",
 	"ChargeKogeki",

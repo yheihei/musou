@@ -15,7 +15,7 @@ local Moji = require("./Moji")
 
 -- NeNoKuni（根の国）は敵軍にだけ使うクラン（#587）。ストーリーも操作キャラクターも持たない
 export type ClanId = "Iga" | "Koga" | "Fuma" | "Saika" | "NeNoKuni"
-export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato" | "Makimono" | "Gofu" | "Efude"
+export type Bukishu = "Shuriken" | "Katana" | "Doku" | "Zanbato" | "Makimono" | "Gofu" | "Efude" | "Taikyoku"
 -- 将として倒れた時の見た目の種類（#588。描くのは server/Combat/Vfx.luau の taore）
 export type Taore = "Maruta"
 
@@ -92,6 +92,7 @@ Characters.ougiNames = {
 	KyubiNoHomura = "九尾の焔",
 	-- ネムの動植綵絵（公式の忍術の名前。#600）
 	DoshokuSaie = "動植綵絵",
+	RiriKuchiyose = "リーリーの口寄せ",
 } :: { [string]: string }
 
 -- キャラクターを選ぶ前のプレイヤーが使うキャラクター
@@ -173,13 +174,16 @@ local definitions: { [string]: Character } = {
 		initial = "ネ",
 	},
 	-- シャオラン（#599。NINJAMCP #028）。ネムと同じく自分の ID の行を持つ（体の型紙は assets/karada/Shaoran.rbxmx）。太極拳なので手には何も
-	-- 持たない。相棒のパンダのリーリーは Config.luau の Otomo 節。技は #601 で、できるまで選べない
+	-- 持たない。相棒のパンダのリーリーは Config.luau の Otomo 節
 	Shaoran = {
 		id = "Shaoran",
 		displayName = "シャオラン",
 		clan = "Koga",
 		playable = false,
+		bukishu = "Taikyoku",
 		teBuki = false,
+		ougi = "RiriKuchiyose",
+		initial = "シ",
 	},
 	Hayate = {
 		id = "Hayate",
