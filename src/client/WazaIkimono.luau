@@ -32,20 +32,20 @@ local E_PX = 512
 local function hitotsu(id: string): ArashiDogu.E
 	return { image = `rbxassetid://{id}`, koma = 1, layout = Enum.ParticleFlipbookLayout.Grid2x2, px = E_PX }
 end
--- 生き物の絵（1 枚絵。墨の線と沈んだ色の浮世絵風。#622。すべて右向き。鳳凰は翼を広げて飛ぶ姿、牡丹は丸い花）
+-- 生き物の絵（1 枚絵。太い筆の水墨画に差し色。#622。すべて右向き。鳳凰は翼を広げて飛ぶ姿、牡丹は丸い花）
 local E: { [string]: ArashiDogu.E } = {
-	Koi = hitotsu("85948059404412"),
-	Sakana = hitotsu("132353923883057"),
-	Kotori = hitotsu("86936967759908"),
-	Botan = hitotsu("83355863148542"),
-	Tora = hitotsu("88588676345230"),
-	Hoo = hitotsu("113690226739594"),
+	Koi = hitotsu("109826740347818"),
+	Sakana = hitotsu("105144556066507"),
+	Kotori = hitotsu("129534603832707"),
+	Botan = hitotsu("77134746926630"),
+	Tora = hitotsu("78761794104593"),
+	Hoo = hitotsu("103697792095762"),
 	-- 太極の紋（#601。墨と山吹の筆の跡）
 	Taikyoku = hitotsu("112070674666119"),
 }
 -- 寝かせて飛ばす絵（Neru。Beam に貼るので、頭を上に向けた絵）
 local E_NERU: { [string]: string } = {
-	Hoo = "rbxassetid://129581982222652",
+	Hoo = "rbxassetid://113456139779903",
 }
 
 -- 層の高さの既定（KataWaza が base を置く高さと同じ）
