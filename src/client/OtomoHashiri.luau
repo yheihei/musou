@@ -112,16 +112,10 @@ function OtomoHashiri.hajime(ashi: Vector3, muki: number): Jotai
 end
 
 -- 1 フレーム進め、足もとの置き方と、骨の回転を返す
-function OtomoHashiri.koshin(
-	jotai: Jotai,
-	def: Config.OtomoHashiruDef,
-	aruji: Aruji,
-	hanare: number,
-	dt: number
-): (CFrame, Sugata)
+function OtomoHashiri.koshin(jotai: Jotai, def: Config.OtomoHashiruDef, aruji: Aruji, dt: number): (CFrame, Sugata)
 	local saki = aruji.ashimoto + CFrame.Angles(0, aruji.yaw, 0):VectorToWorldSpace(Vector3.new(def.Migi, 0, -def.Mae))
 	local ashi = jotai.ashi
-	if (saki - ashi).Magnitude > hanare then
+	if (saki - ashi).Magnitude > def.Hanare then
 		ashi = Vector3.new(saki.X, jimenOf(saki, aruji.ashimoto.Y) or aruji.ashimoto.Y, saki.Z)
 		jotai.hashiru, jotai.ochiru, jotai.omomi, jotai.muki = false, 0, 0, aruji.yaw
 	end

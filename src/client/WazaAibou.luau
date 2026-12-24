@@ -5,8 +5,10 @@
 -- - 動き（so.Ugoki）は 6 つ。Tobu は今いる所から Kara の向きの Hankei まで体当たりする。Noboru は前の地面の Zenpo へ下りてから、Hankei へ
 --   寄りながら Agari まで跳ね上がる。Mawaru は体の周りの半径 Hankei を、頭を体の側へ向けて Kara から Made まで振り回される。
 --   Korogaru は掌の前の Zenpo に寄ってから、地面を一定の速さで Hankei まで転がる（前の端が直線の判定の先に合う）。
---   Otosu は体の上の Agari まで上がり、前の Hankei へ落ちて尻もちをつく。Taoreru は前の Zenpo に立ち上がり、前へ倒れ込む
--- - Korogaru・Otosu・Taoreru は、当たりの時刻に着くよう Hayame だけ早く始める。どれも Nobi に Hayame の分を含む
+--   Otosu は体の上の Agari まで上がり、前の Hankei へ落ちて尻もちをつく。
+--   Haneru は Korogaru と同じに転がり、So の Haneru の所で潰れて溜めてから跳ね上がり、宙で別の姿に開いて腹から落ちる。小さく戻って立ち、
+--   そこから走って戻る（1 匹がずっとつながって動く。奥へ行った玉と別に手元から出すと、2 匹いるように見える。本人 2026-12-24）
+-- - Korogaru・Otosu・Haneru は、当たりの時刻に着くよう Hayame だけ早く始める。どれも Nobi に Hayame の分を含む
 -- - 大きさは HabaKara から Fukuramu 秒で Haba になる。Kie があれば、終わりの Kie 秒で煙と一緒に元の大きさへ縮んでから戻る（大きいまま
 --   戻ると、体と正面の敵を隠す）
 -- - Tsuchi があれば土けむりを出す。Yoko は土けむりの横の幅で、判定の幅が相棒より広い技の両脇を埋める
@@ -39,10 +41,22 @@ local TSUBURE_OSAMARU = 7
 local TSUBURE_HAYASA = 21
 -- 放り上げる間（着くまでの秒に対して）
 local AGARU_WARIAI = 0.45
--- 倒れ込む前に立っている間（着くまでの秒に対して）
-local TATSU_WARIAI = 0.42
 -- 転がり終えてから惰性で進む長さ（スタッド）
 local DASEI = 2.5
+-- 跳ねる: 踏み切る前に潰れて溜める秒と潰れ、落ちるまでの間のうち昇る割合と止まる割合、昇る間に開く所（0〜1）、開いた時の縮み、
+-- 宙で回る数、頂点での前のめり（度）、小さく戻る時に跳ねる高さ（元の高さに対して）、頂点で頭を収める画面の上端（画面の高さに対して）、
+-- それでも足の下に残す隙間（体の高さに対して。跳んだと分かる高さ）
+local TAME_BYO = 0.09
+local TAME_TSUBURERU = 0.4
+local HANERU_NOBORU = 0.47
+local HANERU_TOMARU = 0.17
+local HANERU_HIRAKU = 0.36
+local HANERU_HIRAKU_MOTO = 0.72
+local HANERU_MAWARU = 1
+local HANERU_MAENOMERI = 22
+local HANERU_MODORU = 1.2
+local HANERU_GAMEN = 0.13
+local HANERU_SUKIMA = 0.2
 -- 煙（出る時と消える時）の数・大きさ（相棒の高さに対して）・速さ
 local KEMURI = 7
 local KEMURI_OKISA = 0.55
@@ -146,11 +160,17 @@ type Ba = {
 	jimen: (ichi: Vector3) -> number,
 	michi: (zenpo: number) -> number,
 	tsuchi: Tsuchi?,
-	-- 着いた時（技を出した本人の画面を揺らし、周りへ土けむりを輪に出す）
+	-- 縮む前の、t 秒の高さ（HabaKara から Haba まで）と、相棒のふだんの高さ
+	okisaOf: (t: number) -> number,
+	futsu: number,
+	-- 技を出した本人の画面か
+	jibun: boolean,
+	-- 着いた時（技を出した本人の画面を揺らし、周りへ土けむりを輪に出す）と、踏み切る時（土けむりだけ）
 	tsuku: (ichi: Vector3, hankei: number) -> (),
+	keru: (ichi: Vector3, hankei: number) -> (),
 }
--- t 秒の、今の高さ okisa の相棒の置き方と、形の潰れ
-type Ugoki = (t: number, okisa: number) -> (CFrame, Vector3)
+-- t 秒の、今の高さ okisa の相棒の置き方と、形の潰れ。別の姿・大きさで描く時は、そのメッシュの名前と高さも返す
+type Ugoki = (t: number, okisa: number) -> (CFrame, Vector3, string?, number?)
 
 local FUTSU = Vector3.one
 -- 高さを wariai 倍にし、かさを保つように横を太くした形
@@ -205,11 +225,11 @@ local function mawaru(ba: Ba): Ugoki
 	end
 end
 
-local function korogaru(ba: Ba): Ugoki
+-- 毎秒 hayasa で転がす。体は前の端が tomaru に着いたら止まり、土けむりは判定と一緒に Hankei まで走る。kakuBai は回る量の倍率
+local function korogaruOf(ba: Ba, hayasa: number, tomaru: number, kakuBai: number): Ugoki
 	local so, base = ba.so, ba.base
 	local mae = so.Hayame or 0
 	local hankei = so.Hankei or 8
-	local hayasa = hankei / math.max(so.Nobi - mae, 0.01)
 	local hajime = so.Zenpo or HAJIME
 	local kaku, mukashi, tsugi = 0, hajime, 0
 	local function okuOf(zenpo: number, okisa: number): Vector3
@@ -226,8 +246,8 @@ local function korogaru(ba: Ba): Ugoki
 		-- 前の端が、判定の先に合う
 		local saki = hayasa * (t - mae)
 		local ato = math.clamp((t - so.Nobi) / math.max(so.Nokori, 0.01), 0, 1)
-		local zenpo = math.max(math.min(saki, hankei) - okisa / 2, hajime) + DASEI * (1 - (1 - ato) ^ 2)
-		kaku -= (zenpo - mukashi) / (okisa / 2)
+		local zenpo = math.max(math.min(saki, tomaru) - okisa / 2, hajime) + DASEI * (1 - (1 - ato) ^ 2)
+		kaku -= (zenpo - mukashi) / (okisa / 2) * kakuBai
 		mukashi = zenpo
 		if ba.tsuchi then
 			while tsugi <= math.min(saki, hankei) do
@@ -238,6 +258,133 @@ local function korogaru(ba: Ba): Ugoki
 		end
 		local ichi = okuOf(zenpo, okisa)
 		return CFrame.lookAt(ichi, ichi + base.LookVector) * CFrame.Angles(kaku, 0, 0), FUTSU
+	end
+end
+
+local function korogaru(ba: Ba): Ugoki
+	local so = ba.so
+	local hankei = so.Hankei or 8
+	return korogaruOf(ba, hankei / math.max(so.Nobi - (so.Hayame or 0), 0.01), hankei, 1)
+end
+
+local function haneru(ba: Ba): Ugoki
+	local so, base = ba.so, ba.base
+	local def = so.Haneru
+	if not def then
+		return korogaru(ba)
+	end
+	local mae, hajime = so.Hayame or 0, so.Zenpo or HAJIME
+	local fumikiru = mae + def.Fumikiri / def.Hayasa
+	local tobu = fumikiru + TAME_BYO
+	-- 踏み切る所でちょうど立った向きになるよう、転がる量を合わせる（潰れは部品の縦横にしか付かない）
+	local zenbu, mukashi = 0, hajime
+	for ban = 0, 120 do
+		local t = mae + (fumikiru - mae) * ban / 120
+		local okisa = ba.okisaOf(t)
+		local zenpo = math.max(def.Hayasa * (t - mae) - okisa / 2, hajime)
+		zenbu += (zenpo - mukashi) / (okisa / 2)
+		mukashi = zenpo
+	end
+	local kakuBai = math.max(math.round(zenbu / (2 * math.pi)), 1) * 2 * math.pi / math.max(zenbu, 0.01)
+	local korogari = korogaruOf(ba, def.Hayasa, def.Fumikiri, kakuBai)
+
+	local tama = ba.okisaOf(fumikiru)
+	local function okuOf(zenpo: number, ue: number): Vector3
+		local ichi = base.Position + base.LookVector * zenpo
+		return Vector3.new(ichi.X, ba.michi(zenpo) + ue, ichi.Z)
+	end
+	local moto = okuOf(def.Fumikiri - tama / 2, tama / 2)
+	-- 頂点。技を出した本人の画面では、登り坂やカメラの傾きで顔が画面の上へ切れないように、頭が収まる高さまで下げる
+	local function choutenOf(): Vector3
+		local jimen = okuOf((def.Fumikiri - tama / 2 + def.Ochiru) / 2, 0)
+		local takasa = def.Agari
+		if ba.jibun then
+			local kamera = workspace.CurrentCamera
+			local sen = kamera:ViewportPointToRay(kamera.ViewportSize.X / 2, kamera.ViewportSize.Y * HANERU_GAMEN)
+			local yoko = Vector3.new(sen.Direction.X, 0, sen.Direction.Z).Magnitude
+			local sa = jimen - sen.Origin
+			local atama = sen.Origin.Y + sen.Direction.Y / math.max(yoko, 0.01) * Vector3.new(sa.X, 0, sa.Z).Magnitude
+			local shita = def.Haba * (0.5 + HANERU_SUKIMA)
+			takasa = math.clamp(atama - jimen.Y - def.Haba / 2, math.min(shita, takasa), takasa)
+		end
+		return jimen + Vector3.yAxis * takasa
+	end
+	local ue = Vector3.zero
+	local nekase = def.Haba * ATSUMI
+	local ochiru = okuOf(def.Ochiru, nekase)
+	-- 寝た体を坂に沿わせる
+	local saka = math.atan2(ba.michi(def.Ochiru + def.Haba / 2) - ba.michi(def.Ochiru - def.Haba / 2), def.Haba)
+	local muki, maenomeri = math.rad(so.Muki or 0), math.rad(HANERU_MAENOMERI)
+	local tatsu = CFrame.lookAt(Vector3.zero, base.LookVector)
+	local function okiba(ichi: Vector3, yaw: number, pitch: number, neru: number): CFrame
+		return CFrame.new(ichi) * tatsu * CFrame.Angles(saka * neru, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+	end
+	local tonda, tsuita, tsugi = false, false, 0
+	return function(t: number, okisa: number)
+		local cf = korogari(t, okisa)
+		if t < fumikiru then
+			return cf, FUTSU
+		elseif t < tobu then
+			local p = (t - fumikiru) / TAME_BYO
+			local wariai = 1 - TAME_TSUBURERU * math.sin(math.pi / 2 * p)
+			return okiba(moto - Vector3.yAxis * tama * (1 - wariai) / 2, 0, 0, 0), katachiOf(wariai)
+		end
+		if not tonda then
+			tonda = true
+			ue = choutenOf()
+			ba.keru(moto - Vector3.yAxis * tama / 2, tama * 0.4)
+		end
+		local u = math.clamp((t - tobu) / math.max(so.Nobi - tobu, 0.01), 0, 1)
+		if u < HANERU_NOBORU + HANERU_TOMARU then
+			local p = math.min(u / HANERU_NOBORU, 1)
+			local e = 1 - (1 - p) ^ 2
+			local ichi = moto:Lerp(ue, e)
+			local cfUe = okiba(ichi, muki * e, -(2 * math.pi * HANERU_MAWARU + maenomeri) * e, 0)
+			if p < HANERU_HIRAKU then
+				return cfUe, katachiOf(1 + NOBIRU * math.sin(math.pi / 2 * p / HANERU_HIRAKU)), nil, tama
+			end
+			-- 縮んだ形から、行き過ぎて大の字に開く
+			local h = (p - HANERU_HIRAKU) / (1 - HANERU_HIRAKU)
+			local wariai = HANERU_HIRAKU_MOTO + (1 - HANERU_HIRAKU_MOTO) * h + NOBIRU * math.sin(math.pi * h)
+			return cfUe, katachiOf(wariai), def.E, tama + (def.Haba - tama) * h * h
+		end
+		local modoru = so.Nobi + so.Nokori - (so.Kie or 0)
+		if t < modoru then
+			-- だんだん速く、腹を下にして落ちる
+			local p = (u - HANERU_NOBORU - HANERU_TOMARU) / (1 - HANERU_NOBORU - HANERU_TOMARU)
+			local atsumi = 1 + NOBIRU * p
+			if u >= 1 then
+				atsumi = tsubureOf(t - so.Nobi)
+				if not tsuita then
+					tsuita = true
+					ba.tsuku(okuOf(def.Ochiru, 0), def.Haba * 0.5)
+				end
+				-- 落ちた所から、手前と奥へ土けむりが走る
+				local saki = def.Nami * (t - so.Nobi)
+				while ba.tsuchi and tsugi <= saki and tsugi <= math.max(def.Ochiru, (so.Hankei or 8) - def.Ochiru) do
+					for _, zenpo in { def.Ochiru + tsugi, def.Ochiru - tsugi } do
+						if zenpo > hajime and zenpo <= (so.Hankei or 8) then
+							ba.tsuchi.retsu(okuOf(zenpo, 0), base.LookVector, base.RightVector)
+						end
+					end
+					tsugi += TSUCHI_KIZAMI
+				end
+			end
+			local yoko = 1 / math.sqrt(atsumi)
+			local ichi = ue:Lerp(ochiru + Vector3.yAxis * nekase * (atsumi - 1), p ^ 2.4)
+			return okiba(ichi, muki, -maenomeri - (math.pi / 2 - maenomeri) * math.min(p * 1.15, 1) ^ 1.5, p),
+				if u >= 1 then Vector3.new(yoko, yoko, atsumi) else katachiOf(atsumi),
+				def.E,
+				def.Haba
+		end
+		-- 煙と一緒に縮みながら起き、手前を向いて立つ（ここから走って戻る）
+		local p = math.clamp((t - modoru) / math.max(so.Kie or 0, 0.01), 0, 1)
+		local ima = def.Haba + (ba.futsu - def.Haba) * (1 - (1 - p) ^ 2)
+		local takasa = ima * (ATSUMI + (0.5 - ATSUMI) * p) + ba.futsu * HANERU_MODORU * math.sin(math.pi * p)
+		return okiba(okuOf(def.Ochiru, takasa), muki + (math.pi - muki) * p, -math.pi / 2 * (1 - p), 1 - p),
+			FUTSU,
+			def.E,
+			ima
 	end
 end
 
@@ -269,49 +416,12 @@ local function otosu(ba: Ba): Ugoki
 	end
 end
 
-local function taoreru(ba: Ba): Ugoki
-	local so, base = ba.so, ba.base
-	local zenpo, hankei = so.Zenpo or 12, so.Hankei or 40
-	local nami = so.NamiByo or 0.2
-	local tsuita, tsugi = false, 0
-	local function okuOf(mae: number): Vector3
-		local ichi = base.Position + base.LookVector * mae
-		return Vector3.new(ichi.X, ba.michi(mae), ichi.Z)
-	end
-	local ashi = okuOf(zenpo)
-	return function(t: number, okisa: number)
-		local p = math.clamp((t / so.Nobi - TATSU_WARIAI) / (1 - TATSU_WARIAI), 0, 1)
-		if p >= 1 then
-			if not tsuita then
-				tsuita = true
-				tsugi = zenpo
-				ba.tsuku(okuOf(zenpo + okisa / 2), okisa * 0.5)
-			end
-			if ba.tsuchi then
-				local saki = math.min(hankei * (t - so.Nobi) / nami, hankei)
-				while tsugi <= saki do
-					ba.tsuchi.retsu(okuOf(tsugi), base.LookVector, base.RightVector)
-					tsugi += TSUCHI_KIZAMI
-				end
-			end
-		end
-		-- 爪先を軸に、だんだん速く前へ倒れる
-		local wariai = if p >= 1 then 2 - tsubureOf(t - so.Nobi) else 1
-		return CFrame.lookAt(ashi, ashi + base.LookVector) * CFrame.Angles(-math.pi / 2 * p ^ 3, 0, 0) * CFrame.new(
-			0,
-			okisa / 2,
-			okisa * ATSUMI
-		),
-			katachiOf(wariai)
-	end
-end
-
 local UGOKI: { [string]: (ba: Ba) -> Ugoki } = {
 	Noboru = noboru,
 	Mawaru = mawaru,
 	Korogaru = korogaru,
+	Haneru = haneru,
 	Otosu = otosu,
-	Taoreru = taoreru,
 }
 
 -- 今いる所 moto から kara の向きの Hankei まで体当たりさせる
@@ -364,6 +474,19 @@ function WazaAibou.dasu(so: So, base: CFrame, bamen: WazaEgakuDogu.Bamen, root: 
 	local haba = so.Haba or 2
 	local habaKara, fukuramu = so.HabaKara or haba, so.Fukuramu or 0
 	local jibun = character == Players.LocalPlayer.Character
+	-- はじめは小さいまま離れ、遠くで大きくなる（手前で大きいと、体と正面の敵を隠す）
+	local function okisaOf(t: number): number
+		local u = if fukuramu > 0 then math.clamp(t / fukuramu, 0, 1) else 1
+		return habaKara + (haba - habaKara) * u * u
+	end
+	local function tsuchiWa(ichi: Vector3, hankei: number, kazu: number)
+		if tsuchi then
+			for ban = 1, TSUCHI_WA do
+				local muki = WazaEgakuDogu.katamukeru(base.LookVector, 2 * math.pi * ban / TSUCHI_WA, 0)
+				tsuchi.hitotsu(ichi + muki * hankei, (muki + Vector3.yAxis * 0.35).Unit, kazu)
+			end
+		end
+	end
 	local ugoki = tsukuru({
 		so = so,
 		base = base,
@@ -376,16 +499,17 @@ function WazaAibou.dasu(so: So, base: CFrame, bamen: WazaEgakuDogu.Bamen, root: 
 			return ashimoto + sakamichi(zenpo)
 		end,
 		tsuchi = tsuchi,
+		okisaOf = okisaOf,
+		futsu = futsu,
+		jibun = jibun,
 		tsuku = function(ichi: Vector3, hankei: number)
 			if jibun and so.Yure then
 				KameraYureController.kasaneru(so.Yure)
 			end
-			if tsuchi then
-				for ban = 1, TSUCHI_WA do
-					local muki = WazaEgakuDogu.katamukeru(base.LookVector, 2 * math.pi * ban / TSUCHI_WA, 0)
-					tsuchi.hitotsu(ichi + muki * hankei, (muki + Vector3.yAxis * 0.35).Unit, 2)
-				end
-			end
+			tsuchiWa(ichi, hankei, 2)
+		end,
+		keru = function(ichi: Vector3, hankei: number)
+			tsuchiWa(ichi, hankei, 1)
 		end,
 	})
 	local function kemuri(ichi: Vector3, okisa: number)
@@ -399,17 +523,15 @@ function WazaAibou.dasu(so: So, base: CFrame, bamen: WazaEgakuDogu.Bamen, root: 
 		hajime = os.clock(),
 		nagasa = so.Nobi + so.Nokori,
 		koshin = function(t: number)
-			local u = if fukuramu > 0 then math.clamp(t / fukuramu, 0, 1) else 1
-			-- はじめは小さいまま離れ、遠くで大きくなる（手前で大きいと、体と正面の敵を隠す）
-			local okisa = chijimuOf(so, t, habaKara + (haba - habaKara) * u * u, futsu)
-			local cf, katachi = ugoki(t, okisa)
-			Otomo.tanomu(character, mesh, cf, okisa, katachi)
+			local okisa = chijimuOf(so, t, okisaOf(t), futsu)
+			local cf, katachi, betsu, betsuOkisa = ugoki(t, okisa)
+			Otomo.tanomu(character, betsu or mesh, cf, betsuOkisa or okisa, katachi)
 			if tsuchi then
 				tsuchi.koshin()
 			end
 			if so.Kie and not kieru and t >= so.Nobi + so.Nokori - so.Kie then
 				kieru = true
-				kemuri(cf.Position, haba)
+				kemuri(cf.Position, betsuOkisa or haba)
 			end
 		end,
 		kesu = function()

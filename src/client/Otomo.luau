@@ -299,7 +299,6 @@ function Otomo.koshin(character: Model, characterId: string?, dt: number)
 				jotai,
 				hashiru,
 				{ ashimoto = ashimoto, yaw = yaw, joge = root.AssemblyLinearVelocity.Y },
-				section.Hanare,
 				dt
 			)
 		end

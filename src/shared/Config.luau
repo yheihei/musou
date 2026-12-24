@@ -339,6 +339,20 @@ export type OMitameDef = {
 
 -- プレイヤーの技の見た目の層 1 つ（判定の見た目 Waza。#596）。層は合わせる判定の時刻に出し、判定の範囲の中に収める。
 -- 向きは体の前が 0 度で、Yoko（水平の面）は右が正、Tate（縦の面）は上が正
+-- 相棒が転がった先で跳ね上がり、宙で開いて腹から落ちる動き（Ugoki の Haneru）。転がるのは Korogaru と同じで、Nobi は落ちるまでの秒
+export type AibouHaneruDef = {
+	-- 宙で開いた後の相棒のメッシュと高さ（スタッド）
+	E: string,
+	Haba: number,
+	-- 転がる速さ（スタッド/秒）と、玉の前の端がここまで来たら踏み切る離れ
+	Hayasa: number,
+	Fumikiri: number,
+	-- 頂点の体の真ん中の高さ（頭が画面の上へ切れる時は、その分だけ低く跳ぶ）と、落ちる所の離れ、落ちた所から手前と奥へ土けむりが走る速さ（スタッド/秒）
+	Agari: number,
+	Ochiru: number,
+	Nami: number,
+}
+
 export type WazaMitameSoDef = {
 	-- Kata の描き手が体の後ろに開く尾の置き方（KataEnshutsuDef の O と同じ。省くと描き手の値。#612）
 	O: OMitameDef?,
@@ -352,9 +366,10 @@ export type WazaMitameSoDef = {
 	Men: ("Yoko" | "Tate" | "Mae")?,
 	-- Ikimono（描いた生き物。#600。WazaIkimono.luau）の、絵の名前（Koi・Sakana・Kotori・Botan・Tora・Hoo・Taikyoku）か相棒のメッシュ
 	-- （Otomo 節の Mesh。WazaAibou.luau）と、動き、昇る・跳ぶ高さ（スタッド）、画面で傾ける上限（度）、しぶきの色の並び。Haba は生き物の
-	-- 大きさ。Korogaru（転がる）・Otosu（落ちて尻もち）・Taoreru（立ち上がって前へ倒れ込む）は相棒だけ
+	-- 大きさ。Korogaru（転がる）・Otosu（落ちて尻もち）・Haneru（転がった先で跳ね上がり、腹から落ちる）は相棒だけ
 	E: string?,
-	Ugoki: ("Tobu" | "Noboru" | "Mawaru" | "Saku" | "Narabu" | "Sakinami" | "Korogaru" | "Otosu" | "Taoreru")?,
+	Ugoki: ("Tobu" | "Noboru" | "Mawaru" | "Saku" | "Narabu" | "Sakinami" | "Korogaru" | "Otosu" | "Haneru")?,
+	Haneru: AibouHaneruDef?,
 	-- 相棒（#601）の、出た時の高さ（省くと Haba のまま）と、そこから Haba まで大きくなる秒、終わりに元の大きさへ縮んで消える秒、
 	-- 前から右へ向きを回す角度（度。180 でカメラの側）、土けむりの濃さ（1 か所の粒の数）、着いた時に技を出した本人の画面を揺らす強さ
 	HabaKara: number?,
@@ -3486,6 +3501,7 @@ export type NarukamiHabatakiDef = {
 -- Hajimeru はそこからこれより離れたら走り出す距離、Tomaru は止まる距離、Yose は寄る速さ（1/秒）、Saidai は走る速さの上限（スタッド/秒）、
 -- Yokeru は主の体から離しておく半径、MukiYose は向きの寄る速さ（1/秒）。姿は Hayasa（スタッド/秒）で一番大きくなり、HoSukunai〜HoOoi は
 -- 1 秒の歩数、Haneru は 1 歩で跳ねる高さ、Ashi・Ude は足と腕を前後へ振る角度、Furu は体を左右へ振る角度、Maenomeri は前への傾き（度）
+-- Hanare は、これより離れたら走らずに主の横へ移す距離（スタッド。遠くへ出た技の後も、走って戻る）
 export type OtomoHashiruDef = {
 	Migi: number,
 	Mae: number,
@@ -3493,6 +3509,7 @@ export type OtomoHashiruDef = {
 	Tomaru: number,
 	Yose: number,
 	Saidai: number,
+	Hanare: number,
 	Yokeru: number,
 	MukiYose: number,
 	Hayasa: number,
@@ -4142,9 +4159,9 @@ local TAIKYOKU = {
 	Tsuchi = { Usu = { 222, 202, 164 }, Koi = { 150, 122, 88 } },
 }
 -- 玉になったリーリーが前へ転がる道（C3 と奥義。#601）。届く長さと幅（スタッド）、玉の速さ、奥義の締めの波の速さ（スタッド/秒）。
--- 判定と見た目が同じ値を読み、絵が届いた時に当たる
+-- 判定と見た目が同じ値を読み、絵が届いた時に当たる。奥義の Shime は、転がり出してから腹で落ちるまでの秒
 local RIRI_KOROGARI = { Nagasa = 24, Haba = 9, Hayasa = 48 }
-local RIRI_OUGI = { Nagasa = 40, Haba = 24, Hayasa = 50, Nami = 110 }
+local RIRI_OUGI = { Nagasa = 40, Haba = 24, Hayasa = 50, Nami = 200, Shime = 1.2 }
 
 local Config: Config = {
 	-- パーティー。1サーバーが1パーティーにあたる。Roblox のサーバーの最大人数も同じ値にする
@@ -7096,13 +7113,13 @@ local Config: Config = {
 					},
 				},
 			},
-			-- シャオランのリーリーの口寄せ（#601。PM判断 2026-12-24）。6 倍になったリーリーが玉になって大群を轢きながら前へ転がり、締めに立ち上がって
-			-- 前へ倒れ込む。どれも前への直線で、近い敵から順に当たる。後ろと真横には当たらない。1 体が受ける威力の合計は 10
+			-- シャオランのリーリーの口寄せ（#601。PM判断 2026-12-24）。6 倍になったリーリーが玉になって大群を轢きながら前へ転がり、そのまま
+			-- 跳ね上がって、腹から落ちる。どれも前への直線で、近い敵から順に当たる。後ろと真横には当たらない。1 体が受ける威力の合計は 10
 			RiriKuchiyose = {
 				Startup = 0.75,
-				Active = 1.15,
+				Active = RIRI_OUGI.Shime + 0.1,
 				Recovery = 0.6,
-				CancelFrom = 2.4,
+				CancelFrom = 2.55,
 				Advance = 0,
 				Interrupt = true,
 				Hits = {
@@ -7147,7 +7164,7 @@ local Config: Config = {
 						Reaction = "Knockback",
 						Knockback = 60,
 						Futtobi = true,
-						Delay = 1.05,
+						Delay = RIRI_OUGI.Shime,
 						MaeHe = true,
 					},
 				},
@@ -9526,14 +9543,15 @@ local Config: Config = {
 						Nobi = 0.14,
 						Nokori = 0.3,
 					},
-					-- 6 倍の玉が大群を轢いて転がる。判定の幅まで土けむりで埋める
+					-- 6 倍の玉が大群を轢いて転がり、奥で潰れて跳ね上がり、宙でさらに大きく開いて、大群の真ん中へ腹から落ちる。
+					-- 転がる間も落ちた時も、判定の幅と長さまで土けむりで埋める
 					{
 						Hit = 1,
 						Shu = "Ikimono",
 						Iro = TAIKYOKU.Tsuchi.Usu,
 						Iro2 = TAIKYOKU.Ki.Koi,
 						E = "RiriTama",
-						Ugoki = "Korogaru",
+						Ugoki = "Haneru",
 						HabaKara = 1.6,
 						Fukuramu = 0.18 + 18 / RIRI_OUGI.Hayasa,
 						Zenpo = 3,
@@ -9541,33 +9559,21 @@ local Config: Config = {
 						Yoko = RIRI_OUGI.Haba,
 						Haba = 9.6,
 						Hayame = 0.18,
-						Tsuchi = 1.4,
-						Yure = 0.2,
-						Kie = 0.12,
-						Nobi = 0.18 + RIRI_OUGI.Nagasa / RIRI_OUGI.Hayasa,
-						Nokori = 0.1,
-					},
-					-- 前に立ち上がり、倒れ込んだ所から奥まで波が走る
-					{
-						Hit = 4,
-						Shu = "Ikimono",
-						Iro = TAIKYOKU.Tsuchi.Usu,
-						Iro2 = TAIKYOKU.Ki.Koi,
-						E = "Riri",
-						Ugoki = "Taoreru",
-						HabaKara = 4,
-						Fukuramu = 0.12,
-						Zenpo = 11,
-						Hankei = RIRI_OUGI.Nagasa,
-						Yoko = RIRI_OUGI.Haba,
-						Haba = 9.6,
-						Hayame = 0.3,
-						NamiByo = RIRI_OUGI.Nagasa / RIRI_OUGI.Nami,
-						Tsuchi = 1.6,
-						Yure = 0.4,
-						Kie = 0.16,
-						Nobi = 0.3,
-						Nokori = 0.52,
+						Muki = 180,
+						Haneru = {
+							E = "Riri",
+							Haba = 12,
+							Hayasa = RIRI_OUGI.Hayasa,
+							Fumikiri = 30,
+							Agari = 11.5,
+							Ochiru = 23,
+							Nami = RIRI_OUGI.Nami,
+						},
+						Tsuchi = 1.5,
+						Yure = 0.45,
+						Kie = 0.18,
+						Nobi = 0.18 + RIRI_OUGI.Shime,
+						Nokori = 0.55,
 					},
 					{
 						Hit = 4,
@@ -17582,6 +17588,7 @@ local Config: Config = {
 						Tomaru = 0.3,
 						Yose = 12,
 						Saidai = 48,
+						Hanare = 60,
 						Yokeru = 1.8,
 						MukiYose = 12,
 						Hayasa = 25,
