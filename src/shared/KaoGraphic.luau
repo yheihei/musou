@@ -172,6 +172,24 @@ function KaoGraphic.jiOf(characterId: string): string
 	return ji[characterId] or ji[Characters.honninOf(characterId)] or JI_KIHON
 end
 
+-- 会話の立ち絵（tachie.png）の、目の高さ（両目の瞳の中心の平均。絵の上端を 0、下端を 1 とした割合）。出撃前の画面の
+-- キャラの面が、並べた人の目を同じ高さにそろえるのに使う。操作キャラクターを足したらここにも足す。無ければ ME_KIHON
+local me: { [string]: number } = {
+	Jin = 0.456,
+	KanaOni = 0.450,
+	Sekishusai = 0.488,
+	Torika = 0.430,
+	KariOto = 0.539,
+	KariUka = 0.485,
+	Nemu = 0.373,
+	Shaoran = 0.401,
+}
+local ME_KIHON = 0.45
+
+function KaoGraphic.meOf(characterId: string): number
+	return me[characterId] or me[Characters.honninOf(characterId)] or ME_KIHON
+end
+
 -- キャラクターの表情の画像のアセット ID。公式原画を登録していれば表情に関わらずその1枚、無ければ旧の生成画像の
 -- その表情。どちらも無ければ nil。
 -- 同じ人物の別の出会いとして ID を分けた仮の役（Characters.luau の honnin。伊賀2 の新しい配置の七の砦の岩爺・咲耶・狐白）は、

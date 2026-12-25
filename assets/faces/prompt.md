@@ -117,6 +117,7 @@ ID は `KaoGraphic.luau` の `genga` にある（七の砦の 2 度目の出会�
 4. 768 × 768 の PNG32 で `assets/faces/<ID の小文字>/tachie.png` に置く
 5. 登録の前に、タバコ・酒・薬物の小物が写っていないかを見る（#465）。孫市は kao.png でキセルを消した口元（元画像の 466〜697・482〜556）を元画像に戻してから作った。凪紗の左手の筒は公式の武器の巻物
 6. Studio MCP の `upload_image` で登録し（公開の設定は変えない）、`KaoGraphic.luau` の `tachie` に ID を書く（`KaoGraphic.tachieOf`）
+7. 操作キャラクターは、絵の中の目の高さ（両目の瞳の中心の平均 ÷ 768）を `KaoGraphic.luau` の `me` に書く
 
 ```sh
 python3 tools/faces/tachie.py ~/musou-work/characters/magoichi/source.jpg assets/faces/karimagoichi/tachie.png 580 215 95

@@ -5,6 +5,8 @@
 --
 -- - 開いた面: 選んだ人の面が広がり、金の枠と奥義の名前が出る。選べない人は暗くして、頭の上に、ほかのメンバーが選んでいれば
 --   その人の名前、ほかは短い理由を白い札で出す
+-- - 並べた人の目は、選んだ人もほかの人も同じ高さにそろえる（絵ごとの目の高さは KaoGraphic.meOf）。高さは、目がいちばん低い
+--   絵の下端が暗がりより上に出ない所で決める
 -- - 畳んだ面と出撃の段: 選んだ人だけを出す
 -- - 確認用に、面の Attribute の Sentaku で本人が選んでいるかを読める
 
@@ -237,6 +239,12 @@ function MakiChara.build(
 		end
 		local erabi = table.find(ids, mineId or "") ~= nil
 		local cs, co = SentakuMaki.charaHaba(#cards, v.width, s.csBai, erabi)
+		-- 目をそろえる高さ
+		local meHikui = 0
+		for _, id in ids do
+			meHikui = math.max(meHikui, KaoGraphic.meOf(id))
+		end
+		local meY = s.h - s.tShita - s.tO * (1 - meHikui)
 		local x = 0
 		for _, card in cards do
 			local mine = card.id == mineId
@@ -253,7 +261,7 @@ function MakiChara.build(
 			local okisa = if mine then s.tS elseif erabi then s.tO else (s.tS + s.tO) / 2
 			MakiKit.ugokasu(
 				sugata.e,
-				UDim2.new(0.5, 0, 0, s.h - s.tShita),
+				UDim2.new(0.5, 0, 0, meY + okisa * (1 - KaoGraphic.meOf(card.id))),
 				UDim2.fromOffset(okisa, okisa),
 				if hiraku and maeId ~= mineId then MakiKit.HIROGARU else nil
 			)
