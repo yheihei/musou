@@ -435,6 +435,8 @@ export type WazaMitameSoDef = {
 export type WazaMitameKumiDef = {
 	Iro: { number },
 	Iro2: { number },
+	-- 筆の一筆（Fude・Obi）の絵。重い武器の刷毛 Omoi、刀の細い筆 Yaiba。省くと並の筆（#649）
+	Hito: ("Omoi" | "Yaiba")?,
 	Attack: { { WazaMitameSoDef } }?,
 	ChargeKogeki: { { WazaMitameSoDef } }?,
 	-- ガードカウンター（判定は 1 つなので Hit は 1）。書いた武器種は、返しの弧（GuardCounter 節の C4.Ko）を持たず、この層だけを描く
@@ -22233,6 +22235,7 @@ do
 		local yoko, tate, tsuki, wa =
 			fudeOf({ Takasa = 3.2, Hankei = 8.8, Haba = 1.5, Hayame = 0.03, Nobi = 0.08, Nokori = 0.13 })
 		Config.WazaMitame.Bukishu.Katana = {
+			Hito = "Yaiba",
 			Iro = { 238, 243, 250 },
 			Iro2 = { 80, 120, 190 },
 			Attack = {
@@ -22276,6 +22279,7 @@ do
 		local yoko, tate, _, wa =
 			fudeOf({ Takasa = 2.8, Hankei = 10.4, Haba = 2.6, Hayame = 0.05, Nobi = 0.13, Nokori = 0.18 })
 		Config.WazaMitame.Bukishu.Zanbato = {
+			Hito = "Omoi",
 			Iro = { 255, 158, 84 },
 			Iro2 = { 205, 70, 35 },
 			Attack = {

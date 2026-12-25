@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
+local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local KataEgakuDogu = require(script.Parent.KataEgakuDogu)
 
 type Dogu = KataEgakuDogu.Dogu
@@ -48,6 +49,14 @@ KataKazari.E = {
 	-- 命中の印（#632。HibanaController）。筆を叩きつけた飛沫（右上へ長く跳ねる）と、筆の輪（円相）
 	SHIBUKI = "rbxassetid://122264424449819",
 	ENSO = "rbxassetid://130107472086802",
+	-- 軌跡の一筆（#649）。絵 1 枚が、入り（上。斜めに切り込む）から払い（下。毛がばらけて抜ける）までの一筆。上下はつながらない。
+	-- 並の筆・重い武器の刷毛・刀の細い筆
+	HITO = "rbxassetid://103716392412696",
+	HITO_OMOI = "rbxassetid://84767843689831",
+	HITO_YAIBA = "rbxassetid://108644989329050",
+	-- 振り抜いた筆の先から、右へ開いて飛ぶ墨の払い（根もとは左の真ん中）と、ちぎれて飛ぶ墨の切れ端 4 種（2×2 の格子。上が進む向き）
+	HARAI = "rbxassetid://79399297002564",
+	CHIGIRE = "rbxassetid://122191472468820",
 }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -96,6 +105,113 @@ function KataKazari.senko(
 			label.ImageColor3 = color:Lerp(WHITE, SENKO_SHIRO * (1 - math.clamp(a / SENKO_SHIRO_MADE, 0, 1)))
 			label.ImageTransparency = if a < 0.2 then 0 else 0.25 + 0.75 * ((a - 0.2) / 0.8) ^ 1.2
 			label.Rotation = hajimeKaku + 25 * a
+		end,
+		kesu = function()
+			dai:Destroy()
+		end,
+	})
+end
+
+-- 墨の払い: 下に敷く濃い絵の大きさ（上の絵に対して）と暗さ、始めの大きさ、根もとから絵の真ん中までの割合と、飛んで進む割合、
+-- 切れ端の数・大きさ（払いの幅に対して）・速さ（1 秒に、払いの幅の何倍）・散る角度（度）
+local HARAI_SHITA = 1.1
+local HARAI_KOSA = 0.5
+local HARAI_HAJIME = 0.45
+local HARAI_NAKA = 0.34
+local HARAI_SUSUMU = 0.22
+local HARAI_AKARUSA = 1.25
+local CHIGIRE_KAZU = 5
+local CHIGIRE_OKISA = 0.24
+local CHIGIRE_HAYASA = NumberRange.new(2.2, 4.4)
+local CHIGIRE_CHIRU = 26
+
+-- 筆を振り抜いた墨の払いを 1 つ出す（#649）。ichi は筆の先の世界の位置、muki は払った向き、okisa は払いの幅（スタッド）、byo は
+-- 消えるまでの秒、oku はカメラから見て奥へずらす長さ。白く光って出て、色になり、先へ進みながら消える。下に濃い同じ形を敷くので、
+-- 明るい景色の前でも読める
+function KataKazari.harai(
+	dogu: Dogu,
+	ichi: Vector3,
+	muki: Vector3,
+	color: Color3,
+	okisa: number,
+	byo: number,
+	oku: number
+)
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local cf = camera.CFrame
+	-- 絵は右を向いているので、画面の上での払った向きまで回す
+	local kaiten = math.deg(math.atan2(muki:Dot(cf.RightVector), muki:Dot(cf.UpVector))) - 90
+	local dai = dogu.buhin(Vector3.new(0.2, 0.2, 0.2), color, 1)
+	dai.CFrame = CFrame.lookAt(ichi, ichi + muki)
+	local gui = Instance.new("BillboardGui")
+	gui.Adornee = dai
+	gui.LightInfluence = 0
+	gui.Brightness = HARAI_AKARUSA
+	gui.ResetOnSpawn = false
+	gui.StudsOffset = Vector3.new(0, 0, -oku)
+	local function eOf(iro: Color3, wari: number, zIndex: number): ImageLabel
+		local label = Instance.new("ImageLabel")
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.fromScale(0.5, 0.5)
+		label.Size = UDim2.fromScale(wari, wari)
+		label.BackgroundTransparency = 1
+		label.Image = KataKazari.E.HARAI
+		label.ImageColor3 = iro
+		label.Rotation = kaiten
+		label.ZIndex = zIndex
+		label.Parent = gui
+		return label
+	end
+	local shita = eOf(Color3.new():Lerp(color, HARAI_KOSA / HARAI_AKARUSA), HARAI_SHITA, 1)
+	local ue = eOf(WHITE, 1, 2)
+	local function oku1(a: number)
+		local hirogari, akarui, koi, shiro = HibanaHade.hamonOf(a)
+		local ima = okisa * (HARAI_HAJIME + (1 - HARAI_HAJIME) * hirogari)
+		gui.Size = UDim2.fromScale(ima, ima)
+		gui.StudsOffsetWorldSpace = muki * (ima * HARAI_NAKA + okisa * HARAI_SUSUMU * a)
+		ue.ImageColor3 = color:Lerp(WHITE, shiro)
+		ue.ImageTransparency = akarui
+		shita.ImageTransparency = koi
+	end
+	oku1(0)
+	gui.Parent = dai
+	local chigire = Instance.new("ParticleEmitter")
+	chigire.Texture = KataKazari.E.CHIGIRE
+	chigire.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+	chigire.FlipbookMode = Enum.ParticleFlipbookMode.Random
+	chigire.FlipbookFramerate = NumberRange.new(0)
+	chigire.FlipbookStartRandom = true
+	chigire.Orientation = Enum.ParticleOrientation.VelocityParallel
+	chigire.EmissionDirection = Enum.NormalId.Front
+	chigire.SpreadAngle = Vector2.new(CHIGIRE_CHIRU, CHIGIRE_CHIRU)
+	chigire.Speed = NumberRange.new(CHIGIRE_HAYASA.Min * okisa, CHIGIRE_HAYASA.Max * okisa)
+	chigire.Drag = 5
+	chigire.Acceleration = Vector3.new(0, -18, 0)
+	chigire.Lifetime = NumberRange.new(byo * 0.9, byo * 1.7)
+	chigire.Size = NumberSequence.new(okisa * CHIGIRE_OKISA, okisa * CHIGIRE_OKISA * 0.35)
+	chigire.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.6, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	chigire.Color = ColorSequence.new(color)
+	chigire.LightEmission = 0.15
+	chigire.LightInfluence = 0
+	chigire.Rate = 0
+	chigire.Parent = dai
+	chigire:Emit(CHIGIRE_KAZU)
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = byo * 1.8,
+		koshin = function(t: number)
+			if t < byo then
+				oku1(t / byo)
+			elseif gui.Enabled then
+				gui.Enabled = false
+			end
 		end,
 		kesu = function()
 			dai:Destroy()
@@ -373,6 +489,46 @@ function KataKazari.obiWoMiseru(obi: Obi, made: number, toumei: number)
 		NumberSequenceKeypoint.new(saki, 1),
 		NumberSequenceKeypoint.new(1, 1),
 	})
+end
+
+-- 端から端までを 1 枚の絵で描く一筆の、受け持ちの帯の濃さを書く（#649）。この帯は、一筆の長さの a〜b（0〜1）を受け持つ。saki は筆が
+-- 走った所、ato は後ろから消えていく所（0 で消えていない、1 で払いまで消えた）、toumei は見せる所の透明度を、帯の始めから終わりへ
+-- 等間隔に並べた物（1 つなら帯の全体で同じ）。後ろの縁は KIERU_HABA の長さでやわらかく消える。tsunagi は、
+-- 始めと終わりが隣の帯に重なるか（重なる端は消えて、隣の帯と入れ替わる）
+local KIERU_HABA = 0.45
+local SAKI_HABA = 0.05
+local KIZAMI = 8
+function KataKazari.hitoWoMiseru(
+	obi: Obi,
+	a: number,
+	b: number,
+	saki: number,
+	ato: number,
+	toumei: { number },
+	tsunagi: { boolean }?
+)
+	if saki <= a + 0.001 or ato >= 0.999 then
+		obi.beam.Transparency = NumberSequence.new(1)
+		return
+	end
+	local fuchi = ato * (1 + KIERU_HABA)
+	local narabi = {}
+	for index = 0, KIZAMI do
+		local wari = index / KIZAMI
+		local p = a + (b - a) * wari
+		local mieru = math.clamp((saki - p) / SAKI_HABA, 0, 1)
+		if ato > 0 then
+			mieru *= math.clamp((p - (fuchi - KIERU_HABA)) / KIERU_HABA, 0, 1)
+		end
+		if tsunagi and (index == 0 and tsunagi[1] or index == KIZAMI and tsunagi[2]) then
+			mieru = 0
+		end
+		local ban = wari * (#toumei - 1) + 1
+		local mae = toumei[math.floor(ban)]
+		local koko = mae + ((toumei[math.floor(ban) + 1] or mae) - mae) * (ban % 1)
+		narabi[index + 1] = NumberSequenceKeypoint.new(wari, 1 - (1 - koko) * mieru)
+	end
+	obi.beam.Transparency = NumberSequence.new(narabi)
 end
 
 -- 人物 characterId の武器の軌跡の見た目（Config の KataHade 節の Jinbutsu の Kiseki）。行か欄が無ければ nil（白い帯のまま）。

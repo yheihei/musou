@@ -35,6 +35,9 @@ type Kumi = Config.WazaMitameKumiDef
 type Bamen = WazaEgakuDogu.Bamen
 type Egaki = KataFude.Egaki
 
+-- 一筆の絵（WazaMitameKumiDef の Hito の名前から）
+local HITO = { Omoi = KataKazari.E.HITO_OMOI, Yaiba = KataKazari.E.HITO_YAIBA }
+local UE = Vector3.new(0, 1, 0)
 -- 兎: 大きさ・散る角度（度）・跳ね上がる速さ・落ちる速さ・土煙の数
 local USAGI_OKISA = 2.6
 local USAGI_CHIRU = 12
@@ -161,7 +164,7 @@ local function haneruSo(so: So, kami: Color3, momo: Color3): Egaki
 				item:Emit(math.floor((kazu + index - 1) / 2))
 			end
 			dogu.chirasu(naka, dogu.KEMURI, momo, USAGI_KEMURI, 1.6, 8)
-			KataFude.sakiNoSenko(dogu, so, naka + Vector3.new(0, 1.5, 0), momo, kami)
+			KataFude.sakiNoSenko(dogu, so, naka + Vector3.new(0, 1.5, 0), momo, kami, UE)
 		end,
 		kesu = function()
 			for _, part in dai do
@@ -306,7 +309,7 @@ local function honooSo(so: So, kami: Color3, momo: Color3): Egaki
 				end,
 				kesu = function() end,
 			})
-			KataFude.sakiNoSenko(dogu, so, (base * CFrame.new(0, 2, -hankei * 0.6)).Position, momo, kami)
+			KataFude.sakiNoSenko(dogu, so, (base * CFrame.new(0, 2, -hankei * 0.6)).Position, momo, kami, UE)
 		end,
 		kesu = function()
 			dai:Destroy()
@@ -435,13 +438,14 @@ local function hajime(bamen: Bamen): WazaEgakuDogu.Kai
 	local list: { Ban } = {}
 	local saigo = 0
 	if sos and kumi then
+		local hito = if kumi.Hito then HITO[kumi.Hito] else KataKazari.E.HITO
 		for _, so in sos do
 			local hit = hits[so.Hit]
 			if not hit then
 				continue
 			end
 			local kami, momo = dogu.iroOf(so.Iro or kumi.Iro), dogu.iroOf(so.Iro2 or kumi.Iro2)
-			local fude = KataFude.egakiOf(dogu, so, hit.at, kami, momo)
+			local fude = KataFude.egakiOf(dogu, so, hit.at, kami, momo, hito)
 			local egaki = if fude
 				then fude
 				elseif HANERU[so.Shu] then haneruSo(so, kami, momo)
