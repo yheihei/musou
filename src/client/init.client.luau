@@ -222,6 +222,8 @@ require(Controllers:WaitForChild("WazaEgakuController")).start()
 HibanaController.start()
 -- 自分の攻撃が当たった手応え（体の動きの止め・カメラの揺れ・画角の一押し。#633）。ローカル変数を増やさないよう、その場で読む
 require(Controllers:WaitForChild("TegotaeController")).start()
+-- 自分の攻撃が当たった体の震えと、締めの一瞬の留め（#633）
+require(Controllers:WaitForChild("AtariFurueController")).start()
 -- とどめで吹き飛んだ下忍が落ちた所の土けむり（#633）
 require(Controllers:WaitForChild("ChakuchiController")).start()
 -- 攻撃が敵に当たった音（通常は軽く、締めは重く）。ローカル変数を増やさないよう、その場で読む

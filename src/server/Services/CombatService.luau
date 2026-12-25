@@ -492,7 +492,7 @@ local function hitOne(
 		killed = landed and not EnemyService.isAlive(model)
 	end
 	if landed then
-		Vfx.hit(model, hantei.hikari, true)
+		Vfx.hit(model, hantei.hikari, player, hantei.omosa)
 		showHibana(player, origin, model, hantei)
 		if style.gauge then
 			PlayerService.addOugiGauge(player, Config.Ougi.GainPerHit)
@@ -551,6 +551,7 @@ local function doHit(
 		kumi = kumi,
 		doku = bukishuNameOf(player) == "Doku",
 		hikari = if meichuHikari then meichuHikari(player, hajime) else nil,
+		omosa = tegotae,
 	}
 	-- 判定に見た目（Mitame。#49）があれば技の仮エフェクトの代わりにそれを出し、出せなければ仮エフェクトを出す（二重に出さない）。
 	-- 斬る・蹴る判定は、クライアントが軌跡を引かない体なら仮エフェクトを出す

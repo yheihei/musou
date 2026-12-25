@@ -24,6 +24,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local AtariFurue = require(ReplicatedStorage.Shared.AtariFurue)
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -53,6 +54,8 @@ export type Hantei = {
 	doku: boolean?,
 	-- 当てた体を光らせる色と秒の差し替え（ガードカウンターの閃きの案。#56）。あれば、命中の芯・暈・波紋を出さない
 	hikari: Config.GuardCounterMeichuDef?,
+	-- 手応えの重さ（Tegotae.omosaOf）。当てた体の震えと留め（AtariFurue）を選ぶ
+	omosa: string?,
 }
 
 -- 扇を描く板の間隔（度）
@@ -734,9 +737,10 @@ function Vfx.maboroshiKemuri(position: Vector3)
 end
 
 -- 当てた体 model を一瞬光らせる。hikari を渡すと、白の代わりにその色・透明度・秒で光らせる（ガードカウンターの閃きの案の命中の光。#56）。
--- jibun はプレイヤーの当たりか。兵どうし・将・付いてくる人物の当たりは薄く短くし、手前の体に隠れたら見せない（#633 の PM判断
--- 2026-12-25。同じ強さで光ると、自分の一撃がどれか分からない。値は Config.luau の AtariHikari 節）
-function Vfx.hit(model: Model, hikari: Config.GuardCounterMeichuDef?, jibun: boolean?)
+-- jibun は当てたプレイヤー、omosa はその手応えの重さ（光に印を付け、本人の画面の AtariFurueController が体を震わせる）。jibun の無い、
+-- 兵どうし・将・付いてくる人物の当たりは薄く短くし、手前の体に隠れたら見せない（#633 の PM判断 2026-12-25。同じ強さで光ると、
+-- 自分の一撃がどれか分からない。値は Config.luau の AtariHikari 節）
+function Vfx.hit(model: Model, hikari: Config.GuardCounterMeichuDef?, jibun: Player?, omosa: string?)
 	local def = if jibun then Config.AtariHikari.Jibun else Config.AtariHikari.Hoka
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = if hikari
@@ -744,7 +748,11 @@ function Vfx.hit(model: Model, hikari: Config.GuardCounterMeichuDef?, jibun: boo
 		else Color3.new(1, 1, 1)
 	highlight.FillTransparency = if hikari then hikari.Toumei else def.Toumei
 	highlight.OutlineTransparency = 1
-	if not jibun then
+	if jibun then
+		highlight:SetAttribute(AtariFurue.DARE, jibun.UserId)
+		highlight:SetAttribute(AtariFurue.OMOSA, omosa or "Karui")
+		highlight:AddTag(AtariFurue.TAG)
+	else
 		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	end
 	highlight.Parent = model

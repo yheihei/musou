@@ -869,6 +869,24 @@ export type AtariHikariDef = {
 	Nokori: number,
 }
 
+-- 当たった体の震えと留め（#633）。Haba は横の震えの幅（スタッド）、Byo は震えの秒、Tome は当たった所に留める秒、Oitsuki は
+-- 本当の位置へ追い付く秒
+export type AtariFurueKata = {
+	Haba: number,
+	Byo: number,
+	Tome: number,
+	Oitsuki: number,
+}
+export type AtariFurueSection = {
+	Jogen: number,
+	Kirikae: number,
+	Kijun: number,
+	Enkin: number,
+	Karui: AtariFurueKata,
+	Shime: AtariFurueKata,
+	Ougi: AtariFurueKata,
+}
+
 -- 武器種の構え（#141。KamaeController）。MoveSpeed より速くなると腕だけの構えへ替え、StopSpeed より遅くなると足までの構えへ戻す。
 -- FadeTachi は止まって構えへ移る秒で、後ろの刀を右側から回して前へ持ってくる間。FadeHashiri は走り出す秒で、すぐ動く手応えを残す
 export type KamaeSection = {
@@ -4092,6 +4110,7 @@ export type Config = {
 	KameraYure: KameraYureSection,
 	Tegotae: TegotaeSection,
 	AtariHikari: { Jibun: AtariHikariDef, Hoka: AtariHikariDef },
+	AtariFurue: AtariFurueSection,
 	Gakaku: { Haba: { number }, Chiisai: number },
 	GamenIro: GamenIroSection,
 	KataHade: KataHadeSection,
@@ -11052,6 +11071,20 @@ local Config: Config = {
 	AtariHikari = {
 		Jibun = { Toumei = 0.3, Nokori = 0.08 },
 		Hoka = { Toumei = 0.72, Nokori = 0.06 },
+	},
+
+	-- 自分の攻撃が当たった体の震えと留め（クライアントの AtariFurueController。計算は AtariFurue.luau。#633 の PM判断 2026-12-25）。
+	-- 判定と位置は変えず、当てた本人の画面でだけ体をずらす。Kirikae は左右を入れ替える秒、Kijun はこの距離（カメラから。スタッド）より
+	-- 遠い体を、距離に比例して Enkin 倍まで大きく震わせる、Jogen は同時に動かす体の上限。締めと奥義の最後の一段は、自分の体の止め
+	-- （Tegotae 節の Tome）と同じ間だけ当たった所に留め、Oitsuki 秒で吹き飛びに追い付かせる
+	AtariFurue = {
+		Jogen = 40,
+		Kirikae = 0.033,
+		Kijun = 14,
+		Enkin = 1.8,
+		Karui = { Haba = 0.18, Byo = 0.1, Tome = 0, Oitsuki = 0 },
+		Shime = { Haba = 0.34, Byo = 0.16, Tome = 0.06, Oitsuki = 0.09 },
+		Ougi = { Haba = 0.42, Byo = 0.2, Tome = 0.08, Oitsuki = 0.1 },
 	},
 
 	-- カメラの画角（クライアントの Gakaku.luau が、名前ごとの増減を足して書く唯一の口。#633）。Haba は増減の合計の下限と上限（度）、
