@@ -75,6 +75,7 @@ local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
+local TairyokuZanzo = require(script.Parent.Parent.TairyokuZanzo)
 local Ui = require(script.Parent.Parent.Ui)
 local KetchakuController = require(script.Parent.KetchakuController)
 
@@ -783,6 +784,8 @@ function HUDController.start()
 	GengoKanri.onKawatta(refreshHyoji)
 	refreshHyoji()
 
+	-- 減った分の残像と、大きく減った時の数の弾み（#637）
+	local zanzo = TairyokuZanzo.tsukeru(gui.healthBar, gui.healthFill, gui.healthText)
 	local healthConnections: { RBXScriptConnection } = {}
 	local function watchHealth(character: Model)
 		for _, connection in healthConnections do
@@ -802,6 +805,7 @@ function HUDController.start()
 			gui.healthFill.BackgroundColor3 = if kiken then Ui.Color.HealthLow else Ui.Color.Health
 			gui.healthText.TextColor3 = if kiken then HudIsho.Color.KikenMoji else Ui.Color.Text
 			gui.healthText.Text = healthTextOf(humanoid.Health, humanoid.MaxHealth, hojo)
+			zanzo(ratio)
 		end
 		refreshHealthText = refresh
 		table.insert(healthConnections, humanoid.HealthChanged:Connect(refresh))

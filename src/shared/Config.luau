@@ -941,6 +941,14 @@ export type TemaeTomeiSection = {
 	Kie: number,
 }
 
+export type TairyokuZanzoSection = {
+	Iro: { number },
+	Toumei: number,
+	Hazumu: number,
+	Hazumi: number,
+	HazumiByo: number,
+}
+
 export type JibunFuchiSection = {
 	Yuko: boolean,
 	Iro: { number },
@@ -4150,6 +4158,7 @@ export type Config = {
 	KintonMitame: KintonMitameSection,
 	TemaeTomei: TemaeTomeiSection,
 	JibunFuchi: JibunFuchiSection,
+	TairyokuZanzo: TairyokuZanzoSection,
 	KuraSukashi: KuraSukashiSection,
 	Kamae: KamaeSection,
 	KuchuUde: KuchuUdeSection,
@@ -10633,6 +10642,16 @@ local Config: Config = {
 		Iro = { 255, 244, 214 },
 		Toumei = 0.35,
 		Kankaku = 0.1,
+	},
+
+	-- 自分の体力のゲージの、減った分の残像と数の弾み（TairyokuZanzo。#637 の PM判断 2026-12-25）。Iro と Toumei は残像の色と透け具合、
+	-- Hazumu は数を弾ませる、一度に減った割合の下限、Hazumi と HazumiByo は弾みの大きさと、元へ戻る秒
+	TairyokuZanzo = {
+		Iro = { 255, 230, 168 },
+		Toumei = 0.1,
+		Hazumu = 0.08,
+		Hazumi = 1.25,
+		HazumiByo = 0.22,
 	},
 
 	-- カメラから自分の体を遮る蔵の部品を、本人の画面でだけ透かす（#184 の PM判断 2026-11-11 の案 B。切れば元に戻る比較。
