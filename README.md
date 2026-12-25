@@ -267,7 +267,7 @@ src/
     ShutsujinMaku  出撃が決まったときの一枚絵の幕（絵と題字を出し、三味線の後に障子が閉まる。#605）
     ShojiE      画面いっぱいの障子の絵（左右から閉まる・開く）
 assets/
-  oto/      計算で作った効果音の道具（出撃の幕の太鼓・三味線・障子、攻撃が当たった音）
+  oto/      計算で作った効果音の道具（出撃の幕の太鼓・三味線・障子、攻撃が当たった音、奥義・討ち取り・結果の画面・疾走の音）
   weapons/  武器の仮のモデル（Rojo の JSON モデル）。ReplicatedStorage.Weapons に置く
   karada/   骨の体の型紙（rbxmx。tools/karada/build.luau で書き出す）。ServerStorage.Karada に置く
 .lune/      Lune のスクリプト（test.luau がテストの実行、lib/testkit.luau が test と expect）

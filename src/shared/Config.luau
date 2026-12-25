@@ -9964,6 +9964,8 @@ local Config: Config = {
 		Toku = { Wariai = 0.45, Byo = 0.15, Ashidome = 0.7 },
 		-- 自分の画面の画角を広げる度と、広げる秒・戻す秒（Gakaku.oku。小さい画面の倍率は Gakaku 節の Chiisai）
 		Gakaku = { Do = 7, Iri = 0.35, Modoshi = 0.2 },
+		-- 踏み込みの音を続けて鳴らす最短の秒と、風の音を上げる秒・下げる秒（音量は Sound 節の Volume。#638）
+		Oto = { Kankaku = 4, Iri = 0.6, Modoshi = 0.3 },
 		-- 足もとの土煙。Kankaku 秒ごとに Kazu 個（重い端末と低い画質では半分）、カメラから Todoku スタッドまでの体だけに出す。Byo は
 		-- 消えるまでの秒、Hayasa は出た時の速さの幅、Ookisa と Toumei は {時（0〜1）, 値} の並び。敵を隠さない薄さにする（#629）
 		Kemuri = {
@@ -19943,6 +19945,22 @@ local Config: Config = {
 			ShojiShimaru = 0.7,
 			ShojiHiraku = 0.5,
 			Cursor = 0.4, -- 続けて何度も鳴るので、決定と取り消し（0.5）より下げる
+			-- 見せ場の音（#638）。PlaybackLoudness × 音量で、軽い当たり（62）・重い当たり（107）・戦闘の曲（伊賀1 で 93）に合わせた。
+			-- まだ誰も聞いていない。たまった音は軽い当たりより小さく、満タンは同じくらい。最後の一撃の圧は、同時の重い当たりより
+			-- 小さく重ねる
+			OugiTama = 0.28,
+			OugiMantan = 0.35,
+			OugiShime = 0.28,
+			-- 結果の画面。この時の曲は戦闘より小さい（43）ので、評価の印（81）を曲の倍、ほかは曲より小さくする
+			KekkaMaku = 0.15,
+			KekkaKazoe = 0.15,
+			KekkaTome = 0.18,
+			KekkaKomoku = 0.11,
+			KekkaHanko = 0.18,
+			KekkaFuda = 0.14,
+			-- 疾走。何度も入り直すので、踏み込みは武器の振りより小さく、風はごく小さくする
+			ShissouHajime = 0.14,
+			ShissouKaze = 0.3,
 			-- 武器種ごとの攻撃の音（#138）。音を聞いて合わせる前の仮の値。振りは軽い当たりの音、チャージの出だしは重い当たりの音より
 			-- 小さくする（素材の大きさが違うので、値でなく PlaybackLoudness × 音量で比べる。本人 2026-12-25）
 			KatanaSwing = 0.22,

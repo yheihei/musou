@@ -130,6 +130,21 @@ local definitions: { [string]: Definition } = {
 	MeichuOmoi1 = jisaku(121097696992341, "omoi 1", 0.45),
 	MeichuOmoi2 = jisaku(115331751406698, "omoi 2", 0.45),
 	MeichuOmoi3 = jisaku(138644141826512, "omoi 3", 0.45),
+	-- 見せ場の音（#638。本人 2026-12-25「もし音作ることあったら、codexに頼むと良いよ」。assets/oto/miseba）
+	-- 奥義がたまった鍔鳴りと、満タンの抜刀の響き（HokokuOto.luau の Ougi）、最後の一撃に重ねる圧と風
+	OugiTama = jisaku(105895496665757, "ougi tama", 0.26),
+	OugiMantan = jisaku(120232210967949, "ougi mantan", 1),
+	OugiShime = jisaku(131157086528871, "ougi shime", 0.9),
+	-- 結果の画面（KekkaNarabi.otoOf）。墨の幕・珠で数え上げる・拍子木・項目の木駒・評価の印・絵札
+	KekkaMaku = jisaku(81943193569063, "kekka maku", 0.34),
+	KekkaKazoe = jisaku(95676778481170, "kekka kazoe", 0.84),
+	KekkaTome = jisaku(140551237935672, "kekka tome", 0.52),
+	KekkaKomoku = jisaku(133581043798897, "kekka komoku", 0.13),
+	KekkaHanko = jisaku(73915725941175, "kekka hanko", 0.64),
+	KekkaFuda = jisaku(127388697497036, "kekka fuda", 0.37),
+	-- 疾走の踏み込みと、走っている間くり返す風
+	ShissouHajime = jisaku(122413762658321, "shissou hajime", 0.47),
+	ShissouKaze = jisaku(118716205889782, "shissou kaze", 4),
 	-- 武器種ごとの攻撃の音（#138）。名前と説明から選んだ。まだ誰も聞いていない
 	-- 刀の振り（鋭く空気を切る）
 	KatanaSwing = proSoundEffects(9119750447, "Sword Swishes 9 (SFX)", 0.6),

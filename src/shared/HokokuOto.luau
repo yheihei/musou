@@ -32,6 +32,8 @@
 -- - 目標の指示の音（Mokuhyo.OTO）は中立で、上の目標の行の文が替わった時に鳴らす（#314。MokuhyoKanri.todoita）。間隔を取らない
 --   （#355。この後の良報と悪報を消さない）
 -- - 自分の軍の拠点の陥落は札が無く、戦況とミニマップの拠点の色が替わった時に鳴らす（BattleStatusController）
+-- - 奥義がたまった合図（Ougi。#634 #638）は中立で、左下の丸かタッチのボタンに合図を出した時に鳴らす（OugiAizu）。満タンに
+--   なった時だけ長い響きに替える。間隔を取らない（この後の良報と悪報を消さない）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -65,12 +67,22 @@ export type State = {
 
 -- 画面に出した情報の音の種類（#381）。足元の帯の札（Gundan 上忍の軍団の知らせ・Shiki 士気の知らせ・Kiki 危機と来襲・
 -- Seiatsu 拠点制圧・Hikei 秘計の発動）、札の出ない敵将の撃破（Gekiha）、上の目標の行（Mokuhyo）、戦況の拠点の色（Kanraku
--- 自分の軍の拠点の陥落）、策の成否の札（Saku。#472）
-export type OtoShurui = "Gundan" | "Shiki" | "Kiki" | "Seiatsu" | "Hikei" | "Gekiha" | "Mokuhyo" | "Kanraku" | "Saku"
+-- 自分の軍の拠点の陥落）、策の成否の札（Saku。#472）、奥義がたまった合図（Ougi。#634）
+export type OtoShurui =
+	"Gundan"
+	| "Shiki"
+	| "Kiki"
+	| "Seiatsu"
+	| "Hikei"
+	| "Gekiha"
+	| "Mokuhyo"
+	| "Kanraku"
+	| "Saku"
+	| "Ougi"
 
 -- 画面に出した情報 1 件の音の札（#381）。知らせを出す側が作り、出した時に HokokuOtoKanri.hyoji へ渡す。kind・gun・name は
 -- Gundan（上忍の軍団の知らせの種類・上忍の軍・表示名）と Shiki（士気の知らせの種類・士気を上げた軍）が使い、Saku（策の成否の
--- 札）は kind に済み方（Seiko・Shippai）を入れる
+-- 札）は kind に済み方（Seiko・Shippai）、Ougi は kind に 1 本たまった（Tama）か満タン（Mantan）かを入れる
 export type Oto = {
 	shurui: OtoShurui,
 	kind: string?,
@@ -154,6 +166,8 @@ HokokuOto.KEI = {
 HokokuOto.GEKIHA_FUDA = { Uchitori = true, Taihi = true, Fuka = true } :: { [string]: boolean }
 -- 秘計の発動の音（Sounds.luau の登録表の名前）
 HokokuOto.HIKEI_OTO = "HikeiHatsudo"
+-- 奥義がたまった合図の音（Sounds.luau の登録表の名前）
+HokokuOto.OUGI_OTO = { Tama = "OugiTama", Mantan = "OugiMantan" } :: { [string]: string }
 
 local URAGAESHI: { [Kei]: Kei } = { Ryoho = "Akuho", Akuho = "Ryoho" }
 
@@ -304,6 +318,11 @@ function HokokuOto.otoSaku(kekka: string): Oto
 	return { shurui = "Saku", kind = kekka }
 end
 
+-- 奥義がたまった合図の音（#634）。mantan は満タンになった時
+function HokokuOto.otoOugi(mantan: boolean): Oto
+	return { shurui = "Ougi", kind = if mantan then "Mantan" else "Tama" }
+end
+
 -- 種類だけで決まる音の札（Kiki・Seiatsu・Hikei・Gekiha・Mokuhyo・Kanraku。#381）
 function HokokuOto.otoOf(shurui: OtoShurui): Oto
 	return { shurui = shurui }
@@ -379,6 +398,11 @@ function HokokuOto.hyojiOf(state: State, oto: Oto, now: number, kanou: boolean, 
 	elseif shurui == "Hikei" then
 		HokokuOto.hikeiHatsudo(state, now)
 		kettei.oto, kettei.kekka = HokokuOto.HIKEI_OTO, "Narasu"
+	elseif shurui == "Ougi" then
+		local kind = oto.kind or "-"
+		kettei.dedokoro = `Ougi.{kind}`
+		kettei.oto = HokokuOto.OUGI_OTO[kind]
+		kettei.kekka = if kettei.oto then "Narasu" else "Chuuritsu"
 	elseif shurui == "Mokuhyo" then
 		HokokuOto.mokuhyo(state, now)
 		kettei.oto, kettei.kekka = Mokuhyo.OTO, "Narasu"

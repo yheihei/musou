@@ -5,6 +5,8 @@
 -- - 自分が疾走している間、画角を少し広げて保つ（Gakaku.oku。小さい画面では Gakaku が小さくする）
 -- - 疾走している人の足もとに、薄い土煙を間をおいて出す（出撃している全員。自分の画面でだけ描く）。地面に足が付いている間だけで、
 --   カメラから遠い体には出さない。粒の元は使い回し、低い画質の設定と重い端末では半分にする（Aura.hikuiKa）
+-- - 自分が疾走に入った時に踏み込みの音を鳴らし、走っている間は風の音を小さく流す（#638。本人にだけ聞こえる）。踏み込みは、入り直し
+--   ても Oto.Kankaku 秒に 1 回まで。演出の軽減の間も鳴らす
 -- - 集中線や風の線は出さない（本人「線みたいなのが不自然」）
 -- - OS の「動きを減らす」の設定と演出の軽減（GekihaEnshutsu）では、画角も土煙も出さない
 
@@ -18,6 +20,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Shissou = require(ReplicatedStorage.Shared.Shissou)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local Gakaku = require(script.Parent.Parent.Gakaku)
 local Ui = require(script.Parent.Parent.Ui)
@@ -41,6 +44,8 @@ local jibun = Players.LocalPlayer
 local hashiru: { [Player]: number } = {}
 local ike: WazaEgakuDogu.Ike
 local connection: RBXScriptConnection? = nil
+-- 踏み込みの音を最後に鳴らした時刻
+local fumikomi = -math.huge
 
 local function kumu(): WazaEgakuDogu.Ike
 	local params = Config.Shissou.Kemuri
@@ -87,6 +92,17 @@ local function gakaku()
 	Gakaku.oku(NAME, if hirogeru then params.Do else 0, if hirogeru then params.Iri else params.Modoshi)
 end
 
+-- 自分の疾走の音。hashitta は入ったか解けたか
+local function oto(hashitta: boolean)
+	local params = Config.Shissou.Oto
+	local ima = os.clock()
+	if hashitta and ima - fumikomi >= params.Kankaku then
+		fumikomi = ima
+		SoundPlayer.playUi("ShissouHajime")
+	end
+	SoundPlayer.tsuzukeru("ShissouKaze", hashitta, if hashitta then params.Iri else params.Modoshi)
+end
+
 -- player の足もとに土煙を 1 つ置く
 local function kemuri(player: Player)
 	local character = player.Character
@@ -120,6 +136,7 @@ local function oboeru(player: Player, shissou: boolean)
 	hashiru[player] = if shissou then os.clock() else nil
 	if player == jibun then
 		gakaku()
+		oto(shissou)
 	end
 	if shissou and not connection then
 		connection = RunService.Heartbeat:Connect(koshin)

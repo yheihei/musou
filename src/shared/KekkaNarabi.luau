@@ -48,6 +48,9 @@ export type Jikan = {
 	owari: number,
 }
 
+-- 鳴らす音 1 つ（始めてからの秒と、登録表の名前）
+export type Oto = { at: number, name: string }
+
 -- 置き場所
 export type Narabi = {
 	sunpo: Config.KekkaSunpo,
@@ -117,6 +120,29 @@ function KekkaNarabi.jikanOf(mono: Mono): Jikan
 		botan = tsugi,
 		owari = math.max(owari, tsugi + j.Deru),
 	}
+end
+
+-- 鳴らす音（Sounds.luau の登録表の名前）と時刻を、早い順に並べる（#638）。出さないものの音は入れない。印は捺された時に鳴らす
+function KekkaNarabi.otoOf(jikan: Jikan, mono: Mono): { Oto }
+	local list: { Oto } = {}
+	local function ireru(at: number?, name: string)
+		if at then
+			table.insert(list, { at = at, name = name })
+		end
+	end
+	ireru(0, "KekkaMaku")
+	if mono.gekihasu > 0 then
+		ireru(jikan.kazoe, "KekkaKazoe")
+		ireru(jikan.kazoeOwari, "KekkaTome")
+	end
+	ireru(jikan.sho, "KekkaKomoku")
+	ireru(jikan.toki, "KekkaKomoku")
+	ireru(if jikan.hanko then jikan.hanko + Config.Kekka.Jikan.Hanko else nil, "KekkaHanko")
+	ireru(jikan.fuda, "KekkaFuda")
+	table.sort(list, function(a, b)
+		return a.at < b.at
+	end)
+	return list
 end
 
 -- 時刻 t の、at から nagasa 秒の間の進み（0〜1）

@@ -5,7 +5,7 @@
 -- 決め、ここは出した本人の画面と曲だけを動かす。決め方は ReplicatedStorage.Shared.OugiMiseba、値は Config.luau の OugiMiseba 節。
 --
 -- - 長い版だけ、画面を薄く沈め（夜の場面は弱める）、最初の当たりの少し前まで寄り、最後の一撃の少し後まで曲を下げる
--- - 最後の一撃が当たった合図で、どの版でも、1 回の奥義に 1 回だけ光らせる。合図は、サーバーが Player に書く Tegotae（#633）の
+-- - 最後の一撃が当たった合図で、どの版でも、1 回の奥義に 1 回だけ光らせ、圧と風の音（OugiShime。#638）を重ねる。合図は、サーバーが Player に書く Tegotae（#633）の
 --   「奥義の最後の一段」。1 体にも当てていない奥義では書かれない。同じ合図で、画角は TegotaeController が開く
 -- - 途中で止まった・倒れた・戦闘の外に出た（イベントシーンと決着も。GekihaHyoji.isActive）ら、帯はすぐ消し、色・画角・曲を戻す
 -- - 立ち絵は、操作キャラクターが決まった時と戦闘に入った時に読んでおく（KaoSakiyomi が 1 回描く。透明のままだと読み込まれない）
@@ -20,6 +20,7 @@ local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local OugiMiseba = require(ReplicatedStorage.Shared.OugiMiseba)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Tegotae = require(ReplicatedStorage.Shared.Tegotae)
 local BgmOnryo = require(script.Parent.Parent.BgmOnryo)
 local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
@@ -176,6 +177,7 @@ local function tegotaeGaKita()
 		return
 	end
 	k.hikatta = true
+	SoundPlayer.playUi("OugiShime")
 	if GekihaHyoji.isKeigen() then
 		return
 	end

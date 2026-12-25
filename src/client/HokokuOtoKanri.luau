@@ -19,7 +19,7 @@
 --   音量を変えずに、このモジュールが SoundService に置く自分の Sound（Uchitori）で鳴らす）
 -- - 確認用に、このモジュール（PlayerScripts.Client.HokokuOtoKanri）の Attribute に、鳴らした回数（NarashitaKaisu）・系統の
 --   ある音を抑えた回数（OsaetaKaisu）・種類ごとに鳴らした回数（GundanKaisu・ShikiKaisu・KikiKaisu・SeiatsuKaisu・HikeiKaisu・
---   ShoGekihaKaisu（札の出ない撃破）・MokuhyoKaisu・KanrakuKaisu）・札を送った撃破の合図の数（GekihaFudaAriKaisu）・最後の判断
+--   ShoGekihaKaisu（札の出ない撃破）・MokuhyoKaisu・KanrakuKaisu・OugiKaisu）・札を送った撃破の合図の数（GekihaFudaAriKaisu）・最後の判断
 --   （SaigoHokoku）・最後の KIROKU_MAX 件の判断（HokokuKiroku。1 行に「{workspace:GetServerTimeNow の時刻} {出所} {系統}
 --   {結果} {音}」。歓声なら音は Kanki）を書く。足元の帯の時刻の記録（ObiKanri.rireki。ObiRireki）にも「O {出所} {結果} {音}」
 --   を残す（札を出した N>・まとめた N= と同じ時計）。窓口の LogSound true の間は [Hokoku] の行でも出す
@@ -54,6 +54,8 @@ local KAISU_ATTRIBUTE: { [HokokuOto.OtoShurui]: string } = {
 	Kanraku = "KanrakuKaisu",
 	-- 策の成否の札（#472）
 	Saku = "SakuKaisu",
+	-- 奥義がたまった合図（#634）
+	Ougi = "OugiKaisu",
 }
 
 local state = HokokuOto.new()

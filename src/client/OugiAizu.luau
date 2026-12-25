@@ -1,5 +1,5 @@
 --!strict
--- 奥義がたまった合図（#634 の PM判断 2026-12-25。音も文字も出さない）。左下の HUD のストックの丸とゲージ（HUDController が pc で渡す）と、
+-- 奥義がたまった合図（#634 の PM判断 2026-12-25。文字は出さない）。左下の HUD のストックの丸とゲージ（HUDController が pc で渡す）と、
 -- タッチの奥義のボタンと本数の札（TouchControlsController が touch で渡す）に、同じ合図を出す。本数は Player の Attribute の
 -- OugiStock をここだけが見張る。いつ出すかは ReplicatedStorage.Shared.OugiMiseba の aizuOf、値は Config.luau の OugiMiseba 節の Gauge。
 --
@@ -7,7 +7,9 @@
 -- - 満タンになった時だけ、ゲージ（ボタンの縁）に光を左から右へ走らせ、満タンの間は縁の光をゆっくり弱く明滅させる
 -- - 出撃の初めの本数・復活・戦闘の外とイベントシーンの間の増減では出さない（基準にするだけ。戦闘に入ってからと、体が出てから Machi 秒は
 --   同じ扱いにする）
--- - 演出の軽減の間は出さない（本数と満タンは、丸・札・ゲージの色で分かる）
+-- - 演出の軽減の間は、動く飾りを出さない（本数と満タンは、丸・札・ゲージの色で分かる）
+-- - 音（#638）も同じ時に 1 回鳴らす（1 本は鍔鳴り、満タンは抜刀の響き）。知らせの音なので HokokuOtoKanri.hyoji から鳴らし、
+--   演出の軽減の間も鳴らす
 -- - 本数の塗りと色は渡した側が決める。ここは上に重ねる飾りを動かすだけで、押せる部品も入力を受け取る部品も足さない
 
 local GuiService = game:GetService("GuiService")
@@ -17,9 +19,11 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
+local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local OugiHyoji = require(ReplicatedStorage.Shared.OugiHyoji)
 local OugiMiseba = require(ReplicatedStorage.Shared.OugiMiseba)
 local GekihaHyoji = require(script.Parent.GekihaHyoji)
+local HokokuOtoKanri = require(script.Parent.HokokuOtoKanri)
 local HudIsho = require(script.Parent.HudIsho)
 local Ui = require(script.Parent.Ui)
 
@@ -128,12 +132,14 @@ end
 local function yomu()
 	local jogen = Config.Ougi.MaxStock
 	local ima = OugiHyoji.of(player:GetAttribute("OugiStock"), player:GetAttribute("OugiGauge")).stock
-	local dashiteYoi = GekihaHyoji.isActive() and not GekihaHyoji.isKeigen()
-	local kijun = if dashiteYoi and os.clock() >= kijunMade then mae else nil
+	local active = GekihaHyoji.isActive()
+	local dashiteYoi = active and not GekihaHyoji.isKeigen()
+	local kijun = if active and os.clock() >= kijunMade then mae else nil
 	mae = ima
 	local maru, manten = OugiMiseba.aizuOf(kijun, ima, jogen)
 	if maru then
-		for _, b in basho do
+		HokokuOtoKanri.hyoji(HokokuOto.otoOugi(manten))
+		for _, b in if dashiteYoi then basho else {} do
 			b.tamaru(maru)
 			if manten then
 				b.hashiru()

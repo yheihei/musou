@@ -12,7 +12,8 @@
 -- - 棍棒の接地音（TatakiOto.luau）も登録表に入れず、playTataki で鳴らす。素材が無ければ登録済みの音で代える（#138）
 -- - ガードカウンターの成功音（GuardCounterEnshutsu.seikoOtoOf）は playSeiko で鳴らす。本人が選んだ音を登録してあればその音、
 --   無ければ登録表の音（#56）
--- - 画面の効果音は stopUi で止められる（目標の指示の音を、戦闘のフェーズを離れた後へ残さない。#184）
+-- - 画面の効果音は stopUi で止められる（目標の指示の音を、戦闘のフェーズを離れた後へ残さない。#184）。tsuzukeru は、上げ下げして
+--   くり返し鳴らす（疾走の風。#638）
 -- - 環境音（#338。場面ごとの表は Sounds.luau の kankyo）は setKankyo で切り替える。クライアントの BgmController が、BGM と同じ
 --   場面を渡す。その場面の環境音を本人にだけ鳴らし（鳴らし続ける音は Fade 秒で上げ、時々鳴らす音は Kankaku の間隔で鳴らす）、
 --   場面を離れたら Fade 秒で下げて止める。Sound は SoundService の Kankyo フォルダに置き、鳴らしている場面を Attribute の
@@ -255,6 +256,40 @@ function SoundPlayer.stopUi(name: string)
 		sound:Stop()
 		log(`{name}（止めた）`, "画面")
 	end
+end
+
+-- 鳴らし続ける画面の音の、音量を動かしている Tween
+local tsuzukiTweens: { [string]: Tween } = {}
+
+-- 画面の効果音 name をくり返し鳴らし続けるか（naru が true）、下げて止める（false）。音量を byo 秒で動かす。本人にだけ聞こえる。
+-- クライアントから呼ぶ（疾走の風。#638）。同じ向きで何度呼んでも、鳴り直さない
+function SoundPlayer.tsuzukeru(name: string, naru: boolean, byo: number)
+	local sound = localSound(name)
+	if not sound or not (naru or sound.IsPlaying) then
+		return
+	end
+	local mae = tsuzukiTweens[name]
+	if mae then
+		mae:Cancel()
+	end
+	if naru and not sound.IsPlaying then
+		sound.Looped = true
+		sound.Volume = 0
+		sound:Play()
+		log(name, "画面")
+	end
+	local tween = TweenService:Create(
+		sound,
+		TweenInfo.new(byo, Enum.EasingStyle.Linear),
+		{ Volume = if naru then Config.Sound.Volume[name] or 0.5 else 0 }
+	)
+	tsuzukiTweens[name] = tween
+	tween.Completed:Connect(function(state: Enum.PlaybackState)
+		if state == Enum.PlaybackState.Completed and not naru and tsuzukiTweens[name] == tween then
+			sound:Stop()
+		end
+	end)
+	tween:Play()
 end
 
 -- 環境音（#338）。名前から引く Sound（SoundService の Kankyo フォルダの下）と、音量を動かしている Tween

@@ -7,6 +7,8 @@
 -- - 今の姿は、始めてからの秒（ima）だけで決める（egaku）。言語や画面の大きさが変わった時は同じ ima で書き直すので、数え上げが
 --   二度流れない
 -- - 演出の軽減（GekihaEnshutsu.isKeigen）の間は、順に出さず、終わりの姿をすぐ出す（動き・光・揺れなし）
+-- - 音（#638）は、同じ ima が KekkaNarabi.otoOf の時刻に来た時に鳴らす。残りをまとめて出した時（飛ばした・演出の軽減）は、数え上げの
+--   音を止め、残りの中のいちばん大事な 1 つ（MATOME_OTO）だけを鳴らす
 -- - 立ち絵は公式原画の透過版（KaoGraphic.tachieOf）をそのまま置き、地は原画の地の色（KaoGraphic.jiOf）。胸から下の絵の切れ目は
 --   下から上がる墨で隠す。敗北は、右の面の上に墨を重ねて沈める
 -- - 確認用に、ScreenGui の Attribute で読める。Nagashi は始めから流した回数、Dan は今の段、Tobashita は残りを飛ばしたか、
@@ -27,6 +29,7 @@ local Moji = require(ReplicatedStorage.Shared.Moji)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ResultMessage = require(ReplicatedStorage.Shared.ResultMessage)
 local SentakuMaki = require(ReplicatedStorage.Shared.SentakuMaki)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local HudIsho = require(script.Parent.HudIsho)
 local MakiKit = require(script.Parent.Selection.MakiKit)
@@ -39,6 +42,9 @@ local IRO = MakiKit.IRO
 local SHIRO = Color3.new(1, 1, 1)
 local K = Config.Kekka
 local J = K.Jikan
+-- 数え上げの音（長いので、途中で止められる鳴らし方にする）と、残りをまとめて出した時に鳴らす音の候補（先にあるほうを 1 つ）
+local KAZOE_OTO = "KekkaKazoe"
+local MATOME_OTO = { "KekkaHanko", "KekkaTome" }
 local susumi = KekkaNarabi.susumi
 
 -- 評価の印の字（英語の表示でも同じ字）と、印の一辺に対する字の大きさ、傾き（度）
@@ -485,6 +491,9 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 	local ima = 0
 	local nagare: RBXScriptConnection? = nil
 	local kaisu = 0
+	-- この回に鳴らす音と、次に鳴らす番号
+	local otoList: { KekkaNarabi.Oto } = {}
+	local otoTsugi = 1
 	-- 右下に出すもの
 	local isLeader = false
 	local isPending = false
@@ -868,11 +877,36 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 		egaku()
 	end
 
+	-- 時刻 t までに来た音を鳴らす
+	local function narasu(t: number)
+		while otoTsugi <= #otoList and otoList[otoTsugi].at <= t do
+			local name = otoList[otoTsugi].name
+			otoTsugi += 1
+			SoundPlayer.playUi(name, name == KAZOE_OTO)
+		end
+	end
+
+	-- 残りをまとめて出す時の音。まだ鳴らしていない中の、いちばん大事な 1 つだけを鳴らす
+	local function narasuMatome()
+		local nokori: { [string]: boolean } = {}
+		for index = otoTsugi, #otoList do
+			nokori[otoList[index].name] = true
+		end
+		otoTsugi = #otoList + 1
+		for _, name in MATOME_OTO do
+			if nokori[name] then
+				SoundPlayer.playUi(name)
+				return
+			end
+		end
+	end
+
 	local function tomeru()
 		if nagare then
 			nagare:Disconnect()
 			nagare = nil
 		end
+		SoundPlayer.stopUi(KAZOE_OTO)
 	end
 
 	local function owaru(tobashita: boolean)
@@ -888,7 +922,9 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 		kaisu += 1
 		screen:SetAttribute("Nagashi", kaisu)
 		screen:SetAttribute("Tobashita", nil)
+		otoList, otoTsugi = KekkaNarabi.otoOf(jikan, mono), 1
 		if isKeigen() then
+			narasuMatome()
 			owaru(false)
 			return
 		end
@@ -896,6 +932,7 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 		egaku()
 		nagare = RunService.RenderStepped:Connect(function(dt: number)
 			ima += math.min(dt, KOMA_MAX)
+			narasu(ima)
 			if ima >= jikan.owari then
 				owaru(false)
 			else
@@ -920,6 +957,7 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 		nagasu = nagasu,
 		tobasu = function()
 			if nagare then
+				narasuMatome()
 				owaru(true)
 			end
 		end,
