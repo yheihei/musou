@@ -83,12 +83,13 @@ local function yameru()
 	BgmOnryo.modosu(KYOKU_MA, P.Yameru)
 end
 
--- 最後の一撃の直前の間。画面を沈め、曲をさらに引く。当たりの合図（tegotaeGaKita）で開き、来なければひとりでに戻る
+-- 最後の一撃の直前の間。画面を沈め、曲をさらに引く。当たりの合図（tegotaeGaKita）で開き、来なければひとりでに戻る。最後の一撃が
+-- 前へ飛ぶ技では、遠い敵に届くまで沈めておく（先に戻ると、明るくなった後に光る）
 local function shizumeru(k: Kai)
 	local ma = P.Ma
 	local yoru = OugiMiseba.yoruKa(Lighting.ClockTime, YamiController.omo())
 	local bai = if yoru then ma.Yoru else 1
-	local tamotsu = ma.Mae - ma.Iri + ma.Ato
+	local tamotsu = ma.Mae - ma.Iri + ma.Ato + k.yotei.tobu
 	GamenIro.osu(NAMAE, { Akarusa = ma.Akarusa * bai, Kontorasuto = ma.Kontorasuto * bai }, ma.Iri, tamotsu, ma.Modoshi)
 	BgmOnryo.sageru(KYOKU_MA, ma.KyokuBai, ma.Iri, tamotsu, ma.Modoshi)
 	k.shizunda = true

@@ -17,10 +17,12 @@ local OugiMiseba = {}
 
 local P = Config.OugiMiseba
 
--- 1 回の奥義の当たりの時刻（発動からの秒）。saisho は最初、saigo は最後の一撃
+-- 1 回の奥義の当たりの時刻（発動からの秒）。saisho は最初、saigo は最後の一撃を出す時。tobu は、最後の一撃が前へ飛ぶ判定の時に、一番
+-- 遠くまで届く秒（飛ばない判定は 0）
 export type Yotei = {
 	saisho: number,
 	saigo: number,
+	tobu: number,
 }
 
 -- 今の発動で、寄りと直前の間を出すか。maeKara は前の奥義の発動からの秒（無ければ nil）、kiki は危機か、keigen は演出の軽減の間か、
@@ -32,12 +34,16 @@ end
 -- 奥義のタイムライン（攻撃の速さで伸び縮みさせたもの）の当たりの時刻。判定が無ければ nil
 function OugiMiseba.yoteiOf(timeline: ActionState.Timeline): Yotei?
 	local yotei: Yotei? = nil
+	-- 出る順に並んでいる
 	for _, scheduled in ActionState.hits(timeline) do
-		if yotei then
-			yotei.saisho = math.min(yotei.saisho, scheduled.at)
-			yotei.saigo = math.max(yotei.saigo, scheduled.at)
+		local at, shape = scheduled.at, scheduled.hit.Shape
+		local tobu = if shape.Speed then (shape.Length or 0) / shape.Speed else 0
+		if not yotei then
+			yotei = { saisho = at, saigo = at, tobu = tobu }
+		elseif at > yotei.saigo then
+			yotei.saigo, yotei.tobu = at, tobu
 		else
-			yotei = { saisho = scheduled.at, saigo = scheduled.at }
+			yotei.tobu = math.max(yotei.tobu, tobu)
 		end
 	end
 	return yotei

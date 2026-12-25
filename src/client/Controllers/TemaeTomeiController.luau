@@ -1,6 +1,7 @@
 --!strict
 -- カメラのすぐ手前の下忍と味方の将を自分の画面でだけ薄くする（#179。計算は TemaeTomei.luau、値は Config.luau の TemaeTomei 節）。
--- workspace.Enemies の個体（両軍の下忍）と、workspace.JoninKotai の味方軍の将を見る。敵の上忍と首領は攻撃の予兆を読むので薄くしない。
+-- workspace.Enemies の個体（両軍の下忍）と、workspace.JoninKotai の味方軍の将と、workspace.Tsuiju の付いてくる人物（伊賀2。みな味方）
+-- を見る。敵の上忍と首領は攻撃の予兆を読むので薄くしない。
 -- 味方の将は、手前へ来ると頭が画面の下の真ん中をおおい、自分と足元が見えなくなるので足した（#637 の PM判断 2026-12-25）。
 -- 画面の上で自分の体に重なる味方の下忍と将は、カメラから離れていても薄くする（#641）。自分の体に縁を付ける代わりで、敵は薄くしない。
 -- 標準のカメラの間だけ（イベントシーンの画は変えない）。
@@ -16,6 +17,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TemaeTomei = require(ReplicatedStorage.Shared.TemaeTomei)
+local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 
 local TemaeTomeiController = {}
 
@@ -30,7 +32,11 @@ type Miru = { name: string, gun: string?, jumyo: number }
 local FOLDERS: { Miru } = {
 	{ name = "Enemies", jumyo = Config.EnemyAI.CorpseLifetime },
 	{ name = "JoninKotai", gun = "Mikatagun", jumyo = Config.Jittaikaken.CorpseLifetime },
+	-- 倒れた人物は寝かせて残すので、薄れさせない
+	{ name = Tsuiju.FOLDER, jumyo = math.huge },
 }
+-- 見つけたフォルダ（名前ごと）
+local folderNo: { [string]: Instance? } = {}
 
 local kotaiOf: { [Instance]: Kotai } = {}
 -- 味方軍の下忍の体の CollisionGroup（下忍は軍の Attribute を持たない）
@@ -137,36 +143,48 @@ local function mitsukeru(folder: Instance, def: Miru)
 	end
 end
 
+-- 体がフォルダを離れる（倒れてプールへ戻る・消える）ときは、薄さを 0 に戻す
+local function hanareru(model: Instance)
+	local kotai = kotaiOf[model]
+	if kotai then
+		kaku(kotai, 0)
+		kotaiOf[model] = nil
+	end
+end
+
+-- 見るフォルダ。まだ無ければ、できてから見る（付いてくる人物のフォルダは、その人物のいる出撃で初めて作られる）
+local function folderOf(name: string): Instance?
+	local folder = folderNo[name]
+	if folder and folder.Parent == workspace then
+		return folder
+	end
+	local atarashii = workspace:FindFirstChild(name)
+	if atarashii then
+		atarashii.ChildRemoved:Connect(hanareru)
+	end
+	folderNo[name] = atarashii
+	return atarashii
+end
+
 function TemaeTomeiController.start()
-	task.spawn(function()
-		local miru: { { folder: Instance, def: Miru } } = {}
-		for _, def in FOLDERS do
-			local folder = workspace:WaitForChild(def.name)
-			folder.ChildRemoved:Connect(function(model)
-				local kotai = kotaiOf[model]
-				if kotai then
-					kaku(kotai, 0)
-					kotaiOf[model] = nil
+	RunService.Heartbeat:Connect(function(dt)
+		machi -= dt
+		if machi <= 0 then
+			machi = Config.TemaeTomei.Kankaku
+			for _, def in FOLDERS do
+				local folder = folderOf(def.name)
+				if folder then
+					mitsukeru(folder, def)
 				end
-			end)
-			table.insert(miru, { folder = folder, def = def })
+			end
 		end
-		RunService.Heartbeat:Connect(function(dt)
-			machi -= dt
-			if machi <= 0 then
-				machi = Config.TemaeTomei.Kankaku
-				for _, item in miru do
-					mitsukeru(item.folder, item.def)
-				end
+		for model, kotai in kotaiOf do
+			if kotai.ima ~= kotai.mokuhyo then
+				kaku(kotai, TemaeTomei.susumu(kotai.ima, kotai.mokuhyo, dt, Config.TemaeTomei))
+			elseif kotai.mokuhyo == 0 then
+				kotaiOf[model] = nil
 			end
-			for model, kotai in kotaiOf do
-				if kotai.ima ~= kotai.mokuhyo then
-					kaku(kotai, TemaeTomei.susumu(kotai.ima, kotai.mokuhyo, dt, Config.TemaeTomei))
-				elseif kotai.mokuhyo == 0 then
-					kotaiOf[model] = nil
-				end
-			end
-		end)
+		end
 	end)
 end
 

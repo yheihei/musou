@@ -29,6 +29,11 @@ test("当たりの時刻は最初と最後の判定から読み、判定の無�
 	})) :: OugiMiseba.Yotei
 	expect(math.abs(yotei.saisho - 0.5) < 1e-6).toBe(true)
 	expect(math.abs(yotei.saigo - 1.1) < 1e-6).toBe(true)
+	expect(yotei.tobu).toBe(0)
+	-- 前へ飛ぶ判定は、最後の一撃の時だけ、届くまでの秒を持つ
+	local tobi = { Shape = { Kind = "Line", Length = 30, Width = 3, Speed = 120 }, Delay = 0.4 }
+	local mae = { Shape = { Kind = "Line", Length = 60, Width = 3, Speed = 60 } }
+	expect((OugiMiseba.yoteiOf(timelineOf({ mae, tobi })) :: OugiMiseba.Yotei).tobu).toBe(0.25)
 	expect(OugiMiseba.yoteiOf(timelineOf({}))).toBe(nil)
 end)
 

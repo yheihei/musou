@@ -100,8 +100,8 @@ type Mitame = {
 	-- 炎の型で、鎖に沿って炎の粒を出す点（分銅の子。手元に近い順）と、分銅の後ろの炎の弧の点（分銅の子。分銅に近い順）
 	honooTen: { Attachment }?,
 	honooAto: { Attachment }?,
-	-- 隠している右手の分銅の部品
-	kakushita: { BasePart },
+	-- 隠している右手の分銅の部品と、元の Transparency（LocalTransparencyModifier は、手前の体を薄くする TemaeTomeiController が書く）
+	kakushita: { [BasePart]: number },
 	kata: string,
 	at: number,
 }
@@ -264,8 +264,8 @@ local function fundoWoDasu(model: Model, mitame: Mitame, honoo: boolean)
 	local migi = model:FindFirstChild("Buki")
 	for _, part in (migi :: Instance):GetDescendants() do
 		if part:IsA("BasePart") then
-			part.LocalTransparencyModifier = 1
-			table.insert(mitame.kakushita, part)
+			mitame.kakushita[part] = part.Transparency
+			part.Transparency = 1
 		end
 	end
 	local fundo = buhinWoTsukuru("Fundo", FUNDO_SIZE, FUNDO_IRO, Enum.Material.Metal)
@@ -325,8 +325,8 @@ local function keshite(model: Model)
 	end
 	mitame.honooTen, mitame.honooAto = nil, nil
 	hitomiWoKesu(mitame)
-	for _, part in mitame.kakushita do
-		part.LocalTransparencyModifier = 0
+	for part, moto in mitame.kakushita do
+		part.Transparency = moto
 	end
 end
 
@@ -590,8 +590,8 @@ local function step()
 			current.fundo:Destroy()
 			current.fundo = nil
 			current.honooTen, current.honooAto = nil, nil
-			for _, part in current.kakushita do
-				part.LocalTransparencyModifier = 0
+			for part, moto in current.kakushita do
+				part.Transparency = moto
 			end
 			table.clear(current.kakushita)
 		end
