@@ -1263,6 +1263,27 @@ export type EnemySection = {
 }
 
 -- 敵が攻撃を受けたときの反応（のけぞり・地上の押し戻し・吹き飛び・打ち上げ・ダウン・起き上がり）
+-- とどめの吹き飛び（#633。Shitome.luau）
+export type ShitomeSection = {
+	-- 倒した当たりの反応ごとの初速（スタッド/秒）。Yoko は水平、Ue は上向き
+	Nokezori: { Yoko: number, Ue: number },
+	Fukitobi: { YokoBai: number, YokoJogen: number, UeBai: number, UeJogen: number },
+	Uchiage: { YokoBai: number, YokoKagen: number, UeBai: number, UeJogen: number, Chuugaeri: number },
+	Tome: number,
+	Nami: number,
+	OkureJogen: number,
+	Sori: { number },
+	SoriByo: number,
+	Hineri: number,
+	Katamuki: number,
+	KaitenJogen: number,
+	Barake: { Hayasa: number, Muki: number },
+	Hane: { Saitei: number, Yoko: number, Ue: number },
+	Suberi: { Kyori: number, Byo: number },
+	Ne: { Takasa: number, Katamuki: number },
+	Kemuri: { Kankaku: number, Kazu: number, Saitei: number, Todoku: number },
+}
+
 export type EnemyReactionSection = {
 	Gravity: number,
 	KnockbackLift: number,
@@ -1289,6 +1310,7 @@ export type EnemyReactionSection = {
 	JoninFlinchPush: number,
 	FlinchPushTime: number,
 	RockSlideOff: number,
+	Shitome: ShitomeSection,
 }
 
 -- 無双の最終段の吹き飛び（#108 の PM判断 2026-11-04 21:04。MusouFuttobi.luau）
@@ -11426,6 +11448,38 @@ local Config: Config = {
 		-- 速さの下限（スタッド/秒）。岩は上に足場の無い作りなので、頂に乗って止まらずに岩の外へ滑り落ちる（#99 の PM判断
 		-- 2026-10-23「永続落石を抜けない」。開発の仮の値）。切り立った面では、体の半径だけ岩から離して面に沿って落とす
 		RockSlideOff = 10,
+		-- とどめの吹き飛び（#633 の PM判断 2026-12-25。本人「より爽快により派手に」。Shitome.luau と Combat/Hanno）。プレイヤーか将の
+		-- 攻撃で下忍を倒した時だけ使う。兵どうしの斬り合い・毒・交戦の計算の損害で倒れた体と、生きている敵の飛び方は変えない。
+		-- 平らな地面での距離と高さは、のけぞりで倒した時が約 11・1.7、C4（55）が約 36・5、打ち上げ（50）が約 17・11 スタッド
+		Shitome = {
+			-- のけぞりの当たり（通常の 1〜5 段目）で倒した時の初速。ほかの反応もこれより低くは飛ばさない
+			Nokezori = { Yoko = 28, Ue = 20 },
+			-- 吹き飛びで倒した時は、技の Knockback に掛ける。横を伸ばしすぎると画面の外へ出るので、上へ振る
+			Fukitobi = { YokoBai = 1, YokoJogen = 55, UeBai = 0.65, UeJogen = 38 },
+			-- 打ち上げで倒した時。Chuugaeri は後ろへ宙返りする体の割合
+			Uchiage = { YokoBai = 0.4, YokoKagen = 12, UeBai = 1.05, UeJogen = 55, Chuugaeri = 0.5 },
+			-- 当たった姿で止める秒と、近い体から順に飛ばす波の速さ（スタッド/秒）、合わせた上限
+			Tome = 0.05,
+			Nami = 140,
+			OkureJogen = 0.18,
+			-- 空中で後ろへ反る角度の幅（度）と、そこへ寄せる秒。ひねりと横の傾きの幅（度。±）
+			Sori = { 60, 80 },
+			SoriByo = 0.18,
+			Hineri = 35,
+			Katamuki = 20,
+			-- 宙返りの速さの上限（度/秒）。短い飛びで回すと、複製の間隔で粗く見える
+			KaitenJogen = 480,
+			-- 1 体ごとのばらつき。Hayasa は初速の割合（±）、Muki は向き（度。±）
+			Barake = { Hayasa = 0.2, Muki = 14 },
+			-- 着地で 1 回だけ跳ねる、落ちる速さの下限と、水平・上向きに残す割合
+			Hane = { Saitei = 20, Yoko = 0.4, Ue = 0.3 },
+			-- 最後に背中で滑る距離（スタッド）と秒
+			Suberi = { Kyori = 1.5, Byo = 0.22 },
+			-- 仰向けの姿の、地面から中心までの高さと、90 度に足す度（頭の側が下がる）
+			Ne = { Takasa = 0.6, Katamuki = 10 },
+			-- 着地の土けむり。Kankaku 秒ごとに Kazu 体まで、落ちる速さが Saitei 以上の着地だけ、カメラから Todoku スタッドまで
+			Kemuri = { Kankaku = 0.1, Kazu = 6, Saitei = 15, Todoku = 110 },
+		},
 	},
 
 	-- 無双の最終段の吹き飛び（#108 の PM判断 2026-11-04 21:04、本人「無双乱舞食らった時、その場でダウンというよりはぶっ飛んで欲しい。

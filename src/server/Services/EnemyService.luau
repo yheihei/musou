@@ -233,7 +233,8 @@
 --   BoneIdoKasoku で寄せ、歩く先の ARRIVAL_GAP 以内（R15 の体の MoveTo が止まる手前）か、止めた・反応の最中・斬りの最中なら
 --   0 へ寄せる（yoseIdo）。R15 の体の歩きは変えない
 -- - 立ったまま倒れた骨の体は、Humanoid を Physics にする前に、その場で固定して倒れるモーションで倒す（Hanno.nekasu。物理に任せると
---   倒れ込まずに char1 が地面に沈んだまま立って残る）。飛んでいる・倒れている体は、R15 の体と同じく Hanno が倒れたまま残す
+--   倒れ込まずに char1 が地面に沈んだまま立って残る）。飛んでいる・倒れている体は、R15 の体と同じく Hanno が倒れたまま残す。
+--   プレイヤーか将の攻撃で倒した体は、その場に倒さずに飛ばす（Hanno.shitome。#633 の PM判断 2026-12-25。獣の体は今までどおり）
 -- - 骨の体の攻撃と被弾の反応は、公開済みの刃の骨の体の写し（Motions.BoneGenin・BoneGeninSources）を流す。R15 の体の下忍の
 --   ID は今までどおり（攻撃と被弾の反応は 0）。待機と移動は両方の体で同じ
 -- - 体が壊されていないか（isIntact）は、骨の体では char1 も見る（char1 が消えた体を使い回さない）
@@ -345,6 +346,8 @@ type Enemy = {
 	body: Hanno.Body,
 	-- 出てから受けた攻撃の数（確認用）
 	hits: number,
+	-- 最後の当たりのとどめで、その場に倒さずに飛ばすか（#633。Hanno.shitome）
+	tobasu: boolean?,
 	-- 最初に攻撃を受けた時刻（os.clock。確認用）
 	firstHitAt: number?,
 	-- 毒の間なら、その中身
@@ -2860,7 +2863,7 @@ local function onEnemyDied(enemy: Enemy)
 	if rig and isIntact(enemy.model, rig) then
 		stopActing(rig)
 		enemy.ikisaki = nil
-		if rig.part then
+		if rig.part and not enemy.tobasu then
 			Hanno.nekasu(enemy.body, os.clock())
 		end
 		enemy.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
@@ -3803,9 +3806,19 @@ function EnemyService.damage(
 	enemy.lastHitSho = sho
 	enemy.hits += 1
 	enemy.firstHitAt = enemy.firstHitAt or os.clock()
+	-- プレイヤーか将の攻撃のとどめは、その場に倒さずに飛ばす（#633）。体力の知らせ（onEnemyDied）が TakeDamage の中で来ても
+	-- 後で来てもよいよう、倒す前に決めておく
+	enemy.tobasu = hit ~= nil
+		and (attacker ~= nil or sho ~= nil)
+		and amount >= enemy.humanoid.Health
+		and Hanno.shitomeKa(enemy.body)
 	enemy.humanoid:TakeDamage(amount)
 	if hit then
-		Hanno.react(enemy.body, hit, os.clock())
+		if enemy.tobasu and enemy.humanoid.Health <= 0 then
+			Hanno.shitome(enemy.body, hit, os.clock())
+		else
+			Hanno.react(enemy.body, hit, os.clock())
+		end
 	end
 	return true
 end

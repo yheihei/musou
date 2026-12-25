@@ -54,6 +54,10 @@
 --   受ける側の倍率（Options の futtobi）にする（#108 の PM判断 2026-11-04 21:04、本人「下忍がプレイヤーのC4食らった時ぐらいぶっ飛んで」）。
 --   軌道・壁と岩の扱い・着地・ダウンの秒・seni の姿勢は今までどおりで、全部の攻撃の JoninScale は変えない。
 --   飛びの結果は Combat/Futtobi に残す（窓口の DumpMusouFuttobi。C4 の基準も測れるよう、吹き飛びと打ち上げは全部）
+-- - プレイヤーか将の攻撃で倒した骨の体の下忍は、その場に倒す代わりに shitome で飛ばす（#633 の PM判断 2026-12-25。飛び方は
+--   ReplicatedStorage.Shared.Shitome、値は EnemyReaction 節の Shitome）。当たった姿で少し止め、近い体から順に、後ろへ反りながら飛ぶ。
+--   着地は反った体の下の端で見て、1 回だけ小さく跳ね、背中で滑って仰向けのまま残る（倒れるモーションは流さない）。壁・天井・岩・
+--   奈落の扱いはほかの飛び方と同じ。兵どうしの斬り合いや毒で倒れた体は、今までどおり nekasu でその場に倒す
 -- - 奈落に落ちたら、個体の onFell を呼ぶ（無ければ体力を 0 にしてモデルを消す）
 -- - 反応の最中は、近づくことも攻撃することもしない（busy で確かめる）
 -- - 飛んでいる間の状態には、飛ばした攻撃の反応（吹き飛びか打ち上げ）を持たせる。空中でののけぞりで浮かせ直したときは、
@@ -74,7 +78,9 @@ local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local MusouFuttobi = require(ReplicatedStorage.Shared.MusouFuttobi)
 local Oshimodoshi = require(ReplicatedStorage.Shared.Oshimodoshi)
+local Shitome = require(ReplicatedStorage.Shared.Shitome)
 local Trajectory = require(ReplicatedStorage.Shared.Trajectory)
+local Chakuchi = require(script.Parent.Chakuchi)
 local Futtobi = require(script.Parent.Futtobi)
 local FumikomiDosa = require(script.Parent.FumikomiDosa)
 local Vfx = require(script.Parent.Vfx)
@@ -106,6 +112,10 @@ export type State = {
 	katamukiAt: number?,
 	-- 飛びの記録（Combat/Futtobi）
 	kiroku: Futtobi.Kiroku?,
+	-- とどめの吹き飛び（shitome）の飛び方と、飛び始める時刻（os.clock。面に沿って滑らせても変えない）。着地で跳ねたら、その時の向き
+	shitome: Shitome.Tobi?,
+	shitomeHajime: number?,
+	haneMuki: CFrame?,
 }
 
 -- 倒れる・起きるときの姿勢の遷移の中身
@@ -440,8 +450,27 @@ local function updateSeni(body: Body, state: State, now: number)
 	end
 end
 
--- 飛んでいる間の向き。Body の seni の体は、後ろへ傾きを寄せていく（倒された体は戻す。倒れるモーションは立った姿から流す）
+-- とどめの吹き飛びで、飛び始めの向きから後ろへ sori 度反らせ、縦の軸で hineri 度ひねり、横へ katamuki 度傾けた向き
+local function shitomeMukiOf(body: Body, sori: number, hineri: number, katamuki: number): CFrame
+	return body.facing
+		* CFrame.Angles(0, math.rad(hineri), 0)
+		* CFrame.Angles(math.rad(sori), 0, 0)
+		* CFrame.Angles(0, 0, math.rad(katamuki))
+end
+
+-- 飛んでいる間の向き。Body の seni の体は、後ろへ傾きを寄せていく（倒された体は戻す。倒れるモーションは立った姿から流す）。
+-- とどめの吹き飛びは、跳ねた後は仰向けの向きへ寄せていく
 local function flightRotationOf(body: Body, state: State, now: number): CFrame
+	local tobi = state.shitome
+	if tobi then
+		local haneMuki = state.haneMuki
+		if haneMuki then
+			local params = Config.EnemyReaction.Shitome
+			local yose = 1 - math.exp(-3 * math.max(now - state.startedAt, 0) / params.SoriByo)
+			return haneMuki:Lerp(shitomeMukiOf(body, 90 + params.Ne.Katamuki, tobi.hineri, 0), yose)
+		end
+		return shitomeMukiOf(body, Shitome.katachiOf(tobi, now - (state.shitomeHajime or state.startedAt)))
+	end
 	if not body.seni then
 		return body.facing
 	end
@@ -493,11 +522,64 @@ local function updateAge(body: Body, state: State, now: number)
 	end
 end
 
+-- とどめの吹き飛びの着地。落ちる速さが足りていれば 1 回だけ跳ね、その後は水平の向きへ背中で滑らせて、仰向けのまま残す
+local function shitomeChakuchi(body: Body, state: State, x: number, groundY: number, z: number, now: number)
+	local params = Config.EnemyReaction.Shitome
+	local tobi = state.shitome :: Shitome.Tobi
+	local velocity = Trajectory.velocityAt(state.trajectory :: Trajectory.Trajectory, now - state.startedAt)
+	if not state.haneMuki then
+		Chakuchi.shiraseru(Vector3.new(x, groundY, z), -velocity.y)
+	end
+	local hane = Shitome.haneOf(velocity, if state.haneMuki then 1 else 0)
+	if hane then
+		-- 状態は入れ替えない（入れ替えると、飛んでいる間のモーションが頭から流れ直す）
+		local moto = Vector3.new(x, math.max(body.root.Position.Y, groundY + params.Ne.Takasa), z)
+		state.trajectory = Trajectory.new(moto, hane)
+		state.startedAt = now
+		state.haneMuki = body.root.CFrame.Rotation
+		return
+	end
+	local mukau = Vector3.new(velocity.x, 0, velocity.z)
+	local saki = Vector3.new(x, groundY, z)
+	if mukau.Magnitude > 1 then
+		-- 滑る先の壁の手前で止め、先の地面の高さに合わせる
+		local excluded = Ground.excludedOf(excludedFolders)
+		local koshi = saki + Vector3.new(0, body.standHeight, 0)
+		local susumi = mukau.Unit * params.Suberi.Kyori
+		if not Ground.raycast(koshi, mukau.Unit * (params.Suberi.Kyori + body.radius), excluded, true) then
+			local yuka = Ground.raycast(koshi + susumi, Vector3.new(0, -2 * body.standHeight, 0), excluded, true)
+			if yuka and yuka.Normal.Y >= FLOOR_NORMAL_Y then
+				saki = yuka.Position
+			end
+		end
+	end
+	body.groundY = saki.Y
+	setState(body, {
+		kind = "Down",
+		startedAt = now,
+		untilTime = math.huge,
+		trajectory = nil,
+		shitome = tobi,
+		seni = {
+			kara = body.root.CFrame,
+			made = CFrame.new(saki + Vector3.new(0, params.Ne.Takasa, 0))
+				* shitomeMukiOf(body, 90 + params.Ne.Katamuki, tobi.hineri, 0),
+			startedAt = now,
+			byo = params.Suberi.Byo,
+		},
+	})
+end
+
 -- 着地して仰向けに倒れる
 local function land(body: Body, x: number, groundY: number, z: number, now: number)
 	local kiroku = body.state and body.state.kiroku
 	if kiroku then
 		Futtobi.owaru(kiroku, now, Vector3.new(x, groundY + body.standHeight, z), "Chakuchi")
+	end
+	local mae = body.state
+	if mae and mae.shitome then
+		shitomeChakuchi(body, mae, x, groundY, z, now)
+		return
 	end
 	if body.humanoid.Health <= 0 then
 		taosu(body, x, groundY, z, now, "TaoreChakuchi")
@@ -528,10 +610,22 @@ local function land(body: Body, x: number, groundY: number, z: number, now: numb
 	setState(body, { kind = "Down", startedAt = now, untilTime = untilTime, trajectory = nil })
 end
 
--- 足の下（HumanoidRootPart の中心から立っているときの高さまで）に床（上を向いた面）があれば着地させ、true を返す。
--- 壁のような急な面には着地しない
+-- 飛んでいる体の、中心から下の端までの長さ。とどめの吹き飛びは反っているので、立っているときの高さより短い
+local function ashiOf(body: Body, state: State?, now: number): number
+	local tobi = state and state.shitome
+	if not state or not tobi then
+		return body.standHeight
+	end
+	local params = Config.EnemyReaction.Shitome
+	local sori = if state.haneMuki then 90 else Shitome.katachiOf(tobi, now - (state.shitomeHajime or state.startedAt))
+	return Shitome.ashiOf(body.standHeight, params.Ne.Takasa, sori)
+end
+
+-- 足の下（HumanoidRootPart の中心から立っているときの高さまで。とどめの吹き飛びは反った体の下の端まで）に床（上を向いた面）が
+-- あれば着地させ、true を返す。壁のような急な面には着地しない
 local function landIfGrounded(body: Body, position: vector, now: number, excluded: { Instance }): boolean
-	local below = Ground.raycast(position, vector.create(0, -(body.standHeight + BELOW_MARGIN), 0), excluded, true)
+	local ashi = ashiOf(body, body.state, now)
+	local below = Ground.raycast(position, vector.create(0, -(ashi + BELOW_MARGIN), 0), excluded, true)
 	if not below or below.Normal.Y < FLOOR_NORMAL_Y then
 		return false
 	end
@@ -596,7 +690,7 @@ local function slide(
 	)
 	state.trajectory = Trajectory.new(position, along)
 	state.startedAt = now
-	body.root.CFrame = CFrame.new(position) * body.facing
+	body.root.CFrame = CFrame.new(position) * if state.shitome then flightRotationOf(body, state, now) else body.facing
 end
 
 -- 奈落に落ちた個体を片付ける
@@ -688,6 +782,14 @@ local function update(body: Body, now: number, excluded: { Instance })
 		return
 	end
 	if state.kind ~= "Air" and body.humanoid.Health <= 0 then
+		-- とどめの吹き飛びは、滑って仰向けになるまで進めてから残す
+		if state.shitome and state.seni then
+			updateSeni(body, state, now)
+			if not state.seni then
+				reacting[body] = nil
+			end
+			return
+		end
 		-- 起き上がる途中で倒された個体は、立った高さにいるので倒して残す。倒れている間に倒された個体は、寝たまま残す
 		if state.kind == "GetUp" then
 			local position = body.root.Position
@@ -1029,6 +1131,46 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 		startPush(body, hit.origin, now, hit.oshi)
 	end
 	return kekka
+end
+
+-- とどめの吹き飛びで飛ばす体か。今は骨の体の下忍だけ（上忍・首領と、倒れる姿の作りが違う獣の体・R15 の体は今までどおり）
+function Hanno.shitomeKa(body: Body): boolean
+	return body.taore and not body.seni and body.hirumi == nil
+end
+
+-- 倒した当たり hit で飛ばす（とどめの吹き飛び。#633）。shitomeKa の体だけに呼ぶ
+function Hanno.shitome(body: Body, hit: Hit, now: number)
+	local state = body.state
+	local position = body.root.Position
+	local muki = hit.muki or (position - hit.origin)
+	local airborne = state ~= nil and state.kind == "Air"
+	local lying = state ~= nil and (state.kind == "Down" or state.kind == "GetUp")
+	local from = if lying
+		then Vector3.new(position.X, (body.groundY or position.Y) + body.standHeight, position.Z)
+		else position
+	local force = hit.force * if hit.futtobi then Futtobi.bairitsuOf(body.futtobi) else body.scale
+	local kyori = Vector3.new(position.X - hit.origin.X, 0, position.Z - hit.origin.Z).Magnitude
+	local tobi = Shitome.kimeru(hit.reaction, muki, force, kyori, airborne, body.standHeight, math.random)
+	local maeKiroku = state and state.kiroku
+	if maeKiroku then
+		Futtobi.owaru(maeKiroku, now, from, "Yarinaoshi")
+	end
+	startFlight(body, tobi.shosoku, from, hit.origin, now, hit.reaction)
+	local tobiState = body.state :: State
+	tobiState.shitome = tobi
+	tobiState.startedAt = now + tobi.okure
+	tobiState.shitomeHajime = now + tobi.okure
+	tobiState.kiroku = Futtobi.hajime(
+		body.model.Name,
+		body.futtobi,
+		`Shitome{hit.reaction}`,
+		hit.futtobi == true,
+		hit.force,
+		1,
+		tobi.shosoku,
+		from,
+		now
+	)
 end
 
 -- 反応の最中か（近づくことも攻撃することもしない）。のけぞりが明けていたら外して false を返す
