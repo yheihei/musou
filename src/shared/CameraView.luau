@@ -37,7 +37,7 @@ function CameraView.gamenAketaOf(value: unknown): boolean
 end
 
 -- 受け付ける縦の画角（度）と、画面の横と縦の比の範囲。ゲームが送る画角は、既定の 70 度に広げる演出の上限（Config の Gakaku 節の
--- Haba の 9 度。#639）を足した 79 度までなので、広すぎる画角で周りを丸ごと見ていると送られないよう狭める。比の上限は 32:9 の画面まで
+-- Haba の 10 度。#639 #643）を足した 80 度までなので、広すぎる画角で周りを丸ごと見ていると送られないよう狭める。比の上限は 32:9 の画面まで
 CameraView.MIN_FOV = 1
 CameraView.MAX_FOV = 90
 CameraView.MIN_ASPECT = 0.2

@@ -6,6 +6,7 @@ local test, expect = testkit.test, testkit.expect
 
 local PARAMS: Shissou.Params = {
 	Hairu = { Wariai = 0.8, Byo = 1 },
+	Tatakai = { Kyori = 30, Byo = 3 },
 	Toku = { Wariai = 0.45, Byo = 0.15, Ashidome = 0.7 },
 }
 
@@ -72,4 +73,28 @@ test("足が少し遅くなっても続き、足止めの遅さでは解ける",
 	expect(riyu).toBe("Ashidome")
 	-- 歩けない体（歩く速さ 0）は入らない
 	expect((mawasu(Shissou.new(), 30, 24, 0)).shissou).toBe(false)
+end)
+
+test("相手の拠点の中と相手のそばでは数え直し、疾走していれば続く", function()
+	local function hashiru(jotai: Shissou.Jotai, jinchi: boolean, tekiKyori: number?): Shissou.Jotai
+		local hakari = { kanou = true, hayasa = 36, sokudo = 36, kuchu = false, jinchi = jinchi, tekiKyori = tekiKyori }
+		return (Shissou.susumeru(jotai, hakari, 0.1, PARAMS))
+	end
+	local mae = mawasu(Shissou.new(), 9, 24)
+	expect(hashiru(mae, true)).toEqual(Shissou.new())
+	expect(hashiru(mae, false, 29)).toEqual(Shissou.new())
+	expect(hashiru(mae, false, 30).shissou).toBe(true)
+	expect(hashiru(shissouChu(), true, 5).shissou).toBe(true)
+end)
+
+test("戦った後は、待つ間も走った秒を数え、待ち終えたら入る", function()
+	local function hashiru(jotai: Shissou.Jotai, saigo: number): Shissou.Jotai
+		local hakari = { kanou = true, hayasa = 24, sokudo = 24, kuchu = false, saigo = saigo }
+		return (Shissou.susumeru(jotai, hakari, 0.1, PARAMS))
+	end
+	local jotai = hashiru(mawasu(Shissou.new(), 9, 24), 2.9)
+	expect(jotai.shissou).toBe(false)
+	expect(hashiru(jotai, 3).shissou).toBe(true)
+	-- 走り始めたばかりなら、待ち終えていても入らない
+	expect(hashiru(Shissou.new(), 3).shissou).toBe(false)
 end)

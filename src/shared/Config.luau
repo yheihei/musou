@@ -679,14 +679,25 @@ export type JumpSection = {
 	AirMargin: number,
 }
 
--- 疾走（#639）。Hairu は入る条件、Toku は解ける条件（Shissou.luau）、Gakaku は自分の画面の画角、Kemuri は足もとの土煙
+-- 疾走（#639 #643）。Hairu と Tatakai は入る条件、Toku は解ける条件（Shissou.luau）、Gakaku は自分の画面の画角、Zenkei は上体の傾き、
+-- Hajime は入った瞬間の煙、Kemuri は走っている間の足もとの煙
 export type ShissouSection = {
 	Yuko: boolean,
 	Bai: number,
 	Kankaku: number,
 	Hairu: { Wariai: number, Byo: number },
+	Tatakai: { Kyori: number, Byo: number },
 	Toku: { Wariai: number, Byo: number, Ashidome: number },
 	Gakaku: { Do: number, Iri: number, Modoshi: number },
+	Zenkei: { Do: number, Iri: number, Modoshi: number },
+	Hajime: {
+		Kazu: number,
+		Byo: number,
+		Hayasa: { number },
+		Ookisa: { { number } },
+		Toumei: { { number } },
+		Iro: { number },
+	},
 	Kemuri: {
 		Kankaku: number,
 		Kazu: number,
@@ -9976,26 +9987,41 @@ local Config: Config = {
 		-- 一番遅い金鬼は 22 → 33、一番速いネムは 27 → 40.5
 		Bai = 1.5,
 		Kankaku = 0.1, -- 体の速さを見回る間隔（秒）
-		-- 今の歩く速さの Wariai 倍以上で Byo 秒続けて走ると入る
-		Hairu = { Wariai = 0.8, Byo = 1 },
+		-- 今の歩く速さの Wariai 倍以上で Byo 秒続けて走ると入る（#643。本人 2026-12-25「疾走に入るまでの時間が早すぎる」で 1 秒から）
+		Hairu = { Wariai = 0.8, Byo = 2 },
+		-- 戦いのそば（#643）。相手の軍の体が Kyori スタッドより近い間は、入る前の秒を数え直す（相手の軍の拠点の中も）。最後の攻撃・被弾
+		-- （ガードで受けた時も。受けていないガードと緊急回避は数えない）から Byo 秒は、走った秒は数えるが入るのを待つ。30 は部隊が交戦に入る距離（Kosen 節の StartDistance）と同じ
+		Tatakai = { Kyori = 30, Byo = 3 },
 		-- 今の歩く速さの Wariai 倍より遅いのが Byo 秒続くと解ける。入った直後は、上がった歩く速さが本人の画面へ届くまで体が前の
 		-- 速さのまま（上がった後の 0.53 倍 = Hairu.Wariai / Bai まである）なので、Wariai はそれより小さくする。Ashidome は、
 		-- 疾走の間に歩く速さそのものがこの割合より下がったら足止めとみなす境（兵站切断の 0.8 では続き、罠の呪いの 0.5 で解ける）
 		Toku = { Wariai = 0.45, Byo = 0.15, Ashidome = 0.7 },
 		-- 自分の画面の画角を広げる度と、広げる秒・戻す秒（Gakaku.oku。小さい画面の倍率は Gakaku 節の Chiisai）
-		Gakaku = { Do = 7, Iri = 0.35, Modoshi = 0.2 },
+		Gakaku = { Do = 10, Iri = 0.35, Modoshi = 0.2 },
 		-- 踏み込みの音を続けて鳴らす最短の秒と、風の音を上げる秒・下げる秒（音量は Sound 節の Volume。#638）
 		Oto = { Kankaku = 4, Iri = 0.6, Modoshi = 0.3 },
-		-- 足もとの土煙。Kankaku 秒ごとに Kazu 個（重い端末と低い画質では半分）、カメラから Todoku スタッドまでの体だけに出す。Byo は
-		-- 消えるまでの秒、Hayasa は出た時の速さの幅、Ookisa と Toumei は {時（0〜1）, 値} の並び。敵を隠さない薄さにする（#629）
+		-- 走る姿（#643。本人 2026-12-25「それとわかるエフェクトつけてほしい」）。上体を Do 度だけ前へ倒す。Iri と Modoshi は倒す秒と起こす秒
+		Zenkei = { Do = 14, Iri = 0.2, Modoshi = 0.1 },
+		-- 入った瞬間に足もとで上がる筆の煙（#643）。Kazu 個を後ろへ飛ばす。ほかは Kemuri と同じ
+		Hajime = {
+			Kazu = 4,
+			Byo = 0.5,
+			Hayasa = { 5, 11 },
+			Ookisa = { { 0, 1.3 }, { 0.3, 2.6 }, { 1, 3.2 } },
+			Toumei = { { 0, 0.15 }, { 0.45, 0.45 }, { 1, 1 } },
+			Iro = { 214, 204, 184 },
+		},
+		-- 走っている間の筆の煙（#643 で薄い土煙から）。Kankaku 秒ごとに（重い端末と低い画質では倍の間隔で）左右の足から交互に Kazu 個、
+		-- カメラから Todoku スタッドまでの体だけに出す。Byo は消えるまでの秒、Hayasa は出た時の速さの幅、Ookisa と Toumei は
+		-- {時（0〜1）, 値} の並び。後ろのカメラでは体より手前に出るので、敵を隠さない小ささにする（#629）
 		Kemuri = {
-			Kankaku = 0.25,
+			Kankaku = 0.1,
 			Kazu = 1,
 			Todoku = 90,
-			Byo = 0.5,
+			Byo = 0.4,
 			Hayasa = { 2, 4 },
-			Ookisa = { { 0, 0.8 }, { 0.35, 1.7 }, { 1, 2.3 } },
-			Toumei = { { 0, 0.55 }, { 0.4, 0.7 }, { 1, 1 } },
+			Ookisa = { { 0, 0.9 }, { 0.35, 1.8 }, { 1, 2.3 } },
+			Toumei = { { 0, 0.15 }, { 0.45, 0.4 }, { 1, 1 } },
 			Iro = { 206, 194, 170 },
 		},
 	},
@@ -11249,7 +11275,7 @@ local Config: Config = {
 	-- カメラの画角（クライアントの Gakaku.luau が、名前ごとの増減を足して書く唯一の口。#633）。Haba は増減の合計の下限と上限（度）、
 	-- Chiisai は小さい画面（Ui.isSmallScreen）で掛ける倍率（同じ動きが大きく感じる）
 	Gakaku = {
-		Haba = { -16, 9 },
+		Haba = { -16, 10 },
 		Chiisai = 0.6,
 	},
 

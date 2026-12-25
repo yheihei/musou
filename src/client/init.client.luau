@@ -194,7 +194,7 @@ NafudaZurashiController.start()
 NarukamiController.start()
 -- 操作キャラクターに付いてくる相棒（ネムのピヨチとウサピ）を、自分の画面でだけ描く（#598）
 OtomoController.start()
--- 疾走の画角の広がりと、足もとの薄い土煙（#639。速さと判定はサーバー）。ローカル変数を増やさないよう、その場で読む
+-- 疾走の画角の広がり・足もとの筆の煙・上体の前傾（#639 #643。速さと判定はサーバー）。ローカル変数を増やさないよう、その場で読む
 require(Controllers:WaitForChild("ShissouController")).start()
 -- 同じパーティーで出撃しているほかのプレイヤーの名札の下に、細い体力バーを自分の画面でだけ出す（自分の頭上には出さない。#183）
 NakamaTairyokuController.start()
