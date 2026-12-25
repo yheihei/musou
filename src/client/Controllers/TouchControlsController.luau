@@ -94,6 +94,7 @@ local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local HyojunJump = require(script.Parent.Parent.HyojunJump)
+local OugiAizu = require(script.Parent.Parent.OugiAizu)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 local Ui = require(script.Parent.Parent.Ui)
@@ -432,6 +433,8 @@ local function buildGui()
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		Parent = ougiStock,
 	})
+	-- 1 本たまった時と満タンの合図（#634。PC のストックの丸とゲージと同じ）。上に重ねる飾りだけを動かす
+	OugiAizu.touch(ougi.button, ougiStock)
 
 	for slot = 1, Hikei.MOCHIKOMI_MAX do
 		local view = newView(`Hikei{slot}`, "", Ui.TextSize.Title, false, function()

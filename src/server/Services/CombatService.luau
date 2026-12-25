@@ -1096,14 +1096,15 @@ end
 function CombatService.start()
 	registerActions()
 	-- 刃の火遁。前方の扇に炎を吐く。見た目はクライアントの WazaEgakuController（WazaEgaku/Katon）が描く（#579。前は Vfx.flame の光る玉）
-	CombatService.registerOugi("Katon", { draw = function() end })
+	CombatService.registerOugi("Katon", { draw = function() end, saigoShime = true })
 	-- 酉花の毒手裏剣。周りへ毒手裏剣を撒き、当たった敵を毒にする
 	CombatService.registerOugi("PoisonShuriken", {
 		draw = colored(POISON_COLOR),
 		onHit = dokuWoTsukeru,
+		saigoShime = true,
 	})
 	-- 石舟斎の大典太乱舞。足もとの半球の中をその場で刀を振り回して斬り刻み、最後に吹き飛ばす
-	CombatService.registerOugi("MutoDori", { draw = colored(MUTODORI_COLOR), perform = mutoDoriOto })
+	CombatService.registerOugi("MutoDori", { draw = colored(MUTODORI_COLOR), perform = mutoDoriOto, saigoShime = true })
 	-- 金鬼の金遁。地面から包丁を突き出す輪を外へ広げ、大きな牛刀の大振りで締める。見た目はクライアントの KintonController が描く
 	CombatService.registerOugi(KintonMitame.OUGI, {
 		draw = function() end,

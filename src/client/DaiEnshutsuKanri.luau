@@ -55,6 +55,11 @@ function DaiEnshutsuKanri.katachiOf(shurui: DaiEnshutsu.Shurui, hakka: boolean?)
 	return DaiEnshutsu.katachiOf(state, shurui, os.clock(), DaiEnshutsuKanri.isKiki(hakka))
 end
 
+-- 大演出 shurui より上の大演出を今出しているか。危機は数えない（自分の奥義は、危機の間も名前だけは出すので分けて見る。#634）
+function DaiEnshutsuKanri.ueGaDeteiru(shurui: DaiEnshutsu.Shurui): boolean
+	return DaiEnshutsu.katachiOf(state, shurui, os.clock(), false) == "Hashi"
+end
+
 local function cut(list: { DaiEnshutsu.Shurui })
 	for _, shurui in list do
 		for _, callback in uchikiri[shurui] or {} do

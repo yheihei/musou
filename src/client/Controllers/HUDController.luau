@@ -73,6 +73,7 @@ local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
+local OugiAizu = require(script.Parent.Parent.OugiAizu)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 local TairyokuZanzo = require(script.Parent.Parent.TairyokuZanzo)
@@ -628,6 +629,12 @@ function HUDController.start()
 			pip.fuchi.Color = iro.fuchi
 		end
 	end
+	-- 1 本たまった時と満タンの合図（#634）。上に重ねる飾りだけを動かすので、塗り分けは上の refreshOugi のまま
+	local maru: { GuiObject } = {}
+	for _, pip in gui.pips do
+		table.insert(maru, pip.frame)
+	end
+	OugiAizu.pc(gui.gaugeBar, maru)
 
 	-- 自分の秘計を使った枚の光を止めて隠す
 	local function stopHikari(view: HikeiSlot)

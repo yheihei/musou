@@ -230,6 +230,8 @@ require(Controllers:WaitForChild("UketaController")).start()
 require(Controllers:WaitForChild("SeiatsuHikariController")).start()
 -- とどめで吹き飛んだ下忍が落ちた所の土けむり（#633）
 require(Controllers:WaitForChild("ChakuchiController")).start()
+-- 自分の奥義の発動の見せ場（墨帯のカットイン・画面の色・溜めの画角・曲の下げ・最後の一撃の光。#634）
+require(Controllers:WaitForChild("OugiMisebaController")).start()
 -- 攻撃が敵に当たった音（通常は軽く、締めは重く）。ローカル変数を増やさないよう、その場で読む
 require(Controllers:WaitForChild("MeichuOtoController")).start()
 KataEnshutsuController.start()
