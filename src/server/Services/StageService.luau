@@ -31,6 +31,8 @@
 --   受け付けるのは戦闘のフェーズの間の最初の1回だけ。時間切れはここで決め、ほかの勝敗は ShohaiService が判定して呼ぶ
 -- - 勝ったら、出撃して残っている全員にクリアを記録し（対象は Progress.clearTargets。抜けた人と待機中の人は入れない）、
 --   新しく開放したステージを StageResult のメンバーごとに書く
+-- - 勝った時は、本人の数（撃破数・討ち取った敵将・時間・受けた傷）から出撃の評価「天・地・人」（ReplicatedStorage.Shared.Hyoka。
+--   #636）を決めて、StageResult のメンバーごとに書く。出た敵将の数は setTekishoProvider で登録した関数（JoninService）に聞く
 -- - 巻物と熟練度は渡さない（#150・#151 の 2026-11-16 の PM判断）。StageResult の character・makimono・jukurendo・newlyLearned は
 --   形を保ち、今のキャラクターと 0 と空を書く。特技の補正の固定（TokugiService.lock）は呼ぶが、能力値には足されない
 -- - リザルトのフェーズでリーダーが Remotes.ReturnToLobby を送ると、選択を残して全員をロビーへ戻す。
@@ -70,6 +72,7 @@ local Boshu = require(ReplicatedStorage.Shared.Boshu)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local Hyoka = require(ReplicatedStorage.Shared.Hyoka)
 local KaishiKaiwa = require(ReplicatedStorage.Shared.KaishiKaiwa)
 local KawariJonin = require(ReplicatedStorage.Shared.KawariJonin)
 local Makuake = require(ReplicatedStorage.Shared.Makuake)
@@ -161,6 +164,8 @@ local skipCountRemote: RemoteEvent
 local sceneSettingProvider: ((stageId: string, sceneId: string, members: { Player }) -> any)? = nil
 -- 会話の差し込みを決める条件を作る関数（EventSceneService が登録する）
 local jokenProvider: ((members: { Player }) -> EventScenes.Joken)? = nil
+-- 戦場に出た敵将の数を返す関数（JoninService が登録する。#636）
+local tekishoProvider: (() -> number)? = nil
 
 local phaseChangedEvent = Instance.new("BindableEvent")
 -- フェーズが変わったときに、新しいフェーズ（StagePhase.Phase）で発火する
@@ -192,6 +197,11 @@ end
 -- 決着の演出の中の会話の差し込みを決める条件を作る関数を登録する。関数は出撃して残っているメンバーを受け取る
 function StageService.setJokenProvider(provider: (members: { Player }) -> EventScenes.Joken)
 	jokenProvider = provider
+end
+
+-- 戦場に出た敵将の数を返す関数を登録する（出撃の評価。#636）。JoninService がここを読むので、向こうから登録する
+function StageService.setTekishoProvider(provider: () -> number)
+	tekishoProvider = provider
 end
 
 -- 今の出撃が、開始のイベントシーンの台本の行を戦闘中の台詞で流す出撃なら、そのシーン ID（#87。流すのは
@@ -869,11 +879,22 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 		elapsed = elapsed,
 		members = {},
 	}
+	-- 出撃の評価（#636）に使う、全員に同じ数。制限時間は、実際に使った期限から数える（窓口の SetDeadline で替えていればその長さ）
+	local kijun = Hyoka.kijunOf(current.stageId)
+	local tekisho = tekishoProvider
+	local deta = if tekisho then tekisho() else 0
+	local deadline = current.deadline
+	local seigen = if deadline
+		then elapsed + math.max(deadline - workspace:GetServerTimeNow(), 0)
+		else Config.Stage.TimeLimit
 	for _, member in members do
+		local gekihasu = member:GetAttribute("Gekihasu") :: number? or 0
+		local taishosu = member:GetAttribute("Taishosu") :: number? or 0
+		local hidan = member:GetAttribute("Hidan") :: number? or 0
 		table.insert(result.members, {
 			userId = member.UserId,
 			name = member.Name,
-			gekihasu = member:GetAttribute("Gekihasu") :: number? or 0,
+			gekihasu = gekihasu,
 			seiatsusu = member:GetAttribute("Seiatsusu") :: number? or 0,
 			kyuensu = member:GetAttribute("Kyuensu") :: number? or 0,
 			newlyUnlocked = newlyUnlocked[member] or {},
@@ -882,6 +903,19 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 			makimono = 0,
 			jukurendo = {},
 			newlyLearned = {},
+			taishosu = taishosu,
+			hidan = math.round(hidan),
+			hyoka = if victory
+				then Hyoka.inOf({
+					gekihasu = gekihasu,
+					elapsed = elapsed,
+					seigen = seigen,
+					taishosu = taishosu,
+					deta = deta,
+					hidan = hidan,
+					saidai = PlayerService.getStats(member).MaxHealth,
+				}, kijun)
+				else nil,
 		})
 	end
 	current.result = result

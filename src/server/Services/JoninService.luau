@@ -404,6 +404,18 @@ function JoninService.list(): { Jonin.Jonin }
 	return table.clone(joninList)
 end
 
+-- 戦場に出た敵将（敵軍の上忍と首領）の数。倒れた将も数える。まだ着いていない将と、討ち取れずに幻として消えた将（kieta）は
+-- 数えない。出撃の評価（Hyoka.luau。#636）が、討ち取った数と比べる
+function JoninService.tekishoKazu(): number
+	local kazu = 0
+	for _, jonin in joninList do
+		if jonin.gun == "Tekigun" and not JoninService.kieta[jonin.id] then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
 -- 将 id の様子を置く Configuration（無ければ作る）に、クライアントが将を描くのに読む Attribute を書く。上忍と首領（publish）も、
 -- 上忍と首領でない将（noseru）も、ここを通る（形を 1 つにする。#216）
 local function kakuSho(
@@ -789,6 +801,10 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?, mo
 		local credited = if attacker and attacker.Parent then attacker else nil
 		if credited then
 			PlayerService.addGekihasu(credited)
+			-- 討ち取った敵将（#636）。首領の撃破で決着する前に数える
+			if jonin.gun == "Tekigun" then
+				PlayerService.addTaishosu(credited)
+			end
 		end
 		defeatedEvent:Fire(jonin.id, credited)
 	end
@@ -2797,6 +2813,7 @@ function JoninService.start()
 	created.Parent = ReplicatedStorage
 	folder = created
 
+	StageService.setTekishoProvider(JoninService.tekishoKazu)
 	StageService.started:Connect(onStarted)
 	StageService.finished:Connect(clear)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)

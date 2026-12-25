@@ -157,6 +157,9 @@ local function isMemberResult(value: unknown): boolean
 		and type(member.makimono) == "number"
 		and isNumberMap(member.jukurendo)
 		and isStringList(member.newlyLearned)
+		and (member.taishosu == nil or type(member.taishosu) == "number")
+		and (member.hidan == nil or type(member.hidan) == "number")
+		and (member.hyoka == nil or type(member.hyoka) == "string")
 end
 
 -- 届いた値をステージの結果として受け付けるか。理由は表に無い文字列も受け付ける（そのまま出す）

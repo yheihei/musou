@@ -457,7 +457,10 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	record.kizetsuImmuneUntil = outcome.kizetsuImmuneUntil
 
 	if outcome.amount > 0 then
-		humanoid.Health = math.max(humanoid.Health - outcome.amount, 0)
+		local mae = humanoid.Health
+		humanoid.Health = math.max(mae - outcome.amount, 0)
+		-- 出撃の評価の「傷」（#636）。体力を超えた分は数えない
+		PlayerService.addHidan(player, mae - humanoid.Health)
 		SoundPlayer.playAt("Hurt", root)
 		-- 遠くからの当たり（#476）で体力が減ったら、受けた人へ出どころを知らせる（画面の端の撃たれた向きの印）
 		if attack.tooku then

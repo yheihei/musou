@@ -213,6 +213,11 @@ export type MemberResult = {
 	jukurendo: { [string]: number },
 	-- このステージで新しく覚えた秘計（設計の表の順）
 	newlyLearned: { HikeiId },
+	-- 自分が討ち取った敵将の数と、受けた傷の合計（#636）。省ける（無い形の結果でも画面は出す）
+	taishosu: number?,
+	hidan: number?,
+	-- 出撃の評価の印（Hyoka.luau の In）。勝った時だけある
+	hyoka: string?,
 }
 
 export type StageResult = {

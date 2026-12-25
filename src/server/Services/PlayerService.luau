@@ -1,5 +1,6 @@
 --!strict
--- プレイヤーのステータス管理。使うキャラクター・撃破数・制圧数・救援数・奥義ゲージ（本数と次の1本までの量）は
+-- プレイヤーのステータス管理。使うキャラクター・撃破数・制圧数・救援数・奥義ゲージ（本数と次の1本までの量）・
+-- 討ち取った敵将の数と受けた傷の合計（結果の画面と出撃の評価。#636）は
 -- Player の Attribute に持たせてクライアントへ自動で複製させる。出現時にキャラクターの能力値と仮の見た目を当て、
 -- 使うキャラクター（CharacterId）が変わったら出現し直す。
 -- 出撃では spawnAt が CharacterId を書いてから出撃地点に出現し直す（出現し直しは1回）。
@@ -134,17 +135,29 @@ function PlayerService.addKyuensu(player: Player, count: number?)
 	player:SetAttribute("Kyuensu", (player:GetAttribute("Kyuensu") :: number? or 0) + (count or 1))
 end
 
+-- 討ち取った敵将の数を 1 足す。数えるのは JoninService（将の体力の窓口で、撃破数を足す所の隣）
+function PlayerService.addTaishosu(player: Player)
+	player:SetAttribute("Taishosu", (player:GetAttribute("Taishosu") :: number? or 0) + 1)
+end
+
+-- 受けた傷の合計に、減った体力 amount を足す。足すのは DamageService の被ダメージの窓口
+function PlayerService.addHidan(player: Player, amount: number)
+	player:SetAttribute("Hidan", (player:GetAttribute("Hidan") :: number? or 0) + amount)
+end
+
 -- 撃破数の同期の印に、今の撃破数を書く。クライアントはこの値を、撃破の演出を出さずに基準にする（撃破数を書いた後に呼ぶ）
 local function markGekihasuSync(player: Player)
 	player:SetAttribute(GekihaEnshutsu.SYNC_ATTRIBUTE, player:GetAttribute("Gekihasu"))
 end
 
--- 撃破数・制圧数・救援数を 0 にする
+-- 撃破数・制圧数・救援数・討ち取った敵将の数・受けた傷の合計を 0 にする
 local function resetCounts(player: Player)
 	player:SetAttribute("Gekihasu", 0)
 	markGekihasuSync(player)
 	player:SetAttribute("Seiatsusu", 0)
 	player:SetAttribute("Kyuensu", 0)
+	player:SetAttribute("Taishosu", 0)
+	player:SetAttribute("Hidan", 0)
 end
 
 -- 奥義ゲージ。溜まった本数は Attribute の OugiStock、次の1本までの量は OugiGauge に持つ
@@ -178,7 +191,7 @@ function PlayerService.resetOugi(player: Player)
 	setOugi(player, OugiGauge.initial())
 end
 
--- 出撃したときの撃破数・制圧数・救援数（0）と奥義ゲージ（OugiGauge.initial）に戻す
+-- 出撃したときの撃破数・制圧数・救援数・討ち取った敵将の数・受けた傷の合計（0）と奥義ゲージ（OugiGauge.initial）に戻す
 function PlayerService.resetForShutsugeki(player: Player)
 	resetCounts(player)
 	PlayerService.resetOugi(player)
@@ -554,9 +567,17 @@ local function registerDebugCommands()
 			})
 		end
 	)
-	-- 撃破数・制圧数・救援数を書き換える窓口（SetGekihasu・SetSeiatsusu・SetKyuensu）。撃破数は同期として書き、
-	-- クライアントの撃破の演出（加算と節目）を出さない
-	for _, entry in { { "Gekihasu", "撃破数" }, { "Seiatsusu", "制圧数" }, { "Kyuensu", "救援数" } } do
+	-- 撃破数・制圧数・救援数・討ち取った敵将の数・受けた傷の合計を書き換える窓口（SetGekihasu・SetSeiatsusu・SetKyuensu・
+	-- SetTaishosu・SetHidan）。撃破数は同期として書き、クライアントの撃破の演出（加算と節目）を出さない
+	for _, entry in
+		{
+			{ "Gekihasu", "撃破数" },
+			{ "Seiatsusu", "制圧数" },
+			{ "Kyuensu", "救援数" },
+			{ "Taishosu", "討ち取った敵将の数" },
+			{ "Hidan", "受けた傷の合計" },
+		}
+	do
 		local attribute, label = entry[1], entry[2]
 		local description = if attribute == "Gekihasu"
 			then `{label}を書き換える（撃破の演出は出さない。演出を出すときは AddGekihasu）`

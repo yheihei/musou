@@ -2836,6 +2836,22 @@ export type KetchakuSection = {
 	TitleIn: number,
 }
 
+-- 出撃の評価の境目（Hyoka.luau）
+export type HyokaKijun = {
+	Bu: { number },
+	SaishoByo: number,
+	ShoNinzu: number,
+	ShoWariai: number,
+	Soku: { number },
+	Kizu: { number },
+	Ten: number,
+	Chi: number,
+}
+
+export type HyokaSection = HyokaKijun & {
+	Stage: { [string]: { [string]: any } },
+}
+
 export type KaishiSection = {
 	KaiwaKata: string,
 	StageKata: { [string]: string },
@@ -4279,6 +4295,7 @@ export type Config = {
 	Jukurendo: JukurendoSection,
 	Serifu: SerifuSection,
 	Ketchaku: KetchakuSection,
+	Hyoka: HyokaSection,
 	Kaishi: KaishiSection,
 	Mokuhyo: MokuhyoSection,
 	Dankai: DankaiSection,
@@ -18405,6 +18422,21 @@ local Config: Config = {
 		JingleVolume = 0.5, -- ジングルの音量（Sound.Volume）。聞いて合わせる前の仮の値
 		JingleFade = 0.5, -- リザルトへ進むときにジングルを下げきる秒数
 		TitleIn = 0.25, -- 勝敗の表示が大きな文字から収まる秒数
+	},
+
+	-- 出撃の評価「天・地・人」（#636 の PM判断 2026-12-25。全部仮の値で、遊んで決める）。計算は Hyoka.luau。
+	-- 境目の表は、1 つ届くごとに 1 点
+	Hyoka = {
+		Bu = { 60, 100 }, -- 武。1 分あたりの撃破数がこの数以上
+		SaishoByo = 60, -- 1 分あたりの撃破数を求める時の、かかった時間の下限（秒）。1 分に満たない決着は 1 分かかったとみなす
+		ShoNinzu = 1, -- 将。自分が討ち取った敵将がこの人数以上で 1 点
+		ShoWariai = 0.5, -- 将。戦場に出た敵将の、この割合以上で 2 点
+		Soku = { 0.5, 0.3 }, -- 速。かかった時間 ÷ 制限時間がこの割合以下
+		Kizu = { 3 }, -- 傷。受けた傷の合計 ÷ 体力の最大がこの数以下
+		Ten = 5, -- 合計がこの点以上で天（満点は 7）
+		Chi = 3, -- 合計がこの点以上で地。届かなければ人
+		-- ステージごとの上書き（ステージ ID → 上の値のうち替えるもの）。今は無い
+		Stage = {},
 	},
 
 	-- 出撃した直後の開始の会話（#87 の PM判断 2026-11-10。伊賀1の通常出撃は戦闘画面で流す）
