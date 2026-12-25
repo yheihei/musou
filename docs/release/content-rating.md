@@ -122,7 +122,7 @@ Kids（5〜8 歳）・Select（9〜15 歳）・16 歳以上のどれにも届く
 | Does your game include blood that's not from violence? | 血は無い（血の問いは全部「無い」） | 下の「血に見えるもの」 |
 | How do characters bleed? | 該当なし | 同上 |
 | How much blood is there because of the violence? | 該当なし | 同上 |
-| Gore（体の損傷） | 無い | 首・手足が取れる表現なし。grep で blood・gore・流血・出血・斬首は 0 件 |
+| Gore（体の損傷） | 無い | 首・手足が取れる表現なし。grep で blood・gore・流血・出血・斬首は 0 件。敵将の討ち取りのカットイン（#635）は、倒した敵将の顔の絵の札が斜めに割れる表現で、体・血・断面は描かない |
 
 決める時に気をつける所が 2 つある。
 

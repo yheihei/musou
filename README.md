@@ -265,6 +265,7 @@ src/
     GekihaHyoji  HUD の撃破数の表示と撃破の演出（加算・節目の墨帯を出す判断・撃破の音）
     SumiobiHyoji  撃破の節目と自分の秘計の発動の、画面の上寄りを横切る墨帯のカットイン
     OugiObi     自分の奥義の発動の墨帯のカットイン（いつ出すかは Controllers/OugiMisebaController）
+    UchitoriEnshutsu  敵将の討ち取りのカットインと、敵の首領の最後の一撃（判定と置き場所は src/shared/UchitoriMiseba）
     OugiAizu    奥義がたまった合図（左下のストックの丸とゲージ・タッチの奥義のボタン。音は HokokuOto の Ougi）
     DaiEnshutsuKanri  HUD の大演出（節目の墨帯・自分の秘計の枚の光と墨帯・自分の奥義の墨帯・拠点の制圧の知らせの払い・敵将の討ち取り）を同時に1件にし、危機の間は端に縮める順番
     HudIsho     戦闘の HUD の共通の意匠（暗い半透明の帯・薄い金属の縁・斜めの切り込み・白から薄い金への太字）

@@ -67,7 +67,7 @@ export type State = {
 
 -- 画面に出した情報の音の種類（#381）。足元の帯の札（Gundan 上忍の軍団の知らせ・Shiki 士気の知らせ・Kiki 危機と来襲・
 -- Seiatsu 拠点制圧・Hikei 秘計の発動）、札の出ない敵将の撃破（Gekiha）、上の目標の行（Mokuhyo）、戦況の拠点の色（Kanraku
--- 自分の軍の拠点の陥落）、策の成否の札（Saku。#472）、奥義がたまった合図（Ougi。#634）
+-- 自分の軍の拠点の陥落）、策の成否の札（Saku。#472）、奥義がたまった合図（Ougi。#634）、勝ちの帯（Shouri。#638）
 export type OtoShurui =
 	"Gundan"
 	| "Shiki"
@@ -79,6 +79,7 @@ export type OtoShurui =
 	| "Kanraku"
 	| "Saku"
 	| "Ougi"
+	| "Shouri"
 
 -- 画面に出した情報 1 件の音の札（#381）。知らせを出す側が作り、出した時に HokokuOtoKanri.hyoji へ渡す。kind・gun・name は
 -- Gundan（上忍の軍団の知らせの種類・上忍の軍・表示名）と Shiki（士気の知らせの種類・士気を上げた軍）が使い、Saku（策の成否の
@@ -323,7 +324,7 @@ function HokokuOto.otoOugi(mantan: boolean): Oto
 	return { shurui = "Ougi", kind = if mantan then "Mantan" else "Tama" }
 end
 
--- 種類だけで決まる音の札（Kiki・Seiatsu・Hikei・Gekiha・Mokuhyo・Kanraku。#381）
+-- 種類だけで決まる音の札（Kiki・Seiatsu・Hikei・Gekiha・Mokuhyo・Kanraku・Shouri。#381）
 function HokokuOto.otoOf(shurui: OtoShurui): Oto
 	return { shurui = shurui }
 end
@@ -398,6 +399,12 @@ function HokokuOto.hyojiOf(state: State, oto: Oto, now: number, kanou: boolean, 
 	elseif shurui == "Hikei" then
 		HokokuOto.hikeiHatsudo(state, now)
 		kettei.oto, kettei.kekka = HokokuOto.HIKEI_OTO, "Narasu"
+	elseif shurui == "Shouri" then
+		-- 勝ちの帯（#638）。決着のジングルに一番長い歓声を重ねる。戦闘の外なので、間隔も鳴らせない間も見ない
+		kettei.oto, kettei.kekka = HokokuOto.OTO.Ryoho, "Narasu"
+		kettei.kei = "Ryoho"
+		kettei.kanki = "Shouri"
+		kettei.naosu = true
 	elseif shurui == "Ougi" then
 		local kind = oto.kind or "-"
 		kettei.dedokoro = `Ougi.{kind}`

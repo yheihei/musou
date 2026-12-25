@@ -136,7 +136,7 @@ GekihaEnshutsu.KEIGEN_ATTRIBUTE = "EnshutsuKeigen"
 GekihaEnshutsu.keigenModes = { "On", "Off", "Auto" } :: { KeigenMode }
 
 -- 撃破数の節目に鳴らす祝賀・良報の短い歓声の場面（Kanki.luau）
-GekihaEnshutsu.KANKI_BAMEN = "Fushime" :: Kanki.Bamen
+GekihaEnshutsu.KANKI_BAMEN = { "Fushime", "FushimeOo", "FushimeSen" } :: { Kanki.Bamen }
 
 -- 撃破の表示をいつも空けておく範囲（PC の右下と、タッチの配置の左上。TouchLayout の GEKIHASU_WIDTH・GEKIHASU_HEIGHT と
 -- 同じ値。枠は下の PC の形をこの範囲に収めて出す）と、飾りの数字の文字の大きさ（作るときの値）、桁が多くて枠に入らないときに
@@ -483,11 +483,13 @@ function GekihaEnshutsu.otoOf(flush: Flush, params: Params?): ({ Oto }, boolean)
 	return {}, false
 end
 
--- 窓の飾りに添える祝賀・良報の短い歓声の場面。節目を越えた窓（一度にいくつ越えても一番上の1件だけの窓1つ）は KANKI_BAMEN、
--- ほかは nil（加算のまとまりは歓声にしない）。歓声を鳴らせなかった（素材が無いか読み込めていない）ときは、
+-- 窓の飾りに添える祝賀・良報の短い歓声の場面。節目を越えた窓（一度にいくつ越えても一番上の1件だけの窓1つ）は、格ごとの
+-- KANKI_BAMEN（100ごと・500ごと・1000ごと。#638）、ほかは nil（加算のまとまりは歓声にしない）。歓声を鳴らせなかった（素材が無いか読み込めていない）ときは、
 -- 呼ぶ側が otoOf の今までの節目の音を鳴らす
 function GekihaEnshutsu.kankiOf(flush: Flush): Kanki.Bamen?
-	return if flush.fushime then GekihaEnshutsu.KANKI_BAMEN else nil
+	local fushime = flush.fushime
+	local list = GekihaEnshutsu.KANKI_BAMEN
+	return if fushime then list[math.clamp(fushime.kaku, 1, #list)] else nil
 end
 
 -- 撃破の音を今鳴らしてよいか。節目の音はいつも鳴らす（鳴っているほかの撃破の音を止めて空ける）。ほかの音は、空き（free）が

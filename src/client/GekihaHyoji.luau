@@ -747,7 +747,9 @@ function GekihaHyoji.refreshActive()
 		GekihaEnshutsu.setActive(state, active, player:GetAttribute("Gekihasu"))
 		if not active then
 			stopAll()
-			KankiKanri.tomeru(GekihaEnshutsu.KANKI_BAMEN)
+			for _, bamen in GekihaEnshutsu.KANKI_BAMEN do
+				KankiKanri.tomeru(bamen)
+			end
 			DaiEnshutsuKanri.owaru("Hikei")
 			SumiobiHyoji.tomeru("Hikei")
 			for _, callback in hazureta do

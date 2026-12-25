@@ -776,7 +776,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 #138 の `fb600bc`（PM判断 2026-10-23 20:10）から、残兵力が尽きて軍団が退場した（再起できない最終の離脱が確定した）上忍のうち、相手の軍の上忍（敵将）は、撤退の代わりに「{name}を撃破！」（`GundanNotice.Uchitori.Title`。種類 Uchitori。`GundanNotice.kindFor`）を出す。
 添える文は無く（`GundanNotice.detailOf` は空の文）、見出しを枠の高さの真ん中に置く。
 自分の軍の上忍（味方将）の退場は今までどおり撤退（`GundanNotice.Tettai.*`）で、出撃メンバーはどれも味方軍なので、撤退の知らせは味方将だけに出る（README の「出る場面が変わった文言」）。
-撃破の知らせには、良報・悪報の音の代わりに専用の短い金属音（登録済みの Guard を仮に1回）を添え、体力を 0 にした攻撃のプレイヤーのキャラクターに、戦闘中の台詞「敵将、討ち取った！！」（`Serifu.luau` の `Uchitori`）を言わせる（AI の撃破では言わない。台詞は README の「範囲」で一覧の外）。
+撃破の知らせには、良報・悪報の音の代わりに専用の短い金属音（登録済みの Guard を仮に1回）を添え、体力を 0 にした攻撃のプレイヤーのキャラクターに、戦闘中の台詞「敵将、討ち取った！！」（`Serifu.luau` の `Uchitori`）を言わせる（AI の撃破では言わない。台詞は README の「範囲」で一覧の外）。倒した本人の画面では、知らせと台詞の代わりに討ち取りのカットイン（`UchitoriEnshutsu.Midashi`）を出す（#635）。
 #138 の `26e757b`・`e0bc177`（PM判断 2026-10-30）から、撃破の知らせの専用の金属音も同じ短い歓声に替わった（歓声を読み込めていない間は金属音。音だけで、見出しと台詞は変わらない）。
 同じ判断で、予備兵が無くて今は再起できない上忍（種類 Fuka）は、伏兵の返却で予備兵が戻れば再起できるので、見出しを「{name}は再出撃不可」から一時退避と同じ「{name}が一時退避」に直した（`GundanNotice.Fuka.Title`。下の文の「予備兵なし」は同じ。README の「直した文言」）。
 英語も一時退避と同じ {name} withdrew にした（下の文の No reserves で予備兵が無いことが分かる）。
@@ -1135,7 +1135,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 
 ## 決着の表示
 
-#126 の `1a5223c`（PM判断 2026-11-05 21:24・21:27）から、勝敗が決まると全員の戦闘を止め、敵軍の首領の締め台詞の後に、画面の中央の帯へ勝敗を出してジングルを鳴らし、短い余韻の後で終了のイベントシーンとリザルトへ進む（`Ketchaku.luau`・`KetchakuController.luau`）。
+#126 の `1a5223c`（PM判断 2026-11-05 21:24・21:27）から、勝敗が決まると全員の戦闘を止め、敵の首領を倒した勝ちなら最後の一撃（`UchitoriEnshutsu.Midashi`）を出し、敵軍の首領の締め台詞の後に、画面の中央の帯へ勝敗を出してジングルを鳴らし、短い余韻の後で終了のイベントシーンとリザルトへ進む（`Ketchaku.luau`・`KetchakuController.luau`）。
 締め台詞は一覧の外で（README の「範囲」）、話者の名前は names.md の `Senjo.*` にある。
 #184 #126 の `bcdbddd`（PM判断 2026-11-10 の 2）から、勝利の会話のあるステージ（伊賀1と伊賀1・軍団の帳簿（試作））の勝利は、帯の前に、戦闘画面のまま会話窓で終了の会話（`Iga1Victory` の8本。冒頭がアトザの退却の一言）を流し、その後に帯を出してリザルトへ進む（終了のイベントシーンは流さない）。`Iga1Victory` は `0a7fd5e` から4本、`c15d178` から5本である（流し方は同じ）。
 帯の文は同じで、会話の間はスキップのボタンを出す（下の「イベントシーンのスキップ」。会話の台詞は一覧の外）。
@@ -1447,6 +1447,8 @@ PM判断（2026-10-22 13:45）で、固定札は拠点の名前・軍・状態�
 | `Namae.Narabi` | 名前を 2 つ並べるつなぎ（3 つからは前から畳む）。窮地の知らせ・拠点の危機の案内・撃破の札のまとめ | {mae}・{ato} | {mae}, {ato} | `{mae}` 前の名前（並べ終えた分）、`{ato}` 次の名前 | `src/shared/GundanNotice.luau` の `narabiOf`・`narabiFugoOf` | 訳案 | 「令・紫苑」／ Rei, Shion |
 | `Namae.Ra` | 並べた名前が枠に入らない時の、最初の名前と人数 | {name}ら{ninzu}人 | {name} & co. ({ninzu}) | `{name}` 最初の名前、`{ninzu}` 人数 | `src/shared/GundanNotice.luau` の `matomeNameOf`・`kyuchiKohoOf` | 訳案 | 「カルマら3人」／ Karma & co. (3) |
 | `GundanNotice.Uchitori.TitleCount` | 敵将の撃破の札の見出し（別の将の撃破をまとめた時。#213） | {name}を撃破！ ×{count} | Defeated {name}! ×{count} | `{name}` 将の名前（同じ表示名は 1 回。`Namae.Narabi` で並べる）、`{count}` 将の数 | `src/shared/GundanNotice.luau` の `uchitoriTitleOf` | 訳案 | 1 人だけなら `GundanNotice.Uchitori.Title` |
+| `UchitoriEnshutsu.Midashi` | 敵将の討ち取りのカットインと、首領の最後の一撃の見出し（将の名の下に大きく出す。#635） | 討ち取り | DEFEATED | なし | `src/shared/MojiHyoHud.luau`（出すのは `src/client/UchitoriEnshutsu.luau`） | 訳案 | 名が上、見出しが下なので「Aun / DEFEATED」と読める |
+| `UchitoriEnshutsu.NaKazu` | 同じカットインの名（同じ名の将や、並べきれない人数をまとめた時だけ） | {name} ×{count} | {name} ×{count} | `{name}` 将の名前（`Namae.Narabi` で並べる）、`{count}` 倒した数 | `src/shared/UchitoriMiseba.luau` の `naOf` | 訳案 | 3 人までは名だけで並べる |
 | `GundanNotice.Kyoteki.Title` | 倒せない強敵が現れた知らせの見出し（#331） | 強敵 {name} 現る | Strong foe {name} appears | `{name}` 将の戦場の名前 | `src/shared/GundanNotice.luau` の `titleOf`（送るのは `GundanService.kyotekiShirase`） | 訳案 | 添える文は無い |
 | `GundanNotice.Kyuchi.TitleFukusu` | 窮地の知らせの見出し（何人かをまとめた名前。#339） | {name}が伏兵に囲まれた！ | {name} are surrounded by an ambush! | `{name}` 並べた名前（`Namae.Narabi`・`Namae.Ra`） | `src/shared/GundanNotice.luau` の `kyuchiKohoOf`（キーは `ninzuKeyOf`） | 訳案 | 日本語は 1 人の `GundanNotice.Kyuchi.Title` と同じ文。英語は動詞の形だけが違う |
 | `GundanNotice.Kyuchi.TitleTan` | 窮地の知らせの見出し（枠に入らない時の「伏兵に」を省いた形。1 人） | {name}が囲まれた！ | {name} is surrounded! | `{name}` 名前 | `src/shared/GundanNotice.luau` の `kyuchiKohoOf` | 訳案 | この一覧の前の ID は `GundanNotice.Kyuchi.TitleMatome`（「窮地の知らせと目標（伊賀3）」の行） |

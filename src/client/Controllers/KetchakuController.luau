@@ -31,11 +31,13 @@ local TweenService = game:GetService("TweenService")
 local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
+local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local Moji = require(ReplicatedStorage.Shared.Moji)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local Serifu = require(ReplicatedStorage.Shared.Serifu)
 local Dialogue = require(script.Parent.Parent.Dialogue)
+local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local ObiKanri = require(script.Parent.Parent.ObiKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -195,6 +197,9 @@ local function showTitle(enshutsu: RemoteSchema.KetchakuEnshutsu)
 	jingle.Volume = Config.Ketchaku.JingleVolume
 	jingle.TimePosition = 0
 	jingle:Play()
+	if enshutsu.victory then
+		HokokuOtoKanri.hyoji(HokokuOto.otoOf("Shouri"))
+	end
 end
 
 local function finish()

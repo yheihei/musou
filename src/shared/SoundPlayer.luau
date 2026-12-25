@@ -207,11 +207,11 @@ local function localSound(name: string): Sound?
 end
 
 -- 画面の効果音 name を本人にだけ鳴らす。クライアントから呼ぶ。tomerareru が true なら、後から stopUi で止められるように
--- Play で鳴らす（目標の指示の音。#184）
-function SoundPlayer.playUi(name: string, tomerareru: boolean?)
+-- Play で鳴らす（目標の指示の音。#184）。kara を渡すと、素材のその秒から鳴らす（入りを早めた演出に合わせる）
+function SoundPlayer.playUi(name: string, tomerareru: boolean?, kara: number?)
 	local sound = localSound(name)
 	if sound then
-		local hajime = Sounds.hajimeOf(name)
+		local hajime = kara or Sounds.hajimeOf(name)
 		if hajime > 0 or tomerareru then
 			-- PlayLocalSound が TimePosition を守るかは確かめていないので、途中から鳴らす効果音は Play で鳴らす（クライアントで
 			-- 作った Sound なので、聞こえるのは本人だけ）

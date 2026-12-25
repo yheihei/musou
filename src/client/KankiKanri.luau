@@ -153,8 +153,10 @@ function KankiKanri.narasu(bamen: Kanki.Bamen, naosu: boolean?): boolean
 		return false
 	end
 	local now = os.clock()
+	local params = Kanki.paramsOf(bamen)
+	local kukan = Kanki.kukanOf(params, target.TimeLength)
 	local current = narashichu
-	if current and not naosu and Kanki.matomeru(current.kukan, now - current.hajimeta) then
+	if current and not naosu and Kanki.matomeru(current.kukan, now - current.hajimeta, kukan) then
 		table.insert(current.bamen, bamen)
 		matomeKaisu += 1
 		script:SetAttribute("KankiMatomeKaisu", matomeKaisu)
@@ -162,8 +164,6 @@ function KankiKanri.narasu(bamen: Kanki.Bamen, naosu: boolean?): boolean
 		return true
 	end
 	stop()
-	local params = Kanki.paramsOf(bamen)
-	local kukan = Kanki.kukanOf(params, target.TimeLength)
 	local entry: Narashichu =
 		{ kukan = kukan, bamen = { bamen }, volume = params.Volume, hajimeta = now, connection = nil }
 	target.TimePosition = kukan.hajime

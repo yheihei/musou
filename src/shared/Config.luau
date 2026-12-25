@@ -11429,6 +11429,12 @@ local Config: Config = {
 	Shindo = {
 		Shime = { { Ms = 0, Tsuyosa = 0.55 }, { Ms = 50, Tsuyosa = 0.35 }, { Ms = 90, Tsuyosa = 0 } },
 		Ougi = { { Ms = 0, Tsuyosa = 0.9 }, { Ms = 80, Tsuyosa = 0.6 }, { Ms = 190, Tsuyosa = 0 } },
+		Uchitori = {
+			{ Ms = 0, Tsuyosa = 0.9 },
+			{ Ms = 60, Tsuyosa = 0.3 },
+			{ Ms = 140, Tsuyosa = 0.7 },
+			{ Ms = 260, Tsuyosa = 0 },
+		},
 		Down = { { Ms = 0, Tsuyosa = 0.8 }, { Ms = 60, Tsuyosa = 0.5 }, { Ms = 170, Tsuyosa = 0 } },
 		Kizetsu = { { Ms = 0, Tsuyosa = 0.6 }, { Ms = 120, Tsuyosa = 0.35 }, { Ms = 260, Tsuyosa = 0 } },
 	},
@@ -20021,6 +20027,8 @@ local Config: Config = {
 			OugiTama = 0.28,
 			OugiMantan = 0.35,
 			OugiShime = 0.28,
+			-- 敵将の討ち取り。重い当たり（107）と同じくらい。撃破の歓声が後ろに重なる
+			UchitoriIssen = 0.28,
 			-- 結果の画面。この時の曲は戦闘より小さい（43）ので、評価の印（81）を曲の倍、ほかは曲より小さくする
 			KekkaMaku = 0.15,
 			KekkaKazoe = 0.15,
@@ -20187,17 +20195,20 @@ local Config: Config = {
 		-- 2026-10-30 に本人が「Cheer-Crowd02-3(Short).mp3」（公式ページの MP3 の zip の Short。切らずに）を登録した
 		Id = 122653341021654,
 		-- 場面ごとの、素材の中の鳴らし始めの位置（Hajime）・鳴らす長さ（Nagasa）・末尾で音量を 0 へ下げる秒数（Fade。鳴らす長さの
-		-- 内）・音量（Volume）。区間は PM判断の比較区間（0.35〜2.2 秒）で、実聴で決めた値ではない。2026-10-30 の Studio で測った
-		-- 登録した素材（4.84 秒）は、0.2 秒まで無音で 0.6〜1.4 秒に山（PlaybackLoudness 最大 320）があり、2.2 秒で山の 1/6 ほど（52）
+		-- 内）・音量（Volume）。出来事が大きいほど長く大きくする（#638 の PM判断 2026-12-25。前は全部 1.85 秒・0.5）。
+		-- 実聴で決めた値ではない。2026-10-30 の Studio で測った登録した素材（4.84 秒）は、0.2 秒まで無音で 0.6〜1.4 秒に山（PlaybackLoudness 最大 320）があり、2.2 秒で山の 1/6 ほど（52）
 		-- まで下がる。音量は、音量 0.6 で区間を鳴らすと平均 147 と今までの法螺貝（Seiatsu、平均 116）より大きかったので、0.5（平均
 		-- 約 122）にそろえた
 		Bamen = {
-			Uchitori = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 }, -- 敵将の最終撃破（前は Uchitori 節の Oto）
-			Seiatsu = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 }, -- 自分の軍の拠点の制圧（前は法螺貝）
-			Ryoho = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 }, -- 上忍の軍団の知らせの良報（前は法螺貝）
-			-- 撃破数の節目（100ごと・500ごと・1000ごと。前は GekihaEnshutsu 節の Oto の Fushime）。#182 の PM判断 2026-10-31 09:24 の
-			-- 比べる起点で、ほかの場面と同じ区間・フェード・音量を使う。格ごとには分けていない
-			Fushime = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.25, Volume = 0.5 },
+			Uchitori = { Hajime = 0.35, Nagasa = 2.5, Fade = 0.7, Volume = 0.5 }, -- 敵将の撃破（前は Uchitori 節の Oto）
+			Seiatsu = { Hajime = 0.35, Nagasa = 1.85, Fade = 0.4, Volume = 0.44 }, -- 自分の軍の拠点の制圧（前は法螺貝）
+			Ryoho = { Hajime = 0.35, Nagasa = 1.2, Fade = 0.4, Volume = 0.34 }, -- 上忍の軍団の知らせの良報（前は法螺貝）
+			-- 撃破数の節目（100ごと・500ごと・1000ごと。前は GekihaEnshutsu 節の Oto の Fushime）
+			Fushime = { Hajime = 0.35, Nagasa = 1.2, Fade = 0.4, Volume = 0.34 },
+			FushimeOo = { Hajime = 0.35, Nagasa = 2.5, Fade = 0.7, Volume = 0.5 },
+			FushimeSen = { Hajime = 0.35, Nagasa = 3.4, Fade = 1.2, Volume = 0.55 },
+			-- 勝ちの帯。決着のジングルに重ねるので、撃破より小さく、素材の終わりまで長く
+			Shouri = { Hajime = 0.2, Nagasa = 4.6, Fade = 2, Volume = 0.36 },
 		},
 		-- 素材の読み込みに失敗・未完の時の読み直し（KankiKanri。#519）。Kaisu 回まで、Aida 秒ごとに PreloadAsync を投げ直す。
 		-- 鳴らす時にまだ読めていなければ、試し終えていても読み直しを始め直す（スマホは回線が遅く、1 回では間に合わないことがある）
@@ -20311,7 +20322,7 @@ local Config: Config = {
 		-- 名の縦の真ん中（箱の中）と字の大きさ。置く所が無くて縮める時も、実際の画面で NaMin ピクセルより小さくしない
 		-- （名はカットインで必ず読ませる。下回るなら出さずに、今までの札と台詞にする）
 		NaY = 91,
-		NaSize = 40,
+		NaSize = 50,
 		NaMin = 12,
 		MidashiY = 160, -- 「討ち取り」の縦の真ん中（箱の中）と字の大きさ
 		MidashiSize = 88,

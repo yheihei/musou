@@ -38,7 +38,7 @@
   - 揺れは `KameraYureController`。通常の当たりで揺れるのは斬馬刀だけで、締めと奥義の最後はどの武器種も揺れる。弱い揺れは縦だけの短い形（KameraYure 節の `Yowai`）。シャオランの奥義は相棒の層が揺らす
   - 当たった体は、当てた本人の画面でだけ横に細かく震え、締めと奥義の最後では当たった所に一瞬留まってから飛ぶ。`Vfx.hit` が当てた体の光に印（`src/shared/AtariFurue.luau` のタグと Attribute）を付け、`AtariFurueController` が腰の骨の元の CFrame をずらして戻す（Animator と骨の表が書くのは Transform なのでぶつからない）。判定・位置・軌道は変えない。下忍も将も同じ決まりで、値は `Config.luau` の AtariFurue 節
   - 大きい攻撃を受けて倒された（`Down`）・気絶した（`Kizetsu`）時は、`UketaController` が自分の画面の色を短く沈めて 1 回揺らす。小さいのけぞりでは出さない。値は `Config.luau` の Uketa 節
-  - 手元の振動（ゲームパッドとスマホ）は `Shindo.narasu(名前)` だけで出す。波形は `Config.luau` の Shindo 節。出すのは締め・奥義の最後の当たり・`Down`・`Kizetsu` だけで、通常の当たりでは出さない（震え続けて区別が付かなくなる）。短い間に重なったら強いほうを残す
+  - 手元の振動（ゲームパッドとスマホ）は `Shindo.narasu(名前)` だけで出す。波形は `Config.luau` の Shindo 節。出すのは締め・奥義の最後の当たり・敵将の討ち取りの一閃（`Uchitori`）・`Down`・`Kizetsu` だけで、通常の当たりでは出さない（震え続けて区別が付かなくなる）。短い間に重なったら強いほうを残す
   - 画角を書くのは `src/client/Gakaku.luau` だけ。ほかの所は `camera.FieldOfView` を書かず、名前を付けて増減を渡す。締めの一押しは寄り、奥義は溜めで 6 度寄せて（名前 `Ougi`。長い版だけ）最後の一撃で 5 度開く（名前 `Tegotae`。#634）
   - OS の「動きを減らす」と演出の軽減では、止め・震え・揺れ・画角のどれも出さない。確かめるときは workspace の `TegotaeKiroku` の Attribute（出した数と一番大きい遅れ）を読み、窓口 `SetTegotae` で倍率を変える
 - 疾走（#639）の見た目は、`ShissouController` が体の Attribute `Shissou` を読んで出す。自分の画角を 7 度広げ（0.35 秒。解けたら 0.2 秒で戻す）、疾走している全員の足もとに薄い土煙を 0.25 秒おきに 1 つ置く（カメラから 90 スタッドまで。重い端末と低い画質では半分）。自分には踏み込みの音と小さな風の音を流す（#638）。集中線と風の線は出さない。OS の「動きを減らす」と演出の軽減では、画角も土煙も出さない（音は出す）。値は `Config.luau` の Shissou 節の Gakaku・Oto・Kemuri

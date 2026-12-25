@@ -135,6 +135,8 @@ local definitions: { [string]: Definition } = {
 	OugiTama = jisaku(105895496665757, "ougi tama", 0.26),
 	OugiMantan = jisaku(120232210967949, "ougi mantan", 1),
 	OugiShime = jisaku(131157086528871, "ougi shime", 0.9),
+	-- 敵将の討ち取りのカットイン（UchitoriEnshutsu）。0.30 秒の一閃と、0.44 秒の「討ち取り」の叩き付けを 1 本にしてある
+	UchitoriIssen = jisaku(121839671389599, "uchitori", 1.16),
 	-- 結果の画面（KekkaNarabi.otoOf）。墨の幕・珠で数え上げる・拍子木・項目の木駒・評価の印・絵札
 	KekkaMaku = jisaku(81943193569063, "kekka maku", 0.34),
 	KekkaKazoe = jisaku(95676778481170, "kekka kazoe", 0.84),

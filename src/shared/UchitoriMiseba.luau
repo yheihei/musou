@@ -246,6 +246,12 @@ local function hayasaOf(kata: Kata): number
 	return if kata == "Mijikai" then Config.UchitoriEnshutsu.MijikaiHayasa else 1
 end
 
+-- 一閃の音を、素材の何秒目から鳴らすか。素材の一閃は IssenAt にあるので、入りを早めた短い版では、その分だけ先から鳴らす
+function UchitoriMiseba.otoKaraOf(kata: Kata): number
+	local at = Config.UchitoriEnshutsu.IssenAt
+	return at - at / hayasaOf(kata)
+end
+
 -- 出し始めてから t 秒の 1 枚に、次の撃破をまとめる時の、続ける時刻。一閃の前なら中身だけを替えてそのまま進め、一閃の後なら
 -- 顔の入りから流し直す（帯は伸びたまま）。演出の軽減では、現れきった所から出しておく秒を数え直す
 function UchitoriMiseba.tsuzukiOf(t: number, kata: Kata): number

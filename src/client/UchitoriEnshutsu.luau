@@ -9,7 +9,8 @@
 --   帳簿に無い上忍）は、撃破の合図（Remotes.NotifyGundan の 4 つ目の値）を受けてここで出す
 -- - 最後の一撃（敵の首領の撃破の勝ち。全員の画面）は、KetchakuController が決着の演出を受けた時に shuryo を呼ぶ。一回り大きい
 -- - 続けての撃破は 1 枚にまとめる。出している間なら帯を残して中身を替え、画面の動きは重ねない
--- - 画角・鮮やかさ・一瞬の光・揺れ・曲の下げは、ふつうの出し方だけ（危機の間の短い版と、演出の軽減では出さない）
+-- - 画角・鮮やかさ・一瞬の光・揺れ・手元の振動・曲の下げは、ふつうの出し方だけ（危機の間の短い版と、演出の軽減では出さない）
+-- - 一閃と叩き付けの音（UchitoriIssen。#638）は、どの出し方でも 1 枚に 1 回。早める短い版では、早めた一閃に合う所から鳴らす
 -- - 大演出の順番（DaiEnshutsuKanri）の一番上で、出し始めたら、出している下の大演出を打ち切る。危機で打ち切られたら、名を読ませる
 --   秒（MijikaiTime）だけ見せてから薄く消す。首領の最後の一撃は、決着の後なので危機を見ない
 -- - 撃破の歓声は、カットインが初めて見えたコマで HokokuOtoKanri.hyoji に鳴らさせる（見える前に消す時は、消す時に）。札を送らない
@@ -35,6 +36,7 @@ local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local Moji = require(ReplicatedStorage.Shared.Moji)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local SmallScreen = require(ReplicatedStorage.Shared.SmallScreen)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sumiobi = require(ReplicatedStorage.Shared.Sumiobi)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local UchitoriMiseba = require(ReplicatedStorage.Shared.UchitoriMiseba)
@@ -48,6 +50,7 @@ local HokokuOtoKanri = require(script.Parent.HokokuOtoKanri)
 local HudIsho = require(script.Parent.HudIsho)
 local KameraYureController = require(script.Parent.Controllers.KameraYureController)
 local PartyClient = require(script.Parent.PartyClient)
+local Shindo = require(script.Parent.Shindo)
 local Ui = require(script.Parent.Ui)
 
 local UchitoriEnshutsu = {}
@@ -62,6 +65,8 @@ local SERIFU_ID = "Uchitori"
 local NAME = "Uchitori"
 local NAME_IRO = "UchitoriIro"
 local NAME_HIKARI = "UchitoriHikari"
+-- 一閃と叩き付けの音（Sounds.luau）
+local OTO = "UchitoriIssen"
 
 -- 色。墨と朱は墨帯の見本（#0d0a07・#c8321e）、光は少し黄みの白
 local SUMI = Color3.fromRGB(13, 10, 7)
@@ -557,6 +562,7 @@ local function step(now: number)
 		local oshi = if play.shuryo then P.Shuryo else P.Futsu
 		GamenIro.hikari(NAME_HIKARI, oshi.Hikari.Tsuyosa, oshi.Hikari.Byo)
 		KameraYureController.kasaneru(oshi.Yure)
+		Shindo.narasu(NAME)
 	end
 	if koi > 0 and jotai.obi > 0 then
 		narasu()
@@ -610,6 +616,9 @@ local function dasu(notice: GundanNotice.Notice, shuryo: boolean, hudNashi: bool
 	DaiEnshutsuKanri.hajimeru("Uchitori", zentai - hajime)
 	if kata == "Futsu" and not mae then
 		ugokasu(if shuryo then P.Shuryo else P.Futsu)
+	end
+	if not mae then
+		SoundPlayer.playUi(OTO, true, UchitoriMiseba.otoKaraOf(kata))
 	end
 	narabu(g, play)
 	g.root.Visible = true
