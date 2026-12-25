@@ -1,17 +1,16 @@
 --!strict
 -- 孫市（KariMagoichi。雑賀の首領、回転式の拳銃 2 丁）の型の見た目の計算（#469。わいへい 2026-12-10「主要敵キャラの攻撃時の
--- エフェクトがまだなさそう」）。型の定義の Enshutsu（Config.luau の KataEnshutsuDef）と判定の形から、銃口の火・弾の筋・
--- 締めの弾の雨・銃床の打ち込みの弧の向きと長さを決める。描くのはクライアントの描き手（KataEgaku/Magoichi.luau）。部品は
--- 射線の帯と同じ client の Juko.luau（#476）を使う。判定には関わらない（サーバーは読まない）。
+-- エフェクトがまだなさそう」）。型の定義の Enshutsu（Config.luau の KataEnshutsuDef）と判定の形から、撃つ手・撃つ向き・弾の筋の
+-- 長さと速さ・乱舞の締めの弾の雨の点を決める。描くのはクライアントの描き手（KataEgaku/Magoichi.luau）。判定には関わらない
+-- （サーバーは読まない）。
 --
 -- - 銃口は手の骨の局所の Y の上（両手とも、拳銃の銃口 mae が指の向き = 骨の局所の +Y。Buki.luau の boneMigi・boneHidari の
 --   Kenju）。握る所（ichi）から銃口まで SAKI
 -- - 弾の筋はどれも判定の形の中に収める（体の真ん中から、向き kakudo へ nagasa まで。直線は長さ、扇は半径と開き、輪は半径）。
 --   速さは判定の Speed（直線）、無い形は射線の帯の弾の筋と同じ速さ
 -- - 撃つ手は型ごとに決める（teOf）。二丁撃ちは 1 発目が右・2 発目が左、乱れ撃ちは右左を替えて締めは両手、込め撃ちと乱舞は両手
--- - 込め撃ちと乱舞は、予備動作（溜め）の間、両手の銃口にきらめき（射線の帯と同じ口）を灯す
 -- - 乱舞の締め（天へ撃った弾が降り注ぐ）は、判定の輪の内の Kazu 個の点へ、上から弾の筋が落ちる（ameOf）
--- - 銃床打ち（MagoichiJudai）は銃を撃たない。体の前の箱の中に、横に払う弧と、打ち込んだ所の火花を出す（judaiOf）
+-- - 銃床打ち（MagoichiJudai）は銃を撃たないので、ここには無い（筆の一筆の形は描き手が決める）
 
 local Buki = require("./Buki")
 local Config = require("./Config")
@@ -24,13 +23,13 @@ export type Def = Config.KataEnshutsuDef
 export type Te = "Migi" | "Hidari"
 
 -- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。juko は銃を撃つか、tame は溜めの間に銃口にきらめきを灯すか、ame は締めに
--- 弾の雨を降らすか、futosa は弾の筋の太さ（スタッド）、ookisa は銃口の火の大きさの倍率（射線の帯の火に対して）
+-- 弾の雨を降らすか、futosa は弾の筋の太さ（スタッド）、ookisa は銃口の火の大きさの倍率（射線の帯の火に対して）。tame・ame・
+-- futosa・ookisa は乱舞だけが使う（通常と込め撃ちの火の大きさは描き手の頭の定数。#649）
 export type Katachi = { juko: boolean, tame: boolean, ame: boolean, futosa: number, ookisa: number }
 MagoichiEnshutsu.KATACHI = {
-	MagoichiJudai = { juko = false, tame = false, ame = false, futosa = 0, ookisa = 0 },
-	MagoichiNicho = { juko = true, tame = false, ame = false, futosa = 0.22, ookisa = 0.7 },
-	MagoichiRensha = { juko = true, tame = false, ame = false, futosa = 0.2, ookisa = 0.7 },
-	MagoichiKomeuchi = { juko = true, tame = true, ame = false, futosa = 0.7, ookisa = 1.5 },
+	MagoichiNicho = { juko = true, tame = false, ame = false, futosa = 0, ookisa = 0 },
+	MagoichiRensha = { juko = true, tame = false, ame = false, futosa = 0, ookisa = 0 },
+	MagoichiKomeuchi = { juko = true, tame = false, ame = false, futosa = 0, ookisa = 0 },
 	MagoichiRanbu = { juko = true, tame = true, ame = true, futosa = 0.22, ookisa = 0.8 },
 } :: { [string]: Katachi }
 
@@ -46,10 +45,6 @@ local OUGON = math.rad(137.5)
 -- 弾の雨の点の、判定の半径に対する外の割合と、落ち始める高さ（足もとから）
 local AME_SOTO = 0.85
 MagoichiEnshutsu.AME_TAKASA = 16
--- 銃床打ちの弧の開き（ラジアン）と、弧の半径の上限（箱の前の長さに対する割合）、火花の前の位置（箱の前の長さに対する割合）
-local JUDAI_HIRAKI = math.rad(100)
-local JUDAI_HANKEI = 0.55
-local JUDAI_HIBANA = 0.6
 
 -- 撃つ手の、手の骨の局所の Y の上の銃口の高さ（握る所 ichi + SAKI）
 function MagoichiEnshutsu.jukoYOf(te: Te): number
@@ -140,18 +135,6 @@ function MagoichiEnshutsu.ameOf(def: Def, kata: Config.KataDef): { Ten }
 		table.insert(result, { mae = r * math.cos(kakudo), yoko = r * math.sin(kakudo) })
 	end
 	return result
-end
-
--- 銃床打ちの弧（体の真ん中を中心に、前を真ん中に開き hiraki の水平の弧。半径 hankei）と、打ち込んだ所の火花の前の位置。
--- 弧の両端と火花は判定の箱（前 Range・幅 Width）の中
-export type Judai = { hankei: number, hiraki: number, hibana: number }
-function MagoichiEnshutsu.judaiOf(kata: Config.KataDef): Judai?
-	local shape = shapeOf(kata)
-	if not shape or shape.Kind ~= "Box" or type(shape.Range) ~= "number" or type(shape.Width) ~= "number" then
-		return nil
-	end
-	local hankei = math.min(shape.Range * JUDAI_HANKEI, (shape.Width / 2) / math.sin(JUDAI_HIRAKI / 2))
-	return { hankei = hankei, hiraki = JUDAI_HIRAKI, hibana = shape.Range * JUDAI_HIBANA }
 end
 
 return MagoichiEnshutsu
