@@ -20344,6 +20344,8 @@ local Config: Config = {
 		-- 2026-11-04 に本人の依頼で登録（yhei_hei。Onoma-Syakiin04-2(Short)）
 		Id = 87007318225151,
 		Volume = 0.8,
+		-- 素材の頭の無音を飛ばす秒（2026-12-25 に Studio の PlaybackLoudness で測った。0.11 秒から音が出る）。押した瞬間に鳴らす（#642）
+		Hajime = 0.09,
 	},
 
 	-- 棍棒の接地音（#138 の PM判断 2026-11-04 07:34。TatakiOto.luau）。Id は本人の添付音（OtoLogic の「大砲01-1」Cannon01-1.mp3）を Roblox に登録したアセット ID で、

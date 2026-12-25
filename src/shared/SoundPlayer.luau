@@ -140,6 +140,7 @@ function SoundPlayer.playMusouHatsudo(where: BasePart | Vector3): boolean
 	sound.Name = "MusouHatsudo"
 	sound.SoundId = `rbxassetid://{id}`
 	sound.Volume = Config.MusouOto.Volume
+	sound.TimePosition = Config.MusouOto.Hajime
 	narasu(sound.Name, sound, MusouOto.SOZAI.nagasa + CLEANUP_MARGIN, where)
 	return true
 end
