@@ -94,7 +94,7 @@
 --   （1体は1回の攻撃で1体だけに当て、相手の部隊の数で攻撃を増やさない。吹き飛んでいる・倒れている
 --   体はのけぞらせない）。プレイヤーには当たらず、攻撃トークンも使わない
 -- - 個体戦で倒れた個体は、倒した人がいないので撃破数・救援数に数えない。部隊の兵数は、ほかの倒れ方と同じく kotaiDefeated で
---   1減らし、個体戦で倒れたこと（kotaisen）を添えて交戦の損害に数えさせる。相手を持つ個体の数（kirikomiCountOf）は
+--   1減らし、個体戦で倒れたこと（kotaisen）を添えて交戦の損害に数えさせる。相手を持つ個体と加勢する個体の数（kirikomiCountOf）は
 --   交戦の計算に入れないので（ButaiService・Kotaisen.step）、同じ兵を二重に減らさない
 -- - 斬り合いの組に入れなかった個体は、味方が狙っている相手へ加勢する（#645。assignKasei・Kotaisen.kaseiErabu。1体の相手に合わせて
 --   KaseiPerAite 体まで）。加勢の動きと斬りは個体戦と同じ。加勢できる相手も近くにいなければ、部隊について歩く
@@ -2307,8 +2307,8 @@ local function assignSeme(
 end
 
 -- 加勢（#645）。交戦中の部隊の個体のうち、プレイヤーも斬り合いの相手も斬りかかる上忍も持たないものに、もう狙われている相手を
--- 持たせる（Kotaisen.kaseiErabu）。斬り合いの組（kirikomi）とは別に持つので、組の選び方・交戦の計算から除く数・斬りかかりの候補は
--- 変わらない。続けられる間は同じ相手に加勢し、次の判断で空いた相手が出れば組へ移る。プレイヤーを狙う
+-- 持たせる（Kotaisen.kaseiErabu）。斬り合いの組（kirikomi）とは別に持つので、組の選び方・斬りかかりの候補は変わらない。
+-- 実際に斬り合っているので、交戦と将を削る計算からは組と同じく除く（kirikomiCountOf）。続けられる間は同じ相手に加勢し、次の判断で空いた相手が出れば組へ移る。プレイヤーを狙う
 -- 敵軍の個体は、プレイヤーも 1 人に数える（プレイヤーの相手へ群がらない）
 local function assignKasei(aims: { [Enemy]: Target }, kosenOf: (butaiId: string?) -> KosenInfo?, now: number)
 	local nerawareta: { [string]: number } = {}
@@ -3806,12 +3806,12 @@ function EnemyService.setKosenAggro(enabled: boolean)
 	kosenAggro = enabled
 end
 
--- 部隊の生きている個体のうち、個体戦の相手を持つ個体と単騎の上忍の個体へ斬りかかる個体（#102）の数（交戦の計算に入れない兵の数。
--- ButaiService が引く）
+-- 部隊の生きている個体のうち、個体戦の相手を持つ個体・加勢する個体（#645）・単騎の上忍の個体へ斬りかかる個体（#102）の数（交戦の
+-- 計算にも、将を削る計算にも入れない兵の数。ButaiService が引く）
 function EnemyService.kirikomiCountOf(butaiId: string): number
 	local count = 0
 	for _, enemy in enemies do
-		if enemy.butai == butaiId and (enemy.kirikomi or enemy.seme) and enemy.humanoid.Health > 0 then
+		if enemy.butai == butaiId and (enemy.kirikomi or enemy.kasei or enemy.seme) and enemy.humanoid.Health > 0 then
 			count += 1
 		end
 	end
@@ -3828,7 +3828,13 @@ function EnemyService.defeatKotai(butaiId: string, count: number, toward: Vector
 	local kouho: { Kotaisen.Taoresaseru } = {}
 	local byName: { [string]: Enemy } = {}
 	for model, enemy in enemies do
-		if enemy.butai == butaiId and not enemy.kirikomi and not enemy.seme and enemy.humanoid.Health > 0 then
+		if
+			enemy.butai == butaiId
+			and not enemy.kirikomi
+			and not enemy.kasei
+			and not enemy.seme
+			and enemy.humanoid.Health > 0
+		then
 			table.insert(kouho, {
 				id = model.Name,
 				health = enemy.humanoid.Health,

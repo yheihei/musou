@@ -1478,7 +1478,7 @@ local function kotaiOf(id: string): Kotaisen.Kotai
 	return { deteiru = 0, kirikomi = 0 }
 end
 
--- 部隊の兵のうち、個体戦の担当の兵の数（出ている下忍の個体のうち、個体戦の相手を持つ個体と単騎の上忍の個体へ斬りかかる個体。
+-- 部隊の兵のうち、個体戦の担当の兵の数（出ている下忍の個体のうち、個体戦の相手を持つ個体・加勢する個体・単騎の上忍の個体へ斬りかかる個体。
 -- 兵数から計算の担当 Kotaisen.tantoOf を引いた数。交戦していない部隊でも数える）。JoninService が、部隊が単騎の上忍をデータの上で
 -- 削る力から除くのに使う（#102 の PM判断 2026-10-28 13:45。Kosen.Side の kirikomi）。部隊がいなければ 0
 function ButaiService.kirikomiOf(id: string): number
@@ -2006,7 +2006,7 @@ local function registerDebugCommands()
 		"交戦中の組（kosen。両部隊の ID・兵数、その組で互いに向ける計算の担当の押す力 push、経過秒数。組ごとの端数・損害などは"
 			.. "部隊ごとの値）と、交戦中の部隊（sento。部隊 ID・交戦の相手 aite（組を始めた順）・兵数・端数・交戦を始めてからの"
 			.. "交戦の損害の合計 songai と、その内訳の交戦の計算の損害 shukei・個体戦で倒された個体の数 kotaisen、交戦を始めたときの"
-			.. "兵数 kaishi、最後の計算の出ている個体の数 kotai とそのうち個体戦の相手を持つ数 kirikomi、相手ごとに分けた押す力の和 push、"
+			.. "兵数 kaishi、最後の計算の出ている個体の数 kotai とそのうち個体戦の担当の数 kirikomi（加勢 #645 も数える。DumpKosenKotai の kirikomi は数えない）、相手ごとに分けた押す力の和 push、"
 			.. "支配エリアの倍率、交戦を始めてからの秒数、同じ部隊が削った単騎の上忍の数 tanki）を JSON で返す。部隊の押す力は1回だけ求めて"
 			.. "相手の兵数の比で分け（単騎の上忍も削る部隊は、相手の部隊と将の数で等しく分けた残りを相手の部隊へ向ける。#102）、損害は部隊ごとに"
 			.. "1回だけ受ける（#89）",
