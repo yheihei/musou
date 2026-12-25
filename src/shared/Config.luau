@@ -365,7 +365,22 @@ export type WazaMitameSoDef = {
 	-- 種類。Fude は筆の跡の弧の帯、Obi は前へまっすぐ伸びる紙の帯、Kami は体の周りで回って広がる紙の輪、Usagi・Kitsune・Doku・
 	-- Hinoko は前の地面から跳ね上がる兎・狐火・毒の雫・火の粉の粒、Fuda は体から Kara〜Made の向きへ並んで飛ぶ呪符、Honoo は Kara〜Made の扇か輪の中を内から外へ
 	-- 噴き上がる炎（Haba は炎の大きさ）、Kata は敵将の型の見た目（Kata の種類の描き手。KataEnshutsuDef の Kind）をそのまま使う
-	Shu: "Fude" | "Obi" | "Kami" | "Usagi" | "Kitsune" | "Doku" | "Hinoko" | "Fuda" | "Honoo" | "Ikimono" | "Kata",
+	-- Shime は締めの一撃（WazaShime.luau。#649）: 芯の絵 E（Bakuhatsu・Doku・Kemuri。省くと出さない）を大きさ Senko で開き、幅 Haba の
+	-- 衝撃の帯を Kara〜Made（省くと一周）の縁 Hankei まで Nobi 秒で走らせ、縁に大きさ Kemuri の煙を Kazu 個、Nokori 秒残す。
+	-- 煙は火や爆発の芯 E のある技だけに出す。Kemuri を省くと煙を出さず、縁に墨の跡を Nokori 秒残す
+	Shu: "Fude"
+		| "Obi"
+		| "Kami"
+		| "Usagi"
+		| "Kitsune"
+		| "Doku"
+		| "Hinoko"
+		| "Fuda"
+		| "Honoo"
+		| "Ikimono"
+		| "Kata"
+		| "Shime",
+	Kemuri: number?,
 	-- Fude の面。Mae は体の前に立てた面で、上が 0 度・右が正（#600）
 	Men: ("Yoko" | "Tate" | "Mae")?,
 	-- Ikimono（描いた生き物。#600。WazaIkimono.luau）の、絵の名前（Koi・Sakana・Kotori・Botan・Tora・Hoo・Taikyoku）か相棒のメッシュ
@@ -1028,6 +1043,7 @@ export type MutoDoriMitameSection = {
 		Ato: number,
 		Ire: number,
 		Tsuba: number,
+		Nagasa: number,
 		Haba: number,
 		KasaHaba: number,
 		KasaToumei: number,
@@ -9670,6 +9686,57 @@ local Config: Config = {
 			-- 太極拳ここまで
 		},
 		Ougi = {
+			-- 伊賀の 4 人の奥義は専用の描き手（WazaEgaku/Katon・DokuShuriken、MutoDoriController、KintonController）が描き、ここには
+			-- 最後の一撃に足す締めの層だけを書く（#649）
+			Katon = {
+				Iro = { 255, 180, 96 },
+				Iro2 = { 96, 80, 76 },
+				Ougi = {
+					{
+						Hit = 7,
+						Shu = "Shime",
+						E = "Bakuhatsu",
+						Senko = 14,
+						Hankei = 18,
+						Kara = -50,
+						Made = 50,
+						Haba = 2.8,
+						Kazu = 5,
+						Kemuri = 10,
+						Nobi = 0.17,
+						Nokori = 1,
+					},
+				},
+			},
+			Kinton = {
+				Iro = { 255, 170, 90 },
+				Iro2 = { 128, 104, 78 },
+				Ougi = {
+					{
+						Hit = 5,
+						Shu = "Shime",
+						Hankei = 26,
+						Haba = 4.4,
+						Nobi = 0.18,
+						Nokori = 0.6,
+					},
+				},
+			},
+			MutoDori = {
+				Hito = "Yaiba",
+				Iro = { 226, 234, 245 },
+				Iro2 = { 128, 136, 158 },
+				Ougi = {
+					{
+						Hit = 11,
+						Shu = "Shime",
+						Hankei = 24,
+						Haba = 4,
+						Nobi = 0.18,
+						Nokori = 0.6,
+					},
+				},
+			},
 			Hyakutoso = {
 				Iro = { 255, 150, 190 },
 				Iro2 = { 255, 255, 255 },
@@ -10844,8 +10911,8 @@ local Config: Config = {
 		Chikai = 12,
 		ChikaiHaba = 0.2,
 		ShinIro = { 245, 252, 255 },
-		-- 外の光の色。前の水色 { 90, 215, 225 } は板に見えたので、刃の光の銀白へ（#582）
-		KasaIro = { 200, 215, 238 },
+		-- 銀の筆の下に敷く墨藍（#649。明るい空と草の上でも縁が読める）。前は水色 { 90, 215, 225 }、銀白 { 200, 215, 238 }
+		KasaIro = { 44, 50, 74 },
 		ShinToumei = 0.05,
 		Ren = {
 			Kazu = 3,
@@ -10867,19 +10934,14 @@ local Config: Config = {
 		},
 		Shime = {
 			Kiri = {
+				-- 12 本を同時に走らせると白い線の束に見えたので、6 本を少しずつ遅らせる（#649。最後の 1 本が一番太い）
 				{ Muki = 15, Keisha = 0 },
-				{ Muki = 70, Keisha = 40 },
 				{ Muki = 125, Keisha = 15 },
-				{ Muki = 170, Keisha = 55 },
 				{ Muki = 215, Keisha = 25 },
-				{ Muki = 265, Keisha = 62 },
 				{ Muki = 310, Keisha = 8 },
-				{ Muki = 345, Keisha = 48 },
 				-- 敵のいる高さを横切る低い斬撃（Keisha 0 が垂直）。Codex の講評「締めが連斬の続きに見える」で足した
-				{ Muki = 0, Keisha = 78 },
 				{ Muki = 45, Keisha = 82 },
-				{ Muki = 90, Keisha = 75 },
-				{ Muki = 135, Keisha = 80 },
+				{ Muki = 0, Keisha = 78 },
 			},
 			Haba = 2.6,
 			KasaHaba = 4,
@@ -10894,8 +10956,9 @@ local Config: Config = {
 		},
 		-- 刀を半球状に振り回す（本人の 2026-11-03「剣を半球状に振り回すやつ」）。連斬の間に体を Kaiten 回まわし、刀の仰角を Hiku〜Taka 度の間で
 		-- Nami 回上げ下げして、切っ先の光で半球をなぞる。Mae は最初の判定の何秒前から、Ato は連斬の最後の判定の何秒後まで回すか。
-		-- UdeKakudo は体の正面から刀までの水平の角度（度）。Ire は腕を書く重みを入れる秒と抜く秒。Tsuba は手から光の刃の根元までの距離で、
-		-- Haba・KasaHaba は根元の幅、KasaToumei は光の透明度。Ato2 は光の刃が通った跡の残る秒で、AtoToumei は跡の透明度。どれも見た目の値
+		-- UdeKakudo は体の正面から刀までの水平の角度（度）。Ire は腕を書く重みを入れる秒と抜く秒。Tsuba と Nagasa は手から剣気の根元と先までの
+		-- 距離（#649。前は半球の面まで伸びる光の棒で、線に見えた）、Haba・KasaHaba は銀の筆と下に敷く墨藍の筆の幅、KasaToumei は墨藍の
+		-- 透明度。Ato2 は剣気が通った跡の残る秒で、AtoToumei は跡の透明度。どれも見た目の値
 		Ken = {
 			Kaiten = 3,
 			Nami = 5,
@@ -10905,12 +10968,13 @@ local Config: Config = {
 			Mae = 0.1,
 			Ato = 0.09,
 			Ire = 0.1,
-			Tsuba = 5,
-			Haba = 0.35,
-			KasaHaba = 1.2,
-			KasaToumei = 0.7,
-			Ato2 = 0.1,
-			AtoToumei = 0.7,
+			Tsuba = 3,
+			Nagasa = 11,
+			Haba = 1.1,
+			KasaHaba = 1.5,
+			KasaToumei = 0.45,
+			Ato2 = 0.12,
+			AtoToumei = 0.45,
 		},
 	},
 
@@ -11425,11 +11489,11 @@ local Config: Config = {
 			HaraiMae = 0.2,
 			Kire = 1.7,
 			Taoshi = 0.3,
-			Yoin = 50,
-			YoinKatamuki = 35,
+			Yoin = 30,
+			YoinKatamuki = 55,
 			YoinByo = 0.25,
-			Kieru = 0.3,
-			KieruByo = 0.15,
+			Kieru = 0.2,
+			KieruByo = 0.12,
 			Kiseki = { Toumei = 0.45, UchiToumei = 0.92, Nokori = 0.09, Hikari = 0.45, Iro = { 255, 200, 120 } },
 			Hibana = 40,
 			HibanaRate = 90,

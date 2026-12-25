@@ -40,6 +40,9 @@ local KintonController = {}
 local DEF = Config.KintonMitame
 local FOLDER_NAME = "KintonMitame"
 local HOCHO_NAME = "Hocho"
+-- 大きな牛刀が手前に来たかを見る所（柄尻からの割合）と、払う間に透かす濃さの上限
+local OKINA_TEN = { 0.1, 0.5, 0.95 }
+local OKINA_HARAU_TEMAE = 0.5
 local OKINA_NAME = "Okina"
 local NETSU_NAME = "Netsu"
 local WARE_NAME = "Ware"
@@ -141,6 +144,8 @@ type Okina = {
 	kamae: number,
 	-- 払う間の火花を出しているか
 	hibanaDeteiru: boolean,
+	-- カメラの手前に来て透かしている濃さ（LocalTransparencyModifier）
+	temae: number,
 }
 
 type Kai = {
@@ -833,7 +838,7 @@ local function okinaWoDasu(kai: Kai, root: BasePart): Okina?
 	ikiteiru += #katana.parts
 	count("Okina")
 	saidaiWoKaku()
-	return { katana = katana, center = root.Position, kamae = kamae, hibanaDeteiru = false }
+	return { katana = katana, center = root.Position, kamae = kamae, hibanaDeteiru = false, temae = 0 }
 end
 
 local function okinaWoKesu(kai: Kai)
@@ -863,6 +868,18 @@ local function okinaWoUgokasu(kai: Kai, okina: Okina, t: number)
 	local right, up, back = KintonMitame.jikuOf(jotai.kaku, jotai.mizuhei)
 	katana.model:PivotTo(CFrame.fromMatrix(position, right :: any, up :: any, back :: any))
 	katana.model:SetAttribute("Ima", jotai.saki)
+	-- 刃が画面と体を塞ぐ間は透かす（柄・中ほど・切っ先のどれかが手前に来たら）。払う一瞬は、軌跡と一緒に刃が見えるように薄く残す
+	local temae = 0
+	for _, wari in OKINA_TEN do
+		temae = math.max(temae, temaeNow(position + (-back :: any) * (yotei.nagasa * wari), okina.center))
+	end
+	temae = math.min(temae, if jotai.harau then OKINA_HARAU_TEMAE else DEF.Temae.Toumei)
+	if temae ~= okina.temae then
+		okina.temae = temae
+		for _, part in katana.parts do
+			part.LocalTransparencyModifier = temae
+		end
+	end
 	for _, trail in katana.trails do
 		trail.Enabled = jotai.harau
 	end

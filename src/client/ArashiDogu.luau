@@ -275,12 +275,13 @@ local SOSA: { [string]: { E } } = {
 		ArashiDogu.KATON,
 		ArashiDogu.BAKUHATSU,
 		ArashiDogu.HONOO_AKA,
+		ArashiDogu.KEMURI_FUDE,
 	},
 	Torika = { ArashiDogu.DOKU_SHIBUKI, ArashiDogu.DOKU_EKI, ArashiDogu.DOKU_AWA, ArashiDogu.BAKUEN },
 	Sekishusai = { ArashiDogu.ZAN_SEISAI },
 	KanaOni = { ArashiDogu.KINTON_WARE, ArashiDogu.TSUCHI },
 	Oto = { ArashiDogu.USAGI, ArashiDogu.USAGI_HIDARI },
-	Uka = { ArashiDogu.KITSUNE_AKA, ArashiDogu.HONOO_AKA },
+	Uka = { ArashiDogu.KITSUNE_AKA, ArashiDogu.HONOO_AKA, ArashiDogu.KEMURI_FUDE },
 }
 local sosaDai: Part? = nil
 
@@ -318,6 +319,7 @@ function ArashiDogu.yomu()
 			ArashiDogu.KITSUNE_AO,
 			ArashiDogu.BAKUEN,
 			ArashiDogu.KEMURI_SUJI,
+			ArashiDogu.KEMURI_FUDE,
 			ArashiDogu.KATON,
 			ArashiDogu.BAKUHATSU,
 			ArashiDogu.DOKU_SHIBUKI,

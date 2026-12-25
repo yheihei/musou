@@ -7,7 +7,8 @@
 -- - 噴射: 白く飛んだ芯・主の炎（白熱 → 黄 → 橙 → 赤 → 暗い赤）・扇の中で巻き上がる炎（宇迦の炎の絵）を重ねる。主の炎は扇の開きの
 --   中へ散らし、上へ持ち上げる。扇の中に薄い黒煙と火の粉。地面に立つ炎の札（低画質で粒が間引かれても炎を残す）
 -- - 当たり 6 回のたびに噴射が強まる（芯が太り、炎の数が増え、明かりが脈打つ）。締めの前は噴射を細く絞り、手元が白熱する
--- - 締め（最後の当たり）: 扇の全体が一斉に燃え上がり、縁に炎の柱が 5 本立つ（真ん中が一番高い）。火の粉が斜め上へ噴く
+-- - 締め（最後の当たり）: 扇の全体が一斉に燃え上がり、縁に炎の柱が 5 本立つ（真ん中が一番高い）。柱は白熱 → 橙 → 暗い赤と冷え、
+--   火の粉、黒煙の順に遅れて出る。芯の爆発・地面の衝撃・残る煙は、共通の締めの層（WazaShime。#649）が足す
 -- 炎は判定の扇（半径・開き）の中に描く。体の向きは毎フレーム読み直す。数・大きさ・秒はこのファイルの頭の定数
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -52,14 +53,24 @@ local CHI_OKISA = { 2.5, 6 }
 local CHI_OKURE = 0.08
 -- 締めの炎の柱（扇の中の角度の割合と高さ）、柱の秒、扇の縁からの内側の割合
 local HASHIRA_KAKU = { -0.4, -0.2, 0, 0.2, 0.4 }
-local HASHIRA_TAKASA = { 7, 10, 13, 10, 7 }
-local HASHIRA_BYO = 0.55
+local HASHIRA_TAKASA = { 9, 13, 17, 13, 9 }
+local HASHIRA_BYO = 0.6
 local HASHIRA_UCHI = 0.82
+-- 柱の色（出てからの割合と、絵に掛ける色）と、根元の炎の大きさ（柱の高さの割合）
+local HASHIRA_IRO = {
+	{ 0.3, Color3.new(1, 1, 1) },
+	{ 0.6, Color3.fromRGB(255, 160, 84) },
+	{ 1, Color3.fromRGB(120, 40, 25) },
+}
+local HASHIRA_NE = 0.86
 -- 締めで一斉に燃え上がる炎・主の炎・火の粉・煙の数
 local SHIME_MAKI = 44
 local SHIME_MAIN = 30
 local SHIME_HINOKO = 60
-local SHIME_KEMURI = 12
+local SHIME_KEMURI = 6
+-- 締めの火の粉と煙を、燃え上がりから遅らせる秒
+local SHIME_HINOKO_OKURE = 0.04
+local SHIME_KEMURI_OKURE = 0.12
 -- 明かり（ふだん・脈・締め、届く距離）と、締めの後に残る秒
 local AKARI = 1.8
 local AKARI_MYAKU = 1.2
@@ -190,9 +201,12 @@ local function kitWoTsukuru(): Kit
 				Texture = dogu.KIRAMEKI,
 				Color = iroNarabi({ { 0, { 255, 236, 160 } }, { 1, { 255, 110, 30 } } }),
 				Size = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.16, 0.08),
+					NumberSequenceKeypoint.new(0, 0.5, 0.2),
 					NumberSequenceKeypoint.new(1, 0),
 				}),
+				-- 飛ぶ向きへ伸ばす（VelocityParallel では負の値が縦に伸びる）
+				Squash = NumberSequence.new(-1.2),
+				Orientation = Enum.ParticleOrientation.VelocityParallel,
 				Lifetime = NumberRange.new(0.5, 1),
 				Speed = NumberRange.new(25, 45),
 				Drag = 1,
@@ -247,6 +261,19 @@ local function kitWoKakusu(kit: Kit)
 	kit.light.Brightness = 0
 end
 
+-- 締めの柱の色（u は出てからの割合）
+local function hashiraIroOf(u: number): Color3
+	local mae = HASHIRA_IRO[1]
+	for _, tsugi in HASHIRA_IRO do
+		if u <= tsugi[1] then
+			local haba = tsugi[1] - mae[1]
+			return if haba > 0 then mae[2]:Lerp(tsugi[2], (u - mae[1]) / haba) else tsugi[2]
+		end
+		mae = tsugi
+	end
+	return mae[2]
+end
+
 -- 1 秒 rate の数を、この dt の間に出す数（端数は確率）
 local function kazuOf(rate: number, dt: number): number
 	local x = rate * dt
@@ -284,7 +311,7 @@ local function hajime(bamen: Bamen): Kai
 	local myakuAt = -1
 	local maeT = 0
 	local yameta = false
-	local shimeta = false
+	local shimeta, shimeHinoko, shimeKemuri = false, false, false
 	local jimen = ArashiDogu.jimenOf(WazaEgakuDogu.ashimotoOf(bamen.character, bamen.root))
 	-- 地面に立つ炎の札の場所（扇の中の角度の割合と距離の割合）と、締めの柱の地面の位置
 	local chiTen: { { kaku: number, r: number, ban: number } } = {}
@@ -390,16 +417,22 @@ local function hajime(bamen: Bamen): Kai
 				local a = ((index - 0.5) / 6 - 0.5) * kaku2 * 0.9
 				utsu(kit.ike, "main", te, katamukeru(mae, a, math.rad(math.random() * 12)), SHIME_MAIN / 6)
 			end
-			for _ = 1, 6 do
-				local ichi = ogiTen(root, (math.random() - 0.5) * 0.9, hankei2 * (0.5 + 0.5 * math.random()), kaku2)
-				utsu(kit.ike, "kemuri", ichi + UP * 4, UP, SHIME_KEMURI / 6 * ArashiDogu.herasu(dogu, ichi, 4))
+			for index, a in HASHIRA_KAKU do
+				hashiraTen[index] = ogiTen(root, a, hankei2 * HASHIRA_UCHI, kaku2)
 			end
+		end
+		if shimeta and not yameta and not shimeHinoko and t >= shime + SHIME_HINOKO_OKURE then
+			shimeHinoko = true
 			for _ = 1, 10 do
 				local ichi = ogiTen(root, (math.random() - 0.5) * 0.9, hankei2 * (0.4 + 0.6 * math.random()), kaku2)
 				utsu(kit.ike, "hinokoShime", ichi + UP, katamukeru(mae, 0, math.rad(70)), SHIME_HINOKO / 10)
 			end
-			for index, a in HASHIRA_KAKU do
-				hashiraTen[index] = ogiTen(root, a, hankei2 * HASHIRA_UCHI, kaku2)
+		end
+		if shimeta and not yameta and not shimeKemuri and t >= shime + SHIME_KEMURI_OKURE then
+			shimeKemuri = true
+			for _ = 1, 6 do
+				local ichi = ogiTen(root, (math.random() - 0.5) * 0.9, hankei2 * (0.5 + 0.5 * math.random()), kaku2)
+				utsu(kit.ike, "kemuri", ichi + UP * 4, UP, SHIME_KEMURI / 6 * ArashiDogu.herasu(dogu, ichi, 4))
 			end
 		end
 		-- 手元の火種
@@ -453,7 +486,10 @@ local function hajime(bamen: Bamen): Kai
 			local yure = math.sin(t * 13 + index * 1.7) * 4
 			ArashiDogu.komaWoKaeru(item.hi.label, ArashiDogu.KATON, koma + index)
 			ArashiDogu.fudaWoOku(dogu, item.hi, ten + UP * takasa * 0.46, takasa, toumei, yure)
-			ArashiDogu.fudaWoOku(dogu, item.ne, ten + UP * takasa * 0.22, takasa * 0.62, toumei, -yure)
+			ArashiDogu.fudaWoOku(dogu, item.ne, ten + UP * takasa * 0.3, takasa * HASHIRA_NE, toumei, -yure)
+			local iro = hashiraIroOf(u)
+			item.hi.label.ImageColor3 = iro
+			item.ne.label.ImageColor3 = iro
 		end
 		-- 明かり
 		local myakuU = math.clamp(1 - (t - myakuAt) / 0.1, 0, 1)

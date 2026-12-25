@@ -11,6 +11,7 @@
 -- - Fuda 体から Kara〜Made の向きへ、同じ間隔で並んで飛ぶ呪符（#597。360 度なら周りへ一回り）
 -- - Honoo Kara〜Made の扇か輪の中を、内から外へ噴き上がる炎（#597）
 -- - Ikimono 描いた生き物が動いて当たる（WazaIkimono。#600）
+-- - Shime 締めの一撃。芯の閃光・地面の衝撃・飛び散る切れ端・縁の煙・明かり（WazaShime。#649）
 -- - Kata 敵将の型の描き手（KataEgaku）を、描き手を変えずにそのまま呼ぶ。Yaw があれば、向きを回した見えない台を体の代わりに渡す。
 --   Subete なら、合わせる判定 1 つでなく技の判定を全部渡し、当たりのたびに呼ぶ（回ごとに見た目の変わる乱舞）
 --
@@ -29,6 +30,7 @@ local KataFude = require(script.Parent.Parent.KataFude)
 local KataKazari = require(script.Parent.Parent.KataKazari)
 local WazaEgakuDogu = require(script.Parent.Parent.WazaEgakuDogu)
 local WazaIkimono = require(script.Parent.Parent.WazaIkimono)
+local WazaShime = require(script.Parent.Parent.WazaShime)
 
 type So = Config.WazaMitameSoDef
 type Kumi = Config.WazaMitameKumiDef
@@ -452,6 +454,7 @@ local function hajime(bamen: Bamen): WazaEgakuDogu.Kai
 				elseif so.Shu == "Fuda" then fudaSo(so, momo)
 				elseif so.Shu == "Honoo" then honooSo(so, kami, momo)
 				elseif so.Shu == "Ikimono" then ikimonoSo(so, momo, bamen)
+				elseif so.Shu == "Shime" then WazaShime.egakiOf(so, kami, momo)
 				else kataSo(so, hit.hit, hit.at, kumi, bamen)
 			local nokoru = if so.Shu == "Kata"
 				then math.max(so.Nobi + so.Nokori, so.NamiByo or 0) + KATA_AMARI

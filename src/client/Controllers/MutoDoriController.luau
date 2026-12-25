@@ -13,7 +13,8 @@
 --   半径は判定の半径そのもので、発生の間に Hajime の割合から広げ、最初の判定の時には判定の半径になる
 -- - 半球の面は描かない。輪郭は、地際の絵の輪（筋の絵の帯。判定のたびに少し明るむ）と、カメラから見て奥側の面に載るごく薄い弧だけ。
 --   最後の一撃の後、輪郭は弧ごとに縮んで切れ、消える
--- - 斬撃の弧は判定の時刻に走り出す。芯は先が鋭く真ん中が太く、尾は透けてほどけ、外の光には筋の絵を貼る。
+-- - 斬撃の弧は判定の時刻に走り出す。1 本の弧は 1 枚の筆の絵（入り → 腹 → 払い。KataKazari.E.HITO_YAIBA）で、下に墨藍の濃い筆を
+--   敷く（#649。前は絵の無い白い帯 2 本で、白い板に見えた）。最後の一撃は少しずつ遅れて走り、最後の 1 本が一番太い。
 --   判定の時刻の後に知った弧は走り出してからの秒の所から出し、消えた後に知った弧は出さない。行動が変わったか体が無くなったら、
 --   次の判定の弧を出さず（サーバーも判定を出さない）、輪郭を消す
 -- - 弧の先には斬光の札（ArashiDogu.ZAN_SEISAI）が一瞬出る。連斬の判定ごとの 1 本目（主役の弧）だけ真ん中に大きな札、最後の一撃は
@@ -65,25 +66,24 @@ local FOLDER_NAME = "MutoDori"
 local KAI_NAME = "Kai"
 -- 曲げた Beam を描く細かさ（Beam の Segments）。弧の半分と輪郭の線1本ごと
 -- 光の刃の通った跡を引き始める所（刃の根元 0 から切っ先 1 への割合）
-local ATO_NE = 0.72
-local KO_SEGMENTS = 10
+local ATO_NE = 0.3
+local KO_SEGMENTS = 20
 local RINKAKU_SEGMENTS = 10
 
--- 斬撃の弧。芯は絵なしの刃の光で、太さは尾が 0・真ん中が 1・先が SAKI_HABA（振り抜く先を尖らせる）。芯の太さは弧の Haba に
--- SHIN_HABA を掛ける。外の光は弧の KasaHaba の太さで、筋の絵（KASA_E）を貼って板に見せず、後ろをほどく（太さの倍率は KASA_KIJUN）。
--- 尾は透明から濃くなり、先の端は SAKI_TOUMEI だけ薄くする。HIKARI は光の足し込み（重なっても白く飛ばないよう弱く）
-local SAKI_HABA = 0.15
-local SHIN_HABA = 0.75
-local KASA_KIJUN = { 0.55, 1, 0.2 }
+-- 斬撃の弧。銀の筆（shin）と、下に敷く墨藍の筆（kasa）の 2 枚に、同じ一筆の絵を貼る。太さは弧の Haba に SHIN_HABA・KASA_HABA を
+-- 掛ける（絵の余白のぶん太い）。先の細りとかすれは絵が持つ。HIKARI は光の足し込み（重なっても白く飛ばないよう弱く）
+local SHIN_HABA = 1.35
+local KASA_HABA = 1.75
 local SHIN_IRO = Color3.fromRGB(238, 243, 250)
-local KASA_IRO = Color3.fromRGB(165, 185, 210)
-local SHIN_TOUMEI = 0.12
-local KASA_TOUMEI = 0.55
-local SAKI_TOUMEI = 0.15
-local KASA_SAKI_TOUMEI = 0.35
-local SHIN_HIKARI = 0.55
-local KASA_HIKARI = 0.15
-local KASA_E = KataKazari.E.KASURE
+local KASA_IRO = Color3.fromRGB(44, 50, 74)
+local SHIN_TOUMEI = 0.06
+local KASA_TOUMEI = 0.4
+local SHIN_HIKARI = 0.2
+local KASA_HIKARI = 0
+local KO_E = KataKazari.E.HITO_YAIBA
+-- 最後の一撃の弧を、1 本ごとに遅らせる秒と、最後の 1 本の太さの倍率
+local SHIME_OKURE = 0.025
+local SHIME_SAIGO = 1.5
 -- カメラの側の弧・札・粒を減らす割合（自分の奥義、ほかのプレイヤーの奥義）。自分の奥義はカメラのすぐ前で画面を塞ぐ
 local KAMERA_GAWA = { 0.35, 0.6 }
 -- 濃さをこれより変わった時だけ書き直す
@@ -120,7 +120,7 @@ local SHU_BYO = 0.17
 local SHU_TOUMEI = 0.4
 local SHU_DERU = 0.4
 -- 最後の一撃の交わりの十文字の札（数・大きさの幅・秒・透明度・出す時刻の割合・足もとからの高さの下限・まとめる距離）
-local KOSA_FUDA = 10
+local KOSA_FUDA = 5
 local KOSA_OKISA = { 8, 13 }
 local KOSA_BYO = 0.24
 local KOSA_TOUMEI = 0.1
@@ -161,11 +161,13 @@ type RinkakuSen = {
 	beam: Beam,
 }
 
--- 弧1本の部品。ten は尾・真ん中・先の3つの点、shin と kasa は芯と外の光の Beam（尾から真ん中、真ん中から先の2本ずつ）
+-- 弧1本の部品。ten は尾と先の2つの点、shin と kasa は銀の筆と下に敷く墨藍の筆の Beam
 type KoBuhin = {
 	ten: { Attachment },
-	shin: { Beam },
-	kasa: { Beam },
+	shin: Beam,
+	kasa: Beam,
+	-- 太さの倍率（最後の一撃の最後の 1 本は太い）
+	bai: number,
 	-- 走っている弧と、走り出す判定の時刻（行動の開始からの秒）。走っていなければ nil
 	katachi: MutoDoriMitame.Ko?,
 	at: number,
@@ -454,19 +456,19 @@ local function kenWoFuru(kai: Kai, now: number)
 	local muki = rootCFrame:VectorToWorldSpace(MutoDoriMitame.kenMukiOf(jotai) :: any)
 	local teWorld = karadaWoKaku(kai, jotai, muki) or (rootCFrame.Position + Vector3.yAxis)
 	local center = kai.dai.Position
-	-- 光の刃は手の少し先から半球の面まで
+	-- 剣気は切っ先の手前から Nagasa まで（半球の面より外へは出さない）
 	local te = teWorld - center
-	local saki = MutoDoriMitame.kenSakiOf(te :: any, muki :: any, kai.hankei)
+	local men = MutoDoriMitame.kenSakiOf(te :: any, muki :: any, kai.hankei) :: any
 	ken.ne.Position = te + muki * DEF.Ken.Tsuba
-	ken.saki.Position = saki :: any
+	ken.saki.Position = te + muki * math.min(DEF.Ken.Nagasa, (men - te).Magnitude)
 	ken.atoNe.Position = ken.ne.Position:Lerp(ken.saki.Position, ATO_NE)
 	ken.shin.Enabled = true
 	ken.kasa.Enabled = true
 	ken.ato.Enabled = true
 	ken.shin.Width0 = DEF.Ken.Haba * jotai.omomi
 	ken.kasa.Width0 = DEF.Ken.KasaHaba * jotai.omomi
-	ken.shin.Width1 = 0
-	ken.kasa.Width1 = 0
+	ken.shin.Width1 = ken.shin.Width0
+	ken.kasa.Width1 = ken.kasa.Width0
 	-- 確かめる用に、光の刃の先の足もとからの距離の一番大きい値を書く
 	local kyori = ken.saki.Position.Magnitude
 	local folder = folderOf()
@@ -541,26 +543,22 @@ local function tsukuru(
 	local ko: { KoBuhin } = {}
 	for _ = 1, DEF.KoMax do
 		local ten: { Attachment } = {}
-		for _ = 1, 3 do
+		for _ = 1, 2 do
 			local attachment = Instance.new("Attachment")
 			attachment.Parent = dai
 			table.insert(ten, attachment)
 		end
-		local shin: { Beam } = {}
-		local kasa: { Beam } = {}
-		for index = 1, 2 do
-			local shinBeam = beamOf(ten[index], ten[index + 1], dai, SHIN_IRO, 1, KO_SEGMENTS)
-			shinBeam.LightEmission = SHIN_HIKARI
-			shinBeam.Enabled = false
-			table.insert(shin, shinBeam)
-			local kasaBeam = beamOf(ten[index], ten[index + 1], dai, KASA_IRO, 1, KO_SEGMENTS)
-			kasaBeam.LightEmission = KASA_HIKARI
-			kasaBeam.Enabled = false
-			-- 筋の絵（上下がつながる）を両方に貼り、板に見せない
-			eWoHaru(kasaBeam, KASA_E)
-			table.insert(kasa, kasaBeam)
-		end
-		table.insert(ko, { ten = ten, shin = shin, kasa = kasa, katachi = nil, at = 0, kosa = -1 })
+		-- 弧は半円まで。1 本の曲線で足りる（つなぐと、つなぎ目で帯がねじれて切れ込みが見えた）
+		local shin = beamOf(ten[1], ten[2], dai, SHIN_IRO, 1, KO_SEGMENTS)
+		shin.LightEmission = SHIN_HIKARI
+		shin.Enabled = false
+		eWoHaru(shin, KO_E)
+		local kasa = beamOf(ten[1], ten[2], dai, KASA_IRO, 1, KO_SEGMENTS)
+		kasa.LightEmission = KASA_HIKARI
+		kasa.ZOffset = -0.1
+		kasa.Enabled = false
+		eWoHaru(kasa, KO_E)
+		table.insert(ko, { ten = ten, shin = shin, kasa = kasa, bai = 1, katachi = nil, at = 0, kosa = -1 })
 	end
 
 	local ike = WazaEgakuDogu.ike(dai, IKE, {
@@ -602,9 +600,15 @@ local function tsukuru(
 	local ne, saki = Instance.new("Attachment"), Instance.new("Attachment")
 	ne.Parent = dai
 	saki.Parent = dai
+	-- 切っ先から伸びる剣気。弧と同じ筆の絵で、先へ細る（#649。前は半球の面まで伸びる絵の無い光の棒だった）
 	local kenShin = beamOf(ne, saki, dai, shinIro, DEF.ShinToumei, 1)
+	kenShin.LightEmission = SHIN_HIKARI
+	eWoHaru(kenShin, KO_E)
 	local kenKasa = beamOf(ne, saki, dai, kasaIro, DEF.Ken.KasaToumei, 1)
-	-- 通った跡は切っ先の側だけに引く（手から半球の面までの全部に引くと、半透明の板が地面と下忍を塗った。#582）
+	kenKasa.LightEmission = KASA_HIKARI
+	kenKasa.ZOffset = -0.1
+	eWoHaru(kenKasa, KO_E)
+	-- 通った跡は剣気の先の側に引く（手から半球の面までの全部に引くと、半透明の板が地面と下忍を塗った。#582）。筋の絵で払いに見せる
 	local atoNe = Instance.new("Attachment")
 	atoNe.Parent = dai
 	local ato = Instance.new("Trail")
@@ -613,7 +617,9 @@ local function tsukuru(
 	ato.Lifetime = DEF.Ken.Ato2
 	ato.Color = ColorSequence.new(shinIro)
 	ato.Transparency = NumberSequence.new(DEF.Ken.AtoToumei, 1)
-	ato.LightEmission = 0.3
+	ato.Texture = KataKazari.E.KASURE
+	ato.TextureMode = Enum.TextureMode.Stretch
+	ato.LightEmission = 0.2
 	ato.LightInfluence = 0
 	ato.Enabled = false
 	ato.Parent = dai
@@ -744,7 +750,7 @@ end
 local function hashiraseru(kai: Kai, uchi: MutoDoriMitame.Uchi)
 	local kos = MutoDoriMitame.koOf(uchi)
 	local aki = 1
-	for _, katachi in kos do
+	for index, katachi in kos do
 		while aki <= #kai.ko and kai.ko[aki].katachi ~= nil do
 			aki += 1
 		end
@@ -752,8 +758,10 @@ local function hashiraseru(kai: Kai, uchi: MutoDoriMitame.Uchi)
 		if not buhin then
 			count("KoOsaeta")
 		else
+			local shime = uchi.kind == "Shime"
 			buhin.katachi = katachi
-			buhin.at = uchi.at
+			buhin.at = uchi.at + (if shime then (index - 1) * SHIME_OKURE else 0)
+			buhin.bai = if shime and index == #kos then SHIME_SAIGO else 1
 			count("Ko")
 		end
 	end
@@ -776,26 +784,20 @@ local function kosaOf(kai: Kai, ichi: Vector3, haba: number): number
 		* ArashiDogu.herasu(DOGU, ichi, haba)
 end
 
--- 弧の濃さ kosa を Beam の透明度へ書く。尾は透明から濃くなり、先の端は少し薄い
+-- 弧の濃さ kosa を Beam の透明度へ書く（入りと払いの薄さは絵が持つ）
 local function koKosaWoKaku(buhin: KoBuhin, kosa: number)
 	if math.abs(kosa - buhin.kosa) < KOSA_SA then
 		return
 	end
 	buhin.kosa = kosa
-	local shin = 1 - (1 - SHIN_TOUMEI) * kosa
-	local kasa = 1 - (1 - KASA_TOUMEI) * kosa
-	buhin.shin[1].Transparency = NumberSequence.new(1, shin)
-	buhin.shin[2].Transparency = NumberSequence.new(shin, math.min(shin + SAKI_TOUMEI, 1))
-	buhin.kasa[1].Transparency = NumberSequence.new(1, kasa)
-	buhin.kasa[2].Transparency = NumberSequence.new(kasa, math.min(kasa + KASA_SAKI_TOUMEI, 1))
+	buhin.shin.Transparency = NumberSequence.new(1 - (1 - SHIN_TOUMEI) * kosa)
+	buhin.kasa.Transparency = NumberSequence.new(1 - (1 - KASA_TOUMEI) * kosa)
 end
 
 -- 弧の部品を隠す
 local function koWoKakusu(buhin: KoBuhin)
-	for index = 1, 2 do
-		buhin.shin[index].Enabled = false
-		buhin.kasa[index].Enabled = false
-	end
+	buhin.shin.Enabled = false
+	buhin.kasa.Enabled = false
 end
 
 -- 弧の部品 buhin を、行動の開始からの秒 keika の所へ置く。走り出してすぐの弧の後ろに切り屑と風の筋を出す
@@ -805,6 +807,10 @@ local function koWoUgokasu(kai: Kai, buhin: KoBuhin, keika: number, camera: Vect
 		return
 	end
 	local s = keika - buhin.at
+	if s < 0 then
+		-- まだ走り出さない（最後の一撃の、遅れて走る弧）
+		return
+	end
 	local ato, saki, futosa = MutoDoriMitame.koJotaiOf(katachi, s)
 	if ato == nil or saki == nil or futosa == nil then
 		buhin.katachi = nil
@@ -812,42 +818,31 @@ local function koWoUgokasu(kai: Kai, buhin: KoBuhin, keika: number, camera: Vect
 		return
 	end
 	local dasu = saki - ato >= KO_SAISHO
-	for index = 1, 2 do
-		buhin.shin[index].Enabled = dasu
-		buhin.kasa[index].Enabled = dasu
-	end
+	buhin.shin.Enabled = dasu
+	buhin.kasa.Enabled = dasu
 	if not dasu then
 		return
 	end
-	-- 尾と真ん中と先の点を置き、芯の尾の太さは 0、真ん中は太く、先は尖らせる
+	-- 尾と先の点を置く。カメラに近い所は細くする（真ん中が近い弧は、両端とも細くする）
 	local men = MutoDoriMitame.menOf(katachi)
-	local us = { ato, (ato + saki) / 2, saki }
-	local shinKijun = { 0, 1, SAKI_HABA }
-	local kasaKijun = table.clone(KASA_KIJUN)
 	local center = kai.dai.Position
-	for index, u in us do
+	local nakaU = (ato + saki) / 2
+	local naka = center + v3(MutoDoriMitame.tenOf(katachi, nakaU))
+	local nakaChikai = if camera then MutoDoriMitame.chikaiHabaOf((naka - camera).Magnitude) else 1
+	local kyoku = MutoDoriMitame.kyokuOf(katachi, ato, saki)
+	local haba = { 0, 0 }
+	for index, u in { ato, saki } do
 		local ten = MutoDoriMitame.tenOf(katachi, u)
 		oku(buhin.ten[index], ten, MutoDoriMitame.sessenOf(katachi, u), men)
-		if camera then
-			local chikai = MutoDoriMitame.chikaiHabaOf((center + v3(ten) - camera).Magnitude)
-			shinKijun[index] *= chikai
-			kasaKijun[index] *= chikai
-		end
+		local chikai = if camera then MutoDoriMitame.chikaiHabaOf((center + v3(ten) - camera).Magnitude) else 1
+		haba[index] = katachi.haba * buhin.bai * futosa * math.min(chikai, nakaChikai)
 	end
-	local kyoku = MutoDoriMitame.kyokuOf(katachi, ato, us[2])
-	for index = 1, 2 do
-		local shin, kasa = buhin.shin[index], buhin.kasa[index]
-		shin.CurveSize0 = kyoku
-		shin.CurveSize1 = kyoku
-		kasa.CurveSize0 = kyoku
-		kasa.CurveSize1 = kyoku
-		local haba = katachi.haba * SHIN_HABA * futosa
-		shin.Width0 = haba * shinKijun[index]
-		shin.Width1 = haba * shinKijun[index + 1]
-		kasa.Width0 = katachi.kasaHaba * futosa * kasaKijun[index]
-		kasa.Width1 = katachi.kasaHaba * futosa * kasaKijun[index + 1]
+	for beam, bai in { [buhin.shin] = SHIN_HABA, [buhin.kasa] = KASA_HABA } do
+		beam.CurveSize0 = kyoku
+		beam.CurveSize1 = kyoku
+		beam.Width0 = haba[1] * bai
+		beam.Width1 = haba[2] * bai
 	end
-	local naka = center + v3(MutoDoriMitame.tenOf(katachi, us[2]))
 	local kosa = kosaOf(kai, naka, katachi.kasaHaba)
 	koKosaWoKaku(buhin, kosa)
 	-- 切り屑と風の筋。通った所のどこかから、屑は外へ、風は進む向きへ

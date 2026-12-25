@@ -487,4 +487,4 @@ local function egakiOf(dogu: Dogu, so: So, at: number, kami: Color3, momo: Color
 	return nil
 end
 
-return { HIKARI = HIKARI, mukiCf = mukiCf, sakiNoSenko = sakiNoSenko, egakiOf = egakiOf }
+return { HIKARI = HIKARI, mukiCf = mukiCf, kageOf = kageOf, sakiNoSenko = sakiNoSenko, egakiOf = egakiOf }
