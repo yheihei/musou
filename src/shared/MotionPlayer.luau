@@ -17,6 +17,8 @@
 -- - 読み込みが済んでおらず長さが分からなければ、分かった時点で区間と速さを決め直す。長さはフレームごとに見る
 --   （AnimationTrack.Length は読み込みで変わっても GetPropertyChangedSignal の知らせが来ない。2026-10-17 に Studio で確かめた）
 -- - 同じトラックを流し直したら（同じクリップの別の区間など）、前の再生の終わりの予定は捨てる
+-- - 当たりの止め（#633。Options の zure）の間は、遅れた経過の位置を毎フレーム置き、追い付いたら元の速さへ返す（okuraseru）。
+--   区間の終わりの予定は遅れの無い位置から数えるので、止めても行動の終わりの時刻は変わらない
 -- - 窓口の SetMotion で差し替えた行動のモーションは、Motions の ModuleScript の Attribute の Test に JSON で入る（tests で読む）。
 --   サーバーで書くとクライアントにも複製されるので、自分の行動（クライアント）と上忍と首領の型（サーバー）のどちらにも効く
 
@@ -45,6 +47,9 @@ export type Options = {
 	-- 判定の時刻（行動の開始からの秒。早い順。KogekiYotei.timesOf）。取得元の打つコマをこの時刻に合わせて流す。
 	-- nil（キャラクターごとの型でない上忍と首領の型・下忍）とくり返すトラックは区間全体を等速で流す
 	times: { number }?,
+	-- 当たりの止め（#633。クライアントの MitameDokei）で、saki 秒後に元の動きから遅れている秒を返す関数。自分の行動だけが渡す
+	-- （hold のトラックだけに効く）
+	zure: ((saki: number) -> number)?,
 }
 
 -- 差し替えを入れる Attribute の名前（Motions の ModuleScript に付ける）
@@ -61,6 +66,9 @@ local FIRST_FRAME = 1 / 60
 
 -- トラックごとの再生の番号。流し直すたびに増やし、前の再生の予定を捨てる
 local plays: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- 終わりの姿で止めた再生の番号（トラックごと）。当たりの止めの遅れを置き直すのをやめる印
+local owatta: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 -- 差し替えの Attribute の、前に読んだ文字列と中身
 local testRaw: string? = nil
@@ -106,19 +114,21 @@ local function holdPosition(track: AnimationTrack, segment: Motions.Segment): nu
 	return math.max(math.min(segment.stop, track.Length - HOLD_MARGIN), segment.start)
 end
 
--- 区間の終わりの予定を入れる。今の位置から区間の終わりまでを速さ speed で流す。
--- くり返すなら頭へ戻して次の予定を入れ、hold なら終わりの姿で止め、ほかは止める
+-- 区間の終わりの予定を入れる。位置 kara（クリップの頭からの秒。省くと今の位置）から区間の終わりまでを速さ speed で流す。
+-- くり返すなら頭へ戻して次の予定を入れ、hold なら終わりの姿で止め、ほかは止める。hold の終わりに当たりの止めの遅れが残っていれば、
+-- 終わりの姿まで流すのを okuraseru に任せる
 local function scheduleEnd(
 	track: AnimationTrack,
 	token: number,
 	segment: Motions.Segment,
 	options: Options,
-	speed: number
+	speed: number,
+	kara: number?
 )
 	local looped = options.looped == true
 	local hold = options.hold == true and not looped
 	local target = if hold then holdPosition(track, segment) else segment.stop
-	local wait = (target - track.TimePosition) / speed - EARLY
+	local wait = (target - (kara or track.TimePosition)) / speed - EARLY
 	task.delay(math.max(wait, 0), function()
 		if plays[track] ~= token or not track.IsPlaying then
 			return
@@ -127,11 +137,75 @@ local function scheduleEnd(
 			track.TimePosition = segment.start
 			scheduleEnd(track, token, segment, options, speed)
 		elseif hold then
+			local zure = options.zure
+			if zure and zure(0) > 0 then
+				return
+			end
+			owatta[track] = token
 			track:AdjustSpeed(0)
 			track.TimePosition = target
 		else
 			track:AdjustSpeed(0)
 			track:Stop(options.endFade or options.fade)
+		end
+	end)
+end
+
+-- 当たりの止めの遅れがある間の、経過 elapsed のフレームに置く位置と、dt 秒後の位置へちょうど着く速さ。どちらも target を
+-- 越えない（くり返しにしてあるトラックが頭へ回らないように）。遅れが無ければ nil
+local function okureOf(
+	segment: Motions.Segment,
+	options: Options,
+	elapsed: number,
+	dt: number,
+	target: number
+): (number?, number)
+	local zure = options.zure
+	if not zure then
+		return nil, 0
+	end
+	local ima, saki = zure(0), zure(dt)
+	if ima <= 0 and saki <= 0 then
+		return nil, 0
+	end
+	local position = math.min(Motions.segmentPosition(segment, elapsed - ima), target)
+	local tsugi = math.min(Motions.segmentPosition(segment, elapsed + dt - saki), target)
+	return position, if dt > 0 then math.max(tsugi - position, 0) / dt else 0
+end
+
+-- 最後の区切り（か等速の区間）を速さ speed で流している間に、当たりの止めの遅れがあれば、毎フレームのアニメーションの前に遅れた
+-- 位置を置く。追い付いたら元の速さへ返す。遅れが無い間は何も書かない。okurete は流し始めにもう遅れているか
+local function okuraseru(
+	track: AnimationTrack,
+	token: number,
+	segment: Motions.Segment,
+	options: Options,
+	clock: () -> number,
+	speed: number,
+	okurete: boolean
+)
+	if not options.zure or options.hold ~= true then
+		return
+	end
+	local target = holdPosition(track, segment)
+	local kaiteiru = okurete
+	local connection: RBXScriptConnection
+	connection = RunService.PreAnimation:Connect(function(dt: number)
+		if plays[track] ~= token or owatta[track] == token or not track.IsPlaying then
+			connection:Disconnect()
+			return
+		end
+		local elapsed = clock()
+		local position, hayasa = okureOf(segment, options, elapsed, dt, target)
+		if position then
+			kaiteiru = true
+			track.TimePosition = position
+			track:AdjustSpeed(hayasa)
+		elseif kaiteiru then
+			kaiteiru = false
+			local moto = math.min(Motions.segmentPosition(segment, elapsed), target)
+			track.TimePosition = moto
+			track:AdjustSpeed(if moto >= target then 0 else speed)
 		end
 	end)
 end
@@ -155,12 +229,15 @@ local function follow(
 		if plays[track] ~= token or not track.IsPlaying then
 			done = true
 		else
-			local position, speed, last = Motions.segmentStep(segment, clock(), dt)
-			track.TimePosition = position
-			track:AdjustSpeed(speed)
+			local elapsed = clock()
+			local position, speed, last = Motions.segmentStep(segment, elapsed, dt)
+			local okure, okureHayasa = okureOf(segment, options, elapsed, dt, holdPosition(track, segment))
+			track.TimePosition = okure or position
+			track:AdjustSpeed(if okure then okureHayasa else speed)
 			if last then
 				done = true
-				scheduleEnd(track, token, segment, options, speed)
+				scheduleEnd(track, token, segment, options, speed, position)
+				okuraseru(track, token, segment, options, clock, speed, okure ~= nil)
 			end
 		end
 		if done and connection then
@@ -232,6 +309,9 @@ local function apply(track: AnimationTrack, token: number, options: Options, pla
 	end
 	if not segment.whole or hold then
 		scheduleEnd(track, token, segment, options, segment.speed)
+	end
+	if hold then
+		okuraseru(track, token, segment, options, clock, segment.speed, false)
 	end
 end
 

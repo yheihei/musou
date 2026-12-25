@@ -87,7 +87,6 @@ local GuardCounterJikan = require(ReplicatedStorage.Shared.GuardCounterJikan)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Hibana = require(ReplicatedStorage.Shared.Hibana)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
-local KameraYure = require(ReplicatedStorage.Shared.KameraYure)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local Kanki = require(ReplicatedStorage.Shared.Kanki)
 local MusouOto = require(ReplicatedStorage.Shared.MusouOto)
@@ -101,6 +100,7 @@ local OugiHatsudo = require(ReplicatedStorage.Shared.OugiHatsudo)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Stats = require(ReplicatedStorage.Shared.Stats)
+local Tegotae = require(ReplicatedStorage.Shared.Tegotae)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -166,8 +166,8 @@ local combos: { [Player]: Combo.State } = {}
 local meichuOtoJotai: { [Player]: { oto: MeichuOto.State, bango: number } } = {}
 -- 命中の火花を出した数（Hibana.luau。1人の攻撃ごと）
 local hibanaJotai: { [Player]: Hibana.State } = {}
--- 当てたときのカメラの揺れの覚え（KameraYure.luau。1人ごと）
-local yureJotai: { [Player]: KameraYure.State } = {}
+-- 当たりの手応えの合図（Tegotae.luau）に書いた番号。1人ごと
+local tegotaeBango: { [Player]: number } = {}
 -- 奥義の ID（キャラクター定義の ougi）から引く中身
 local ougiEntries: { [string]: OugiEntry } = {}
 
@@ -441,25 +441,16 @@ local function showHibana(player: Player, origin: Vector3, model: Model, hantei:
 	end
 end
 
--- 当てた本人のカメラを、武器種と締めの当たりかで揺らす（#141。描くのは KameraYureController）
-local function yurasu(player: Player, hantei: Vfx.Hantei)
-	local tsuyosa = KameraYure.tsuyosaOf(bukishuNameOf(player), hantei.shime)
-	if tsuyosa <= 0 then
-		return
-	end
-	local state = yureJotai[player]
-	if not state then
-		state = KameraYure.new()
-		yureJotai[player] = state
-	end
-	if KameraYure.yurusu(state, os.clock(), tsuyosa) then
-		player:SetAttribute("KameraYureTsuyosa", tsuyosa)
-		player:SetAttribute("KameraYureKaisu", ((player:GetAttribute("KameraYureKaisu") :: number?) or 0) + 1)
-	end
+-- 判定 1 つで当てた手応え（体の動きの止め・カメラの揺れ・画角。#633）を、当てた人の Attribute で 1 回だけ知らせる
+-- （動かすのはクライアントの TegotaeController）
+local function shiraseruTegotae(player: Player, aizu: Tegotae.Aizu)
+	local bango = (tegotaeBango[player] or 0) + 1
+	tegotaeBango[player] = bango
+	player:SetAttribute(Tegotae.ATTRIBUTE, Tegotae.kaku(bango, aizu))
 end
 
 -- 攻撃を1体に当てる。attack は攻撃したプレイヤーの攻撃の能力値、hantei は当てる判定（命中の火花に渡す）。
--- 当てたかと、下忍をこれで倒したかを返す
+-- 当てたか、下忍をこれで倒したか、当てた相手が上忍か首領かを返す
 local function hitOne(
 	player: Player,
 	origin: Vector3,
@@ -468,7 +459,7 @@ local function hitOne(
 	hit: Config.HitDef,
 	style: Style,
 	hantei: Vfx.Hantei
-): (boolean, boolean)
+): (boolean, boolean, boolean)
 	-- 吹き飛びと打ち上げの軌道は、下忍の個体と上忍・首領の個体が、技の吹き飛ばす強さから決める（Combat/Hanno）
 	local joninId = JoninKotaiService.idOf(model)
 	local hanno = hit.Reaction
@@ -497,9 +488,8 @@ local function hitOne(
 		killed = landed and not EnemyService.isAlive(model)
 	end
 	if landed then
-		Vfx.hit(model, hantei.hikari)
+		Vfx.hit(model, hantei.hikari, true)
 		showHibana(player, origin, model, hantei)
-		yurasu(player, hantei)
 		if style.gauge then
 			PlayerService.addOugiGauge(player, Config.Ougi.GainPerHit)
 		end
@@ -511,7 +501,7 @@ local function hitOne(
 			dokuWoTsukeru(player, model)
 		end
 	end
-	return landed, killed
+	return landed, killed, joninId ~= nil
 end
 
 -- 技の判定を1つ出し、形に入った敵に当てる。飛び道具のように時間差のある当たりは、その秒数だけ遅らせる
@@ -521,7 +511,7 @@ end
 -- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）。
 -- kisekiKari なら、斬る・蹴る判定（見た目 Kiseki）にも技の仮エフェクトを出す（手足を動かすモーションの無い体。kisekiKariOf）。
 -- shime はこの判定が締めか（HibanaHade.isShime）、label は記録に書く技（命中の火花の強さと記録。Vfx.Hantei）、
--- otoShime は重い当たりの音を鳴らす判定か
+-- otoShime は重い当たりの音を鳴らす判定か、tegotae は手応えの重さ（Tegotae.omosaOf。nil は手応えを知らせない）
 local function doHit(
 	player: Player,
 	root: BasePart,
@@ -534,7 +524,8 @@ local function doHit(
 	kisekiKari: boolean?,
 	shime: boolean?,
 	label: string?,
-	otoShime: boolean?
+	otoShime: boolean?,
+	tegotae: Tegotae.Omosa?
 )
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local base = Hitbox.originFor(shape, root)
@@ -605,9 +596,11 @@ local function doHit(
 	end
 	-- この判定で当てた数と倒した下忍の数、まだ届いていない当たりの数
 	local ateta, taoshita, pending = 0, 0, 0
-	local function count(landed: boolean, killed: boolean)
+	local shoNiAtatta = false
+	local function count(landed: boolean, killed: boolean, sho: boolean)
 		if landed then
 			ateta += 1
+			shoNiAtatta = shoNiAtatta or sho
 			atatta()
 		end
 		if killed then
@@ -648,6 +641,12 @@ local function doHit(
 	end
 	kazoechu = false
 	atariOto(sugu)
+	if tegotae and sugu > 0 then
+		shiraseruTegotae(
+			player,
+			{ omosa = tegotae, kazu = sugu, taoshita = taoshita, sho = shoNiAtatta, hajime = hajime }
+		)
+	end
 	report()
 end
 
@@ -770,7 +769,12 @@ local function perform(
 	local label = if step then `{waza} {step}` else waza
 	-- 重い当たりの音は、どの奥義も最後の一段で鳴らす（見た目の締めを持たない奥義も）
 	local otoShimeAt = if style.kogeki == Actions.Ougi then HibanaHade.shimeAtOf(timeline) else shimeAt
-	for _, scheduled in ActionState.hits(timeline) do
+	local hits = ActionState.hits(timeline)
+	local times = table.create(#hits) :: { number }
+	for _, scheduled in hits do
+		table.insert(times, scheduled.at)
+	end
+	for _, scheduled in hits do
 		local once: { [Model]: boolean }? = nil
 		if hitOnce then
 			once = hitOnce[scheduled.at] or {}
@@ -787,7 +791,23 @@ local function perform(
 				local look = if steer then hitLookOf(current, steer) else nil
 				local shime = HibanaHade.isShime(scheduled.at, shimeAt)
 				local otoShime = HibanaHade.isShime(scheduled.at, otoShimeAt)
-				doHit(player, current, scheduled.hit, style, once, waza, t, look, kisekiKari, shime, label, otoShime)
+				-- 手応えの重さ（#633）。奥義はどれも最後の一段だけ
+				local tegotae = Tegotae.omosaOf(times, scheduled.at, otoShime, style.kogeki == Actions.Ougi)
+				doHit(
+					player,
+					current,
+					scheduled.hit,
+					style,
+					once,
+					waza,
+					t,
+					look,
+					kisekiKari,
+					shime,
+					label,
+					otoShime,
+					tegotae
+				)
 			end
 		end
 		if scheduled.at <= 0 then
@@ -1061,6 +1081,29 @@ function CombatService.start()
 			end
 			SoundPlayer.playAt(name, root)
 			return `{player.Name} の位置で {name} を鳴らした`
+		end
+	)
+	DebugCommand.register(
+		"SetTegotae",
+		"<Tome|Yure|Gakaku|all> <倍率|off>",
+		"当たりの手応え（体の動きの止め・カメラの揺れ・画角の一押し。#633）の倍率を変える（確かめる用。0 は出さない、1 か off で元の値）",
+		function(shurui, value)
+			local bai = if value == "off" or value == nil then nil else tonumber(value)
+			if value ~= "off" and value ~= nil and (bai == nil or bai < 0) then
+				error("倍率は 0 以上の数か off", 0)
+			end
+			local kaeta: { string } = {}
+			for name, attribute in Tegotae.BAI do
+				if shurui == "all" or shurui == name then
+					workspace:SetAttribute(attribute, bai)
+					table.insert(kaeta, name)
+				end
+			end
+			if #kaeta == 0 then
+				error("手応えの種類は Tome・Yure・Gakaku・all のどれか", 0)
+			end
+			table.sort(kaeta)
+			return `{table.concat(kaeta, "・")} の倍率を {tostring(bai or 1)} にした`
 		end
 	)
 	DebugCommand.register(
@@ -1434,7 +1477,7 @@ function CombatService.start()
 		combos[player] = nil
 		meichuOtoJotai[player] = nil
 		hibanaJotai[player] = nil
-		yureJotai[player] = nil
+		tegotaeBango[player] = nil
 		ougiLogs[player] = nil
 		ougiFrom[player] = nil
 		counterKekka[player] = nil

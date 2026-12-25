@@ -822,6 +822,41 @@ export type HibanaSection = {
 export type KameraYureDef = {
 	Tsujo: number,
 	Shime: number,
+	Ougi: number,
+}
+
+-- 当たりの手応え（#633）。重さごとの止める秒
+export type TegotaeTomeDef = {
+	Karui: number,
+	Shime: number,
+	Ougi: number,
+}
+
+-- 画角の一押し（度。負で寄る）と、寄る秒・保つ秒・戻す秒
+export type GakakuOshiDef = {
+	Do: number,
+	Iri: number,
+	Tamotsu: number,
+	Modoshi: number,
+}
+
+export type TegotaeSection = {
+	Aida: number,
+	Tome: {
+		Susumi: number,
+		Oitsuki: number,
+		Jogen: number,
+		Kihon: TegotaeTomeDef,
+		Bukishu: { [string]: TegotaeTomeDef },
+		Ninzu: { Kazu: number, Tasu: number },
+	},
+	Gakaku: { Shime: GakakuOshiDef, Ougi: GakakuOshiDef },
+}
+
+-- 当てた体の白い光（Vfx.hit）の透明度と秒
+export type AtariHikariDef = {
+	Toumei: number,
+	Nokori: number,
 }
 
 -- 武器種の構え（#141。KamaeController）。MoveSpeed より速くなると腕だけの構えへ替え、StopSpeed より遅くなると足までの構えへ戻す。
@@ -988,6 +1023,9 @@ export type KameraYureSection = {
 	Shindo: number,
 	Yoko: number,
 	Aida: number,
+	Ninzu: { Kazu: number, Bai: number },
+	Jogen: number,
+	Yowai: { Made: number, Nagasa: number, Yoko: number },
 }
 
 -- 敵将の技を派手にする共通の層（#506）の、技の重さ（通常・チャージ・乱舞）ごとの値。KataHade 節の Dan
@@ -3318,6 +3356,8 @@ export type DaiEnshutsuSection = {
 	HikeiTime: number,
 	SeiatsuTime: number,
 	KikiTime: number,
+	OugiTime: number,
+	UchitoriTime: number,
 }
 
 export type SumiobiFushime = {
@@ -4006,6 +4046,9 @@ export type Config = {
 	Hibana: HibanaSection,
 	MatoYure: { Haba: number, Kaisu: number, Kankaku: number },
 	KameraYure: KameraYureSection,
+	Tegotae: TegotaeSection,
+	AtariHikari: { Jibun: AtariHikariDef, Hoka: AtariHikariDef },
+	Gakaku: { Haba: { number }, Touch: number },
 	KataHade: KataHadeSection,
 	MutoDoriMitame: MutoDoriMitameSection,
 	KintonMitame: KintonMitameSection,
@@ -10894,18 +10937,73 @@ local Config: Config = {
 		OtoAida = 0.08,
 	},
 
-	-- 攻撃を当てたときのカメラの揺れ（#141 の PM判断 2026-11-01 16:07「金鬼は重さ」）。当てた本人の画面だけで、形は
-	-- KameraYure.luau。Bukishu は武器種ごとの強さ（スタッド。Tsujo は通常の当たり、Shime は締めの当たり）で、表に無い武器種は
-	-- 揺らさない。Nagasa は揺れの秒、Shindo は1秒の揺れの回数、Yoko は横の幅の倍率（重さは縦で出す）、Aida はまとめて当てても
-	-- 揺らし直さない秒。見た目の値で、遊んで確かめた値ではない
+	-- 攻撃を当てたときのカメラの揺れ（#141 の PM判断 2026-11-01 16:07「金鬼は重さ」。締めを全部の武器種へ広げたのは #633 の
+	-- PM判断 2026-12-25）。当てた本人の画面だけで、形は KameraYure.luau。Bukishu は武器種ごとの強さ（スタッド。Tsujo は通常の
+	-- 当たり、Shime は締めの当たり、Ougi は奥義の最後の一段。0 は揺らさない）で、表に無い武器種は揺らさない。通常の当たりで揺れるのは
+	-- 斬馬刀だけで、重さの違いに残す。シャオランの奥義は相棒の層（WazaAibou の Yure）が揺らすので 0。
+	-- Nagasa は揺れの秒、Shindo は1秒の揺れの回数、Yoko は横の幅の倍率（重さは縦で出す）、Aida はまとめて当てても
+	-- 揺らし直さない秒。Ninzu は判定 1 つで Kazu 体以上に当てたときに締めと奥義の強さに掛ける倍率、Jogen はその後の上限。
+	-- Yowai は Made スタッドより弱い当たりの揺れの秒と横の倍率（弱い揺れは縦だけの短い揺れにして、強い揺れと形を変える）。
+	-- 見た目の値で、遊んで確かめた値ではない
 	KameraYure = {
 		Bukishu = {
-			Zanbato = { Tsujo = 0.12, Shime = 0.32 },
+			Shuriken = { Tsujo = 0, Shime = 0.1, Ougi = 0.32 },
+			Doku = { Tsujo = 0, Shime = 0.1, Ougi = 0.32 },
+			Katana = { Tsujo = 0, Shime = 0.14, Ougi = 0.35 },
+			Zanbato = { Tsujo = 0.12, Shime = 0.32, Ougi = 0.45 },
+			Gofu = { Tsujo = 0, Shime = 0.12, Ougi = 0.35 },
+			Makimono = { Tsujo = 0, Shime = 0.12, Ougi = 0.35 },
+			Efude = { Tsujo = 0, Shime = 0.1, Ougi = 0.32 },
+			Taikyoku = { Tsujo = 0, Shime = 0.18, Ougi = 0 },
 		},
 		Nagasa = 0.28,
 		Shindo = 14,
 		Yoko = 0.5,
 		Aida = 0.12,
+		Ninzu = { Kazu = 10, Bai = 1.2 },
+		Jogen = 0.45,
+		Yowai = { Made = 0.2, Nagasa = 0.18, Yoko = 0 },
+	},
+
+	-- 当たりの手応え（#633 の PM判断 2026-12-25。本人「より爽快により派手に」）。当てた本人の画面の見た目だけで、判定・行動の長さ・
+	-- 受付は変えない。合図は Tegotae.luau、止めの計算は AtariTome.luau、画角は Gakaku（クライアント）。
+	-- Aida は、次の判定がこの秒より早く来る途中の当たりを知らせない秒。
+	-- Tome は体の動きの止め（秒）。Karui は通常の 1〜5 段目とチャージの途中、Shime は締め、Ougi は奥義の最後の一段。Kihon は表に無い
+	-- 武器種の値。Ninzu は判定 1 つで Kazu 体以上に当てた締めと奥義に足す秒。Susumi は止めの間に進める割合、Oitsuki は止めの後に
+	-- 追い付く速さの倍率、Jogen は遅れの上限の秒。0 にすれば止めない。
+	-- Gakaku は画角の一押し（度。負で寄る）と、寄る秒・保つ秒・戻す秒。どれも見た目の値で、遊んで確かめた値ではない
+	Tegotae = {
+		Aida = 0.12,
+		Tome = {
+			Susumi = 0.08,
+			Oitsuki = 1.5,
+			Jogen = 0.13,
+			Kihon = { Karui = 0.034, Shime = 0.07, Ougi = 0.1 },
+			Bukishu = {
+				Katana = { Karui = 0.034, Shime = 0.084, Ougi = 0.1 },
+				Zanbato = { Karui = 0.05, Shime = 0.1, Ougi = 0.12 },
+				Taikyoku = { Karui = 0.05, Shime = 0.084, Ougi = 0.12 },
+			},
+			Ninzu = { Kazu = 5, Tasu = 0.017 },
+		},
+		Gakaku = {
+			Shime = { Do = -1.8, Iri = 0.03, Tamotsu = 0.05, Modoshi = 0.2 },
+			Ougi = { Do = -4, Iri = 0.04, Tamotsu = 0.09, Modoshi = 0.32 },
+		},
+	},
+
+	-- 当てた体を一瞬白く光らせる光（Vfx.hit。サーバー）。Jibun はプレイヤーの当たり、Hoka は兵どうし・将・付いてくる人物の当たり
+	-- （#633 の PM判断 2026-12-25。同じ強さで光ると、自分の一撃がどれか分からない）。Hoka は手前の体に隠れたら見せない
+	AtariHikari = {
+		Jibun = { Toumei = 0.3, Nokori = 0.08 },
+		Hoka = { Toumei = 0.72, Nokori = 0.06 },
+	},
+
+	-- カメラの画角（クライアントの Gakaku.luau が、名前ごとの増減を足して書く唯一の口。#633）。Haba は増減の合計の下限と上限（度）、
+	-- Touch はタッチ端末で掛ける倍率（画面が小さく、同じ動きが大きく感じる）
+	Gakaku = {
+		Haba = { -12, 9 },
+		Touch = 0.6,
 	},
 
 	-- 金鬼の金遁の見た目（#107 #141 の PM判断 2026-11-02 17:53「今の周囲の棒状のものではなく、包丁と読める形・演出」。金鬼は伝説の
@@ -19554,6 +19652,8 @@ local Config: Config = {
 		-- （#182 の PM判断 10/22 朝。知らせそのものは Hikei 節の NoticeTime 秒出す）
 		SeiatsuTime = 1.4,
 		KikiTime = 1.6, -- 味方軍の拠点の孤立・味方部隊の苦戦・味方の上忍の退避と撤退の後、危機として祝賀を端に縮める秒数
+		OugiTime = 0.75, -- 自分の奥義の発動に、墨帯と立ち絵のカットインを出す秒数（#632）
+		UchitoriTime = 1.7, -- 敵将を討ち取ったときの墨帯を出す秒数（#632）
 	},
 
 	-- 墨帯のカットイン（#182 の PM判断 2026-10-22 15:37・15:47）。撃破の節目と自分の秘計の発動に、画面の上寄りを横切る短い墨の帯を

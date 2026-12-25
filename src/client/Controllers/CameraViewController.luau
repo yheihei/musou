@@ -2,12 +2,14 @@
 -- カメラの位置・向き・縦の画角・画面の横と縦の比を、戦闘のフェーズの間だけ Config.luau の CameraView 節の Interval ごとに
 -- Remotes.ReportCameraView でサーバーへ送る。サーバーはこれで下忍を出撃メンバーの視界の外に出す（CameraViewService）。
 -- 待機中の人とイベントシーンの再生中は送らない（サーバーはキャラクターの向きで代える）。
+-- 画角は、当たりの手応えなどで一瞬動かした分（Gakaku.luau）を除いた元の値を送る（下忍を出す所が、演出で変わらないように）。
 -- 画面が明けて戦場が見えるようになった知らせ（#358。gamenAketa）も、同じ Remote の 6 つ目の値で送る（カメラの値は添えない）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CameraView = require(ReplicatedStorage.Shared.CameraView)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Gakaku = require(script.Parent.Parent.Gakaku)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local EventSceneController = require(script.Parent.EventSceneController)
 
@@ -44,7 +46,7 @@ function CameraViewController.start()
 				local size = camera.ViewportSize
 				local aspect = if size.Y > 0 then size.X / size.Y else Config.CameraView.FallbackAspect
 				local frame = camera.CFrame
-				remote:FireServer(frame.Position, frame.LookVector, camera.FieldOfView, aspect)
+				remote:FireServer(frame.Position, frame.LookVector, Gakaku.motoOf(camera), aspect)
 			end
 		end
 	end)

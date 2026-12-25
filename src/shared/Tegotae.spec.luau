@@ -1,0 +1,48 @@
+--!strict
+local Config = require("./Config")
+local Tegotae = require("./Tegotae")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local AIDA = Config.Tegotae.Aida
+
+test("締めは重く、奥義は最後の一段だけを知らせる", function()
+	expect(Tegotae.omosaOf({ 0.1, 0.5 }, 0.5, true, false)).toBe("Shime")
+	expect(Tegotae.omosaOf({ 0.1, 0.5 }, 0.5, true, true)).toBe("Ougi")
+	expect(Tegotae.omosaOf({ 0.1, 0.5 }, 0.1, false, true)).toBe(nil)
+end)
+
+test(
+	"次の判定がすぐ来る途中の当たりは知らせず、間が空いていれば軽い当たりにする",
+	function()
+		expect(Tegotae.omosaOf({ 0.1, 0.1 + AIDA / 2 }, 0.1, false, false)).toBe(nil)
+		expect(Tegotae.omosaOf({ 0.1, 0.1 + AIDA * 2 }, 0.1, false, false)).toBe("Karui")
+		expect(Tegotae.omosaOf({ 0.1, 0.1 }, 0.1, false, false)).toBe("Karui")
+	end
+)
+
+test("Attribute の 1 行に書いた当たりを、同じ行動のものとして読み戻せる", function()
+	local hajime = 1766650000.123456
+	local aizu =
+		Tegotae.yomu(Tegotae.kaku(7, { omosa = "Shime", kazu = 12, taoshita = 3, sho = true, hajime = hajime })) :: any
+	expect(aizu.omosa).toBe("Shime")
+	expect(aizu.kazu).toBe(12)
+	expect(aizu.taoshita).toBe(3)
+	expect(aizu.sho).toBe(true)
+	expect(Tegotae.onajiKa(aizu.hajime, hajime)).toBe(true)
+end)
+
+test("形の違う値は読まない", function()
+	for _, value in { 1, "", "7:Shime:1:0:2:1.0", "7:Nani:1:0:1:1.0" } :: { any } do
+		expect(Tegotae.yomu(value)).toBe(nil)
+	end
+end)
+
+test("大勢に当てた締めは長く止め、軽い当たりは人数で変えない", function()
+	local function tome(omosa: Tegotae.Omosa, kazu: number): number
+		return Tegotae.tomeOf("Shuriken", { omosa = omosa, kazu = kazu, taoshita = 0, sho = false, hajime = 0 })
+	end
+	expect(tome("Shime", 30) > tome("Shime", 1)).toBe(true)
+	expect(tome("Karui", 30)).toBe(tome("Karui", 1))
+end)

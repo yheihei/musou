@@ -7,8 +7,9 @@
 -- TouchControlsController）、帯は SumiobiHyoji、拠点の制圧は HikeiNoticeController が出す。秒数は Config.luau の DaiEnshutsu 節と
 -- GekihaEnshutsu 節の FushimeTime にある。
 --
--- - 順番は、危機（Kiki）・自分の秘計（Hikei）・拠点の制圧（Seiatsu）・節目（Fushime）の順。自分の入力の手応えを先にし、
---   戦況の変化を撃破の祝賀より先にする。危機は画面に新しい大演出を出さず、今の表示（体力の赤・残り時間の赤・ミニマップ・
+-- - 順番は、危機（Kiki）・敵将の討ち取り（Uchitori）・自分の秘計（Hikei）・自分の奥義（Ougi）・拠点の制圧（Seiatsu）・
+--   節目（Fushime）の順。自分の入力の手応えを先にし、戦況の変化を撃破の祝賀より先にする。敵将の討ち取りは 1 戦に数回の一番の
+--   見せ場なので、入力の手応えよりも先にする（#632 の PM判断 2026-12-25）。危機は画面に新しい大演出を出さず、今の表示（体力の赤・残り時間の赤・ミニマップ・
 --   台詞・秘計の知らせの並び）を隠さないために、ほかの大演出を端に縮める
 -- - 拠点の制圧（味方軍が拠点を取った。#182 の PM判断 10/22 朝の、資料の「拠点制圧 1.4 + 0.3 秒」）は、画面の真ん中に出さず、
 --   今ある秘計の知らせの並び（右上、ミニマップの左）に「拠点制圧」の知らせを出し、大演出の間だけ払いと金の線と飛沫を添える。
@@ -29,7 +30,7 @@ local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
 local Moji = require("./Moji")
 
-export type Shurui = "Hikei" | "Seiatsu" | "Fushime"
+export type Shurui = "Hikei" | "Seiatsu" | "Fushime" | "Ougi" | "Uchitori"
 export type Katachi = "Midashi" | "Hashi"
 -- 危機の出来事の種類。味方軍の拠点の孤立（Koritsu）、味方部隊の苦戦（Kusen）、味方の上忍の一時退避・再出撃不可・撤退（Gundan）
 export type KikiDekigoto = "Koritsu" | "Kusen" | "Gundan"
@@ -51,7 +52,7 @@ local DaiEnshutsu = {}
 DaiEnshutsu.KIKEN_TAIRYOKU = 0.3
 
 -- 大演出の順番（大きいほど先）
-DaiEnshutsu.YUSEN = { Fushime = 1, Seiatsu = 2, Hikei = 3 } :: { [Shurui]: number }
+DaiEnshutsu.YUSEN = { Fushime = 1, Seiatsu = 2, Ougi = 3, Hikei = 4, Uchitori = 5 } :: { [Shurui]: number }
 
 -- 体力 health（上限 maxHealth）が危険か（HUD の体力のゲージと体力の数を赤くする。危険の割合は KIKEN_TAIRYOKU。上限が 0 なら
 -- 危険とみなす）。大演出の危機（isKiki）と違い、倒れている間（体力 0）も危険にする
@@ -76,6 +77,10 @@ function DaiEnshutsu.jikanOf(shurui: Shurui, kaku: number?): number
 		return p.HikeiTime + p.Kieru
 	elseif shurui == "Seiatsu" then
 		return p.SeiatsuTime + p.Kieru
+	elseif shurui == "Ougi" then
+		return p.OugiTime + p.Kieru
+	elseif shurui == "Uchitori" then
+		return p.UchitoriTime + p.Kieru
 	end
 	local times = Config.GekihaEnshutsu.FushimeTime
 	return times[math.clamp(kaku or 1, 1, #times)] + p.Kieru

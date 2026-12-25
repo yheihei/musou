@@ -44,6 +44,7 @@ local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
+local MitameDokei = require(script.Parent.Parent.MitameDokei)
 
 local MotionController = {}
 
@@ -227,6 +228,12 @@ local function play(rig: Rig)
 		hold = not looped,
 		elapsed = elapsed,
 		times = times,
+		-- 当たりの止めの遅れ（#633）
+		zure = if startedAt
+			then function(saki: number): number
+				return MitameDokei.zureOf(startedAt, saki)
+			end
+			else nil,
 	})
 	rig.current = track
 end

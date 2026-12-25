@@ -16,6 +16,7 @@
 --   曲を流し、会話を終えたら下げて止める（#126 の PM判断 2026-11-10 10:58。ジングルは KetchakuController）。
 --   会話の無い勝利で締め台詞と続ける行を出している間（伊賀2・伊賀3。KetchakuController.isShimeChu）も同じ案で流す
 -- - イベントシーンのうち sentoBgm のシーン（EventScenes.luau。伊賀4 の孫市を倒した後）は、同じ案で戦闘の曲を小さく続ける
+-- - 曲の Sound は SoundGroup（BgmOnryo）に束ねる。奥義や敵将の討ち取りの間に曲だけを下げるのは BgmOnryo で、ここの音量とは別
 -- - 流している場面を Bgm フォルダの Attribute の Scene に、向かっている音量を Volume に書く（テストプレイでの確認用）
 -- - 場面が変わったら、環境音（#338。Sounds.luau の kankyo。ロビーの庭の水・鳥・鹿威し）も同じ場面のものに切り替える
 --   （SoundPlayer.setKankyo。場面の判断は BGM と同じ 1 つ）
@@ -29,6 +30,7 @@ local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local BgmOnryo = require(script.Parent.Parent.BgmOnryo)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local EventSceneController = require(script.Parent.EventSceneController)
@@ -184,6 +186,7 @@ function BgmController.start()
 			sound.SoundId = `rbxassetid://{definition.id}`
 			sound.Looped = true
 			sound.Volume = 0
+			sound.SoundGroup = BgmOnryo.group()
 			sound.Parent = folder
 			tracks[scene] = { sound = sound, target = 0, tween = nil }
 			if scene == "Battle" then
@@ -199,6 +202,7 @@ function BgmController.start()
 			sound.SoundId = `rbxassetid://{definition.id}`
 			sound.Looped = true
 			sound.Volume = 0
+			sound.SoundGroup = BgmOnryo.group()
 			sound.Parent = folder
 			battleSounds[definition.id] = sound
 		end

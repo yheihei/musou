@@ -733,16 +733,22 @@ function Vfx.maboroshiKemuri(position: Vector3)
 	end
 end
 
--- 当てた体 model を一瞬光らせる。hikari を渡すと、白の代わりにその色・透明度・秒で光らせる（ガードカウンターの閃きの案の命中の光。#56）
-function Vfx.hit(model: Model, hikari: Config.GuardCounterMeichuDef?)
+-- 当てた体 model を一瞬光らせる。hikari を渡すと、白の代わりにその色・透明度・秒で光らせる（ガードカウンターの閃きの案の命中の光。#56）。
+-- jibun はプレイヤーの当たりか。兵どうし・将・付いてくる人物の当たりは薄く短くし、手前の体に隠れたら見せない（#633 の PM判断
+-- 2026-12-25。同じ強さで光ると、自分の一撃がどれか分からない。値は Config.luau の AtariHikari 節）
+function Vfx.hit(model: Model, hikari: Config.GuardCounterMeichuDef?, jibun: boolean?)
+	local def = if jibun then Config.AtariHikari.Jibun else Config.AtariHikari.Hoka
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = if hikari
 		then Color3.fromRGB(hikari.Iro[1], hikari.Iro[2], hikari.Iro[3])
 		else Color3.new(1, 1, 1)
-	highlight.FillTransparency = if hikari then hikari.Toumei else 0.3
+	highlight.FillTransparency = if hikari then hikari.Toumei else def.Toumei
 	highlight.OutlineTransparency = 1
+	if not jibun then
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	end
 	highlight.Parent = model
-	Debris:AddItem(highlight, if hikari then hikari.Nokori else 0.08)
+	Debris:AddItem(highlight, if hikari then hikari.Nokori else def.Nokori)
 end
 
 -- 判定の見た目の煙玉と衝撃（#49 の PM判断 2026-10-30 15:45 の4。Config.luau の判定の Mitame の Kemuri と Shogeki）と、

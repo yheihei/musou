@@ -82,7 +82,6 @@ local KotaiFukaController = require(Controllers:WaitForChild("KotaiFukaControlle
 local NageShurikenController = require(Controllers:WaitForChild("NageShurikenController"))
 local MutoDoriController = require(Controllers:WaitForChild("MutoDoriController"))
 local HibanaController = require(Controllers:WaitForChild("HibanaController"))
-local KameraYureController = require(Controllers:WaitForChild("KameraYureController"))
 local KataEnshutsuController = require(Controllers:WaitForChild("KataEnshutsuController"))
 local YamiController = require(Controllers:WaitForChild("YamiController"))
 local HanabiraController = require(Controllers:WaitForChild("HanabiraController"))
@@ -221,8 +220,8 @@ KintonController.start()
 require(Controllers:WaitForChild("WazaEgakuController")).start()
 -- サーバーの命中の光と C4 の煙玉に書いた種類と位置から、命中の波紋（カメラへ向けた細い輪）を自分の画面で出す（#49）
 HibanaController.start()
--- 重い武器を当てた本人のカメラを短く揺らす（KameraYure.luau）
-KameraYureController.start()
+-- 自分の攻撃が当たった手応え（体の動きの止め・カメラの揺れ・画角の一押し。#633）。ローカル変数を増やさないよう、その場で読む
+require(Controllers:WaitForChild("TegotaeController")).start()
 -- 攻撃が敵に当たった音（通常は軽く、締めは重く）。ローカル変数を増やさないよう、その場で読む
 require(Controllers:WaitForChild("MeichuOtoController")).start()
 KataEnshutsuController.start()

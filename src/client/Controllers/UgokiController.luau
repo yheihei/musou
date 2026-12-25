@@ -46,6 +46,7 @@ local Taiki = require(ReplicatedStorage.Shared.Taiki)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 local KataKazari = require(script.Parent.Parent.KataKazari)
+local MitameDokei = require(script.Parent.Parent.MitameDokei)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
 
 local UgokiController = {}
@@ -489,7 +490,9 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 			kazoeru(characterId, mei)
 		end
 		if bairitsu then
-			current.t = (serverNow - at) * bairitsu
+			-- 自分の体だけ、当たりの止めの遅れを引く（#633。ほかの人の体は止めない）
+			local zure = if model == Players.LocalPlayer.Character then MitameDokei.zureOf(at) else 0
+			current.t = (serverNow - at - zure) * bairitsu
 		else
 			-- 型の速さの写し（#426）で、実時間を動きの表の時間に直す（サーバーの判定の時刻と同じ写し）
 			local hayasaAtai, tobaiAtai = model:GetAttribute(KataHayasa.HAYASA), model:GetAttribute(KataHayasa.TOBAI)
