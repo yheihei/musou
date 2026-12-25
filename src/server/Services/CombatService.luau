@@ -441,8 +441,9 @@ local function showHibana(player: Player, origin: Vector3, model: Model, hantei:
 	end
 end
 
--- 行動 1 回の手応えの覚え。ateta は 1 体でも当てたか、shime は締めを知らせたか（Tomenai は体を止めない合図だけ）
-type TegotaeOboe = { ateta: boolean, shime: ("Tometa" | "Tomenai")? }
+-- 行動 1 回の手応えの覚え。ateta は 1 体でも当てたか、shime は締めを知らせたか（Tomenai は体を止めない合図だけ）、machi は済んで
+-- いない締めの数（まだ出していない締めの判定と、放って届いていない締めの当たり）
+type TegotaeOboe = { ateta: boolean, shime: ("Tometa" | "Tomenai")?, machi: number }
 
 -- 判定 1 つで当てた手応え（体の動きの止め・カメラの揺れ・画角。#633）を、当てた人の Attribute で 1 回だけ知らせる
 -- （動かすのはクライアントの TegotaeController）
@@ -579,6 +580,16 @@ local function doHit(
 			hajime = if tomeru then hajime else Tegotae.TOMENAI,
 		})
 	end
+	-- 締めが sumi 個済んだ。締めの判定も飛んでいる締めの当たりも残っていなければ、最後の一段に相手がいなかった技（途中の当たりで
+	-- 全員を倒した・届く前に倒れた）の締めを知らせる
+	local function shimeOwari(sumi: number)
+		if otoShime then
+			oboe.machi -= sumi
+			if oboe.machi == 0 and oboe.ateta then
+				shimeTegotae(false, 0, 0, false)
+			end
+		end
+	end
 	local function atariOto(kazu: number)
 		if kazu > 0 then
 			shiraseruMeichuOto(player, `{waza}:{hajime}`, otoShime == true, style.kogeki == Actions.Ougi, kazu)
@@ -656,6 +667,7 @@ local function doHit(
 					count(hitOne(player, position, target.ref, attack, hit, style, hantei))
 				end
 				pending -= 1
+				shimeOwari(1)
 				report()
 			end)
 		else
@@ -677,10 +689,8 @@ local function doHit(
 		end
 	elseif sugu > 0 then
 		shimeTegotae(true, sugu, taoshita, shoNiAtatta)
-	elseif otoShime and oboe.ateta then
-		-- 途中の当たりで全員を倒して、最後の一段に相手が残っていない
-		shimeTegotae(false, 0, 0, false)
 	end
+	shimeOwari(1 - pending)
 	report()
 end
 
@@ -806,11 +816,14 @@ local function perform(
 	-- 奥義の時刻は、攻撃の速さで割らない
 	local ougi = style.kogeki == Actions.Ougi
 	local hayasa = if ougi then 1 else PlayerService.getStats(player).AttackSpeed
-	local oboe: TegotaeOboe = { ateta = false }
+	local oboe: TegotaeOboe = { ateta = false, machi = 0 }
 	local hits = ActionState.hits(timeline)
 	local times = table.create(#hits) :: { number }
 	for _, scheduled in hits do
 		table.insert(times, scheduled.at)
+		if HibanaHade.isShime(scheduled.at, otoShimeAt) then
+			oboe.machi += 1
+		end
 	end
 	for _, scheduled in hits do
 		local once: { [Model]: boolean }? = nil

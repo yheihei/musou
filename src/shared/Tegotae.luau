@@ -4,7 +4,8 @@
 -- 一押し（Gakaku）に配る。値は Config.luau の Tegotae 節と KameraYure 節。Roblox の API は使わない
 --
 -- - 重さは 3 つ。通常の 1〜5 段目とチャージの途中は Karui、締め（通常の 6 段目・C1〜C6 の最後・ガードカウンターの返し）は Shime、
---   奥義の最後の一段は Ougi。締めの直前（Aida 秒の中）の当たりも締めに含める（C6 の、衝撃の前の重い一撃）
+--   奥義の最後の一段は Ougi。締めの直前（Aida 秒の中）に離れて出る当たりも締めに含める（C6 の、衝撃の前の重い一撃。連打の
+--   続きの当たりは含めない）
 -- - 次の判定がすぐ（Aida 秒より早く）来る途中の当たりは知らせない（多段の技がずっと止まって見えないように）
 -- - 締めは行動ごとに 1 回。途中の当たりで全員を倒し、最後の一段に相手が残っていなくても、当てた行動なら知らせる
 -- - 奥義の途中・相手の残っていない締め・遅れて届く締め（飛び道具）は、体を止めない合図（hajime が TOMENAI）にする。
@@ -45,8 +46,16 @@ local ONAJI = 0.001
 -- 速さの特技で、手応えの出る回数を変えない）
 function Tegotae.omosaOf(times: { number }, at: number, shimeAt: number?, ougi: boolean, hayasa: number?): Omosa?
 	local aida = Config.Tegotae.Aida / math.max(hayasa or 1, 0.01) - ONAJI
-	if shimeAt and at >= shimeAt - math.max(aida, ONAJI) and at <= shimeAt + ONAJI then
-		return if ougi then "Ougi" else "Shime"
+	if shimeAt and at <= shimeAt + ONAJI and at >= shimeAt - math.max(aida, ONAJI) then
+		local renda = false
+		if at < shimeAt - ONAJI then
+			for _, mae in times do
+				renda = renda or (mae < at - ONAJI and at - mae < aida)
+			end
+		end
+		if not renda then
+			return if ougi then "Ougi" else "Shime"
+		end
 	end
 	for _, tsugi in times do
 		if tsugi > at + ONAJI and tsugi - at < aida then

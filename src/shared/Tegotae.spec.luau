@@ -11,8 +11,10 @@ test("締めと奥義の最後の一段は重く、奥義の途中は軽い当�
 	expect(Tegotae.omosaOf({ 0.1, 0.5 }, 0.5, 0.5, false)).toBe("Shime")
 	expect(Tegotae.omosaOf({ 0.1, 0.5 }, 0.5, 0.5, true)).toBe("Ougi")
 	expect(Tegotae.omosaOf({ 0.1, 0.5 }, 0.1, 0.5, true)).toBe("Karui")
-	-- 締めの直前の当たりは、締めに含める
-	expect(Tegotae.omosaOf({ 0.5 - AIDA / 2, 0.5 }, 0.5 - AIDA / 2, 0.5, false)).toBe("Shime")
+	-- 締めの直前に離れて出る当たりは締めに含め、連打の続きは含めない
+	local mae = 0.5 - AIDA / 2
+	expect(Tegotae.omosaOf({ mae, 0.5 }, mae, 0.5, false)).toBe("Shime")
+	expect(Tegotae.omosaOf({ mae - AIDA / 2, mae, 0.5 }, mae, 0.5, false)).toBe(nil)
 end)
 
 test(
