@@ -107,7 +107,7 @@ export type AntenSection = {
 	MatsuJogen: number,
 }
 
--- 出撃前の画面（全画面の巻物。#603）
+-- 出撃前の画面（#647）
 export type SentakuMakiSection = {
 	SaishoMoji: number,
 	SaishoOsu: number,
@@ -5022,7 +5022,7 @@ local Config: Config = {
 		},
 	},
 
-	-- 出撃前の画面（全画面の巻物。#603。本人 2026-12-22 の採用案）。人数・戦場・キャラ・忍計・出撃の面と下の帯。
+	-- 出撃前の画面（#647。本人 2026-12-25 の採用案）。人数・シナリオ・ステージ・キャラを 1 画面ずつ選ぶ。
 	-- 大きい画面と小さい画面で寸法の表を分け、配置の計算は SentakuMaki.luau
 	SentakuMaki = {
 		SaishoMoji = 12, -- 大きい画面の寸法を縮めてよい下限の、いちばん小さい文字（基準 14）の大きさ。下回る画面は小さい画面の寸法にする

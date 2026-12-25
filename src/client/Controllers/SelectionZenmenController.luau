@@ -1,34 +1,33 @@
 --!strict
--- 出撃前の画面（全画面の巻物。#603。本人が採用した案 2026-12-22）。ロビーのフェーズで、待機中でない人に出す。本番と Studio で
+-- 出撃前の画面（#647。本人が採用した見本 2026-12-25）。ロビーのフェーズで、待機中でない人に出す。本番と Studio で
 -- 同じものを出す。選択は Remotes で送り、受け付けるかはサーバーが決める。画面は届いた PartyState（PartyClient）だけを映し、
--- 先回りして変えない。拒否の理由は SelectionRejected で届き、下の帯の知らせに出す。
--- 窓と面は src/client/Selection の Maki で始まるモジュール。段の進み方と配置の計算は ReplicatedStorage.Shared.SentakuMaki。
+-- 先回りして変えない。拒否の理由は SelectionRejected で届き、見出しの下の知らせに出す。
+-- 窓と画面は src/client/Selection の Maki で始まるモジュール。進み方と配置の計算は ReplicatedStorage.Shared.SentakuMaki。
 --
--- - 段は「人数 → 戦場 → キャラ → 忍計 → 出撃」。今の段だけを大きく開き、決定で次へ進む。済んだ段は畳んだ面を押すと戻れ、
---   一度出撃まで進んだ後は、直した段の決定で出撃へ直接戻る。人数の段は募集の組のリーダーにだけあり（#604）、戦場はリーダーだけが
---   選ぶ。リーダーでない人はキャラから始まる
--- - 段は本人の画面だけが持つ（サーバーへ送らない）。画面を開いた時に、前回の選択が残っていれば出撃の段から始める（人数の段が
---   ある人は、いつも人数から始め、選択が残っていれば決定で出撃へ進む）。開いてから
---   まだ何も押していない間に届いた選択（保存や切符から戻った分）でも、始める段を決め直す
+-- - 「人数 → シナリオ → ステージ → キャラ」を 1 画面ずつ出し、キャラの画面で出撃する。札を押すと選んで、届いたところで次へ進む
+--   （決定のボタンは無い）。人数の画面は募集の組のリーダーにだけあり（#604）、シナリオとステージはリーダーだけが選ぶ。リーダーで
+--   ない人はキャラから始まる。忍計はキャラの画面から寄り道で開く
+-- - 今の画面は本人だけが持つ（サーバーへ送らない）。開くたびに最初の画面から始める。前回の選択は選ばれたまま残っているので、続けて
+--   押せば出撃まで進む。開いてからまだ何も押していない間は、届いた様子で最初の画面を決め直す
 -- - タイトル画面（TitleController）を出している間と、切符からの出撃を待つ間（IdoClient.machi）は出さない
 --   （後ろのボタンをゲームパッドで選べないように）
--- - 下の帯の左のボタンは、前の段があれば「戻る」、最初の段なら「閉じる」。B も同じ。人数・ステージ・キャラクターを選んで
+-- - 左上のボタンは、前の画面があれば「もどる」、最初の画面なら「とじる」。B も同じ。人数・ステージ・キャラクターを選んで
 --   いなくても閉じられる。募集の組（PartyState の jogen がある）にいる間の閉じるは Remotes.TaishutsuKumi を送る退出で、サーバーが
 --   本人だけを組から抜けさせて、空の PartyState で画面が閉じる。主のパーティー（募集が無効のサーバーと戦闘のサーバー）では画面を
 --   閉じるだけでサーバーへ何も送らず、所属・リーダー・人数・選択は変わらない。閉じている間は開き直す入口
 --   （SelectionIriguchi.Hiraku「出撃の準備」。ゲームパッドは Y）を出し、戦闘から戻ったときと募集の組に入ったときは画面を
 --   出し直す（#185 の PM判断 2026-11-13・11-14。出し分けは ReplicatedStorage.Shared.SentakuHiraki）。
 --   閉じた直後（Ui.MENU_SWITCH_GUARD 秒）は入口を受けない
--- - ゲームパッドのときは、画面が開いたら最初のボタンを選ぶ（スティックと十字キーで移動、A で押す）。選べるのは今の段のボタンと、
---   下の帯の決定。Y（ShutsugekiHe）は決定、B（Modoru）は戻る。出撃の段では Y で出撃の面を選ぶ（押すのは A）。段が移ったら、
---   その段のボタンを選び直す。開いた時に選ぶのと、外れた選択を戻すのは SentakuMamori（#640。タイトル画面や結果の画面から
---   続けて押した A が止まるまでは、最初のボタンを選ばない）
--- - 人数・ステージ・キャラクターを本人が選んだら、その選択が届いたところで決定へフォーカスを移す（OKURU。本人 2026-12-23。#608）。
---   マウスで選んだ人も Enter で決定できる。断られた時・段が移った時・待つ間に別のボタンへ動かした時は移さない。
---   ゲームパッドのほかは札へフォーカスを移さず、段が移って決定を押せなければ外す。タッチは枠の動きだけを見せる
+-- - ゲームパッドのときは、画面が開いたら最初のボタンを選ぶ（スティックと十字キーで移動、A で押す）。最初のボタンは選んである札で、
+--   キャラを選んであるリーダーは出撃の帯。Y（ShutsugekiHe）は今の選択のまま次へ進み、キャラの画面では出撃の帯を選ぶ（押すのは A）。
+--   B（Modoru）は戻る。画面が替わったら、その画面のボタンを選び直す。開いた時に選ぶのと、外れた選択を戻すのは SentakuMamori
+--   （#640。タイトル画面や結果の画面から続けて押した A が止まるまでは、最初のボタンを選ばない）
+-- - リーダーがキャラクターを選んだら、その選択が届いたところで出撃の帯へフォーカスを移す（本人 2026-12-23。#608）。マウスで
+--   選んだ人も Enter で出撃できる。断られた時・画面が替わった時・待つ間に別のボタンへ動かした時は移さない。
+--   ゲームパッドのほかは札へフォーカスを移さず、画面が替わったら外す。タッチは移さない
 -- - 拒否の音は Cancel。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす。
 --   画面を閉じた後に届いた拒否（出撃を続けて押した2回目の NotLobby など）は、出さず鳴らさない
--- - 拒否の理由と、サーバーを移れなかった理由と今いる場所の文（IdoClient.shippai）は、下の帯の知らせに出す
+-- - 拒否の理由と、サーバーを移れなかった理由と今いる場所の文（IdoClient.shippai）は、見出しの下の知らせに出す
 --   （画面の上の浮いた文は幕に重なるので、IdoClient.shiraseAzukaru で隠す。出しておく秒は Config の Ido 節の ShippaiHyoji）。
 --   着いたサーバーが出撃を中止した後は、帰還の欄（KikanSection）が同じ文を常設するので、知らせには出さない（#190）
 
@@ -62,7 +61,7 @@ local SectionKit = require(SelectionFolder:WaitForChild("SectionKit"))
 
 local SelectionZenmenController = {}
 
--- 戻る（B）と決定（Y）の操作の名前
+-- 戻る（B）と、今の選択のまま進む（Y）の操作の名前
 local MODORU_ACTION = "SelectionModoru"
 local KETTEI_ACTION = "SelectionKettei"
 -- 閉じた画面を開き直す入口（Y）の操作の名前と、入口のボタンの大きさ・画面の端からの余白・上の部品とあける間（ピクセル）。
@@ -76,10 +75,13 @@ local MARGIN = 16
 local HEADER_HEIGHT = 40
 local SMALL_HEADER_HEIGHT = 36
 
--- 選んだら決定へフォーカスを移す選択（Remotes の名前）と、届いた選択がその値になったか
+-- 届いたら画面かフォーカスを移す選択（Remotes の名前）と、届いた選択がその値になったか
 local OKURU: { [string]: (state: RemoteSchema.PartyState, atai: unknown) -> boolean } = {
 	SetKumiJogen = function(state, atai)
 		return state.jogen == atai
+	end,
+	SelectStory = function(state, atai)
+		return state.story == atai
 	end,
 	SelectStage = function(state, atai)
 		return state.stage == atai
@@ -112,16 +114,16 @@ function SelectionZenmenController.start()
 	local iriguchi = Ui.screenGui("SelectionIriguchi", Ui.Layer.Selection, { hirakuButton })
 	iriguchi.Enabled = false
 
-	-- 窓（後で作る）。面が呼ぶ知らせは、窓ができてから出す
+	-- 窓（後で作る）。画面が呼ぶ知らせは、窓ができてから出す
 	local mado: MakiMado.Mado? = nil
-	local function showMessage(text: string, seconds: number?)
+	local function showMessage(text: string, seconds: number?, moto: GuiObject?)
 		if mado then
-			mado.shirase(text, seconds)
+			mado.shirase(text, seconds, moto)
 		end
 	end
 
-	-- 今の段（画面を出していない間は nil）と、画面を開いてから本人が何か押したか
-	local dan: SentakuMaki.Dan? = nil
+	-- 今の画面の番号（出していない間は nil）と、開いてから本人が何か押したか
+	local dan: number? = nil
 	local osita = false
 	-- 選んだ札を押した時（後で決める）
 	local okuruMachi: (remoteName: string, atai: unknown) -> () = function() end
@@ -145,14 +147,14 @@ function SelectionZenmenController.start()
 				okuruMachi(remoteName, (...))
 			end
 		end,
-		notify = function(text: string)
-			showMessage(text)
+		notify = function(text: string, moto: GuiObject?)
+			showMessage(text, nil, moto)
 		end,
 	}
 
-	local hirakuMen: (saki: number) -> () = function() end
+	local iku: (saki: number) -> () = function() end
 	local gamen = MakiMado.build(context, function(saki)
-		hirakuMen(saki)
+		iku(saki)
 	end)
 	mado = gamen
 
@@ -177,11 +179,11 @@ function SelectionZenmenController.start()
 		end
 	end
 
-	-- 今の選択と段を描く
-	local function egaku(ugoku: boolean)
+	-- 今の選択と画面を描く。iri はその画面に入ったところか
+	local function egaku(iri: boolean)
 		local state = PartyClient.get()
 		if state and dan and gamen.screen.Enabled then
-			gamen.egaku(state, dan, ugoku)
+			gamen.egaku(state, dan, iri)
 		end
 	end
 	Ui.onSafeAreaChanged(function()
@@ -203,8 +205,8 @@ function SelectionZenmenController.start()
 		end)
 	end)
 
-	-- 今の段の最初のボタンを選び直す（面が開く途中でまだ見えないボタンは、見えた時に選ぶ。#640）。
-	-- ゲームパッドのほかは札を選ばず、押せる決定を選んでいる時だけ残す（マウスで選んだ人の Enter）
+	-- 今の画面の最初のボタンを選び直す。ゲームパッドのほかは札を選ばず、押せる出撃の帯を選んでいる時だけ残す
+	-- （マウスで選んだ人の Enter）
 	local function erabinaosu()
 		if Ui.inputKind() == "Gamepad" then
 			SentakuMamori.saishoHe()
@@ -214,88 +216,99 @@ function SelectionZenmenController.start()
 		if
 			selected
 			and selected:IsDescendantOf(gamen.screen)
-			and not (selected == gamen.kettei and SentakuMamori.eraberu(selected))
+			and not (selected == gamen.shutsugeki and SentakuMamori.eraberu(selected))
 		then
 			GuiService.SelectedObject = nil
 		end
 	end
 
-	-- 本人が押して、届くのを待っている選択。moto は押した時にフォーカスのあったボタン
-	local okuri: { remote: string, atai: unknown, moto: GuiObject? }? = nil
-	-- 待っている選択が届いていたら、決定へフォーカスを移す
-	local function okuruKettei()
-		local machi = okuri
-		local state = PartyClient.get()
-		if not machi or not state or not OKURU[machi.remote](state, machi.atai) then
-			return
-		end
-		task.spawn(function()
-			-- 札を押した A を離すまで待つ（同じ A で決定まで押さないように）
-			Ui.waitForSelectable()
-			if okuri ~= machi then
-				return
-			end
-			okuri = nil
-			local kettei = gamen.kettei
-			if not dan or not SentakuMamori.eraberu(kettei) or GuiService.SelectedObject ~= machi.moto then
-				return
-			end
-			if Ui.inputKind() ~= "Touch" then
-				GuiService.SelectedObject = kettei
-			end
-			gamen.nerau(dan.ima)
-		end)
-	end
-	function okuruMachi(remoteName: string, atai: unknown)
-		if OKURU[remoteName] then
-			okuri = { remote = remoteName, atai = atai, moto = GuiService.SelectedObject }
-			-- 選んであるものをもう一度押した時は、もう届いている
-			okuruKettei()
-		end
-	end
+	-- 本人が押して、届くのを待っている選択。dan は押した画面、moto は押した時にフォーカスのあったボタン
+	local okuri: { remote: string, atai: unknown, dan: number, moto: GuiObject? }? = nil
 
-	-- 段 saki へ移る
+	-- 画面 saki へ移る
 	local function utsuru(saki: number)
 		if not dan then
 			return
 		end
 		osita = true
-		local tsugi = SentakuMaki.utsuru(dan, saki)
-		dan = tsugi
+		dan = saki
 		okuri = nil
 		gamen.kesu()
 		egaku(true)
 		erabinaosu()
 	end
 
-	-- 畳んだ面を押した
-	function hirakuMen(saki: number)
+	-- 待っている選択が届いていたら、次の画面へ移る。キャラクターなら、リーダーの出撃の帯へフォーカスを移す
+	local function todoitara()
+		local machi = okuri
 		local state = PartyClient.get()
-		if not state or not dan then
+		if not machi or not state or not OKURU[machi.remote](state, machi.atai) then
+			return
+		end
+		if dan ~= machi.dan then
+			okuri = nil
 			return
 		end
 		local yosu = MakiMado.yosuOf(state)
-		if SentakuMaki.hirakeruKa(dan, saki, yosu) then
-			SoundPlayer.playUi("Confirm")
-			utsuru(saki)
-		elseif saki < SentakuMaki.saishoOf(yosu) then
-			SoundPlayer.playUi("Cancel")
-			showMessage(RejectMessage.of("NotLeader"))
+		if machi.dan ~= SentakuMaki.CHARA then
+			okuri = nil
+			local saki = SentakuMaki.tsugiOf(machi.dan, yosu)
+			if saki then
+				utsuru(saki)
+			end
+			return
+		end
+		if not yosu.leader or Ui.inputKind() == "Touch" then
+			okuri = nil
+			return
+		end
+		task.spawn(function()
+			-- 札を押した A を離すまで待つ（同じ A で出撃まで押さないように）
+			Ui.waitForSelectable()
+			if okuri ~= machi then
+				return
+			end
+			okuri = nil
+			if SentakuMamori.eraberu(gamen.shutsugeki) and GuiService.SelectedObject == machi.moto then
+				GuiService.SelectedObject = gamen.shutsugeki
+			end
+		end)
+	end
+	function okuruMachi(remoteName: string, atai: unknown)
+		if OKURU[remoteName] and dan then
+			okuri = { remote = remoteName, atai = atai, dan = dan, moto = GuiService.SelectedObject }
+			-- 選んであるものをもう一度押した時は、もう届いている
+			todoitara()
 		end
 	end
 
-	-- 決定。次の段へ進む。出撃の段では、ゲームパッドで出撃の面を選ぶだけ（押すのは A）
-	local function kettei(naniDe: string)
+	-- 画面の中のボタンで、別の画面へ行く（選んだステージの札・忍計・忍計の決定）
+	function iku(saki: number)
 		local state = PartyClient.get()
 		if not state or not dan then
 			return
 		end
-		if dan.ima == SentakuMaki.SHUTSUGEKI or gamen.kakushi() then
+		if saki < SentakuMaki.saishoOf(MakiMado.yosuOf(state)) then
+			SoundPlayer.playUi("Cancel")
+			showMessage(RejectMessage.of("NotLeader"))
+			return
+		end
+		SoundPlayer.playUi("Confirm")
+		utsuru(saki)
+	end
+
+	-- 今の選択のまま次の画面へ進む（Y）。キャラの画面では、出撃の帯を選ぶだけ（押すのは A）
+	local function susumu(naniDe: string)
+		local state = PartyClient.get()
+		if not state or not dan then
+			return
+		end
+		if dan == SentakuMaki.CHARA or gamen.kakushi() then
 			erabinaosu()
 			return
 		end
 		local saki = SentakuMaki.tsugiOf(dan, MakiMado.yosuOf(state))
-		InputLog.note(`決定（{naniDe}）`)
+		InputLog.note(`進む（{naniDe}）`)
 		if saki then
 			SoundPlayer.playUi("Confirm")
 			utsuru(saki)
@@ -316,7 +329,7 @@ function SelectionZenmenController.start()
 	local tojitaAt = 0
 	local refreshNow: () -> () = function() end
 
-	-- 閉じる（最初の段の「閉じる」と B）。募集の組にいる間は退出で、サーバーが本人だけを抜けさせ、空の PartyState が届いて
+	-- 閉じる（最初の画面の「とじる」と B）。募集の組にいる間は退出で、サーバーが本人だけを抜けさせ、空の PartyState が届いて
 	-- 画面が閉じる（続けて押した分は、サーバーが組にいない人の分として捨てる）。主のパーティーでは画面を閉じるだけで、
 	-- サーバーへ何も送らない
 	local function tojiru(naniDe: string)
@@ -332,14 +345,14 @@ function SelectionZenmenController.start()
 		end
 	end
 
-	-- 戻る。前の段が無ければ閉じる
+	-- 戻る。前の画面が無ければ閉じる
 	local function modoru(naniDe: string)
 		local state = PartyClient.get()
 		if not state or not dan then
 			return
 		end
 		local saki = SentakuMaki.maeOf(dan, MakiMado.yosuOf(state))
-		-- 巻物を出していない間（出撃を中止した後）は、段が無いので閉じる
+		-- 画面を隠している間（出撃を中止した後）は、閉じる
 		SoundPlayer.playUi("Cancel")
 		if saki and not gamen.kakushi() then
 			InputLog.note(`戻る（{naniDe}）`)
@@ -350,9 +363,6 @@ function SelectionZenmenController.start()
 	end
 	gamen.modoru.Activated:Connect(function()
 		modoru("ボタン")
-	end)
-	gamen.kettei.Activated:Connect(function()
-		kettei("ボタン")
 	end)
 
 	-- 閉じた画面を、入口から開き直す
@@ -400,13 +410,13 @@ function SelectionZenmenController.start()
 			and not IdoClient.machi()
 	end
 
-	-- 段を、届いた選択に合わせる。段が変わったら true
+	-- 今の画面を、届いた選択に合わせる。替わったら true
 	local function awaseru(state: RemoteSchema.PartyState): boolean
 		local yosu = MakiMado.yosuOf(state)
 		local mae = dan
-		local ato = if mae and osita then SentakuMaki.awaseru(mae, yosu) else SentakuMaki.hajimeOf(yosu)
+		local ato = if mae and osita then SentakuMaki.awaseru(mae, yosu) else SentakuMaki.saishoOf(yosu)
 		dan = ato
-		return mae ~= nil and mae.ima ~= ato.ima
+		return mae ~= ato
 	end
 
 	local wasVisible = false
@@ -418,7 +428,7 @@ function SelectionZenmenController.start()
 		local visible = hyoji.gamen
 		gamen.screen.Enabled = visible
 		wariate(visible, MODORU_ACTION, Enum.KeyCode.ButtonB, modoru)
-		wariate(visible, KETTEI_ACTION, Enum.KeyCode.ButtonY, kettei)
+		wariate(visible, KETTEI_ACTION, Enum.KeyCode.ButtonY, susumu)
 		iriguchi.Enabled = hyoji.iriguchi
 		wariate(hyoji.iriguchi, HIRAKU_ACTION, Enum.KeyCode.ButtonY, hiraku)
 		-- サーバーを移れなかった文は、この画面を出している間は知らせに出す（浮いた文は幕の上に重なる）
@@ -435,8 +445,8 @@ function SelectionZenmenController.start()
 			if utsutta then
 				okuri = nil
 			end
-			okuruKettei()
-			-- 段が変わったら、今の段のボタンを選び直す。選んでいたボタンが消えた時は SentakuMamori が選び直す
+			todoitara()
+			-- 画面が替わったら、今の画面のボタンを選び直す。選んでいたボタンが消えた時は SentakuMamori が選び直す
 			local selected = GuiService.SelectedObject
 			if
 				wasVisible
@@ -508,13 +518,13 @@ function SelectionZenmenController.start()
 			return gamen.screen.Enabled and dan ~= nil
 		end,
 		saisho = function(): GuiObject?
-			return if dan then gamen.saisho(dan.ima) else nil
+			return if dan then gamen.saisho(dan) else nil
 		end,
 	})
 	Ui.onSelectionMoved(gamen.screen, function()
 		SoundPlayer.playUi("Cursor")
 	end)
-	-- 言語が変わったら、今の状態で面の文を書き直す
+	-- 言語が変わったら、今の状態で画面の文を書き直す
 	GengoKanri.onKawatta(refresh)
 	refresh()
 end

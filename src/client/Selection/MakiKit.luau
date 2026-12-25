@@ -1,6 +1,6 @@
 --!strict
--- 出撃前の画面（巻物。#603）の面に共通する型と部品。色・明朝の字・縦書き・麻の葉・巻いた面・面の枠。
--- 状態は文字で書かず、開いた幅・枠の色・印で見せる（本人 2026-11-13「選択中の文字はなくしてほしい」）。
+-- 出撃前の画面（#647）の各画面と、結果の画面・出撃の一枚絵に共通する型と部品。色・明朝の字・縦書き・麻の葉・枠・札の動き。
+-- 状態は文字で書かず、枠の色・明るさ・印で見せる（本人 2026-11-13「選択中の文字はなくしてほしい」）。
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
@@ -16,25 +16,29 @@ local Ui = require(script.Parent.Parent.Ui)
 
 local MakiKit = {}
 
--- 面の見え方。Hiraku は今の段で大きく開く、Tatamu は済んで細く畳む、Narabu は出撃の段で並べて開く、Maki はまだ巻いている
-export type Mitame = "Hiraku" | "Tatamu" | "Narabu" | "Maki"
-
--- 面を描くのに要る今の様子
+-- 画面を描くのに要る今の様子
 export type Egaku = {
 	s: SentakuMaki.Sunpo,
-	-- 英語で出しているか（字の長さが違うので、題字の大きさと札の向きを変える）
+	-- 英語で出しているか（字の長さが違うので、題字の大きさを変える）
 	eigo: boolean,
 	state: RemoteSchema.PartyState,
 	me: RemoteSchema.MemberState?,
 	leader: boolean,
 	stage: Stages.Stage?,
-	-- 戦場の面に出しているストーリーのクラン
+	-- 選んでいるシナリオのクラン
 	clan: Characters.ClanId,
-	mitame: Mitame,
-	-- 面の幅（動き終わった後の幅）
-	width: number,
-	-- 段が移ったところか（場所と大きさをなめらかに動かす）
-	ugoku: boolean,
+	-- この画面に入ったところか（入りの動きを付ける）
+	iri: boolean,
+	-- 組む範囲の右端から、画面の右端の外までの幅（出撃の帯を画面の端まで伸ばす）
+	hamidashi: number,
+}
+
+-- 1 つの画面ぶんの部品
+export type Bubun = {
+	-- 中身を今の様子に合わせて描く
+	egaku: (v: Egaku) -> (),
+	-- この画面を開いた時に、ゲームパッドで選ぶボタン
+	saisho: () -> GuiObject?,
 }
 
 local function iro(hex: string): Color3
@@ -42,18 +46,21 @@ local function iro(hex: string): Color3
 end
 
 MakiKit.IRO = {
-	-- 画面の地・面の地
+	-- 画面の地・札の地
 	Ji = iro("15120f"),
 	Men = iro("0c0a08"),
-	-- 朱（今の段・決定・出撃）と、その縁
+	-- 朱（決定・印）と、出撃の帯の縞の 2 色と字の影
 	Shu = iro("c7301c"),
-	-- フォーカスのある決定の朱（#608）
-	ShuAkari = iro("e8452b"),
+	-- 朱の縁（結果の画面の決定）
 	ShuFuchi = iro("f0a08e"),
+	ShuAkari = iro("d6371f"),
+	ShuKurai = iro("c12b18"),
+	ShuKage = iro("6e1408"),
 	-- 選んだものの枠と塗り
 	Kin = iro("ffc83c"),
+	KinAkari = iro("fff0b8"),
 	Erabi = iro("3a2d10"),
-	-- 紙（字と、開いているタブ）
+	-- 紙（字と、名札）
 	Kami = iro("f4ecdc"),
 	Moji = iro("f0dfb8"),
 	Usu = iro("ddd2bd"),
@@ -62,10 +69,10 @@ MakiKit.IRO = {
 	Waku = iro("8d8371"),
 	Fuda = iro("1f1b16"),
 	FudaWaku = iro("6d6250"),
-	-- 押せない出撃の面
+	-- 押せない出撃の帯と、戻るの地
 	Tomari = iro("1b1713"),
 	TomariMoji = iro("5e5444"),
-	-- 巻いた面の藍と、麻の葉・軸の金
+	-- 人数・シナリオ・ステージの画面の地の藍と、麻の葉・軸の金
 	Ai = iro("2b3557"),
 	Ito = iro("e2b352"),
 	Jiku = iro("4d3512"),
@@ -75,15 +82,8 @@ MakiKit.IRO = {
 local ASANOHA = "rbxassetid://114532096725919"
 MakiKit.KANMURI = "rbxassetid://102178066129589"
 
--- 段が移る時と、キャラクターの面の幅が変わる時の秒数（見た目）
-local UTSURU = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-MakiKit.HIROGARU = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-
--- 面の上の題の札の下にかかる順（ZIndex）
-local Z_NAKA = 1
-local Z_MAKI = 3
-local Z_FUDA = 5
-local Z_OSU = 8
+-- 札の大きさ・場所が変わる動き（見た目の秒数）
+MakiKit.HIROGARU = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 -- 動かしている部品と、その行き先
 type Yukisaki = { position: UDim2, size: UDim2, tween: Tween? }
@@ -107,11 +107,6 @@ function MakiKit.ugokasu(object: GuiObject, position: UDim2, size: UDim2, info: 
 	local tween = TweenService:Create(object, info, { Position = position, Size = size })
 	yukisaki[object] = { position = position, size = size, tween = tween }
 	tween:Play()
-end
-
--- 段が移ったところなら、その動き。ほかは動かさない
-function MakiKit.utsuru(v: Egaku): TweenInfo?
-	return if v.ugoku then UTSURU else nil
 end
 
 -- 場所と大きさ（組む大きさのピクセル）をすぐ置く
@@ -139,7 +134,7 @@ function MakiKit.fuchi(futosa: number, color: Color3): UIStroke
 	})
 end
 
--- 部品の内側に引く枠（端で切り取られる面の中で、枠を欠けさせない）
+-- 部品の内側に引く枠（端で切り取られる札の中で、枠を欠けさせない）
 export type Uchiwaku = { frame: Frame, set: (futosa: number, color: Color3) -> () }
 function MakiKit.uchiwaku(name: string, zIndex: number): Uchiwaku
 	local stroke = MakiKit.fuchi(1, MakiKit.IRO.Kin)
@@ -329,14 +324,198 @@ function MakiKit.botan(props: { [string]: any }): (TextButton, UIStroke)
 	return button, stroke
 end
 
--- ゲームパッドで選んでいる枠を、部品の内側に出す（端が切り取られる面のボタン用。SelectionImageObject に使う）
-function MakiKit.uchiFocus(): Frame
+-- ゲームパッドで選んでいる札の枠（SelectionImageObject に使う）。選んだ印の金の枠は札の内側なので、外側に太く出す
+local fokasu: Frame? = nil
+function MakiKit.fokasu(): Frame
+	local frame = fokasu
+		or MakiKit.nuri({
+			Name = "SelectionFrame",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(-3, -3),
+			Size = UDim2.new(1, 6, 1, 6),
+		}, { MakiKit.fuchi(5, Ui.Color.Focus) })
+	fokasu = frame
+	return frame
+end
+
+-- 札の中の、はみ出した絵を切り取る枠
+function MakiKit.kiri(name: string, parent: GuiObject): Frame
 	return MakiKit.nuri({
-		Name = "SelectionFrame",
+		Name = name,
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(9, 9),
-		Size = UDim2.new(1, -18, 1, -18),
-	}, { MakiKit.fuchi(3, Ui.Color.Focus) })
+		ClipsDescendants = true,
+		Parent = parent,
+	})
+end
+
+-- 札の右上の、傾けた印。Kachi は勝った（朱に白い内枠）、Atarashii は次に遊ぶ（金。軽く弾む）
+export type Shirushi = { egaku: (shurui: ("Kachi" | "Atarashii")?, s: SentakuMaki.Sunpo) -> () }
+function MakiKit.shirushi(name: string, parent: GuiObject): Shirushi
+	local uchi = MakiKit.uchiwaku("Uchi", 1)
+	local label = Ui.text({
+		Name = name,
+		ZIndex = 5,
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 0,
+		Font = Ui.Font.Heavy,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		Text = "",
+		Parent = parent,
+	})
+	uchi.frame.Parent = label
+	local scale: UIScale = Ui.create("UIScale", { Parent = label })
+	local hazumu = TweenService:Create(
+		scale,
+		TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Scale = 1.1 }
+	)
+	local mae: string? = nil
+	return {
+		egaku = function(shurui: ("Kachi" | "Atarashii")?, s: SentakuMaki.Sunpo)
+			label.Visible = shurui ~= nil
+			if shurui ~= mae then
+				mae = shurui
+				if shurui == "Atarashii" then
+					hazumu:Play()
+				else
+					hazumu:Cancel()
+					scale.Scale = 1
+				end
+			end
+			if not shurui then
+				return
+			end
+			local kachi = shurui == "Kachi"
+			local moji = if kachi then s.seal else math.floor(s.seal * 1.2)
+			label.Text = Moji.get(`Selection.Maki.{shurui}`)
+			label.TextSize = moji
+			label.TextColor3 = if kachi then Color3.new(1, 1, 1) else MakiKit.IRO.Ji
+			label.BackgroundColor3 = if kachi then MakiKit.IRO.Shu else MakiKit.IRO.Kin
+			label.Rotation = if kachi then -8 else 6
+			local hashi = if s.pc then 16 else 8
+			label.Position = UDim2.new(1, -hashi, 0, hashi)
+			label.Size = UDim2.fromOffset(math.ceil(moji * (if kachi then 3.5 else 2.7)), math.ceil(moji * 1.3))
+			uchi.frame.Visible = kachi
+			uchi.set(2, Color3.new(1, 1, 1))
+		end,
+	}
+end
+
+-- 押せる札の動き。札は真ん中を基準に置き、乗せる・選ぶと少し大きく、押すと小さくする。大きさは UIScale、横の揺れと入りの動きは
+-- AnchorPoint で付けるので、置く場所（Position・Size）とぶつからない
+export type Ugoki = {
+	-- 左上からの場所と大きさで置く。info を渡すとなめらかに動かす
+	oku: (rect: SentakuMaki.Rect, info: TweenInfo?) -> (),
+	-- 画面に入る時の動き。jun は並びの順（後の札ほど少し遅れる）
+	iri: (jun: number) -> (),
+}
+local MANNAKA = Vector2.new(0.5, 0.5)
+local NOBI = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local OSU = 0.96
+local NORU = 1.02
+-- 入りの動きの秒・順ごとの遅れ・下げておく高さ（ピクセル）
+local IRI = 0.26
+local IRI_OKURE = 0.03
+local IRI_TAKASA = 30
+
+function MakiKit.ugoki(button: GuiButton): Ugoki
+	button.AnchorPoint = MANNAKA
+	local scale: UIScale = Ui.create("UIScale", { Name = "Nobi", Parent = button })
+	local z = button.ZIndex
+	local noru, osu = false, false
+	local function awaseru()
+		-- 選んでいる札を、隣の札の上に出す
+		button.ZIndex = if noru then z + 2 else z
+		TweenService:Create(scale, NOBI, { Scale = if osu then OSU elseif noru then NORU else 1 }):Play()
+	end
+	local function kaeru(n: boolean, o: boolean)
+		if n ~= noru or o ~= osu then
+			noru, osu = n, o
+			awaseru()
+		end
+	end
+	button.MouseEnter:Connect(function()
+		kaeru(Ui.inputKind() ~= "Touch", osu)
+	end)
+	button.MouseLeave:Connect(function()
+		kaeru(false, false)
+	end)
+	button.SelectionGained:Connect(function()
+		kaeru(true, osu)
+	end)
+	button.SelectionLost:Connect(function()
+		kaeru(false, false)
+	end)
+	button.MouseButton1Down:Connect(function()
+		kaeru(noru, true)
+	end)
+	button.MouseButton1Up:Connect(function()
+		kaeru(noru, false)
+	end)
+	return {
+		oku = function(rect: SentakuMaki.Rect, info: TweenInfo?)
+			MakiKit.ugokasu(
+				button,
+				UDim2.fromOffset(rect.x + rect.width / 2, rect.y + rect.height / 2),
+				UDim2.fromOffset(rect.width, rect.height),
+				info
+			)
+		end,
+		iri = function(jun: number)
+			local takasa = math.max(button.Size.Y.Offset, 1)
+			button.AnchorPoint = Vector2.new(0.5, 0.5 - IRI_TAKASA / takasa)
+			TweenService:Create(
+				button,
+				TweenInfo.new(IRI, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, jun * IRI_OKURE),
+				{ AnchorPoint = MANNAKA }
+			):Play()
+		end,
+	}
+end
+
+-- 選べない札を押した時に、横へ震わせる
+local FURUE = { -9, 8, -6, 4, 0 }
+function MakiKit.furueru(object: GuiObject)
+	local haba = math.max(object.Size.X.Offset, 1)
+	local moto = object.AnchorPoint
+	if object:GetAttribute("Furue") then
+		return
+	end
+	object:SetAttribute("Furue", true)
+	task.spawn(function()
+		for _, x in FURUE do
+			local tween =
+				TweenService:Create(object, TweenInfo.new(0.05), { AnchorPoint = moto - Vector2.new(x / haba, 0) })
+			tween:Play()
+			tween.Completed:Wait()
+		end
+		object:SetAttribute("Furue", nil)
+	end)
+end
+
+-- 金の枠を明滅させる（選んである札・次に押す札）。返すのは、明滅するかを替える関数
+function MakiKit.myaku(waku: Uchiwaku): (on: boolean) -> ()
+	local stroke = waku.frame:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local tween = TweenService:Create(
+		stroke,
+		TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Color = MakiKit.IRO.KinAkari }
+	)
+	local ima = false
+	return function(on: boolean)
+		if on == ima then
+			return
+		end
+		ima = on
+		if on then
+			stroke.Color = MakiKit.IRO.Kin
+			tween:Play()
+		else
+			tween:Cancel()
+		end
+	end
 end
 
 -- 錠の印（未開放）。元は 18 × 20 で、bai で大きくする
@@ -370,7 +549,7 @@ function MakiKit.jo(color: Color3): (Frame, UIScale)
 	return frame, scale
 end
 
--- 番号の四角（忍計の枠と、選んだ札）
+-- 番号の四角（忍計の枠と、選んだ札。角の丸い小さい四角）
 function MakiKit.ban(name: string, ji: Color3, nuri: Color3): TextLabel
 	local label = Ui.text({
 		Name = name,
@@ -383,165 +562,6 @@ function MakiKit.ban(name: string, ji: Color3, nuri: Color3): TextLabel
 	})
 	Ui.create("UICorner", { CornerRadius = UDim.new(0, 3), Parent = label })
 	return label
-end
-
--- 巻物の面。外枠 soto の中に、端で切り取る中身 naka・巻いた面の覆い・題の札・畳んだ面を押す所を持つ
-export type Men = {
-	soto: Frame,
-	naka: Frame,
-	-- 題の札・覆い・押す所を、見え方に合わせる。oseru は畳んだ面を押せるか（押せない面も、押すと onOsu を呼ぶ）
-	egaku: (v: Egaku, rect: SentakuMaki.Rect, oseru: boolean) -> (),
-	-- 畳んだ面を押す所（ゲームパッドでは、出撃の段の面だけ選べる）
-	osu: TextButton,
-}
-
--- key は題の文字の表のキー、onOsu は畳んだ面を押した時
-function MakiKit.men(name: string, key: string, onOsu: () -> ()): Men
-	local naka = MakiKit.nuri({
-		Name = "Naka",
-		ZIndex = Z_NAKA,
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = MakiKit.IRO.Ji,
-		ClipsDescendants = true,
-	})
-	-- 巻いた面の覆い。上下の軸は面の外へ出っぱる
-	local jikuUe =
-		MakiKit.nuri({ Name = "JikuUe", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0) })
-	local jikuShita =
-		MakiKit.nuri({ Name = "JikuShita", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1) })
-	for _, jiku in { jikuUe, jikuShita } do
-		jiku.BackgroundColor3 = Color3.new(1, 1, 1)
-		Ui.create("UICorner", { CornerRadius = UDim.new(0, 3), Parent = jiku })
-		Ui.create("UIGradient", {
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, MakiKit.IRO.Jiku),
-				ColorSequenceKeypoint.new(0.38, MakiKit.IRO.Ito),
-				ColorSequenceKeypoint.new(1, MakiKit.IRO.Jiku),
-			}),
-			Parent = jiku,
-		})
-	end
-	local asanoha = MakiKit.asanoha(0.58)
-	-- 巻いた紙の丸み（左右を暗く、左寄りに光）
-	local maruMi = MakiKit.nuri({
-		Name = "Marumi",
-		ZIndex = 2,
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-	}, {
-		Ui.create("UIGradient", {
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.new()),
-				ColorSequenceKeypoint.new(0.2, Color3.new()),
-				ColorSequenceKeypoint.new(0.34, Color3.new(1, 1, 1)),
-				ColorSequenceKeypoint.new(0.48, Color3.new()),
-				ColorSequenceKeypoint.new(1, Color3.new()),
-			}),
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.38),
-				NumberSequenceKeypoint.new(0.2, 0.86),
-				NumberSequenceKeypoint.new(0.34, 0.85),
-				NumberSequenceKeypoint.new(0.48, 0.95),
-				NumberSequenceKeypoint.new(0.58, 0.88),
-				NumberSequenceKeypoint.new(1, 0.32),
-			}),
-		}),
-	})
-	local maki = MakiKit.nuri({
-		Name = "Maki",
-		ZIndex = Z_MAKI,
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = MakiKit.IRO.Ai,
-	}, { asanoha.image, maruMi, jikuUe, jikuShita })
-	local sen = MakiKit.nuri({
-		Name = "Sen",
-		ZIndex = Z_MAKI + 1,
-		Size = UDim2.new(0, 2, 1, 0),
-		BackgroundColor3 = MakiKit.IRO.Men,
-	})
-	-- 題の札。日本語は縦書き、英語は横書き（小さい画面は横倒し）
-	local tate = MakiKit.tate("Tate")
-	tate.frame.Size = UDim2.fromScale(1, 1)
-	local yoko = MakiKit.mincho({
-		Name = "Yoko",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		TextXAlignment = Enum.TextXAlignment.Center,
-	})
-	local fuda = MakiKit.nuri({ Name = "Fuda", ZIndex = Z_FUDA }, { tate.frame, yoko })
-	local osu = Ui.create("TextButton", {
-		Name = "Osu",
-		ZIndex = Z_OSU,
-		Size = UDim2.fromScale(1, 1),
-		AutoButtonColor = false,
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Selectable = false,
-		SelectionImageObject = MakiKit.uchiFocus(),
-		Text = "",
-	}) :: TextButton
-	osu.Activated:Connect(onOsu)
-	-- マウスを乗せた面を少し明るくする（押すと戻れる）
-	osu.MouseEnter:Connect(function()
-		osu.BackgroundTransparency = if osu:GetAttribute("Oseru") then 0.9 else 1
-	end)
-	osu.MouseLeave:Connect(function()
-		osu.BackgroundTransparency = 1
-	end)
-	local soto = MakiKit.nuri({ Name = name, BackgroundTransparency = 1 }, { naka, maki, sen, fuda, osu })
-
-	return {
-		soto = soto,
-		naka = naka,
-		osu = osu,
-		egaku = function(v: Egaku, rect: SentakuMaki.Rect, oseru: boolean)
-			local s = v.s
-			MakiKit.ugokasu(
-				soto,
-				UDim2.fromOffset(rect.x, rect.y),
-				UDim2.fromOffset(rect.width, rect.height),
-				MakiKit.utsuru(v)
-			)
-			soto:SetAttribute("Mitame", v.mitame)
-			maki.Visible = v.mitame == "Maki"
-			asanoha.haba(s.a)
-			for _, jiku in { jikuUe, jikuShita } do
-				jiku.Size = UDim2.fromOffset(s.kw, s.knob)
-			end
-			sen.Visible = v.mitame ~= "Maki"
-
-			local ima = v.mitame == "Hiraku"
-			local color = if ima then Color3.new(1, 1, 1) else MakiKit.IRO.Moji
-			fuda.BackgroundColor3 = if ima then MakiKit.IRO.Shu else MakiKit.IRO.Ji
-			fuda.BackgroundTransparency = if v.mitame == "Maki" then 1 else 0
-			tate.frame.Visible = not v.eigo
-			yoko.Visible = v.eigo
-			local text = Moji.get(key)
-			if v.eigo then
-				-- 大きい画面は畳んだ面の幅に横書き、小さい画面は横倒しにして縦の札に収める
-				local w = if s.pc then s.c - 8 else s.tagW
-				local h = if s.pc then 46 else 92
-				MakiKit.oku(fuda, if s.pc then 4 else s.tagX, 0, w, h)
-				yoko.Rotation = if s.pc then 0 else 90
-				yoko.Size = if s.pc then UDim2.fromOffset(w, h) else UDim2.fromOffset(h, w)
-				yoko.TextColor3 = color
-				yoko.Text = text
-				MakiKit.osameru(yoko, (if s.pc then w else h) - 8, if s.pc then 18 else 14)
-			else
-				MakiKit.oku(fuda, s.tagX, 0, s.tagW, s.tagH)
-				tate.kaku(text, s.tagF, color)
-			end
-
-			osu.Visible = not ima
-			osu.Active = not ima
-			osu.Selectable = oseru and v.mitame == "Narabu"
-			osu:SetAttribute("Oseru", oseru)
-			if not oseru or ima then
-				osu.BackgroundTransparency = 1
-			end
-		end,
-	}
 end
 
 return MakiKit

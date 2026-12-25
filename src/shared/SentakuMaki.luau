@@ -1,14 +1,15 @@
 --!strict
--- 出撃前の画面（巻物。#603）の、段の進み方と置き場所の計算。Roblox の API は使わない。
--- 画面は左から「人数・戦場・キャラ・忍計・出撃」の面が並ぶ巻物で、今の段だけを大きく開く。済んだ段は選んだ絵を残して畳み、
--- 先の段は巻いたまま見せる。出撃の段では、戦場・キャラ・忍計の 3 つを並べて開き、右の面を出撃のボタンにする。
+-- 出撃前の画面（#647）の、進み方と置き場所の計算。Roblox の API は使わない。
+-- 1 つの画面で 1 つだけ選ぶ。「人数 → シナリオ → ステージ → キャラ」の順に進み、キャラの画面で出撃する。忍計はキャラの画面から
+-- 寄り道で開く。
 -- 画面は安全な範囲（Roblox のトップバーとノッチを除いた範囲）に置き、基準の大きさで組んだ配置を 1 つの倍率で拡大・縮小する。
+-- 配置の型と倍率（haichiOf）と絵の置き方（oouOf）は、結果の画面と出撃の一枚絵も使う。
 --
 -- - 大きい画面（Pc）: 基準 1366 × 710。小さい画面（Tab）: 基準 740 × 360。Pc を縮めると文字か押せる部品が下限を割る画面は Tab
---   （スマホ横・タブレット・小さい窓）。画面の比が基準と違う分は、上限まで巻物を広げて使う
--- - 人数の段は、募集の組のリーダーにだけある（#604）。無い人の画面には人数の面を出さない
--- - 段は最初の段から順に進む（募集の組のリーダーは人数、ほかのリーダーは戦場、リーダーでない人はキャラから）。一度出撃まで
---   進んだら（todoku が出撃）、畳んだ面を押して 1 つだけ直し、決定で出撃へ直接戻る
+--   （スマホ横・タブレット・小さい窓）。画面の比が基準と違う分は、上限まで広げて使う
+-- - 人数の画面は、募集の組のリーダーにだけある（#604）。シナリオ（どのクランの編か）とステージはリーダーだけが選び、ほかの人は
+--   キャラから始まる。シナリオは選べる編が 1 つでも飛ばさない（この先があることを見せる。本人 2026-12-25）
+-- - 開くたびに最初の画面から始める（前回の選択は選ばれたまま残っているので、続けて押せば出撃まで進む）
 
 local Config = require("./Config")
 local Moji = require("./Moji")
@@ -17,24 +18,17 @@ local RejectMessage = require("./RejectMessage")
 
 local SentakuMaki = {}
 
--- 段の番号
+-- 画面の番号
 SentakuMaki.NINZU = 1
-SentakuMaki.SENJO = 2
-SentakuMaki.CHARA = 3
-SentakuMaki.NINKEI = 4
-SentakuMaki.SHUTSUGEKI = 5
-SentakuMaki.KAZU = 5
+SentakuMaki.HEN = 2
+SentakuMaki.SENJO = 3
+SentakuMaki.CHARA = 4
+SentakuMaki.NINKEI = 5
 
--- 今の段と、着いたことのあるいちばん先の段
-export type Dan = {
-	ima: number,
-	todoku: number,
-}
-
--- 段の進み方を決める、届いた選択の様子
+-- 進み方を決める、届いた選択の様子
 export type Yosu = {
 	leader: boolean,
-	-- 人数の段があるか（募集の組のリーダーだけ）
+	-- 人数の画面があるか（募集の組のリーダーだけ）
 	ninzu: boolean,
 	-- ステージが決まっているか
 	stage: boolean,
@@ -42,69 +36,42 @@ export type Yosu = {
 	chara: boolean,
 }
 
--- 最初の段。人数は募集の組のリーダー、戦場はリーダーだけが選ぶ
+-- 最初の画面
 function SentakuMaki.saishoOf(yosu: Yosu): number
 	if yosu.ninzu then
 		return SentakuMaki.NINZU
 	end
-	return if yosu.leader then SentakuMaki.SENJO else SentakuMaki.CHARA
+	return if yosu.leader then SentakuMaki.HEN else SentakuMaki.CHARA
 end
 
--- 画面を開いた時の段。前回の選択が残っていれば出撃から、無ければ最初の段から。人数は組を作るたびに選ぶので、人数の段がある人は
--- いつも人数から始める（前回の選択が残っていれば、決定で出撃へ直接進む）
-function SentakuMaki.hajimeOf(yosu: Yosu): Dan
-	local saisho = SentakuMaki.saishoOf(yosu)
-	local todoku = if yosu.stage and yosu.chara then SentakuMaki.SHUTSUGEKI else saisho
-	return { ima = if yosu.ninzu then saisho else todoku, todoku = todoku }
-end
-
--- 決定で進む先。今の段で選ぶものが決まっていないか、出撃の段なら nil
-function SentakuMaki.tsugiOf(dan: Dan, yosu: Yosu): number?
-	if dan.ima >= SentakuMaki.SHUTSUGEKI or (dan.ima >= SentakuMaki.SENJO and not yosu.stage) then
-		return nil
+-- 今の選択のまま進む先。選ぶものが決まっていない時と、出撃するキャラの画面では nil
+function SentakuMaki.tsugiOf(ima: number, yosu: Yosu): number?
+	if ima == SentakuMaki.NINZU then
+		return SentakuMaki.HEN
+	elseif ima == SentakuMaki.HEN then
+		return SentakuMaki.SENJO
+	elseif ima == SentakuMaki.SENJO then
+		return if yosu.stage then SentakuMaki.CHARA else nil
+	elseif ima == SentakuMaki.NINKEI then
+		return SentakuMaki.CHARA
 	end
-	if dan.ima == SentakuMaki.CHARA and not yosu.chara then
-		return nil
-	end
-	if dan.todoku >= SentakuMaki.SHUTSUGEKI then
-		if not yosu.stage then
-			return SentakuMaki.SENJO
-		end
-		return if yosu.chara then SentakuMaki.SHUTSUGEKI else SentakuMaki.CHARA
-	end
-	return dan.ima + 1
+	return nil
 end
 
--- 戻る先。最初の段なら nil（閉じる）
-function SentakuMaki.maeOf(dan: Dan, yosu: Yosu): number?
-	return if dan.ima > SentakuMaki.saishoOf(yosu) then dan.ima - 1 else nil
+-- 戻る先。最初の画面なら nil（閉じる）
+function SentakuMaki.maeOf(ima: number, yosu: Yosu): number?
+	return if ima > SentakuMaki.saishoOf(yosu) then ima - 1 else nil
 end
 
--- 面 saki を押して、その段へ移れるか
-function SentakuMaki.hirakeruKa(dan: Dan, saki: number, yosu: Yosu): boolean
-	if saki == dan.ima or saki > dan.todoku or saki < SentakuMaki.saishoOf(yosu) then
-		return false
-	end
-	return saki <= SentakuMaki.CHARA or yosu.chara
-end
-
--- 段 saki へ移る
-function SentakuMaki.utsuru(dan: Dan, saki: number): Dan
-	return { ima = saki, todoku = math.max(dan.todoku, saki) }
-end
-
--- 届いた選択に段を合わせる（ステージが変わってキャラクターが外れた時や、リーダーが代わった時）。todoku は残すので、
--- 選び直して決定すると元の段へ戻る
-function SentakuMaki.awaseru(dan: Dan, yosu: Yosu): Dan
-	local ima = dan.ima
-	if ima > SentakuMaki.CHARA and not yosu.chara then
+-- 届いた選択に画面を合わせる（ステージが変わってキャラクターが外れた時や、リーダーが代わった時）
+function SentakuMaki.awaseru(ima: number, yosu: Yosu): number
+	if ima == SentakuMaki.NINKEI and not yosu.chara then
 		ima = SentakuMaki.CHARA
 	end
 	if yosu.leader and not yosu.stage then
 		ima = math.min(ima, SentakuMaki.SENJO)
 	end
-	ima = math.max(ima, SentakuMaki.saishoOf(yosu))
-	return { ima = ima, todoku = math.max(dan.todoku, ima) }
+	return math.max(ima, SentakuMaki.saishoOf(yosu))
 end
 
 export type Kata = "Pc" | "Tab"
@@ -165,267 +132,206 @@ local function rect(x: number, y: number, width: number, height: number): Rect
 	return { x = x, y = y, width = width, height = height }
 end
 
--- 配置の型ごとの寸法（ピクセル）。承認された見本（#603 のキャンバス）の値
+-- 配置の型ごとの寸法（ピクセル）。承認された見本（#647）の値
 export type Sunpo = {
 	pc: boolean,
-	-- 巻物の左端・上端・幅・高さと、畳んだ面の幅、出撃の段の面の幅（人数の面は畳んだ幅。無ければ 0）
-	x: number,
-	y: number,
+	-- 組む大きさ（「公開ロビーへ戻る」の帯を除く）
 	w: number,
 	h: number,
-	c: number,
-	fin: { number },
-	-- 題の札の左端・幅・高さ・字
-	tagX: number,
-	tagW: number,
-	tagH: number,
-	tagF: number,
-	-- 戦場: 題字（開いた面・出撃の段）、敵の行の字、題字の下端
-	ttl: number,
-	ttlF: number,
-	ene: number,
-	ttlShita: number,
-	-- 戦場: 4 戦の札の幅・高さ・間・左右の余白・下端、番号と「勝」の印、畳んだ面の番号
-	thW: number,
-	thH: number,
-	thG: number,
-	thX: number,
-	thB: number,
-	num: number,
-	seal: number,
-	slN: number,
-	-- 戦場: クランのタブの幅・高さ・字
-	tabW: number,
-	tabH: number,
-	tabF: number,
-	-- キャラ: 選んだ面の幅の、ほかの面に対する倍率、立ち絵（選んだ・ほか・畳んだ・出撃の段）と下端、名前と奥義の字
-	csBai: number,
-	tS: number,
-	tO: number,
-	tC: number,
-	tF: number,
-	tShita: number,
-	nmS: number,
-	nmO: number,
-	ou: number,
-	-- 忍計: 右の余白、枠の上端・高さ・左端、間、札の上端・高さ、名前と説明の字
-	hx: number,
-	sy: number,
-	sh: number,
-	sx: number,
-	gap: number,
-	cy: number,
-	chh: number,
-	hn: number,
-	hd: number,
-	-- 下の帯: 上端・高さ、戻る、席、決定
-	fy: number,
-	fh: number,
+	-- 見出しの帯の高さ、左右の余白、戻る（幅・高さ・字）、見出しの字
+	atama: number,
+	x: number,
 	bw: number,
 	bh: number,
+	bf: number,
+	hf: number,
+	-- ステージの札: 間、番号の四角と字、題の字、印の字、札の横縦比の上限
+	g: number,
+	no: number,
+	nf: number,
+	tf: number,
+	seal: number,
+	hi: number,
+	-- キャラの札: 間、名前と奥義の字
+	cg: number,
+	nm: number,
+	ou: number,
+	-- 下の帯: 高さ、出撃の字、忍計のボタンの幅
+	bar: number,
+	gf: number,
+	nk: number,
+	-- 右上: 席の 1 辺と間、選んだステージの札の幅
 	seat: number,
 	seatG: number,
-	gow: number,
-	goh: number,
-	gof: number,
-	nf: number,
-	-- 出撃の字、麻の葉の 1 枚の幅、巻いた面の上下の軸の幅と出っぱり
-	big: number,
+	chip: number,
+	-- 麻の葉の 1 枚の幅
 	a: number,
-	kw: number,
-	knob: number,
 }
 
 local PC: { [string]: any } = {
 	pc = true,
+	atama = 92,
 	x = 40,
-	y = 14,
-	c = 104,
-	fin = { 0, 470, 290, 250, 276 },
-	tagX = 22,
-	tagW = 54,
-	tagH = 128,
-	tagF = 26,
-	ttl = 58,
-	ttlF = 40,
-	ene = 17,
-	ttlShita = 146,
-	thW = 218,
-	thH = 96,
-	thG = 10,
-	thX = 36,
-	thB = 24,
-	num = 42,
-	seal = 46,
-	slN = 52,
-	tabW = 92,
-	tabH = 46,
-	tabF = 19,
-	csBai = 1.87,
-	tS = 470,
-	tO = 380,
-	tC = 322,
-	tF = 390,
-	tShita = 58,
-	nmS = 44,
-	nmO = 26,
-	ou = 17,
-	hx = 36,
-	sy = 26,
-	sh = 78,
-	sx = 104,
-	gap = 14,
-	cy = 132,
-	hn = 25,
-	hd = 16,
-	fh = 100,
-	bw = 150,
-	bh = 56,
-	seat = 60,
-	seatG = 14,
-	gow = 280,
-	goh = 64,
-	gof = 26,
-	nf = 14,
-	big = 124,
-	a = 40,
-	kw = 62,
-	knob = 12,
+	bw = 132,
+	bh = 52,
+	bf = 25,
+	hf = 62,
+	g = 20,
+	no = 62,
+	nf = 52,
+	tf = 46,
+	seal = 27,
+	hi = 1.9,
+	cg = 14,
+	nm = 48,
+	ou = 23,
+	bar = 112,
+	gf = 86,
+	nk = 360,
+	seat = 52,
+	seatG = 12,
+	chip = 250,
+	a = 80,
 }
 local TAB: { [string]: any } = {
 	pc = false,
+	atama = 48,
 	x = 10,
-	y = 12,
-	c = 56,
-	fin = { 0, 250, 150, 140, 180 },
-	tagX = 9,
-	tagW = 34,
-	tagH = 58,
-	tagF = 16,
-	ttl = 30,
-	ttlF = 21,
-	ene = 13,
-	ttlShita = 72,
-	thW = 126,
-	thH = 54,
-	thG = 8,
-	thX = 12,
-	thB = 12,
-	num = 24,
-	seal = 28,
-	slN = 28,
-	tabW = 64,
-	tabH = 44,
-	tabF = 14,
-	csBai = 1.84,
-	tS = 236,
-	tO = 196,
-	tC = 174,
-	tF = 206,
-	tShita = 26,
-	nmS = 26,
-	nmO = 17,
-	ou = 13,
-	hx = 12,
-	sy = 10,
-	sh = 44,
-	sx = 46,
-	gap = 8,
-	cy = 64,
-	hn = 17,
-	hd = 13,
-	fh = 56,
-	bw = 92,
-	bh = 48,
-	seat = 44,
-	seatG = 8,
-	gow = 164,
-	goh = 48,
-	gof = 19,
-	nf = 12,
-	big = 64,
-	a = 26,
-	kw = 34,
-	knob = 7,
+	bw = 78,
+	bh = 44,
+	bf = 18,
+	hf = 33,
+	g = 8,
+	no = 34,
+	nf = 28,
+	tf = 25,
+	seal = 17,
+	hi = 2.1,
+	cg = 8,
+	nm = 28,
+	ou = 16,
+	bar = 58,
+	gf = 46,
+	nk = 190,
+	seat = 34,
+	seatG = 6,
+	chip = 150,
+	a = 56,
 }
--- 下の帯の下端の余白、巻物と帯の間、忍計の札の下にあける高さ（小さい画面は、触れた札の説明の行）
-local OBI_SHITA = 8
-local OBI_AIDA = { Pc = 14, Tab = 10 }
-local FUDA_SHITA = { Pc = 30, Tab = 44 }
--- 人数の面がある時の、小さい画面の畳んだ面の幅。面が 1 つ増える分だけ細くして、開いた面の幅を残す
-local TAB_C_NINZU = 50
--- 基準の高さの巻物より高い時に、立ち絵を大きくする上限
-local TACHIE_MAX = 1.35
 
--- 組む大きさに合わせた寸法。高さが余る分は巻物を高くし、立ち絵と忍計の札を大きくする。ninzu は人数の面があるか
-function SentakuMaki.sunpoOf(haichi: Haichi, ninzu: boolean): Sunpo
-	local kihon = if haichi.kata == "Pc" then PC else TAB
-	local kijun = if haichi.kata == "Pc" then SentakuMaki.PC else SentakuMaki.TAB
-	local s: { [string]: any } = table.clone(kihon)
-	if ninzu and haichi.kata == "Tab" then
-		s.tagX -= (s.c - TAB_C_NINZU) / 2
-		s.c = TAB_C_NINZU
-	end
-	s.w = haichi.width - s.x * 2
-	s.fy = haichi.height - OBI_SHITA - s.fh
-	s.h = s.fy - OBI_AIDA[haichi.kata] - s.y
-	s.chh = (s.h - s.cy - s.gap * 2 - FUDA_SHITA[haichi.kata]) / 3
-	local bai = math.clamp(s.h / (s.h - haichi.height + kijun.height), 1, TACHIE_MAX)
-	for _, key in { "tS", "tO", "tF" } do
-		s[key] = math.floor(s[key] * bai)
-	end
-	-- 出撃の段の戦場・キャラ・忍計・出撃の面は、巻物の幅（人数の面を除く）を基準の割合で分ける
-	local kei = 0
-	for _, haba in kihon.fin do
-		kei += haba
-	end
-	local fin: { number } = {}
-	fin[SentakuMaki.NINZU] = if ninzu then s.c else 0
-	local haba = s.w - fin[SentakuMaki.NINZU]
-	local nokori = haba
-	for index = SentakuMaki.KAZU, SentakuMaki.CHARA, -1 do
-		fin[index] = math.floor(kihon.fin[index] * haba / kei)
-		nokori -= fin[index]
-	end
-	fin[SentakuMaki.SENJO] = nokori
-	s.fin = fin
+-- 組む大きさに合わせた寸法。amari は、下に「公開ロビーへ戻る」のためにあける高さ（無ければ 0）
+function SentakuMaki.sunpoOf(haichi: Haichi, amari: number): Sunpo
+	local s: { [string]: any } = table.clone(if haichi.kata == "Pc" then PC else TAB)
+	s.w = haichi.width
+	s.h = haichi.height - amari
 	return s :: any
 end
 
--- 面の、巻物の左端からの場所と幅。人数の面が無ければ、その幅は 0
-function SentakuMaki.menOf(s: Sunpo, ima: number): { Rect }
+-- 人数とシナリオの札 kazu 枚。横 1 列
+function SentakuMaki.yokoNarabi(s: Sunpo, kazu: number): { Rect }
+	local y = s.atama + (if s.pc then 20 else 6)
+	local takasa = s.h - y - (if s.pc then 36 else 12)
+	local haba = (s.w - s.x * 2 - s.g * (kazu - 1)) / kazu
 	local list: { Rect } = {}
-	local ninzu = s.fin[SentakuMaki.NINZU] > 0
-	local kazu = if ninzu then SentakuMaki.KAZU else SentakuMaki.KAZU - 1
-	local x = 0
-	for index = 1, SentakuMaki.KAZU do
-		local haba = if index == SentakuMaki.NINZU and not ninzu
-			then 0
-			elseif ima == SentakuMaki.SHUTSUGEKI then s.fin[index]
-			elseif index == ima then s.w - s.c * (kazu - 1)
-			else s.c
-		list[index] = rect(x, 0, haba, s.h)
-		x += haba
+	for index = 1, kazu do
+		list[index] = rect(s.x + (index - 1) * (haba + s.g), y, haba, takasa)
 	end
 	return list
 end
 
--- 横に並べる札 kazu 枚の 1 枚の幅。基準の幅 haba で入り切らなければ、範囲 hanni に収まる幅にする
-function SentakuMaki.fudaHaba(kazu: number, haba: number, aida: number, hanni: number): number
-	return math.min(haba, (hanni - aida * (math.max(kazu, 1) - 1)) / math.max(kazu, 1))
+-- ステージの札 kazu 枚。4 枚までは 2 列、2 枚は横並び、1 枚は大きく 1 枚。範囲の真ん中に置く
+function SentakuMaki.stageNarabi(s: Sunpo, kazu: number): { Rect }
+	local list: { Rect } = {}
+	if kazu <= 0 then
+		return list
+	end
+	local retsu = if kazu < 3 then kazu elseif kazu <= 4 then 2 else 3
+	local gyo = math.ceil(kazu / retsu)
+	local ue = s.atama + (if s.pc then 8 else 2)
+	local hh = s.h - ue - (if s.pc then 34 else 12)
+	local ww = s.w - s.x * 2
+	local h = (hh - s.g * (gyo - 1)) / gyo
+	local w = h * s.hi
+	if kazu == 1 then
+		h = hh * 0.86
+		w = h * 16 / 9
+	end
+	local saidai = (ww - s.g * (retsu - 1)) / retsu
+	if w > saidai then
+		w = saidai
+		h = math.min(h, w * 9 / 16)
+	end
+	local x0 = (s.w - w * retsu - s.g * (retsu - 1)) / 2
+	local y0 = ue + (hh - h * gyo - s.g * (gyo - 1)) / 2
+	for index = 1, kazu do
+		local x, y = (index - 1) % retsu, (index - 1) // retsu
+		list[index] = rect(x0 + x * (w + s.g), y0 + y * (h + s.g), w, h)
+	end
+	return list
 end
 
--- 縦の面を並べるキャラクター kazu 人の、面の幅。erabi は選んだ人がいるか（いれば、その面を bai 倍に広げる）。
--- 返すのは、選んだ面の幅と、ほかの面の幅
-function SentakuMaki.charaHaba(kazu: number, hanni: number, bai: number, erabi: boolean): (number, number)
-	if kazu <= 0 then
-		return hanni, hanni
+-- キャラの札 kazu 枚と、立ち絵の 1 辺、目をそろえる高さ（札の上端から）。meHikui は並ぶ絵のうち目がいちばん低い絵の、
+-- 目の高さ（絵の上端から 0〜1）
+export type CharaNarabi = { fuda: { Rect }, okisa: number, me: number }
+function SentakuMaki.charaNarabi(s: Sunpo, kazu: number, meHikui: number): CharaNarabi
+	local y = s.atama + (if s.pc then 10 else 3)
+	local h = s.h - y - s.bar - (if s.pc then 18 else 8)
+	local nin = math.max(kazu, 1)
+	-- 人数が少ない時に、札を横長にしない
+	local w = math.min((s.w - s.x * 2 - s.cg * (nin - 1)) / nin, h * 0.9)
+	local x0 = (s.w - w * nin - s.cg * (nin - 1)) / 2
+	local fuda: { Rect } = {}
+	for index = 1, kazu do
+		fuda[index] = rect(x0 + (index - 1) * (w + s.cg), y, w, h)
 	end
-	if not erabi or kazu == 1 then
-		return hanni / kazu, hanni / kazu
+	local okisa = math.min(h * 0.95, w * 1.5)
+	local me = h - h * (if s.pc then 0.09 else 0.07) - okisa * (1 - meHikui) - math.max(h * 0.9 - okisa, 0) * 0.45
+	return { fuda = fuda, okisa = okisa, me = me }
+end
+
+-- 忍計の画面。上に持ち込む枠 waku、下に札（列 retsu × 行 gyo。fuda[列][行]）
+export type NinkeiNarabi = { waku: { Rect }, fuda: { { Rect } } }
+function SentakuMaki.ninkeiNarabi(s: Sunpo, kazu: number, retsu: number, gyo: number): NinkeiNarabi
+	local aida = if s.pc then 14 else 7
+	local y = s.atama + (if s.pc then 6 else 2)
+	local sh = if s.pc then 70 else 40
+	local haba = s.w - s.x * 2
+	local waku: { Rect } = {}
+	local wh = (haba - aida * (kazu - 1)) / kazu
+	for index = 1, kazu do
+		waku[index] = rect(s.x + (index - 1) * (wh + aida), y, wh, sh)
 	end
-	local hoka = hanni / (kazu - 1 + bai)
-	return hoka * bai, hoka
+	local cy = y + sh + (if s.pc then 20 else 8)
+	local w = (haba - aida * (retsu - 1)) / retsu
+	local h = (s.h - cy - s.bar - aida * (gyo - 1) - (if s.pc then 8 else 6)) / gyo
+	local fuda: { { Rect } } = {}
+	for x = 1, retsu do
+		fuda[x] = {}
+		for y2 = 1, gyo do
+			fuda[x][y2] = rect(s.x + (x - 1) * (w + aida), cy + (y2 - 1) * (h + aida), w, h)
+		end
+	end
+	return { waku = waku, fuda = fuda }
+end
+
+-- 下の帯の部品。左に忍計のボタン、右に出撃の帯（画面の右端まで）、忍計の画面では右に決定
+export type ObiNarabi = { ninkei: Rect, shutsugeki: Rect, kettei: Rect }
+function SentakuMaki.obiNarabi(s: Sunpo): ObiNarabi
+	local y = s.h - s.bar - (if s.pc then 4 else 3)
+	local h = s.bar - (if s.pc then 10 else 5)
+	local x = s.x + s.nk + (if s.pc then 14 else 6)
+	local kettei = if s.pc then 300 else 170
+	return {
+		ninkei = rect(s.x, y, s.nk, h),
+		shutsugeki = rect(x, y, s.w - x, h),
+		kettei = rect(s.w - s.x - kettei, y, kettei, h),
+	}
+end
+
+-- 右上の、選んだステージの小さい札
+function SentakuMaki.chipOf(s: Sunpo): Rect
+	local h = math.floor(s.chip * 0.293)
+	return rect(s.w - s.x - s.chip, (s.atama - h) / 2, s.chip, h)
 end
 
 -- 絵（横 gw × 縦 gh の比）で、枠（width × height）をすき間なく覆う場所と大きさ。fx・fy は絵のどこを見せるか（0〜1）、
@@ -444,7 +350,7 @@ function SentakuMaki.oouOf(
 	return rect((width - w) * fx, (height - h) * fy, w, h)
 end
 
--- 出撃の面に出す待ちの文。自分では変えられない待ちだけを出し、次に選ぶものの案内は出さない（本人 2026-11-13）
+-- 出撃の帯に出す待ちの文。自分では変えられない待ちだけを出し、次に選ぶものの案内は出さない（本人 2026-11-13）
 export type Machi = {
 	-- 着いたサーバーが出撃を断っている理由（ShutsugekiIdo.shutsugekiTome）
 	tome: string?,

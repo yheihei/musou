@@ -11,8 +11,8 @@ local Ui = require(script.Parent.Parent.Ui)
 export type Context = {
 	-- Remotes の名前と引数で、選択をサーバーへ送る
 	send: (remoteName: string, ...any) -> (),
-	-- 画面の下に文を出す（サーバーへ送る前に分かる理由を出すとき）
-	notify: (text: string) -> (),
+	-- 知らせの文を出す（サーバーへ送る前に分かる理由を出すとき）。moto は押した札（渡すと、札を震わせて札の上に出す）
+	notify: (text: string, moto: GuiObject?) -> (),
 }
 
 export type Section = {

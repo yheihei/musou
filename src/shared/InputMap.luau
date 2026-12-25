@@ -128,7 +128,7 @@ InputMap.Kettei = {
 	labels = { Keyboard = "クリック", Gamepad = "A" },
 } :: Binding
 
--- 戻る。出撃前の画面では選ぶボタンを前の欄へ戻し、窓（特技ツリー）では閉じる。マウスでは画面のボタンで戻るので、ゲームパッドだけ
+-- 戻る。出撃前の画面では前の画面へ戻り（最初の画面は閉じる）、窓（特技ツリー）では閉じる。マウスでは画面のボタンで戻るので、ゲームパッドだけ
 InputMap.Modoru = {
 	trigger = "Press",
 	keyboard = {},
@@ -136,7 +136,7 @@ InputMap.Modoru = {
 	labels = { Keyboard = "", Gamepad = "B" },
 } :: Operation
 
--- 出撃前の画面で、選ぶボタンを出撃ボタンへ移す（出撃は移した後に A で押す）。ゲームパッドだけ
+-- 出撃前の画面で、今の選択のまま次の画面へ進む。キャラの画面では出撃の帯を選ぶだけ（出撃は A で押す）。ゲームパッドだけ
 InputMap.ShutsugekiHe = {
 	trigger = "Press",
 	keyboard = {},

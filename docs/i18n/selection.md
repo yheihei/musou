@@ -172,19 +172,19 @@
 | `Reject.NotLobby` | 下の文 | ロビーにいる間だけ選べます | You can only choose this in the lobby | なし | `src/shared/RejectMessage.luau:11` | 訳案 |  |
 | `Reject.NotLeader` | 下の文 | リーダーだけができます | Only the leader can do this | なし | `src/shared/RejectMessage.luau:12` | 訳案 |  |
 | `Reject.Waiting` | 下の文 | 待機中は選べません。ステージが終わるまで待ってください | You can't choose while waiting. Please wait until the stage ends | なし | `src/shared/RejectMessage.luau:13` | 訳案 |  |
-| `Reject.UnknownStory` | 下の文 | そのストーリーはありません | That story doesn't exist | なし | `src/shared/RejectMessage.luau:14` | 訳案 |  |
-| `Reject.StoryNotReady` | 下の文 | このストーリーはまだ準備中です | This story is coming soon | なし | `src/shared/RejectMessage.luau:15` | 訳案 |  |
-| `Reject.StoryLocked` | 下の文 | リーダーがまだ開放していないストーリーです | The leader hasn't unlocked this story yet | なし | `src/shared/RejectMessage.luau:16` | 訳案 |  |
+| `Reject.UnknownStory` | 下の文 | そのシナリオはありません | That story doesn't exist | なし | `src/shared/RejectMessage.luau:14` | 訳案 |  |
+| `Reject.StoryNotReady` | 下の文 | このシナリオはまだ準備中です | This story is coming soon | なし | `src/shared/RejectMessage.luau:15` | 訳案 |  |
+| `Reject.StoryLocked` | 下の文 | リーダーがまだ開放していないシナリオです | The leader hasn't unlocked this story yet | なし | `src/shared/RejectMessage.luau:16` | 訳案 |  |
 | `Reject.UnknownStage` | 下の文・出撃の帯 | そのステージはありません | That stage doesn't exist | なし | `src/shared/RejectMessage.luau:17` | 訳案 |  |
 | `Reject.StageLocked` | 下の文・出撃の帯 | リーダーがまだ開放していないステージです | The leader hasn't unlocked this stage yet | なし | `src/shared/RejectMessage.luau:18` | 訳案 |  |
 | `Reject.StageNotReady.Plain` | 下の文・出撃の帯 | このステージは拠点と部隊の配置が準備中です | Bases and units for this stage aren't ready yet | なし | `src/shared/RejectMessage.luau:19`（`213025a` の時点） | 訳案 | `213025a`（#185）から、開発確認用の欄を出すかによらずこの文だけ（前は `Stages.SHIKEN_ENTRY` が false のときの文で、今の画面には出ていなかった。欄の場所を添えた `Reject.StageNotReady.WithShiken` は消した）、ID（仮）は前のまま、下の文（436px・18px の2行）で英語は約401px・日本語は約378px の1行、出撃の帯（192px・14px の2行）で英語は約312px・日本語は約294px の2行に入る見込み（推定。README の「はみ出しの推定と対処案」の `43a2639` の段落） |
 | `Reject.StageNotSelected` | 下の文・出撃の帯 | 先にリーダーがステージを選びます | The leader needs to choose a stage first | なし | `src/shared/RejectMessage.luau:23` | 訳案 |  |
 | `Reject.UnknownCharacter` | 下の文 | そのキャラクターはいません | That character doesn't exist | なし | `src/shared/RejectMessage.luau:24` | 訳案 |  |
 | `Reject.NotPlayable` | 下の文 | このキャラクターは選べません | You can't choose this character | なし | `src/shared/RejectMessage.luau:25` | 訳案 |  |
-| `Reject.OtherClan` | 下の文 | このストーリーのクランのキャラクターではありません | This character isn't from this story's clan | なし | `src/shared/RejectMessage.luau:26` | 訳案 |  |
+| `Reject.OtherClan` | 下の文 | このシナリオのクランのキャラクターではありません | This character isn't from this story's clan | なし | `src/shared/RejectMessage.luau:26` | 訳案 |  |
 | `Reject.NpcInStage` | 下の文 | このステージに NPC として登場するので選べません | This character appears as an NPC in this stage, so you can't choose them | なし | `src/shared/RejectMessage.luau:27` | 訳案 |  |
 | `Reject.Shuryo` | 下の文 | 首領は選べません | You can't choose the commander | なし | `src/shared/RejectMessage.luau:28` | 訳案 | 用語 首領 |
-| `Reject.CharacterTaken` | 下の文 | ほかのメンバーが選んでいます | Another member has already chosen this | なし | `src/shared/RejectMessage.luau:29` | 訳案 |  |
+| `Reject.CharacterTaken` | 押した札の上 | もう選ばれています | Already taken | なし | `src/shared/RejectMessage.luau:29` | 訳案 |  |
 | `Reject.UnknownHikei` | 下の文 | その秘計はありません | That stratagem doesn't exist | なし | `src/shared/RejectMessage.luau:30` | 訳案 | 用語 秘計 |
 | `Reject.HikeiDuplicate` | 下の文 | 同じ秘計は2枚持ち込めません | You can't bring the same stratagem twice | なし | `src/shared/RejectMessage.luau:31` | 訳案 | 用語 秘計 |
 | `Reject.HikeiTaken` | 下の文 | ほかのメンバーが選んでいます | Another member has already chosen this | なし | `src/shared/RejectMessage.luau:32` | 訳案 |  |
@@ -206,31 +206,36 @@
 | `Reject.KikanFuka` | 下の文 | 今は公開ロビーへ戻れません | You can't return to the public lobby right now | なし | `src/shared/RejectMessage.luau:46` | 訳案 | 仮訳、#190 の PM判断 2026-11-14（中止後は各自の帰還）で足した、着いた戦闘のサーバーが出撃を中止した後の本人だけの帰還（`Remotes.KobetsuKikan`）をサーバーが受け付けなかったとき（中止の状態でない、本人の前の試行が終わった直後など。画面のボタンは同じ条件で暗いので、ふつうは出ない見込み）、公開ロビーは `Selection.Kikan.*` と同じ public lobby、幅は見積もっていない |
 | `Reject.TochakuMachi` | 下の文 | メンバーの到着を待っています | Waiting for your party to arrive | なし | `src/shared/RejectMessage.luau:45` | 訳案 | 仮訳、#190 で足した、着いた戦闘のサーバーが期待メンバーの到着を待っている間の出撃（その間は覆いが出ているので、画面からは押せない見込み） |
 
-## 巻物の画面（#603）
+## 出撃前の画面（#647）
 
-#603（本人 2026-12-22 の採用案）から、出撃前の画面は「人数・戦場・キャラ・忍計・出撃」の巻物の 1 つだけである（人数の段は #604）（`SelectionZenmenController.luau` と `src/client/Selection` の `Maki` で始まるモジュール）。
-前の全画面の配置（3 列とタブ。#185）の `SelectionV2.*` の行と、`Selection.Ninzu.Title`・`Selection.Stage.Title`・`Selection.Stage.LeaderFallback`・`Selection.Stage.Closed.StageLocked`・`Selection.Stage.Closed.StageNotReady`・`Selection.Character.Title`・`Selection.Shutsugeki.Waiting` は、文字の表から消した。
-下の表は、巻物の画面で足した文である。英語は Studio のシミュレータの PC・スマホの幅で表示し、字の切れが無いことを確かめた（2026-12-22）。
+#647（本人 2026-12-25 の採用案）から、出撃前の画面は「人数 → シナリオ → ステージ → キャラ」を 1 画面ずつ選ぶ形である（`SelectionZenmenController.luau` と `src/client/Selection` の `Maki` で始まるモジュール）。
+前の巻物の画面（#603）の `Selection.Maki.Teki`・`Selection.Maki.NazoNoGun` と、その前の全画面の配置（#185）の `SelectionV2.*`・`Selection.Ninzu.Title`・`Selection.Stage.Title`・`Selection.Stage.LeaderFallback`・`Selection.Stage.Closed.StageLocked`・`Selection.Stage.Closed.StageNotReady`・`Selection.Character.Title`・`Selection.Shutsugeki.Waiting` は、文字の表から消した。
+英語は Studio のテストプレイの PC の幅で表示し、字の切れが無いことを確かめた（2026-12-25）。
 
 | ID | 画面 | 日本語 | 英訳 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Selection.Maki.Ninzu` | 段の題（1 つ目。募集の組のリーダーだけ） | 人数 | Party | なし | `src/client/Selection/MakiMado.luau` | 訳案 | 仮訳 |
-| `Selection.Maki.Senjo` | 段の題（2 つ目） | 戦場 | Battle | なし | `src/client/Selection/MakiMado.luau` | 訳案 | 仮訳 |
-| `Selection.Maki.Chara` | 段の題（3 つ目） | キャラ | Ninja | なし | `src/client/Selection/MakiMado.luau` | 訳案 | 仮訳 |
-| `Selection.Maki.Teki` | 戦場の面の敵の軍の印 | 敵 | Enemy | なし | `src/client/Selection/MakiStage.luau` | 訳案 | 仮訳、後ろに敵の軍の名前が続く |
-| `Selection.Maki.NazoNoGun` | 名を伏せる敵の軍 | 謎の軍 | Unknown Forces | なし | `src/client/Selection/MakiStage.luau` | 訳案 | 仮訳 |
-| `Selection.Maki.Kachi` | クリアしたステージの札の丸い印 | 勝 | WIN | なし | `src/client/Selection/MakiStage.luau` | 訳案 | 仮訳、印の中に収める |
-| `Selection.Maki.Modoru` | 下の帯の左のボタン（最初の段は `LobbyWindow.Close`） | 戻る | Back | なし | `src/client/Selection/MakiObi.luau` | 訳案 | 仮訳 |
-| `Selection.Maki.Kettei` | 下の帯の右のボタン | 決定 | Confirm | なし | `src/client/Selection/MakiObi.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Ninzu` | 人数の画面の見出し（募集の組のリーダーだけ） | 何人であそぶ？ | How Many Players? | なし | `src/client/Selection/MakiAtama.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Hen` | シナリオの画面の見出し | シナリオをえらぶ | Choose a Story | なし | `src/client/Selection/MakiAtama.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Senjo` | ステージの画面の見出し | ステージをえらぶ | Choose a Stage | なし | `src/client/Selection/MakiAtama.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Chara` | キャラの画面の見出し | キャラをえらぶ | Choose a Ninja | なし | `src/client/Selection/MakiAtama.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Ninkei` | 忍計の画面の見出し | 忍計を3つえらぶ | Pick 3 Stratagems | なし | `src/client/Selection/MakiAtama.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.HenNa` | シナリオの札の題 | {clan}編 | {clan} | `{clan}` クランの名前 | `src/client/Selection/MakiHen.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Kachi` | クリアした札の印 | クリア | CLEAR | なし | `src/client/Selection/MakiKit.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Atarashii` | 次に遊ぶステージの札の印 | NEW | NEW | なし | `src/client/Selection/MakiKit.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Hirakikata` | 開いていないステージを押した時の文 | ステージ{n}をクリアするとひらきます | Clear Stage {n} to unlock | `{n}` 先にクリアするステージの番号 | `src/client/Selection/MakiStage.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Modoru` | 左上のボタン | もどる | Back | なし | `src/client/Selection/MakiAtama.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Tojiru` | 左上のボタン（最初の画面） | とじる | Close | なし | `src/client/Selection/MakiAtama.luau` | 訳案 | 仮訳 |
+| `Selection.Maki.Kettei` | 忍計の画面のボタン | 決定 | Confirm | なし | `src/client/Selection/MakiNinkei.luau` | 訳案 | 仮訳 |
 
-巻物の画面は、次の文を今までの行と同じ文で出す。
+次の文は、今までの行の文をそのまま出す（`Selection.Shutsugeki.Button` は「出撃！」「Deploy!」に変えた）。
 
 | 今までの行 | 出す所 |
 |---|---|
 | `Selection.Iriguchi.Hiraku`（出撃の準備） | `SelectionZenmenController.luau` |
-| `Selection.Hikei.Title`（忍計。4 つ目の段の題） | `MakiMado.luau` |
-| `Selection.Shutsugeki.Button`（出撃。5 つ目の段の題と出撃の面） | `MakiMado.luau`・`MakiShutsugeki.luau` |
-| `Selection.Stage.Closed.StoryNotReady`・`StoryLocked`、`Selection.Stage.HintUnsaved` | `MakiStage.luau` |
+| `Selection.Hikei.Title`（忍計。出撃の帯の横のボタンの題） | `MakiShutsugeki.luau` |
+| `Selection.Shutsugeki.Button`（出撃の帯） | `MakiShutsugeki.luau` |
+| `Selection.Stage.Closed.StoryNotReady`・`StoryLocked` | `MakiHen.luau` |
+| `Selection.Stage.HintUnsaved` | `MakiStage.luau`（`Progress.hozonShippaiText`） |
 | `Selection.Character.Reason.*`（選べない理由の 5 つ）、`Hud.OugiLabel`（奥義） | `MakiChara.luau` |
 | `Selection.Shutsugeki.HikeiNashi`・`WaitLeader`・`SoroiMachi`、`SelectionRules` の待ちの文 | `MakiShutsugeki.luau`・`SentakuMaki.machiOf` |
-| `Reject.*` と `IdoHyoji` の失敗の文 | `MakiObi.luau` の知らせ |
+| `Reject.*` と `IdoHyoji` の失敗の文 | 押した札の上か、`MakiMado.luau` の知らせ |

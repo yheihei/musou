@@ -10,22 +10,27 @@ local gyo: { { string } } = {
 	{ "Selection.Kikan.Jibun", "自分だけが戻ります", "Only you will return" },
 	-- 閉じた後の入口のボタン
 	{ "Selection.Iriguchi.Hiraku", "出撃の準備", "Prepare to Deploy" },
-	-- 巻物の段の題（忍計は Selection.Hikei.Title、出撃は Selection.Shutsugeki.Button）
-	{ "Selection.Maki.Ninzu", "人数", "Party" },
-	{ "Selection.Maki.Senjo", "戦場", "Battle" },
-	{ "Selection.Maki.Chara", "キャラ", "Ninja" },
-	-- 戦場の面: 敵の軍の印、名を伏せる敵の軍、勝った戦の印
-	{ "Selection.Maki.Teki", "敵", "Enemy" },
-	{ "Selection.Maki.NazoNoGun", "謎の軍", "Unknown Forces" },
-	{ "Selection.Maki.Kachi", "勝", "WIN" },
-	-- 下の帯
-	{ "Selection.Maki.Modoru", "戻る", "Back" },
+	-- 画面の見出し
+	{ "Selection.Maki.Ninzu", "何人であそぶ？", "How Many Players?" },
+	{ "Selection.Maki.Hen", "シナリオをえらぶ", "Choose a Story" },
+	{ "Selection.Maki.Senjo", "ステージをえらぶ", "Choose a Stage" },
+	{ "Selection.Maki.Chara", "キャラをえらぶ", "Choose a Ninja" },
+	{ "Selection.Maki.Ninkei", "忍計を3つえらぶ", "Pick 3 Stratagems" },
+	-- シナリオの札の題
+	{ "Selection.Maki.HenNa", "{clan}編", "{clan}" },
+	-- ステージとシナリオの札: 勝ったステージ、次に遊ぶステージ、開いていないステージを押した時の文
+	{ "Selection.Maki.Kachi", "クリア", "CLEAR" },
+	{ "Selection.Maki.Atarashii", "NEW", "NEW" },
+	{ "Selection.Maki.Hirakikata", "ステージ{n}をクリアするとひらきます", "Clear Stage {n} to unlock" },
+	-- 左上の戻る・閉じると、忍計の画面の決定
+	{ "Selection.Maki.Modoru", "もどる", "Back" },
+	{ "Selection.Maki.Tojiru", "とじる", "Close" },
 	{ "Selection.Maki.Kettei", "決定", "Confirm" },
-	-- 閉じる（出撃前の画面の下の帯と、窓の LobbyWindow）
+	-- 閉じる（窓の LobbyWindow）
 	{ "LobbyWindow.Close", "閉じる", "Close" },
-	-- 出撃の面: 忍計を渡せない人に添える文
+	-- 忍計を渡せない人の、忍計のボタンに出す文
 	{ "Selection.Shutsugeki.HikeiNashi", "忍計なし", "No stratagem" },
-	-- 戦場の面: まだ選べないクラン、進行を保存できていない間の文
+	-- まだ選べないシナリオと、進行を保存できていない間の文
 	{ "Selection.Stage.Closed.StoryNotReady", "準備中", "Coming soon" },
 	{ "Selection.Stage.Closed.StoryLocked", "未開放", "Locked" },
 	{
@@ -33,16 +38,16 @@ local gyo: { { string } } = {
 		"クリアの記録を保存できていない",
 		"Your stage clears aren't saved yet",
 	},
-	-- キャラの面: 選べない人に添える理由
+	-- キャラの札: 選べない人に添える理由
 	{ "Selection.Character.Reason.Shuryo", "首領", "Commander" },
 	{ "Selection.Character.Reason.NpcInStage", "NPC で登場", "NPC here" },
 	{ "Selection.Character.Reason.OtherClan", "別のクラン", "Other clan" },
 	{ "Selection.Character.Reason.NotPlayable", "選べない", "Unavailable" },
 	{ "Selection.Character.Reason.UnknownCharacter", "選べない", "Unavailable" },
-	-- 忍計の段の題
+	-- 忍計のボタンの題
 	{ "Selection.Hikei.Title", "忍計", "Stratagems" },
-	-- 出撃の段の題と待ちの文
-	{ "Selection.Shutsugeki.Button", "出撃", "Deploy" },
+	-- 出撃の帯の字と待ちの文
+	{ "Selection.Shutsugeki.Button", "出撃！", "Deploy!" },
 	{ "Selection.Shutsugeki.WaitLeader", "リーダーの出撃を待つ", "Waiting for the leader to deploy" },
 	{ "Selection.Shutsugeki.SoroiMachi", "あと{n}人を待っています", "Waiting for {n} more" },
 	-- 拒否の理由（RemoteSchema.RejectReason → RejectMessage.of。キーは Reject.<理由>）
@@ -53,11 +58,11 @@ local gyo: { { string } } = {
 		"待機中は選べません。ステージが終わるまで待ってください",
 		"You can't choose while waiting. Please wait until the stage ends",
 	},
-	{ "Reject.UnknownStory", "そのストーリーはありません", "That story doesn't exist" },
-	{ "Reject.StoryNotReady", "このストーリーはまだ準備中です", "This story is coming soon" },
+	{ "Reject.UnknownStory", "そのシナリオはありません", "That story doesn't exist" },
+	{ "Reject.StoryNotReady", "このシナリオはまだ準備中です", "This story is coming soon" },
 	{
 		"Reject.StoryLocked",
-		"リーダーがまだ開放していないストーリーです",
+		"リーダーがまだ開放していないシナリオです",
 		"The leader hasn't unlocked this story yet",
 	},
 	{ "Reject.UnknownStage", "そのステージはありません", "That stage doesn't exist" },
@@ -80,7 +85,7 @@ local gyo: { { string } } = {
 	{ "Reject.NotPlayable", "このキャラクターは選べません", "You can't choose this character" },
 	{
 		"Reject.OtherClan",
-		"このストーリーのクランのキャラクターではありません",
+		"このシナリオのクランのキャラクターではありません",
 		"This character isn't from this story's clan",
 	},
 	{
@@ -89,7 +94,7 @@ local gyo: { { string } } = {
 		"This character appears as an NPC in this stage, so you can't choose them",
 	},
 	{ "Reject.Shuryo", "首領は選べません", "You can't choose the commander" },
-	{ "Reject.CharacterTaken", "ほかのメンバーが選んでいます", "Another member has already chosen this" },
+	{ "Reject.CharacterTaken", "もう選ばれています", "Already taken" },
 	{ "Reject.UnknownHikei", "その忍計はありません", "That stratagem doesn't exist" },
 	{ "Reject.HikeiDuplicate", "同じ忍計は2枚持ち込めません", "You can't bring the same stratagem twice" },
 	{ "Reject.HikeiTaken", "ほかのメンバーが選んでいます", "Another member has already chosen this" },

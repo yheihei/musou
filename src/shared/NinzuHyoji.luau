@@ -7,7 +7,7 @@
 --   配置で見せる。1 人の時は枠を出さない（#607）
 -- - 在籍の人数が設定人数と同じ組は満員（maninOf。人数の欄の Attribute）。募集エリアの札の満員は検査の旗と別で、
 --   Boshu.manin が決める（#191 の PM判断 2026-11-13）
--- - 設定人数に足りない間は、あと何人を待っているかを出す（fusokuOf・machiText。出撃の面の待ちの文は SentakuMaki.machiOf）
+-- - 設定人数に足りない間は、あと何人を待っているかを出す（fusokuOf・machiText。出撃の帯の待ちの文は SentakuMaki.machiOf）
 -- Roblox の API は使わない。画面は src/client/Selection の MakiObi（席）と MakiShutsugeki（待ちの文）、札の印の文（MANIN）は src/server/Services/BoshuService
 
 local Moji = require("./Moji")

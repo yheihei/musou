@@ -260,7 +260,7 @@ src/
       KotaiFukaService  下忍の個体の上限を比べる負荷の記録（#76）。窓口の StartKotaiFuka から DumpKotaiFuka まで、個体の数・上限に届かない理由・出撃メンバーの周りの敵軍の下忍・近くに攻撃できる下忍がいない連続の秒（空白）とその中の移動・手待ち・撃破の後の空白（増援の再出現の時間）・時間の内訳（交戦・上忍と首領・移動・手待ち）・上限の滞在・需要の山・撃破/分・一撃の巻き込み数・Heartbeat の間隔・考える処理の時間・メモリを数え、出撃メンバーのクライアントにも同じ区間の描画と入力の反応を数えさせる（動きは変えない）
     Combat/    当たり判定・攻撃を受けた個体の反応（Hanno）・将の体の共通の受け（ShoUke）とガードの構え（Kamae）・無双の最終段の吹き飛びの値と記録（Futtobi）・攻撃する NPC の踏み込み（FumikomiDosa）・仮エフェクト
   client/   StarterPlayerScripts.Client 入力・HUD・モーションの再生・画面・BGM
-    Selection/  出撃前の画面（人数・戦場・キャラ・忍計・出撃の巻物と、下の帯の席・戻る・決定）の窓と面（`Maki*`）。特技の欄と特技ツリーの窓（`TokugiSection`・`TokugiWindow`・`LobbyWindow`）は、どの画面からも開かない（#150）
+    Selection/  出撃前の画面（人数・シナリオ・ステージ・キャラ・忍計の画面と、出撃の帯）の窓と画面（`Maki*`）。特技の欄と特技ツリーの窓（`TokugiSection`・`TokugiWindow`・`LobbyWindow`）は、どの画面からも開かない（#150）
     Dialogue    イベントシーンの会話窓
     GekihaHyoji  HUD の撃破数の表示と撃破の演出（加算・節目の墨帯を出す判断・撃破の音）
     SumiobiHyoji  撃破の節目と自分の秘計の発動の、画面の上寄りを横切る墨帯のカットイン
