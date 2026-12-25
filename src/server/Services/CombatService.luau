@@ -46,7 +46,7 @@
 --   ガードカウンターの Swing も。刃の手裏剣は読み替えず今までの音のまま）
 --   当てたときの音（通常は軽く、締めは重く）は、判定ごとに当てた人の Attribute で知らせ、クライアントの MeichuOtoController が
 --   鳴らす（決め方は MeichuOto.luau）
---   振りかぶりの長い武器種（Config の Sound 節の FuriMae。刀・斬馬刀）の Swing・ChargeKogeki は、最初の判定の手前まで待って鳴らし、
+--   振りかぶりの長い武器種（Config の Sound 節の FuriMae にある武器種）の Swing・ChargeKogeki は、最初の判定の手前まで待って鳴らし、
 --   それまでに別の行動へ移ったら鳴らさない（#141。Sounds.furiOtoMachiOf）
 -- - 当てたと決まった体には、白い光（Vfx.hit）に重ねて、攻撃元の側に短い火花（Vfx.hibana）を出す（#49 の PM判断 2026-10-30
 --   15:45 の4。空振りには出さない）。火花は1人の攻撃につき Config.Hibana.Interval 秒の中で Max 回まで（Hibana.luau）。

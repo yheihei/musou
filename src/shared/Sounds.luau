@@ -169,6 +169,10 @@ local definitions: { [string]: Definition } = {
 	EfudeChargeKogeki = jisaku(112004034937863, "furi efude c", 0.65),
 	TaikyokuSwing = jisaku(84456880288404, "furi ken", 0.24),
 	TaikyokuChargeKogeki = jisaku(79192494706992, "furi ken c", 0.55),
+	-- 酉花の振りとチャージ（#646。本人 2026-12-25「とりかがちょっと変かなあ」）。湿った布を払う「シュパッ」と、蹴りにも合う風圧の
+	-- 「ブワッ」。前は、細い筒の「ピュー」に近い風切り（DokuSwing）と、1.9 秒続く酸を吹く音だった
+	DokuFuri = jisaku(102114410649369, "furi doku", 0.21),
+	DokuFuriOo = jisaku(82600958444984, "furi doku c", 0.45),
 	-- 武器種ごとの攻撃の音（#138）。名前と説明から選んだ。まだ誰も聞いていない
 	-- 刀の振り（鋭く空気を切る）
 	KatanaSwing = proSoundEffects(9119750447, "Sword Swishes 9 (SFX)", 0.6),
@@ -182,10 +186,8 @@ local definitions: { [string]: Definition } = {
 	ZanbatoChargeKogeki = proSoundEffects(9120727623, "Whoosh Giant Swish By 6 (SFX)", 1.8),
 	-- 斬馬刀の命中（低い打撃の後に響きが残る）
 	ZanbatoHit = proSoundEffects(9113551901, "Boom Thump Rattling Impacts Light Crunch 3 (SFX)", 1.2),
-	-- 毒の手裏剣の振り（細い筒のような風切りとシューという音）
+	-- 毒の手裏剣の振り（細い筒のような風切りとシューという音）。敵将カルマの瞳術の閃きに使う（酉花の振りは DokuFuri）
 	DokuSwing = proSoundEffects(9125647857, "Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX)", 0.7),
-	-- 毒の手裏剣のチャージ攻撃（酸を吹く音）
-	DokuChargeKogeki = proSoundEffects(9119991802, "Termite Sprays Acid Hissing Bursts 3 (SFX)", 1.9),
 	-- 毒の手裏剣の命中（小さい水音）
 	DokuHit = proSoundEffects(9119294004, "Small Splat 4 (SFX)", 0.7),
 	-- ロビーの庭の環境音（#338。本人 2026-12-05「屋敷の庭園みたいな」）。Creator Store の名前と説明から選んだ。まだ誰も聞いて
@@ -212,7 +214,7 @@ local bukishuOto: { [string]: { [string]: string } } = {
 	Shuriken = { Swing = "ShurikenSwing" },
 	Katana = { Swing = "KatanaSwing", ChargeKogeki = "KatanaChargeKogeki" },
 	Zanbato = { Swing = "ZanbatoSwing", ChargeKogeki = "ZanbatoChargeKogeki" },
-	Doku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
+	Doku = { Swing = "DokuFuri", ChargeKogeki = "DokuFuriOo" },
 	Makimono = { Swing = "MakimonoSwing", ChargeKogeki = "MakimonoChargeKogeki" },
 	Gofu = { Swing = "GofuSwing", ChargeKogeki = "GofuChargeKogeki" },
 	Efude = { Swing = "EfudeSwing", ChargeKogeki = "EfudeChargeKogeki" },

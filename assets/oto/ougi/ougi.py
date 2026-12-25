@@ -1,4 +1,4 @@
-"""人物ごとの奥義の音 8 本と、武器種ごとの振り・チャージの音 10 本（Sounds.luau。#638）。素材を使わず計算で作る。Codex（gpt-6.3-astra）が作った。
+"""人物ごとの奥義の音 8 本と、武器種ごとの振り・チャージの音 12 本（Sounds.luau。#638・酉花の doku は #646）。素材を使わず計算で作る。Codex（gpt-6.3-astra）が作った。
 
 使い方: python3.11 ougi.py <出力フォルダ>（測るのは hakaru.py <出力フォルダ>）。NumPy と標準ライブラリだけを使う。
 HITS は奥義の当たりの時刻（Config.luau の Ougi 節の Timelines）。型の時刻を変えたら、ここも直して作り直す。
@@ -25,7 +25,9 @@ FURI = dict(makimono=.28,makimono_c=.60,gofu=.22,gofu_c=.60,
             efude=.30,efude_c=.65,ken=.24,ken_c=.55)
 FIRST_SWINGS = tuple(FURI)
 FURI.update(shuriken=.20,katana_c=.60)
+FURI.update(doku=.21,doku_c=.45)
 DRAW_TIMES = (6*.32,6*.32+.80)
+DOKU_TIMES = np.cumsum([0,.25,.25,.28,.30,.33])
 SR = 44100
 PEAK = round(32768*10**(-3/20))
 REF = Path(__file__).resolve().parent/'mihon'
@@ -94,6 +96,16 @@ class Scene:
         p(a,.041*size,.062*size,g,[(120,320),(215,690),(125,410)],(34,95,.3))
         for d in [-.014,.007,.022]:
             p(a+d*size,.008*size,.032*size,g*.42,[(530,2280),(470,1120)],(140,460,.5))
+
+    def blade(self, a, g, q):
+        # 指から離れる細い縁。擦れに非整数倍の響きを薄く混ぜる。
+        self.puff(a,.0018,.007,g,[(2070*q,3570*q),(1380*q,2900*q)],
+                  None,np.array([1673,2441,3127])*q,.008)
+
+    def drop(self, a, g, q):
+        # 液がちぎれる短い粒と、遅れて丸くほどける下側。
+        self.puff(a,.001,.0035,g*.77,[(970*q,1710*q)])
+        self.puff(a+.002,.002,.009,g,[(690*q,1340*q),(560*q,910*q)])
 
 
 def ultimate(key):
@@ -243,6 +255,23 @@ def swing(key):
         p(.057,.014,.024,.49,[(283,713)])
         p(.052,.011,.021,.17,[(1530,3260)],None,[1721,2359,3026],.007)
         return s
+    if key=='doku':
+        # 湿った布の重みを先に乗せ、端が返る瞬間だけ短く鋭く抜く。
+        s.blade(.006,.14,.88)
+        p(.047,.036,.029,.87,[(435,1040),(245,647),(196,478)])
+        p(.051,.024,.023,.80,[(1120,2440),(930,2690),(604,1280)],(83,216,.33))
+        p(.055,.004,.011,.75,[(1680,3280),(1040,2380)],(145,350,.45))
+        p(.072,.013,.022,.24,[(490,1190),(360,820)],(93,280,.52))
+        return s
+    if key=='doku_c':
+        # 脚や腕が大きく回る風圧。低い帯域ほど少し遅れて通り過ぎる。
+        s.blade(.006,.16,.86)
+        p(.091,.058,.068,.92,[(1050,2800),(908,2630),(590,1310)],(39,88,.20))
+        p(.098,.054,.069,1.09,[(355,806),(215,607),(153,416)])
+        p(.106,.044,.067,.49,[(105,227),(89,181)])
+        for a,g,q in [(.211,.15,1.03),(.234,.11,.94),(.269,.07,.98)]:
+            s.drop(a,g,q)
+        return s
     if key=='katana_c':
         # 鞘の擦れから一閃へ。刃鳴りのみ薄く残す。
         p(.011,.010,.020,.54,[(753,1980),(1520,4080),(952,2530)],
@@ -361,6 +390,16 @@ def main(root):
     for at in DRAW_TIMES:
         events.extend([(at,bank['katana_c'],1.),(at+.12,heavy,1.1)])
     write(root/'kurabe_furi2.wav',mix(events))
+    # 振り 0.16 に対して当たり 0.18。六段目の当たりが終わってから 0.6 秒空ける。
+    events = []
+    start = 0.
+    for key in ('doku','shuriken'):
+        for i,at in enumerate(start+DOKU_TIMES):
+            events.extend([(at,bank[key],.16),(at+.06,heavy if i==5 else cut,.18)])
+        start += DOKU_TIMES[-1]+.06+len(heavy)/SR+.60
+    for at in (start,start+.80):
+        events.extend([(at,bank['doku_c'],.16),(at+.12,heavy,.18)])
+    write(root/'kurabe_furi3.wav',mix(events))
 
 
 if __name__=='__main__':

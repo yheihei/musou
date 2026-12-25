@@ -20247,6 +20247,8 @@ local Config: Config = {
 			EfudeChargeKogeki = 0.24,
 			TaikyokuSwing = 0.17,
 			TaikyokuChargeKogeki = 0.26,
+			DokuFuri = 0.16,
+			DokuFuriOo = 0.27,
 			-- 武器種ごとの攻撃の音（#138）。音を聞いて合わせる前の仮の値。振りは軽い当たりの音、チャージの出だしは重い当たりの音より
 			-- 小さくする（素材の大きさが違うので、値でなく PlaybackLoudness × 音量で比べる。本人 2026-12-25）
 			KatanaSwing = 0.22,
@@ -20257,7 +20259,6 @@ local Config: Config = {
 			ZanbatoChargeKogeki = 0.25,
 			ZanbatoHit = 0.55,
 			DokuSwing = 0.4,
-			DokuChargeKogeki = 0.45,
 			DokuHit = 0.45,
 			-- ロビーの庭の環境音（#338）。音を聞いて合わせる前の仮の値。BGM の邪魔をしないよう、ロビーの曲（Bgm 節の
 			-- Volume.Lobby）より小さくする。水と鳥は鳴り続けるので特に小さく、鹿威しは時々の一打なので少し前に出す
@@ -20283,7 +20284,6 @@ local Config: Config = {
 			-- 斬馬刀のチャージ攻撃の唸りは 0.45 秒まで小さく、FuriMae のまま先頭から鳴らすと判定の 0.3 秒後に来た。
 			-- 判定の時刻に 0.60（山へ上がる途中）が来るように鳴らす
 			ZanbatoChargeKogeki = 0.44, -- 0.53 から音が立ち上がる（0.77）
-			DokuChargeKogeki = 0.68, -- 0.70 まで無音（1.07）
 			HikeiHatsudo = 0.62, -- 0.65 まで無音（1.29）
 		},
 		RollOffMinDistance = 10, -- 戦闘の効果音が小さくなり始める距離（スタッド）
@@ -20309,9 +20309,17 @@ local Config: Config = {
 			Uchi = { Zanbato = true, Taikyoku = true },
 		},
 		-- 振りかぶりの長い武器種の振り音（Swing・ChargeKogeki）を、最初の判定のこの秒数前に鳴らす（#141。読み直しの指摘。行動の始めに
-		-- 鳴らすと、金鬼の1段目で音が判定の 0.5 秒前に来た）。表に無い武器種（発生の短い刃・酉花）は行動の始めのまま。
-		-- 音を聞いて合わせる前の仮の値。甲賀の 4 つの振りの音は、頭から 0.09 秒に山がある
-		FuriMae = { Katana = 0.1, Zanbato = 0.16, Makimono = 0.12, Gofu = 0.12, Efude = 0.12, Taikyoku = 0.12 },
+		-- 鳴らすと、金鬼の1段目で音が判定の 0.5 秒前に来た）。表に無い武器種（発生の短い刃）は行動の始めのまま。
+		-- 音を聞いて合わせる前の仮の値。甲賀の 4 つの振りの音と酉花のチャージの音は、頭から 0.09〜0.1 秒に山がある
+		FuriMae = {
+			Katana = 0.1,
+			Zanbato = 0.16,
+			Makimono = 0.12,
+			Gofu = 0.12,
+			Efude = 0.12,
+			Taikyoku = 0.12,
+			Doku = 0.12,
+		},
 		-- 右上の戦況報告の良報（Seiatsu）・悪報（Kanraku）の音を続けて鳴らす最短の間隔（秒。判断は HokokuOto.luau）。同じ系統は
 		-- この間に1回まで、悪報の後は良報も、秘計の発動の音（HikeiHatsudo）の後は両方とも鳴らさない。#138 の PM判断（10/22）の
 		-- 仮の 0.8 で、音を聞いて決めた値ではない

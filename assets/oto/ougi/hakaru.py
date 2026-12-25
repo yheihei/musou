@@ -18,6 +18,7 @@ PHONE = dict(ougi_kyubi=(-17.7955,-27,-25),ougi_hyakutoso=(-20.3528,-28,-26),
              furi_ken_c=(-17.5779,-26,-24))
 
 EDGES = [40,180,700,2500,9000,22051]
+DOKU_WINDOWS = {'furi_doku':(45,60),'furi_doku_c':(90,110)}
 
 
 def read(path):
@@ -44,7 +45,7 @@ def measure(x):
     sh = (w/np.tan(np.pi*1682/SR))**4
     k = (hp/(1+hp))**2*(1+10**.4*sh)/(1+sh)
     rms = [db(p[f>hz].sum()/len(x)) for hz in (300,1000,4000)]
-    return pct,db(np.sum(p*k)/(.4*SR)),rms
+    return pct,db(np.sum(p*k)/(.4*SR)),rms,np.sum(p*f)/p.sum()
 
 
 def smooth(p,width):
@@ -79,11 +80,14 @@ def main(root):
     specs.update({'tameshi_ougi_'+k:max(n(DUR[k]),n(v[-1])+n(.9)) for k,v in HITS.items()})
     specs['kurabe_furi'] = n(10.5)+n(FURI[ougi.FIRST_SWINGS[-1]])
     specs['kurabe_furi2'] = n(ougi.DRAW_TIMES[-1])+n(FURI['katana_c'])
+    heavy = len(read(ougi.REF/'omoi_1.wav'))
+    six = n(ougi.DOKU_TIMES[-1]+.06+.60)+heavy
+    specs['kurabe_furi3'] = 2*six+n(.80)+max(n(FURI['doku_c']),n(.12)+heavy)
     print('名前                       ms  peak 頭 末   40–180 180–700 700–2500 2500–9k 9k+  -20ms  K400  山ms RMS>300Hz RMS>1kHz')
     for name,size in specs.items():
         a = read(root/(name+'.wav'))
         x = a/32768
-        pct,k,(mid,high,air) = measure(x)
+        pct,k,(mid,high,air),center = measure(x)
         pk = abs(a).max()
         head = np.argmax(a!=0)
         short = smooth(x*x,.010)
@@ -111,15 +115,36 @@ def main(root):
                 if a[n(end-.1):n(end-.02)].any():
                     errors.append('大典太 無音')
         if name.startswith('furi_'):
-            windows = {'furi_shuriken':(45,70),'furi_katana_c':(90,120)}
+            windows = {'furi_shuriken':(45,70),'furi_katana_c':(90,120),**DOKU_WINDOWS}
             lo,hi = windows.get(name,(60,110))
             if name in windows and mid<=db(np.mean(x*x))-4:
                 errors.append(name+' 300Hz超の減衰が4dB以上')
-            if name=='furi_shuriken':
+            if name in ('furi_shuriken','furi_doku','furi_doku_c'):
                 if air>high-20:
                     errors.append(name+' 4kHz超が強い')
                 if db(np.mean(x[:n(.008)]**2)/short.max()) < -25:
                     errors.append(name+' 立ち上がりが弱い')
+            if name in DOKU_WINDOWS:
+                # スペクトルと時間の重心はどちらもエネルギーで重み付け。
+                t = np.average(np.arange(len(x)),weights=x*x)/44.1
+                print(f'  重心 {center:.0f}Hz / {t:.1f}ms  300Hz超−全体 {mid-db(np.mean(x*x)):.2f}dB'
+                      f'  4kHz超−1kHz超 {air-high:.2f}dB')
+                if name=='furi_doku':
+                    if not (950<=center<=1150 and 42<=pct[1]<=52 and pct[3:].sum()<=5):
+                        errors.append(name+' 重心・帯域が範囲外')
+                    if not 200<=len(x)/44.1<=220 or stop-at>110:
+                        errors.append(name+' 長さ・−20dBまで')
+                else:
+                    if not (750<=center<=950 and 6<=pct[0]<=12 and
+                            48<=pct[1]<=58 and pct[3:].sum()<=3):
+                        errors.append(name+' 重心・帯域が範囲外')
+                    if not 420<=len(x)/44.1<=480 or stop>300:
+                        errors.append(name+' 長さ・−20dBまで')
+                    # 最初のしぶきの直前から、払いの余韻も含めて測る。
+                    splash = db(short[n(.200):].max()/short.max())
+                    print(f'  しぶき／払い（10ms RMS） {splash:.2f}dB')
+                    if splash>-12:
+                        errors.append(name+' しぶきが強い')
             if not lo<=at<=hi:
                 errors.append(name+' 山の時刻')
     # 総変動距離。帯域間で最低5ポイント分の移動が必要。
