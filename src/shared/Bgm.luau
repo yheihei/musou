@@ -10,6 +10,7 @@
 -- - 流す場面は sceneFor が、PartyState のフェーズと本人が待機中かと StageResult の勝敗から決める
 -- - 戦闘の曲だけはステージごとに替えられる（battleOf。伊賀1〜4・甲賀1 は購入した素材の曲）
 
+local Config = require("./Config")
 local RemoteSchema = require("./RemoteSchema")
 
 -- BGM を流す場面
@@ -117,6 +118,14 @@ Bgm.STAGE_ATTRIBUTE = "ShutsugekiStage"
 -- stage（出撃したステージ。無ければ PartyState の stage）で流す戦闘の曲
 function Bgm.battleOf(stage: string?): Definition
 	return (if stage then battleByStage[stage] else nil) or definitions.Battle
+end
+
+-- 場面 scene の曲の音量。戦闘の曲だけは、出撃したステージ stage の値（Config.luau の Bgm 節の BattleByStage）があればそれを使う。
+-- 曲の無い場面は 0
+function Bgm.volumeOf(scene: string, stage: string?): number
+	local section = Config.Bgm
+	local jibun = if scene == "Battle" and stage then section.BattleByStage[stage] else nil
+	return jibun or section.Volume[scene] or 0
 end
 
 -- 決着の演出のジングル（#126）。曲と同じく APM Music の素材。題名とタグから選んだ。まだ誰も聞いていない

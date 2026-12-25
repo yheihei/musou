@@ -467,7 +467,8 @@ function GekihaEnshutsu.katachiOf(keikoku: boolean, placed: boolean): Katachi
 	return if keikoku or not placed then "Hashi" else "Midashi"
 end
 
--- 窓の飾りに添える撃破の音と、節目の音か。節目があれば格の音（OtoMax 音まで）、なければ OtoMatome 体以上のまとまりの音。
+-- 窓の飾りに添える撃破の音と、節目の音か。節目があれば格の音（OtoMax 音まで）、なければ OtoMatome 体以上のまとまりの音
+-- （MatomeFull 体以上は大きいほう）。
 -- どれでもなければ鳴らさない（1〜2体は命中の音に任せる）
 function GekihaEnshutsu.otoOf(flush: Flush, params: Params?): ({ Oto }, boolean)
 	local p = params or Config.GekihaEnshutsu
@@ -477,7 +478,7 @@ function GekihaEnshutsu.otoOf(flush: Flush, params: Params?): ({ Oto }, boolean)
 		return table.move(list, 1, math.min(#list, p.OtoMax), 1, {}), true
 	end
 	if flush.kasan.count >= p.OtoMatome then
-		return { p.Oto.Matome }, false
+		return { if flush.kasan.count >= p.MatomeFull then p.Oto.MatomeOo else p.Oto.Matome }, false
 	end
 	return {}, false
 end

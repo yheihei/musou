@@ -3388,6 +3388,7 @@ export type GekihaEnshutsuSection = {
 	OtoMatome: number,
 	Oto: {
 		Matome: GekihaOto,
+		MatomeOo: GekihaOto,
 		Fushime: { { GekihaOto } },
 	},
 }
@@ -3470,6 +3471,8 @@ export type SumiobiSection = {
 
 export type BgmSection = {
 	Volume: { [string]: number },
+	-- 戦闘の曲の、ステージごとの音量（素材の大きさの差を消す）。無いステージは Volume の Battle
+	BattleByStage: { [string]: number },
 	FadeTime: number,
 }
 
@@ -19548,12 +19551,12 @@ local Config: Config = {
 			DokuChargeKogeki = 0.45,
 			DokuHit = 0.45,
 			-- ロビーの庭の環境音（#338）。音を聞いて合わせる前の仮の値。BGM の邪魔をしないよう、ロビーの曲（Bgm 節の
-			-- Volume.Lobby 0.3）より小さくする。水と鳥は鳴り続けるので特に小さく、鹿威しは時々の一打なので少し前に出す
+			-- Volume.Lobby）より小さくする。水と鳥は鳴り続けるので特に小さく、鹿威しは時々の一打なので少し前に出す
 			NiwaMizu = 0.1,
 			NiwaTori = 0.08,
 			NiwaShishiodoshi = 0.24,
 			-- 天気の音（#404）。音を聞いて合わせる前の仮の値。雨は降っている間ずっと鳴るので、戦闘の曲（Bgm 節の
-			-- Volume.Battle 0.3）より小さくする。雷は雨へ切り替わる時の 2 回だけなので前に出す
+			-- BattleByStage）より小さくする。雷は雨へ切り替わる時の 2 回だけなので前に出す
 			TenkiAme = 0.22,
 			TenkiKaminari = 0.7,
 		},
@@ -19723,7 +19726,10 @@ local Config: Config = {
 		-- 撃破の音（本人にだけ鳴らす）。新しい素材は足さず、Sounds.luau に登録済みの短い打楽器（画面の決定と取り消しの音）を
 		-- 速さを変えて使う。まだ誰も聞いていない仮の割り当て
 		Oto = {
-			Matome = { Sound = "Cancel", Speed = 1.15, Volume = 0.3 },
+			-- まとめて倒した時の低い一打（#638 の PM判断 2026-12-25。前は画面の取り消しと同じ Cancel だった）。MatomeOo は MatomeFull 体
+			-- 以上。当たりの音（Sound 節の Meichu。軽い音は PlaybackLoudness で約 62、重い音は約 108）を越えないよう、約 46 と約 67 に置く
+			Matome = { Sound = "MeichuOmoi2", Speed = 0.8, Volume = 0.12 },
+			MatomeOo = { Sound = "MeichuOmoi3", Speed = 0.7, Volume = 0.17 },
 			-- 節目（100ごと・500ごと・1000ごと）。1件に OtoMax 音まで重ねる。歓声の素材（Kanki 節の Id）が無い間と、まだ読み込めて
 			-- いない間だけ鳴らす（読み込めたら Kanki 節の Fushime の歓声に替える。#182 の PM判断 2026-10-31 09:24）
 			Fushime = {
@@ -19839,11 +19845,23 @@ local Config: Config = {
 	Bgm = {
 		-- 場面ごとの音量（Sound.Volume）。登録表の場面ごとに置く。曲を聞いて合わせる前の仮の値
 		Volume = {
-			Lobby = 0.3,
+			-- 箏の素材は小さく（PlaybackLoudness の実効値で戦闘の曲の約 1/6）、0.3 では戦闘との差が大きすぎた（#638）
+			Lobby = 0.45,
 			EventScene = 0.25, -- 会話窓を読む間なので少し下げる
-			Battle = 0.3, -- 戦闘の効果音（Sound 節の 0.5〜0.8）が聞こえるよう、効果音より下げる
+			-- 専用の曲の無いステージ（試験用の Test）の戦闘の曲。素材が大きいので BattleByStage と同じ聞こえ方まで下げる
+			Battle = 0.2,
 			Victory = 0.35,
 			Defeat = 0.3,
+		},
+		-- 戦闘の曲は素材ごとに元の大きさが違う（ffmpeg の ebur128 で 伊賀1 -10.9・伊賀2 -7.7・伊賀3 -12.4・伊賀4 -9.6・甲賀1 -10.7
+		-- LUFS）。伊賀1 の 0.3 を基準に、どのステージでも同じ大きさに聞こえる値にする（#638 の PM判断 2026-12-25。前は全部 0.3 で、
+		-- 伊賀2 と伊賀3 で 4.7dB 違い、効果音の埋もれ方がステージで変わっていた）。曲を替えたら測り直す
+		BattleByStage = {
+			Iga1 = 0.3,
+			Iga2Shin = 0.21,
+			Iga3 = 0.355,
+			Iga4 = 0.26,
+			Koga1 = 0.295,
 		},
 		FadeTime = 1.5, -- 場面が変わったときに、前の曲を下げきって次の曲を上げきるまでの秒数（両方を同時に進める）
 	},

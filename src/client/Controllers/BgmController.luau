@@ -61,6 +61,8 @@ local victory: boolean? = nil
 local eventSceneId: string? = nil
 -- 戦闘の曲の Sound。アセット ID ごと（登録表の Battle と、ステージごとの曲）
 local battleSounds: { [number]: Sound } = {}
+-- 戦闘の場面の曲を選んだステージ（音量を引く。Bgm.volumeOf）
+local battleStage: string? = nil
 
 -- track の音量を FadeTime 秒かけて volume にする。0 まで下げきったら止める
 local function fade(track: Track, volume: number)
@@ -101,14 +103,14 @@ local function switchTo(scene: Bgm.SceneOrSilence, rate: number)
 	-- 環境音（#338。Sounds.luau の kankyo）も、同じ場面のものに切り替える（ロビーにいる間だけ庭の音。出撃したら止まる）
 	SoundPlayer.setKankyo(scene)
 	folder:SetAttribute(SCENE_ATTRIBUTE, scene)
-	folder:SetAttribute("Volume", if Config.Bgm.Volume[scene] then Config.Bgm.Volume[scene] * rate else 0)
+	folder:SetAttribute("Volume", Bgm.volumeOf(scene, battleStage) * rate)
 	for name, track in tracks do
 		if name == scene then
 			if not track.sound.Playing then
 				track.sound.Volume = 0
 				track.sound:Play()
 			end
-			fade(track, Config.Bgm.Volume[name] * rate)
+			fade(track, Bgm.volumeOf(name, battleStage) * rate)
 		else
 			fade(track, 0)
 		end
@@ -120,7 +122,11 @@ end
 local function setBattleSound(stage: string?)
 	local track = tracks.Battle
 	local sound = battleSounds[Bgm.battleOf(stage).id]
-	if not track or not sound or track.sound == sound or current == "Battle" or current == "Ketchaku" then
+	if not track or not sound or current == "Battle" or current == "Ketchaku" then
+		return
+	end
+	battleStage = stage
+	if track.sound == sound then
 		return
 	end
 	local previous = track.tween
