@@ -59,6 +59,8 @@ local function yotsuSeisai(id: string): E
 end
 ArashiDogu.BAKUEN = yotsuSeisai("107427095220588")
 ArashiDogu.KEMURI_SUJI = yotsuSeisai("93242978778241")
+-- 忍者が現れる・消える時の筆の煙（#632。白〜灰。1 横に広い・2 縦に立ちのぼる・3 丸くはじけた・4 右上へ巻く）
+ArashiDogu.KEMURI_FUDE = yotsuSeisai("138382463604359")
 ArashiDogu.KATON = yotsuSeisai("120045323162167")
 ArashiDogu.BAKUHATSU = yotsuSeisai("119655489985336")
 -- 酉花の毒の C4（#581）と毒手裏剣（#580）の絵（1 コマ 512 px の白黒。色は粒・札の側で掛ける）。毒液の飛沫、右へ飛ぶ粘液の筋
