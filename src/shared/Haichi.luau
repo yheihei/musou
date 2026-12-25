@@ -1342,6 +1342,7 @@ definitions.Iga3 = {
 			id = "TekiKyuchi1",
 			gun = "Tekigun",
 			jonin = "KariKakomi1",
+			tsuyosa = "Fukuhei",
 			hoshin = "Boei",
 			kyoten = "NishiTake",
 			machi = true,
@@ -1351,6 +1352,7 @@ definitions.Iga3 = {
 			id = "TekiKyuchi2",
 			gun = "Tekigun",
 			jonin = "KariKakomi2",
+			tsuyosa = "Fukuhei",
 			hoshin = "Boei",
 			kyoten = "HigashiSawa",
 			machi = true,
@@ -1366,6 +1368,7 @@ definitions.Iga3 = {
 			id = "TekiKyuchi3",
 			gun = "Tekigun",
 			jonin = "KariKakomi3",
+			tsuyosa = "Fukuhei",
 			hoshin = "Boei",
 			kyoten = "OkuNishi",
 			machi = true,
@@ -1375,6 +1378,7 @@ definitions.Iga3 = {
 			id = "TekiKyuchi4",
 			gun = "Tekigun",
 			jonin = "KariKakomi4",
+			tsuyosa = "Fukuhei",
 			hoshin = "Boei",
 			kyoten = "OkuNaka",
 			machi = true,
@@ -1384,6 +1388,7 @@ definitions.Iga3 = {
 			id = "TekiKyuchi5",
 			gun = "Tekigun",
 			jonin = "KariKakomi5",
+			tsuyosa = "Fukuhei",
 			hoshin = "Boei",
 			kyoten = "OkuHigashi",
 			machi = true,
@@ -1707,6 +1712,7 @@ local function iga4Kyuchi(id: string, jonin: string, kyoten: string, teppo: bool
 		machi = true,
 		saikiNashi = true,
 		tobidogu = if teppo then { shurui = "Teppo" } else nil,
+		tsuyosa = "Fukuhei",
 	}
 end
 
