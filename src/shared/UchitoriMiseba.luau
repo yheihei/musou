@@ -5,7 +5,8 @@
 -- - 出すのは、自分が倒した敵将の最終撃破だけ（「{名前}を撃破！」の札 GundanNotice の Uchitori で、倒した人 by が自分のもの。
 --   一時退避・味方の将や部隊が倒した撃破・後から残った兵が尽きた撃破は、今までどおり札）。敵の首領は、決着の演出で全員に出す
 --   （RemoteSchema.ketchakuShuryoOf）
--- - MatomeByo 秒の内の撃破は 1 枚にまとめる。名は撃破した順に並べ、顔は最後の 1 人（matomeru）
+-- - MatomeByo 秒の内の撃破は 1 枚にまとめる。名は撃破した順に並べ、顔は最後の 1 人（matomeru）。並べた名を 1 行に収めると画面で
+--   NaMin ピクセルより小さくなる時（英語の長い名と狭い画面）は、先に倒した将の名から省いて人数を添える（naOf）
 -- - 名を隠している将（甲賀1 の「？？？」）と、顔の絵の無い名無しの上忍は、顔を出さずに文字だけにする（kaoOf）。名は札と同じ
 --   表示名をそのまま出すので、正体は漏れない
 -- - 出し方（Kata）は 3 つ。ふつう・危機の間の短い版（入りを早め、画角・色・揺れを付けない）・演出の軽減（帯と文字だけを、
@@ -31,8 +32,9 @@ export type Okiba = Sumiobi.Okiba
 export type Matome = {
 	-- 名と人数
 	uchitori: GundanNotice.UchitoriMatome,
-	-- 顔を出す将（最後に倒した 1 人）のキャラクター ID。分からなければ nil
+	-- 顔を出す将（最後に倒した 1 人）のキャラクター ID（分からなければ nil）と、表示名（名を省く時も、この名は残す）
 	jonin: string?,
+	na: string,
 	-- 最後に倒した時刻
 	at: number,
 }
@@ -93,13 +95,14 @@ end
 function UchitoriMiseba.matomeru(mae: Matome?, notice: GundanNotice.Notice, now: number): (Matome, boolean)
 	local matome: Matome = if mae and now - mae.at <= Config.UchitoriEnshutsu.MatomeByo
 		then mae
-		else { uchitori = GundanNotice.uchitoriNew(), jonin = nil, at = now }
+		else { uchitori = GundanNotice.uchitoriNew(), jonin = nil, na = notice.name, at = now }
 	-- 決着の演出の首領には軍団 ID が無いので、将はキャラクター ID で見分ける
 	local sho = table.clone(notice)
 	sho.id = notice.jonin or notice.id
 	local fueta = GundanNotice.uchitoriIreru(matome.uchitori, sho)
 	if fueta then
 		matome.jonin = notice.jonin
+		matome.na = notice.name
 		matome.at = now
 	end
 	return matome, fueta
@@ -111,16 +114,29 @@ function UchitoriMiseba.haitteruKa(matome: Matome, notice: GundanNotice.Notice):
 	return matome.uchitori.sho[kagi] == true
 end
 
--- まとめた 1 枚に出す名。NARABU 人まで並べ、名だけで人数が分からない時（同じ名・並べきれない人数）だけ人数を添える
-function UchitoriMiseba.naOf(matome: Matome): string
-	local names: { string } = {}
-	for index = 1, math.min(#matome.uchitori.names, NARABU) do
-		names[index] = matome.uchitori.names[index]
+-- まとめた 1 枚に出す名の候補（naOf が、読める大きさで入る最初のものを選ぶ）。NARABU 人まで並べた名から始め、先に倒した将の名を
+-- 1 人ずつ省き（顔を出す将の名は残す）、最後は顔を出す将の名だけにする。名だけで人数が分からない時（同じ名・並べきれない人数）は
+-- 人数を添える。最後の候補だけは、名を読ませるために人数も省く
+local function naKohoOf(matome: Matome): { string }
+	local names, kazu = matome.uchitori.names, matome.uchitori.kazu
+	local koho: { string } = {}
+	local function ireru(narabu: { string })
+		local na = GundanNotice.narabiOf(narabu)
+		table.insert(
+			koho,
+			if kazu > #narabu then Moji.get("UchitoriEnshutsu.NaKazu", { name = na, count = kazu }) else na
+		)
 	end
-	local na = GundanNotice.narabiOf(names)
-	return if matome.uchitori.kazu > #names
-		then Moji.get("UchitoriEnshutsu.NaKazu", { name = na, count = matome.uchitori.kazu })
-		else na
+	ireru(table.move(names, 1, math.min(#names, NARABU), 1, {}))
+	local nokori = table.clone(names)
+	while #nokori > 1 do
+		table.remove(nokori, if nokori[1] == matome.na then 2 else 1)
+		if #nokori < NARABU then
+			ireru(nokori)
+		end
+	end
+	table.insert(koho, matome.na)
+	return koho
 end
 
 -- 文 text を字の大きさ size で 1 行に並べた幅（見積もり）
@@ -143,6 +159,20 @@ function UchitoriMiseba.mojiHaniOf(nagasa: number, kaoAri: boolean): (number, nu
 	local p = Config.UchitoriEnshutsu
 	local x = if kaoAri then p.MojiX else p.MojiXNashi
 	return x, math.max(nagasa - p.MojiMigi - x, 1)
+end
+
+-- まとめた 1 枚に出す名と、その字の大きさ（見本のピクセル）。haba は使える幅（mojiHaniOf）、scale は置き場所の倍率。幅に収めた字が
+-- 画面で NaMin より小さくなる名は使わず、次の候補にする（naKohoOf。どれも小さければ、顔を出す将の名だけ）
+function UchitoriMiseba.naOf(matome: Matome, haba: number, scale: number): (string, number)
+	local p = Config.UchitoriEnshutsu
+	local na, size = matome.na, p.NaSize
+	for _, koho in naKohoOf(matome) do
+		na, size = koho, UchitoriMiseba.mojiSizeOf(koho, p.NaSize, haba)
+		if size * scale >= p.NaMin - 1e-9 then
+			break
+		end
+	end
+	return na, size
 end
 
 -- 帯の範囲（画面のピクセル）

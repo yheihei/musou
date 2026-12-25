@@ -14,6 +14,20 @@ local function noticeOf(jonin: string, name: string, by: number?): GundanNotice.
 	return { kind = "Uchitori", name = name, gun = "Tekigun", yobihei = 0, jonin = jonin, id = `Gundan{jonin}`, by = by }
 end
 
+-- 別々の将 names を、この順に続けて倒した 1 枚
+local function matomeOf(names: { string }): UchitoriMiseba.Matome
+	local matome: UchitoriMiseba.Matome? = nil
+	for index, name in names do
+		matome = UchitoriMiseba.matomeru(matome, noticeOf(`Jonin{index}`, name, JIBUN), 0)
+	end
+	return matome :: UchitoriMiseba.Matome
+end
+
+-- 幅の足りる帯に出す名
+local function naOf(matome: UchitoriMiseba.Matome): string
+	return (UchitoriMiseba.naOf(matome, math.huge, 1))
+end
+
 test("自分が倒した最終撃破だけをカットインにする", function()
 	expect(UchitoriMiseba.dasuKa(noticeOf("Aun", "アウン", JIBUN), JIBUN)).toBe(true)
 	-- ほかの人・人でない撃破・後から残った兵が尽きた撃破（by が無い）と、一時退避は札のまま
@@ -38,7 +52,7 @@ test("続けての撃破は 1 枚にまとめ、名を並べて顔を最後の 1
 	local matome, fueta = UchitoriMiseba.matomeru(mae, noticeOf("Atoza", "アトザ", JIBUN), 10 + byo)
 	expect(fueta).toBe(true)
 	expect(matome.jonin).toBe("Atoza")
-	expect(UchitoriMiseba.naOf(matome)).toBe("アウン・アトザ")
+	expect(naOf(matome)).toBe("アウン・アトザ")
 	-- 同じ将の 2 回目（軍団 ID の無い決着の首領も）は増やさない
 	local shuryo = noticeOf("Atoza", "アトザ")
 	shuryo.id = nil
@@ -46,24 +60,32 @@ test("続けての撃破は 1 枚にまとめ、名を並べて顔を最後の 1
 	expect(UchitoriMiseba.haitteruKa(matome, noticeOf("Karma", "カルマ"))).toBe(false)
 	local onaji, mata = UchitoriMiseba.matomeru(matome, shuryo, 10 + byo)
 	expect(mata).toBe(false)
-	expect(UchitoriMiseba.naOf(onaji)).toBe("アウン・アトザ")
+	expect(naOf(onaji)).toBe("アウン・アトザ")
 	-- 間が空いたら新しい 1 枚
 	local atarashii = UchitoriMiseba.matomeru(matome, noticeOf("Karma", "カルマ", JIBUN), 10 + byo * 2 + 0.1)
-	expect(UchitoriMiseba.naOf(atarashii)).toBe("カルマ")
+	expect(naOf(atarashii)).toBe("カルマ")
 end)
 
-test("名だけで人数が分からない時は、人数を添える", function()
-	local onaji: UchitoriMiseba.Matome? = nil
-	for index = 1, 2 do
-		onaji = UchitoriMiseba.matomeru(onaji, noticeOf(`Jonin{index}`, "上忍", JIBUN), 0)
+test(
+	"名だけで人数が分からない時は人数を添え、読める大きさで並ばない時は先に倒した将から省く",
+	function()
+		expect(naOf(matomeOf({ "上忍", "上忍" }))).toBe("上忍 ×2")
+		expect(naOf(matomeOf({ "上忍1", "上忍2", "上忍3", "上忍4" }))).toBe("上忍1・上忍2・上忍3 ×4")
+		-- 元の大きさの字がちょうど NaMin になる画面で、文 bun がちょうど入る幅に出す名と、字の大きさ
+		local p = Config.UchitoriEnshutsu
+		local function chodo(matome: UchitoriMiseba.Matome, bun: string): (string, number)
+			return UchitoriMiseba.naOf(matome, UchitoriMiseba.mojiHabaOf(bun, p.NaSize), p.NaMin / p.NaSize)
+		end
+		local sannin = matomeOf({ "アウン", "アトザ", "カルマ" })
+		for _, bun in { "アウン・アトザ・カルマ", "アトザ・カルマ ×3", "カルマ ×3", "カルマ" } do
+			local na, size = chodo(sannin, bun)
+			expect(na).toBe(bun)
+			expect(size).toBe(p.NaSize)
+		end
+		-- 顔を出す将（最後に倒した 1 人）の名は、同じ名の将を先に倒していても残す
+		expect((chodo(matomeOf({ "岩爺", "咲耶", "岩爺" }), "岩爺 ×3"))).toBe("岩爺 ×3")
 	end
-	expect(UchitoriMiseba.naOf(onaji :: UchitoriMiseba.Matome)).toBe("上忍 ×2")
-	local ooi: UchitoriMiseba.Matome? = nil
-	for index = 1, 4 do
-		ooi = UchitoriMiseba.matomeru(ooi, noticeOf(`Jonin{index}`, `上忍{index}`, JIBUN), 0)
-	end
-	expect(UchitoriMiseba.naOf(ooi :: UchitoriMiseba.Matome)).toBe("上忍1・上忍2・上忍3 ×4")
-end)
+)
 
 test(
 	"ほかの部品に重ねず、画面の真ん中より上に置く。名が読めない大きさでは置かない",

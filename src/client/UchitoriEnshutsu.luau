@@ -436,10 +436,13 @@ local function narabu(g: Gui, play: Play)
 	end
 
 	local x, haba = UchitoriMiseba.mojiHaniOf(nagasa, play.kao ~= nil)
-	local na = if matome then UchitoriMiseba.naOf(matome) else ""
+	local na, naSize = "", P.NaSize
+	if matome then
+		na, naSize = UchitoriMiseba.naOf(matome, haba, okiba.scale)
+	end
 	for _, label in { g.na, g.naKage } do
 		label.Text = na
-		label.TextSize = UchitoriMiseba.mojiSizeOf(na, P.NaSize, haba)
+		label.TextSize = naSize
 		label.Size = UDim2.fromOffset(haba, P.NaSize * 1.5)
 	end
 	g.na.Position = UDim2.fromOffset(x, P.NaY)
@@ -461,6 +464,7 @@ local function narabu(g: Gui, play: Play)
 	local s = screen
 	if s then
 		local obi = UchitoriMiseba.obiOf(okiba)
+		s:SetAttribute("SaigoName", na)
 		s:SetAttribute("SaigoObi", Rect.new(obi.x, obi.y, obi.x + obi.width, obi.y + obi.height))
 		s:SetAttribute("SaigoMojiSize", math.round(midashiSize * okiba.scale * 10) / 10)
 	end
@@ -582,6 +586,7 @@ local function dasu(notice: GundanNotice.Notice, shuryo: boolean, hudNashi: bool
 	matome = matometa
 	if shuryo then
 		matometa.jonin = notice.jonin
+		matometa.na = notice.name
 	elseif not fueta then
 		-- 同じ将の 2 回目は、もう出した 1 枚で伝わっている
 		return true
@@ -634,7 +639,6 @@ local function dasu(notice: GundanNotice.Notice, shuryo: boolean, hudNashi: bool
 	end
 	s:SetAttribute("SaigoShurui", if shuryo then "Shuryo" else "Uchitori")
 	s:SetAttribute("SaigoKata", kata)
-	s:SetAttribute("SaigoName", UchitoriMiseba.naOf(matometa))
 	s:SetAttribute("SaigoKao", play.kao ~= nil)
 	s:SetAttribute("SaigoMietaByo", nil)
 	s:SetAttribute("Mieru", true)
