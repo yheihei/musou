@@ -35,6 +35,9 @@ local OSAME_YOYUU = 2
 
 -- ScreenGui の重なり順（DisplayOrder）。後に書いたものほど上に重なる
 Ui.Layer = {
+	-- 知らせの帯（ShiraseObiHyoji）。画面の左右いっぱいに出るので、HUD・操作ボタン・標準のジャンプボタン・敵の予兆の線
+	-- （YochoTemae の -1）より奥に描く
+	ShiraseObi = -2,
 	Hud = 10,
 	-- 撃たれた向きの印（UtaretaMukiController。#476）。HUD より上、タッチの操作ボタンより下
 	UtaretaMuki = 11,

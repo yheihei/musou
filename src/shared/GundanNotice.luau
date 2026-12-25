@@ -325,6 +325,17 @@ function GundanNotice.titleOf(notice: Notice, hairuKa: ((title: string) -> boole
 	return Moji.get(`GundanNotice.{notice.kind}.Title`, { name = notice.name })
 end
 
+-- 見出しの候補（長い順。知らせの帯が、入る最初のものを出す）
+function GundanNotice.titleKohoOf(notice: Notice): { string }
+	return if notice.kind == "Kyuchi" then kyuchiKohoOf(notice) else { GundanNotice.titleOf(notice) }
+end
+
+-- 見出しの中の将の名前（知らせの帯で軍の色にする）。まとめた名前は、並べた全員と、縮めた時の最初の名前
+function GundanNotice.titleNamesOf(notice: Notice): { string }
+	local name = Moji.toku(notice.name)
+	return if (notice.ninzu or 1) > 1 then { name, atamaOf(name) } else { name }
+end
+
 -- 見出しに添える文。一時退避は再出撃を待つことと予備兵、再出撃は出た拠点と予備兵、予備兵なしの一時退避と撤退は理由、補充の
 -- 帰還は帰る再編先（予備兵の数は書かない。#181 の PM判断 2026-10-22 18:46）。敵将の撃破は添えない（空の文。見出しだけを出す）
 function GundanNotice.detailOf(notice: Notice): string
@@ -387,14 +398,19 @@ function GundanNotice.uchitoriIreru(matome: UchitoriMatome, notice: Notice): boo
 	return true
 end
 
--- 1 枚にまとめた敵将の撃破の札の見出し。1 人なら今までどおり「{名前}を撃破！」（titleOf と同じ）。2 人からは名前を
--- 「・」で並べて数を添える（「岩爺・近習を撃破！ ×2」。拠点の制圧の「拠点制圧 ×2」と同じ形。新しい文は足さない）
-function GundanNotice.uchitoriTitleOf(matome: UchitoriMatome): string
+-- 1 枚にまとめた敵将の撃破の札の見出しに並べる名前（UCHITORI_NAMES 人まで）
+function GundanNotice.uchitoriNaOf(matome: UchitoriMatome): string
 	local narabu: { string } = {}
 	for index = 1, math.min(#matome.names, UCHITORI_NAMES) do
 		narabu[index] = matome.names[index]
 	end
-	local shown = GundanNotice.narabiOf(narabu)
+	return GundanNotice.narabiOf(narabu)
+end
+
+-- 1 枚にまとめた敵将の撃破の札の見出し。1 人なら今までどおり「{名前}を撃破！」（titleOf と同じ）。2 人からは名前を
+-- 「・」で並べて数を添える（「岩爺・近習を撃破！ ×2」。拠点の制圧の「拠点制圧 ×2」と同じ形。新しい文は足さない）
+function GundanNotice.uchitoriTitleOf(matome: UchitoriMatome): string
+	local shown = GundanNotice.uchitoriNaOf(matome)
 	return if matome.kazu >= 2
 		then Moji.get("GundanNotice.Uchitori.TitleCount", { name = shown, count = matome.kazu })
 		else Moji.get("GundanNotice.Uchitori.Title", { name = shown })

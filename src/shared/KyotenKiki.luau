@@ -221,6 +221,11 @@ function KyotenKiki.matomeTitleOf(names: { string }): string
 	return KyotenKiki.titleOf(names[1] or "")
 end
 
+-- 案内の文が入らない幅の時に使う短い文（「救援を」を省く）
+function KyotenKiki.tanTitleOf(names: { string }): string
+	return Moji.get("KyotenKiki.Tan", { kyoten = GundanNotice.narabiOf(names) })
+end
+
 -- 一緒に出す拠点の ID を Attribute（ATTRIBUTE_ISSHO）の文字列にする・戻す
 function KyotenKiki.isshoToText(ids: { string }): string
 	return table.concat(ids, ",")

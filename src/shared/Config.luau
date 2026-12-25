@@ -3300,6 +3300,47 @@ export type KaiwaObiSection = {
 	AshiAida: number,
 }
 
+-- 知らせの帯の色（RGB）。Ue・Shita は地の上端と下端、Sen は上下の線、Fuchi は字の縁、Ji は字
+export type ShiraseObiIro = {
+	Ue: { number },
+	Shita: { number },
+	Tomei: number,
+	Sen: { number },
+	Fuchi: { number },
+	Ji: { number },
+}
+
+-- 知らせの帯（ShiraseObi.luau・ShiraseObiHyoji.luau。画面の左右いっぱいの 1 行）
+export type ShiraseObiSection = {
+	TakasaWariai: number,
+	TakasaMin: number,
+	TakasaMax: number,
+	HosoiBai: number,
+	HosoiMin: number,
+	HosoiMieru: { number },
+	MojiBai: number,
+	MojiMin: number,
+	FuchiBai: number,
+	SenBai: number,
+	HankakuHaba: number,
+	StickWariai: number,
+	Yohaku: number,
+	Aida: number,
+	Iro: { [string]: ShiraseObiIro },
+	NamaeIro: { [string]: string },
+	HirakuByo: number,
+	JiMachiByo: number,
+	JiByo: number,
+	JiZure: number,
+	HikariMachiByo: number,
+	HikariByo: number,
+	HikariHaba: number,
+	HikariTomei: number,
+	MatatakiByo: number,
+	MatatakiTomei: number,
+	KieruByo: number,
+}
+
 -- 戦闘中の台詞の左下の立ち絵と細い会話帯（KaiwaTachie.luau。#515）
 export type KaiwaTachieSection = {
 	Aida: number,
@@ -4442,6 +4483,7 @@ export type Config = {
 	KaiwaWaku: KaiwaWakuSection,
 	KaiwaObi: KaiwaObiSection,
 	KaiwaTachie: KaiwaTachieSection,
+	ShiraseObi: ShiraseObiSection,
 	Sound: SoundSection,
 	Uchitori: UchitoriSection,
 	Kanki: KankiSection,
@@ -18666,7 +18708,8 @@ local Config: Config = {
 			Daikakei = 60, -- 大火計地域の縁まで（中にいれば 0）
 		},
 		TickInterval = 0.5, -- 効果の期限切れを確かめる間隔（秒）
-		NoticeTime = 4, -- 秘計の発動・打ち消し・期限切れ・失敗の知らせを画面に出しておく秒数
+		-- 知らせを画面に出しておく秒数。知らせの帯（ShiraseObi 節）では上限で、短い文は早く消す（ShiraseObi.byoOf）
+		NoticeTime = 4,
 		-- 敵軍が使った秘計の、発動（知らせ）から効果までの予兆の秒（#269。仮の値）。ここに無い秘計と味方軍の秘計は 0 で、
 		-- 今までどおり発動と同時に効く。予兆の間は対象の地点の地面の枠が点滅する（大火計）
 		TekiYochoByo = {
@@ -19821,6 +19864,73 @@ local Config: Config = {
 		AshiKyori = 12.5,
 		AshiTakasa = 3,
 		AshiAida = 8,
+	},
+
+	-- 知らせの帯（ShiraseObi.luau・ShiraseObiHyoji.luau。本人 2026-12-25「左下の情報のカード、目立たない」「色で良い情報
+	-- 悪い情報分けてね」「この形で入れて」）。撃破・制圧・危機・士気・秘計・目標の知らせを、体力の枠のすぐ上に、画面の左右
+	-- いっぱいの 1 行の帯で出す。秒と割合は見本で決めた値
+	ShiraseObi = {
+		TakasaWariai = 0.075, -- 帯の高さの、画面の高さに対する割合と、下限・上限（ピクセル）
+		TakasaMin = 33,
+		TakasaMax = 60,
+		HosoiBai = 0.67, -- 軽い知らせの細い帯の高さの、太い帯に対する割合と、下限
+		HosoiMin = 26,
+		HosoiMieru = { 0.2, 0.38 }, -- 細い帯の地が見え始める所と、濃くなりきる所（画面の幅に対する割合。右は裏返し）
+		MojiBai = 0.6, -- 字の大きさの、帯の高さに対する割合と、下限
+		MojiMin = 13,
+		FuchiBai = 0.075, -- 字の縁の太さの、帯の高さに対する割合
+		SenBai = 0.045, -- 上下の線の太さの、帯の高さに対する割合
+		HankakuHaba = 0.55, -- 英数字 1 字の幅の、漢字 1 字に対する割合（読む秒と、測り終えるまでの幅の見込み）
+		StickWariai = 0.18, -- 操作ボタンを出している画面で、字を置かない左端（スティックの場所）の、画面の幅に対する割合
+		Yohaku = 10, -- 字と、画面の端・操作ボタンの間
+		Aida = 4, -- 帯を 2 本出す時の間
+		Iro = {
+			Yoi = {
+				Ue = { 36, 82, 184 },
+				Shita = { 14, 36, 102 },
+				Tomei = 0.05,
+				Sen = { 181, 208, 255 },
+				Fuchi = { 10, 23, 64 },
+				Ji = { 255, 255, 255 },
+			},
+			Warui = {
+				Ue = { 190, 34, 24 },
+				Shita = { 98, 10, 10 },
+				Tomei = 0.05,
+				Sen = { 255, 194, 180 },
+				Fuchi = { 60, 4, 4 },
+				Ji = { 255, 255, 255 },
+			},
+			Mokuhyo = {
+				Ue = { 38, 31, 22 },
+				Shita = { 14, 11, 8 },
+				Tomei = 0.08,
+				Sen = { 255, 200, 80 },
+				Fuchi = { 18, 12, 6 },
+				Ji = { 255, 227, 156 },
+			},
+			Futsu = {
+				Ue = { 38, 34, 29 },
+				Shita = { 14, 12, 10 },
+				Tomei = 0.12,
+				Sen = { 141, 132, 112 },
+				Fuchi = { 18, 12, 6 },
+				Ji = { 239, 232, 218 },
+			},
+		},
+		-- 名前の色（味方は青・敵は赤）。TekigunWarui は、朱の帯の上の敵の名前
+		NamaeIro = { Mikatagun = "#a5ccff", Tekigun = "#ffa294", TekigunWarui = "#ffc0b0" },
+		HirakuByo = 0.14, -- 帯が縦に開く秒
+		JiMachiByo = 0.07, -- 字が左から滑り込むまでの間・秒・ずれ（字の大きさに対する割合）
+		JiByo = 0.2,
+		JiZure = 1.6,
+		HikariMachiByo = 0.16, -- 良い知らせの帯を光が左から右へ走るまでの間・秒・幅（画面の幅に対する割合）・濃い所の透明度
+		HikariByo = 0.5,
+		HikariHaba = 0.26,
+		HikariTomei = 0.5,
+		MatatakiByo = 0.42, -- 悪い知らせの帯が開いた後に 2 回またたく秒と、明るい時の透明度
+		MatatakiTomei = 0.62,
+		KieruByo = 0.25, -- 薄れながら縦に縮んで消える秒
 	},
 
 	-- 戦闘中の台詞の、左下の大きな立ち絵（背景抜きの顔）と右下の細い会話帯（KaiwaTachie.luau。#515。本人 2026-12-11

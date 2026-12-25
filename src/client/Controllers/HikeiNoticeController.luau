@@ -80,7 +80,8 @@
 --   2026-11-29 17:15。本人「下の真ん中中央に統一したい」「パソコンと同じ配置でいいからね」）では、並びは帯の場所に下から積む。
 --   タッチの配置でも、この間は PC と同じに扱う（このファイルはタッチの配置を Ui.shiraseTouchLayout、上部の会話の枠を
 --   Ui.shiraseKaiwaWaku で読む。足元に積む間は「タッチの配置でない・会話の枠なし」が返り、並びを縮めず、幅と件数は PC の値、
---   置き場所は元の場所だけ）。下のタッチの配置の決まり（縮める・件数・幅・操作ボタンをよけて上へ移す・絞る・保持する・
+--   置き場所は元の場所だけ）。この間、札は透明にして順番・消える時刻・音だけに使い、見た目は画面の左右いっぱいの 1 行の帯
+--   （ShiraseObiHyoji。本人 2026-12-25）に出す。下のタッチの配置の決まり（縮める・件数・幅・操作ボタンをよけて上へ移す・絞る・保持する・
 --   残す目標の枠と 2 段・退避の知らせをゆずる）は、帯にできない狭い画面のタッチの配置だけに残る
 -- - 狭い配置（スマホの小さい画面。帯にできない狭い画面も）で予兆つきの知らせ（罠・敵の秘計。#287）が出ている間は、出ている
 --   急がない知らせを切らずに隠し、消えた後に残りの秒で戻す（#316。naibu.kikenKimeru。帯は 1 本）
@@ -220,6 +221,7 @@ local HokokuOto = require(ReplicatedStorage.Shared.HokokuOto)
 local HudKankaku = require(ReplicatedStorage.Shared.HudKankaku)
 local LabelSentaku = require(ReplicatedStorage.Shared.LabelSentaku)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local KyotenKiki = require(ReplicatedStorage.Shared.KyotenKiki)
 local ShikiNotice = require(ReplicatedStorage.Shared.ShikiNotice)
@@ -233,6 +235,7 @@ local HudIsho = require(script.Parent.Parent.HudIsho)
 local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local SerifuIma = require(script.Parent.Parent.SerifuIma)
+local ShiraseObiHyoji = require(script.Parent.Parent.ShiraseObiHyoji)
 local Ui = require(script.Parent.Parent.Ui)
 
 local HikeiNoticeController = {}
@@ -302,6 +305,9 @@ type Seiatsu = {
 -- この先に足す回数と関数も、ローカルにせずここへ足す
 local kaisu = {}
 local naibu = {}
+-- 足元に積む画面で、札の代わりに見せる 1 行の帯（ShiraseObiHyoji）と、その色・太さ・秒の計算（ShiraseObi）
+naibu.obi = ShiraseObiHyoji
+naibu.obiKeisan = require(ReplicatedStorage.Shared.ShiraseObi)
 
 local list: Frame
 -- 会話の枠を出している間に、並びの中身を下へ寄せる余白
@@ -766,10 +772,16 @@ local function utsushiKesu(panel: Frame)
 	end
 end
 
--- 知らせを time 秒後（省くと Config.luau の Hikei 節の NoticeTime 秒後）に消す。出し直した（まとめた）知らせは、最後に出した
+-- 知らせを出しておく秒。帯で出す札は文の長さで決め（ShiraseObi.byoOf）、ほかは Config.luau の Hikei 節の NoticeTime
+function naibu.noticeByo(panel: Frame): number
+	local bun = naibu.obi.bunOf(panel)
+	return if bun then naibu.obiKeisan.byoOf(bun) else Config.Hikei.NoticeTime
+end
+
+-- 知らせを time 秒後（省くと noticeByo 秒後）に消す。出し直した（まとめた）知らせは、最後に出した
 -- 時刻から数える。予兆つきの知らせのために隠している間（#316）は、戻した時に見せておく秒だけを替える（隠している間は減らさない）
 local function scheduleFade(panel: Frame, time: number?)
-	local jikan = time or Config.Hikei.NoticeTime
+	local jikan = time or naibu.noticeByo(panel)
 	local kakushi = naibu.kikenKakushi[panel]
 	if kakushi then
 		require(ReplicatedStorage.Shared.ObiJun).kakushiNaosu(kakushi, jikan)
@@ -2641,6 +2653,7 @@ haichi = function(dashita: Frame?)
 end
 
 remove = function(panel: Frame)
+	naibu.obi.kesu(panel)
 	if seiatsu and seiatsu.panel == panel then
 		seiatsu = nil
 	end
@@ -3061,6 +3074,7 @@ fadeOut = function(panel: Frame)
 	if labels then
 		labels.kieru = true
 	end
+	naibu.obi.kieru(panel)
 	local info = TweenInfo.new(FADE_TIME)
 	TweenService:Create(panel, info, { BackgroundTransparency = 1 }):Play()
 	for _, child in panel:GetDescendants() do
@@ -3080,10 +3094,45 @@ fadeOut = function(panel: Frame)
 	end)
 end
 
+-- 札 panel を透明にする（見た目は帯で出す。並びの中の場所と大きさは残る）
+function naibu.toumeiNi(panel: Frame)
+	panel.BackgroundTransparency = 1
+	for _, child in panel:GetDescendants() do
+		if child:IsA("TextLabel") then
+			child.TextTransparency, child.TextStrokeTransparency = 1, 1
+		elseif child:IsA("Frame") then
+			child.BackgroundTransparency = 1
+		elseif child:IsA("UIStroke") then
+			child.Transparency = 1
+		end
+	end
+end
+
+-- 札に持たせる音 oto から決めた色と太さの帯。koho は文の候補（長い順）、namae は文の中で軍 gun の色にする名前
+function naibu.obiNew(koho: { string }, oto: HokokuOto.Oto, namae: { string }?, gun: string?): ShiraseObiHyoji.Obi
+	local iro = {}
+	for _, na in namae or {} do
+		table.insert(iro, { na = na, gun = gun or "" })
+	end
+	return { koho = koho, sugata = naibu.obiKeisan.sugataOf(oto, PLAYER_GUN), namae = iro }
+end
+
+-- 目標の指示の文 bun の帯
+function naibu.obiMokuhyo(bun: string): ShiraseObiHyoji.Obi
+	return { koho = { bun }, sugata = naibu.obiKeisan.MOKUHYO, namae = {} }
+end
+
+-- 出している札の帯の文を替える（まとめた撃破と制圧・段の替わった目標）。帯で出していない札は何もしない
+function naibu.obiKaeru(panel: Frame, obi: ShiraseObiHyoji.Obi)
+	if naibu.obi.bunOf(panel) then
+		naibu.obi.kimeru(panel, obi)
+	end
+end
+
 -- 知らせ1件を並びの一番上に出す。color は左端の帯の色（見出しは shippai でなければ白へ寄せた同じ色）、shippai は失敗の知らせか、
 -- scaled は見出しを枠の幅に入らなければ縮めるか（上忍の軍団の知らせ。名前を切らない）、
 -- mokuhyo は目標の指示か（件数に数えず、押し出さない）、hikei は秘計の知らせか（置き場所と表示枠は
--- haichi が決める）。枠と見出しと添える文を返す
+-- haichi が決める）、obi は足元に積む画面で札の代わりに見せる帯。枠と見出しと添える文を返す
 local function showPanel(
 	title: string,
 	detail: string,
@@ -3095,7 +3144,8 @@ local function showPanel(
 	-- 並びの一番下に置く（残して出す目標の枠。省くと一番上）
 	saigo: boolean?,
 	-- 札に持たせる音（#381。札が初めて画面に見えたコマで鳴る。naibu.otoOf）。音の無い札は省く
-	oto: HokokuOto.Oto?
+	oto: HokokuOto.Oto?,
+	obi: ShiraseObiHyoji.Obi?
 ): (Frame, TextLabel, TextLabel)
 	order -= 1
 	local titleLabel = Ui.text({
@@ -3141,9 +3191,10 @@ local function showPanel(
 		titleLabel,
 		detailLabel,
 	})
-	-- 足元の会話の帯の場所に積む間は、札も帯の見た目にする（四角い縁なし・右へ薄れる地・上の細い線。#182）
-	if Ui.obiShiraseShita() then
-		HudIsho.obiNiSuru(panel)
+	-- 足元の会話の帯の場所に積む間は、札を透明にして、画面の左右いっぱいの帯を見せる（ShiraseObiHyoji）
+	if obi and Ui.obiShiraseShita() then
+		naibu.toumeiNi(panel)
+		naibu.obi.kimeru(panel, obi)
 	end
 	panel.Parent = list
 	-- shown は並びの上から順（置き場所の計算 haichi が、この順で段を数える）
@@ -3260,17 +3311,13 @@ local function show(notice: HikeiNotice.Notice, oto: HokokuOto.Oto?)
 	local bunruiOn = shikenOf("bunrui", Config.TouchControls.HikeiNoticeBunrui)
 	local uketaBun = if bunruiOn then HikeiNotice.uketaDetailOf(notice) else nil
 	local uketaKugiri = if bunruiOn then HikeiNotice.uketaKugiriOf(notice) else nil
-	local panel, title, detail = showPanel(
-		HikeiNotice.titleOf(notice),
-		uketaBun or HikeiNotice.detailOf(notice),
-		color,
-		shippai,
-		false,
-		false,
-		true,
-		nil,
-		oto
-	)
+	local midashi = HikeiNotice.titleOf(notice)
+	local soeru = uketaBun or HikeiNotice.detailOf(notice)
+	local panel, title, detail = showPanel(midashi, soeru, color, shippai, false, false, true, nil, oto, {
+		koho = { Moji.get("ShiraseObi.Tsunagi", { na = midashi, bun = soeru }) },
+		sugata = naibu.obiKeisan.sugataOfHikei(notice.kind, notice.gun, PLAYER_GUN),
+		namae = if shippai then {} else { { na = notice.userName, gun = notice.gun } },
+	})
 	hikeiId += 1
 	local zenKugiri = uketaKugiri or HikeiNotice.detailKugiriOf(notice)
 	-- 本人の失敗の短い文（切り替え HikeiNoticeShippaiTanbun のときに、全文が固定札に掛かって置けなければ使う）
@@ -3287,7 +3334,8 @@ local function show(notice: HikeiNotice.Notice, oto: HokokuOto.Oto?)
 		hoji = false,
 		kagi = nil,
 		token = 0,
-		nokori = Config.Hikei.NoticeTime,
+		-- 当たりまでの予兆がある知らせは、当たるまでは消さない
+		nokori = math.max(naibu.noticeByo(panel), if notice.kind == "Hatsudo" then notice.yocho or 0 else 0),
 		miseta = 0,
 		ueTashi = 0,
 		ueNg = false,
@@ -3361,6 +3409,15 @@ function naibu.uchitoriMatomeru(notice: GundanNotice.Notice, byo: number?): bool
 	local fueta = GundanNotice.uchitoriIreru(fuda.matome, notice)
 	if fueta then
 		fuda.title.Text = GundanNotice.uchitoriTitleOf(fuda.matome)
+		naibu.obiKaeru(
+			fuda.panel,
+			naibu.obiNew(
+				{ fuda.title.Text },
+				HokokuOto.otoGundan(notice.kind, notice.gun, notice.name),
+				{ GundanNotice.uchitoriNaOf(fuda.matome) },
+				notice.gun
+			)
+		)
 		-- まとめた札は並びの一番上へ上げ、最後の撃破から数えて消す（制圧と同じ。帯の場所に出す画面は 1 件だけなので
 		-- 並びは変わらない）
 		order -= 1
@@ -3486,7 +3543,13 @@ function naibu.showGundan(notice: GundanNotice.Notice, byo: number?)
 			nil,
 			nil,
 			nil,
-			HokokuOto.otoGundan(notice.kind, notice.gun, notice.name)
+			HokokuOto.otoGundan(notice.kind, notice.gun, notice.name),
+			naibu.obiNew(
+				GundanNotice.titleKohoOf(notice),
+				HokokuOto.otoGundan(notice.kind, notice.gun, notice.name),
+				GundanNotice.titleNamesOf(notice),
+				notice.gun
+			)
 		)
 		-- 出す途中の並べ直しが、待っていた別の知らせを出してこの枠を押し出していたら覚えない
 		if yuzureru and panel.Parent then
@@ -3579,7 +3642,8 @@ function naibu.showShiki(notice: ShikiNotice.Notice)
 		nil,
 		nil,
 		nil,
-		HokokuOto.otoShiki(notice.kind, notice.gun)
+		HokokuOto.otoShiki(notice.kind, notice.gun),
+		naibu.obiNew({ text }, HokokuOto.otoShiki(notice.kind, notice.gun))
 	)
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
@@ -3594,9 +3658,10 @@ end
 -- 守る人物（付いてくる人物）の瀕死の札もここを通る（names は人物の表示名 1 つ）
 function naibu.showKyotenKiki(names: { string })
 	local text = KyotenKiki.matomeTitleOf(names)
+	local oto = HokokuOto.otoOf("Kiki")
+	local obi = naibu.obiNew({ text, KyotenKiki.tanTitleOf(names) }, oto)
 	-- 札が見えたコマで、悪報の太鼓をいかなるときも鳴らす（#236・#381。回数は HokokuOtoKanri の Attribute の KikiKaisu）
-	local _, title, detailLabel =
-		showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, HokokuOto.otoOf("Kiki"))
+	local _, title, detailLabel = showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, oto, obi)
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
 	kaisu.kyotenKikiKaisu += 1
@@ -3608,8 +3673,9 @@ end
 -- 出撃した軍の色。拠点の危機の案内と同じ危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札が見えた
 -- コマで、悪報の太鼓をいかなるときも鳴らす（#236 と同じ。#381）
 function naibu.showRaishu(text: string, gun: Gun.Gun)
+	local oto = HokokuOto.otoOf("Kiki")
 	local _, title, detailLabel =
-		showPanel(text, "", Colors.Gun[gun], false, true, nil, nil, nil, HokokuOto.otoOf("Kiki"))
+		showPanel(text, "", Colors.Gun[gun], false, true, nil, nil, nil, oto, naibu.obiNew({ text }, oto))
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
 	kaisu.raishuKaisu += 1
@@ -3620,8 +3686,9 @@ end
 -- 段の表の狙撃が自分の軍の将を狙い始めた知らせ（#478。「射線に入って受けろ！」）。帯は自分の軍の色。拠点の危機の案内と
 -- 同じ危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札が見えたコマで、悪報の太鼓を鳴らす（#381）
 function naibu.showSogeki(text: string)
+	local oto = HokokuOto.otoOf("Kiki")
 	local _, title, detailLabel =
-		showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, HokokuOto.otoOf("Kiki"))
+		showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, oto, naibu.obiNew({ text }, oto))
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
 	kaisu.sogekiShiraseKaisu += 1
@@ -3632,8 +3699,9 @@ end
 -- 相手の軍が総攻撃を始めた知らせ（Sokogeki.luau。「敵軍が総攻撃を開始！」）。帯は自分の軍の色。拠点の危機の案内と同じ
 -- 危機の知らせで、添える文は無いので、見出しを枠の高さの真ん中に置く。札が見えたコマで、悪報の太鼓を鳴らす（#381）
 function naibu.showSokogeki(text: string)
+	local oto = HokokuOto.otoOf("Kiki")
 	local _, title, detailLabel =
-		showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, HokokuOto.otoOf("Kiki"))
+		showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, oto, naibu.obiNew({ text }, oto))
 	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
 	detailLabel.Visible = false
 	kaisu.sokogekiKaisu += 1
@@ -3658,7 +3726,11 @@ function naibu.showSaku(stageId: string, danId: string, kekka: string)
 		nil,
 		nil,
 		nil,
-		HokokuOto.otoSaku(kekka)
+		HokokuOto.otoSaku(kekka),
+		naibu.obiNew(
+			{ Moji.get("ShiraseObi.Tsunagi", { na = fuda.midashi, bun = fuda.bun }), fuda.midashi },
+			HokokuOto.otoSaku(kekka)
+		)
 	)
 	kaisu.sakuFudaKaisu += 1
 	list:SetAttribute("SakuFudaKaisu", kaisu.sakuFudaKaisu)
@@ -3703,6 +3775,7 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 		if current and not current.gire then
 			if kawatta then
 				current.title.Text = Dankai.hyojiBunOf(text)
+				naibu.obiKaeru(current.panel, naibu.obiMokuhyo(current.title.Text))
 			end
 			if misenaosu then
 				-- 見せ始めた時刻を忘れると、下の nokoshiMieruKimeru が残りの秒で消す予約を取り直す
@@ -3716,8 +3789,9 @@ local function nokoshiKimeru(todoki: Dankai.Todoki?)
 				remove(current.panel)
 			end
 			-- 文は符号で届く（#392）。今の言語の文に解いて出す（比べるのは解く前の値のまま）
+			local bun = Dankai.hyojiBunOf(text)
 			local panel, title, detailLabel =
-				showPanel(Dankai.hyojiBunOf(text), "", MOKUHYO_COLOR, false, true, true, false, true)
+				showPanel(bun, "", MOKUHYO_COLOR, false, true, true, false, true, nil, naibu.obiMokuhyo(bun))
 			panel:SetAttribute("KieruJikoku", nil)
 			panel:SetAttribute("Nokoshi", true)
 			title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
@@ -3776,7 +3850,9 @@ function naibu.showMokuhyo(taisho: string, text: string, serifuId: string?)
 	if todoki == "Oto" and nokoshi then
 		nokoshi.panel:SetAttribute("Mokuhyo", taisho)
 	else
-		local panel, title, detailLabel = showPanel(Dankai.hyojiBunOf(text), "", MOKUHYO_COLOR, false, true, true)
+		local bun = Dankai.hyojiBunOf(text)
+		local panel, title, detailLabel =
+			showPanel(bun, "", MOKUHYO_COLOR, false, true, true, nil, nil, nil, naibu.obiMokuhyo(bun))
 		-- 目標の文は、ほかの知らせの秒数（Hikei 節の NoticeTime）でなく BunByo 秒で消す（段のあるステージと同じ秒数。#201）
 		scheduleFade(panel, Config.Mokuhyo.BunByo)
 		panel:SetAttribute("Mokuhyo", taisho)
@@ -3952,10 +4028,12 @@ end
 -- 制圧の音は札に持たせ、札（まとめた時は増えた文）が見えたコマで鳴る（#381）
 function naibu.showSeiatsu(name: string)
 	local entry = seiatsu
+	local oto = HokokuOto.otoOf("Seiatsu")
 	if entry then
 		if not table.find(entry.names, name) then
 			table.insert(entry.names, name)
 		end
+		naibu.obiKaeru(entry.panel, naibu.obiNew({ DaiEnshutsu.seiatsuObiOf(entry.names) }, oto))
 		-- まとめた知らせは並びの一番上へ上げ、最後の制圧から数えて消す
 		order -= 1
 		entry.panel.LayoutOrder = order
@@ -3966,14 +4044,18 @@ function naibu.showSeiatsu(name: string)
 		table.insert(shown, 1, entry.panel)
 		haichi()
 		scheduleFade(entry.panel)
-		naibu.otoOf[entry.panel] = HokokuOto.otoOf("Seiatsu")
+		naibu.otoOf[entry.panel] = oto
 	else
-		local panel, title, detail =
-			showPanel("", "", Colors.Gun[PLAYER_GUN], false, false, nil, nil, nil, HokokuOto.otoOf("Seiatsu"))
+		local obi = naibu.obiNew({ DaiEnshutsu.seiatsuObiOf({ name }) }, oto)
+		local panel, title, detail = showPanel("", "", Colors.Gun[PLAYER_GUN], false, false, nil, nil, nil, oto, obi)
 		entry = naibu.newSeiatsu(panel, title, detail)
 		table.insert(entry.names, name)
 		seiatsu = entry
 		seiatsuOf[panel] = entry
+		-- 帯で出す時は、足した飾りと金の見出しも透明のままにする
+		if naibu.obi.bunOf(panel) then
+			naibu.toumeiNi(panel)
+		end
 	end
 	local current = entry :: Seiatsu
 	local titleText, detailText = DaiEnshutsu.seiatsuTextOf(current.names)
@@ -3983,7 +4065,11 @@ function naibu.showSeiatsu(name: string)
 	local katachi = DaiEnshutsuKanri.katachiOf("Seiatsu")
 	if katachi == "Midashi" and not GekihaHyoji.isKeigen() then
 		DaiEnshutsuKanri.hajimeru("Seiatsu", DaiEnshutsu.jikanOf("Seiatsu"))
-		naibu.playKazari(current)
+		if naibu.obi.bunOf(current.panel) then
+			stopKazari(current, false)
+		else
+			naibu.playKazari(current)
+		end
 	else
 		stopKazari(current, false)
 	end
@@ -4147,6 +4233,11 @@ function naibu.mieteIru(panel: Frame): boolean
 	return panel.Parent ~= nil and panel.Visible and not yuzuriOf[panel] and not (labels and not labels.mieru)
 end
 
+-- 札 panel の帯を今見せるか。秘計の知らせを測り直している間（写しを出している間）は、見せたままにする
+function naibu.obiMieru(panel: Frame): boolean
+	return naibu.mieteIru(panel) or (utsushiOf[panel] ~= nil and not yuzuriOf[panel])
+end
+
 -- 札に持たせた音（naibu.otoOf）を、札が見えていれば HokokuOtoKanri.hyoji へ渡して鳴らし、札から外す（#381。毎コマ、
 -- 描画の後に見る。鳴らせるかは見えた時の戦闘の出撃メンバーの間か。撃破・制圧・危機は、いかなるときも鳴る）
 function naibu.otoWoNarasu()
@@ -4303,7 +4394,8 @@ function HikeiNoticeController.start()
 		fudaJokenWoMiru(true)
 	end)
 	-- 見えている知らせの範囲を毎コマ控える（描画の後。次のコマに並びが動いても、写しは見えていたコマの位置に出せる）
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt: number)
+		naibu.obi.maiko(shown, naibu.obiMieru, GekihaHyoji.isKeigen(), dt)
 		for _, panel in shown do
 			if naibu.mieteIru(panel) then
 				local p, z = panel.AbsolutePosition, panel.AbsoluteSize
@@ -4583,7 +4675,6 @@ function HikeiNoticeController.start()
 	-- （Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE）に連番と狙う将の軍と文のキーを書く。自分の軍の将が狙われた時だけ出す。最初に見た値は
 	-- 覚えるだけ。狙う秒の後に撃たれるので、台詞の順番を待たずに出す（kiken）
 	task.spawn(function()
-		local Moji = require(ReplicatedStorage.Shared.Moji)
 		local Tobidogu = require(ReplicatedStorage.Shared.Tobidogu)
 		local tobidoguFolder = ReplicatedStorage:WaitForChild(Tobidogu.FOLDER)
 		local shitteiru = tobidoguFolder:GetAttribute(Tobidogu.SOGEKI_SHIRASE_ATTRIBUTE)
@@ -4605,7 +4696,6 @@ function HikeiNoticeController.start()
 	-- 総攻撃の知らせ。サーバーの SokogekiService が、総攻撃をかけている軍を workspace の Attribute（Sokogeki.ATTRIBUTE）に
 	-- 書く。相手の軍の値に変わった時だけ出す（最初に見た値は覚えるだけ）。本陣へ戻る時間が要るので、台詞の順番を待たずに出す
 	task.spawn(function()
-		local Moji = require(ReplicatedStorage.Shared.Moji)
 		local Sokogeki = require(ReplicatedStorage.Shared.Sokogeki)
 		local shitteiru = workspace:GetAttribute(Sokogeki.ATTRIBUTE)
 		workspace:GetAttributeChangedSignal(Sokogeki.ATTRIBUTE):Connect(function()

@@ -233,6 +233,20 @@ function DaiEnshutsu.seiatsuTextOf(names: { string }): (string, string)
 	return title, Moji.get("SeiatsuNotice.Detail", { kyoten = names[1] or "" })
 end
 
+-- 拠点の制圧の知らせの、帯（ShiraseObi）に出す 1 行。名前の並べ方は seiatsuTextOf と同じ
+function DaiEnshutsu.seiatsuObiOf(names: { string }): string
+	local count = #names
+	if count > SEIATSU_NAMES then
+		return Moji.get(
+			"SeiatsuNotice.ObiHoka",
+			{ kyoten1 = names[1], kyoten2 = names[2], count = count - SEIATSU_NAMES }
+		)
+	elseif count == 2 then
+		return Moji.get("SeiatsuNotice.ObiNi", { kyoten1 = names[1], kyoten2 = names[2] })
+	end
+	return Moji.get("SeiatsuNotice.Obi", { kyoten = names[1] or "" })
+end
+
 -- 知らせの並び（右上、ミニマップの左。HikeiNoticeController）に出している知らせの種類。Kiki は危機の知らせ（自分の軍の上忍の
 -- 一時退避・再出撃不可・撤退。isKikiGundan）、Tsujo はほか（秘計・拠点の制圧・上忍の再出撃・敵軍の上忍の知らせ）
 export type ShiraseShurui = "Kiki" | "Tsujo"

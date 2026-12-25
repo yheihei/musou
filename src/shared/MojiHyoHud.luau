@@ -161,6 +161,16 @@ local gyo: { { string } } = {
 		"{kyoten1}・{kyoten2}ほか{count}か所を制圧した",
 		"{kyoten1} +{others}",
 	},
+	-- 知らせの帯（1 行。ShiraseObi）の、制圧の文と、名前と添える文をつなぐ文、帯に入らない時の短い危機の文
+	{ "SeiatsuNotice.Obi", "{kyoten}を制圧！", "Captured {kyoten}!" },
+	{ "SeiatsuNotice.ObiNi", "{kyoten1}・{kyoten2}を制圧！", "Captured {kyoten1}, {kyoten2}!" },
+	{
+		"SeiatsuNotice.ObiHoka",
+		"{kyoten1}・{kyoten2}ほか{count}か所を制圧！",
+		"Captured {kyoten1}, {kyoten2} +{count}!",
+	},
+	{ "ShiraseObi.Tsunagi", "{na}　{bun}", "{na} - {bun}" },
+	{ "KyotenKiki.Tan", "{kyoten}が危ない！", "{kyoten} in danger!" },
 	{ "KyotenKiki.Title", "{kyoten}が危ない！ 救援を", "{kyoten} is in danger! Send help" },
 	{
 		"KyotenKiki.TitleMatome",

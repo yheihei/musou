@@ -838,6 +838,10 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `SeiatsuNotice.Detail` | 拠点制圧の知らせの下の文（1か所） | {kyoten}を制圧した | Captured {kyoten} | `{kyoten}` 制圧した拠点の名前（names.md の `Kyoten.*.Name`。名前の無い拠点は拠点 ID の識別子） | `src/shared/DaiEnshutsu.luau:150`（出すのは `src/client/Controllers/HikeiNoticeController.luau:418`） | 訳案 | 用語 制圧、リザルトの理由の `Result.Reason.TekigunHonjinSeiatsu` と同じ動詞、英語は Captured Foot of the Pass で約176px（約210px の約84%）、日本語は峠のふもとを制圧したで約140px |
 | `SeiatsuNotice.DetailNi` | 拠点制圧の知らせの下の文（まとめた2か所） | {kyoten1}・{kyoten2}を制圧した | {kyoten1} +1 | 制圧順の2拠点。英語は先頭と残りの数 | `DaiEnshutsu.seiatsuTextOf` | 決定 | #528。制圧と総数は見出しに表示 |
 | `SeiatsuNotice.DetailHoka` | 拠点制圧の知らせの下の文（まとめた3か所から） | {kyoten1}・{kyoten2}ほか{count}か所を制圧した | {kyoten1} +{others} | 日本語の `{count}` は3件目以降、英語の `{others}` は2件目以降の数 | `DaiEnshutsu.seiatsuTextOf` | 決定 | #528。制圧と総数は見出しに表示 |
+| `SeiatsuNotice.Obi` | 知らせの帯の拠点制圧（1か所） | {kyoten}を制圧！ | Captured {kyoten}! | `{kyoten}` 制圧した拠点の名前 | `DaiEnshutsu.seiatsuObiOf` | 訳案 | 帯は見出しと文を 1 行で出すので、見出しの文と別に持つ |
+| `SeiatsuNotice.ObiNi` | 知らせの帯の拠点制圧（まとめた2か所） | {kyoten1}・{kyoten2}を制圧！ | Captured {kyoten1}, {kyoten2}! | 制圧順の2拠点 | `DaiEnshutsu.seiatsuObiOf` | 訳案 | |
+| `SeiatsuNotice.ObiHoka` | 知らせの帯の拠点制圧（まとめた3か所から） | {kyoten1}・{kyoten2}ほか{count}か所を制圧！ | Captured {kyoten1}, {kyoten2} +{count}! | `{count}` 3件目以降の数 | `DaiEnshutsu.seiatsuObiOf` | 訳案 | |
+| `ShiraseObi.Tsunagi` | 知らせの帯の、見出しと添える文のつなぎ（秘計・策の成否） | {na}　{bun} | {na} - {bun} | `{na}` 見出し、`{bun}` 添える文 | `src/client/Controllers/HikeiNoticeController.luau` | 訳案 | |
 
 ### 拠点の危機の案内
 
@@ -849,6 +853,7 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 |---|---|---|---|---|---|---|---|
 | `KyotenKiki.Title` | 拠点の危機の案内の見出し | {kyoten}が危ない！ 救援を | {kyoten} is in danger! Send help | `{kyoten}` 危険な拠点の名前（names.md の `Kyoten.*.Name`） | `src/shared/KyotenKiki.luau:209`（出すのは `src/client/Controllers/HikeiNoticeController.luau` の `showKyotenKiki`） | 訳案 | 比較案（既定は出さない）。文は開発の仮。採否は #134 |
 | `KyotenKiki.TitleMatome` | 拠点の危機の案内の見出し（短い間隔で危険になった拠点を1件にまとめたとき） | {kyoten1}・{kyoten2}が危ない！ 救援を | {kyoten1} and {kyoten2} are in danger! Send help | `{kyoten1}`・`{kyoten2}` 危険な拠点の名前（対象の表の順。伊賀1は竹林・川辺） | `src/shared/KyotenKiki.luau:213`（`matomeTitleOf`。名前を「・」でつないで `KyotenKiki.Title` に入れる） | 訳案 | まとめる比較案（既定は切。窓口の `SetKyotenKiki matome on`。PM判断 2026-11-15 13:45）。英語は主語が複数になり動詞の形が変わるので、ID を分けた。3つ以上の形は今の対象（2拠点）では出ない。幅は見積もっていない（見出しは幅に入らなければ縮む） |
+| `KyotenKiki.Tan` | 知らせの帯の拠点の危機（帯に入らない時の短い文） | {kyoten}が危ない！ | {kyoten} in danger! | `{kyoten}` 危険な拠点の名前（まとめた時は並べた名前） | `KyotenKiki.tanTitleOf` | 訳案 | 英語は主語の数で形が変わらないよう動詞を省く |
 
 ### 段階の目標（伊賀2の灰箱）
 
