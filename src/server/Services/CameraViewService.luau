@@ -157,7 +157,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetTemaeTomei",
 		"<on|off|default>",
-		"カメラのすぐ手前の下忍を薄くする処理（#179。クライアントの TemaeTomeiController）を切り替える。"
+		"カメラのすぐ手前の下忍と将、自分に重なる味方を薄くする処理（#179・#637・#641。クライアントの TemaeTomeiController）を切り替える。"
 			.. "default で Config の TemaeTomei 節の Yuko に戻す。テストプレイを止めれば消える",
 		function(value)
 			local text = string.lower(tostring(value))

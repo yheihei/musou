@@ -72,16 +72,4 @@ function SectionKit.isLeader(state: RemoteSchema.PartyState): boolean
 	return state.leader == Players.LocalPlayer.UserId
 end
 
--- 見えているボタンか（自分と親の GuiObject がすべて Visible）
-function SectionKit.isVisible(object: GuiObject): boolean
-	local current: Instance? = object
-	while current and current:IsA("GuiObject") do
-		if not (current :: GuiObject).Visible then
-			return false
-		end
-		current = current.Parent
-	end
-	return true
-end
-
 return SectionKit

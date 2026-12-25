@@ -28,7 +28,7 @@
   - 確認用に、`Selection.Maki` の Attribute の `Kata`（Pc か Tab）・`Bairitsu`（倍率）・`Dan`（今の段 1〜5。1 が人数で、人数の段が無ければ 2 から）・`Todoku`（着いたいちばん先の段）、面 `Men.<Ninzu|Senjo|Chara|Ninkei|Shutsugeki>` の `Mitame`・`Oseru`、人数の札 `Men.Ninzu.Naka.Fudas.Ninzu<n>` の `Sentaku`、席 `Obi.Seki.Seki<n>` の `Jotai`、決定 `Obi.Kettei` の `Dekiru`、出撃の面のボタンの `Dekiru`・`NinzuFusoku`・`Tome` で読める
 - ゲームパッドで選んでいる部品（`GuiService.SelectedObject`）の守り（#640。本人 2026-12-25「コントローラーはいつでも復帰できるように」）は `src/client/SentakuMamori.luau` の 1 か所が持つ。ボタンを押させる画面を作ったら必ず `SentakuMamori.toroku({ screen, hiraku, saisho })` で登録する（今は出撃前の画面・結果の画面・`LobbyWindow`）。開いている画面のうち一番上（`DisplayOrder` が大きい方）で、見えて選べる部品を選んでいなければ、直前に選んでいた部品（無ければ `saisho` の部品）へ戻す。見るのは 0.1 秒ごと・選択が変わった時・ゲームパッドの入力が来た時で、決まりは `src/shared/SentakuFukki.luau`。戻したら `GamepadLog` とコンソールに 1 行残る
   - `GuiService.SelectedObject` を直に入れる前に `SentakuMamori.eraberu` を確かめる。見えない・選べない部品を入れると、Roblox が警告を出して別の画面の部品を選ぶことがある。画面を消しても、消えた画面の部品に選択が残る（どちらも 2026-12-25 に Studio で確かめた）
-  - 開いたばかりの画面では、A を 0.4 秒押さずにいるまで（押し続ける人は 1.5 秒まで）最初のボタンを選ばない。結果の画面で連打した A が、ロビーの出撃まで押し進めていた。段の移りは待たない
+  - 開いたばかりの画面では、A を 0.4 秒押さずにいるまで最初のボタンを選ばない（待つのは、連打し続ける人で 1.5 秒、押したままの人で 3 秒まで）。結果の画面で連打した A が、ロビーの出撃まで押し進めていた。段の移りは待たない
   - SELECT とキーボードの「\」で選択を付け外しする Roblox の仕組み（`AutoSelectGuiEnabled`）は切らない。キーボードだけで画面を操る人が使い、ゲームパッドで外れても見張りが戻す。戦闘中に出る画面のボタン（スキップなど）は `Selectable = false` にして、専用のボタンで受ける
   - START の後 2 秒は見張りを休ませる（ほかのボタンかスティックで、すぐ戻る）。SELECT の無いゲームパッドでは、START の 1 回目が選択を外し、2 回目で Roblox のメニューへ行くので、その間に選び直すとメニューへ行けない（Roblox の同梱スクリプトを読んで決めた。その種類のゲームパッドでは確かめていない）
   - 結果の画面は、選んでいる部品が無くても A で戻れるように、A を画面でも直に受ける（`KekkaKettei`）
