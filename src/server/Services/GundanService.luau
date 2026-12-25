@@ -200,9 +200,9 @@ GundanService.taihiFudaNashi = {} :: { [string]: boolean }
 -- 撃破の合図（gekihaAizu）を送った回数と、そのうち札を送った撃破の回数（サーバーを起こしてからの数。確認用）
 GundanService.gekihaAizuKaisu = 0
 GundanService.gekihaAizuFudaKaisu = 0
--- 将の撃破の処理（JoninService.defeated の受け口の onDefeated）の間に札（上忍の軍団の知らせ）を送った将のキャラクター ID
--- （#381。撃破の合図に「この撃破で札を送ったか」を添える）。処理の外は nil
-GundanService.gekihaChuFuda = nil :: { [string]: boolean }?
+-- 将の撃破の処理（JoninService.defeated の受け口の onDefeated）の間に札（上忍の軍団の知らせ）を送った将のキャラクター ID と、
+-- 札の種類（#381。撃破の合図に「この撃破で札を送ったか」を添える。撃破の札を先に見る。#635）。処理の外は nil
+GundanService.gekihaChuFuda = nil :: { [string]: GundanNotice.Kind }?
 -- 制圧の合図（seiatsuAizu。#225）を送った回数（サーバーを起こしてからの数。確認用）
 GundanService.seiatsuAizuKaisu = 0
 -- 来襲の合図（raishuAizu。#330）を送った回数（サーバーを起こしてからの数。確認用）
@@ -301,6 +301,10 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 		-- 上忍のキャラクター ID（台詞の話者の ID と比べる。#424）
 		jonin = joninId,
 		ichi = ichi,
+		-- 倒した瞬間の撃破の札にだけ、倒した人を添える（その人の画面は、札の代わりに討ち取りのカットインを出す。#635）
+		by = if kind == "Uchitori" and joninId
+			then JoninService.todomeNoHito(joninId, Config.UchitoriEnshutsu.TodomeByo)
+			else nil,
 	}
 	local title, detail = GundanNotice.titleOf(notice), GundanNotice.detailOf(notice)
 	table.insert(shiraseKiroku, {
@@ -321,8 +325,8 @@ local function sendNotice(gundan: Gundan.Gundan, kind: GundanNotice.Kind, saki: 
 		end
 	end
 	local gekihaChu = GundanService.gekihaChuFuda
-	if gekihaChu and joninId then
-		gekihaChu[joninId] = true
+	if gekihaChu and joninId and gekihaChu[joninId] ~= "Uchitori" then
+		gekihaChu[joninId] = kind
 	end
 	return notice
 end
@@ -384,22 +388,35 @@ end
 -- 将（上忍と首領）id が倒された（JoninService.defeated）。敵軍の将なら、撃破の合図（GundanNotice.GEKIHA_AIZU。Remotes.NotifyGundan
 -- の 2 つ目の値）を出撃メンバー全員に送る（本人の指示 2026-11-30「撃破時はいかなるときも歓声を鳴らす。共通動作に」）。札を
 -- 出すか・黙らせる人物か・軍団の状態・帳簿を使うステージか・誰が倒したかでは分けない。幻として消えた将（JoninService.kesu）
--- だけは送らない。3 つ目の値に、この撃破の処理でその将の札を送ったか（fuda）を添える（#381。札を送った撃破は、クライアントが
--- 札を画面に出した時に歓声を鳴らし、合図では鳴らさない）。送ったら true
-function GundanService.gekihaAizu(id: string, fuda: boolean?): boolean
+-- だけは送らない。3 つ目の値に、この撃破の処理でその将の札を送ったか（fuda は送った札の種類。送っていなければ nil）を添える
+-- （#381。札を送った撃破は、クライアントが札を画面に出した時に歓声を鳴らし、合図では鳴らさない）。4 つ目の値は撃破の中身
+-- （RemoteSchema の GekihaShosai。#635）。送ったら true
+function GundanService.gekihaAizu(id: string, fuda: GundanNotice.Kind?): boolean
 	local jonin = JoninService.get(id)
 	local remote = noticeRemote
 	if not jonin or not remote or not GundanNotice.gekihaAizuKa(jonin.gun, PLAYER_GUN, JoninService.isKieta(id)) then
 		return false
 	end
+	-- 最終撃破は、「{名前}を撃破！」の札を送った撃破と、帳簿に無い上忍（再起しない）の撃破。首領は決着の演出で見せる
+	local todome = JoninService.todome[id]
+	local gundan = if state then Gundan.ofJonin(state, id) else nil
+	local shosai = {
+		shurui = if jonin.shuryo then "Shuryo" elseif fuda == "Uchitori" or not gundan then "Saishu" else "Taihi",
+		jonin = id,
+		by = if todome then todome.by else nil,
+	}
 	for _, member in StageService.getMembers() do
-		remote:FireClient(member, nil, GundanNotice.GEKIHA_AIZU, fuda == true)
+		remote:FireClient(member, nil, GundanNotice.GEKIHA_AIZU, fuda ~= nil, shosai)
 	end
 	GundanService.gekihaAizuKaisu += 1
 	if fuda then
 		GundanService.gekihaAizuFudaKaisu += 1
 	end
-	log(`撃破の合図: {id}（{GundanService.gekihaAizuKaisu} 回目。札{if fuda then "あり" else "なし"}）`)
+	log(
+		`撃破の合図: {id}（{GundanService.gekihaAizuKaisu} 回目。{shosai.shurui}。札{if fuda
+			then "あり"
+			else "なし"}。倒した人 {shosai.by or "-"}）`
+	)
 	return true
 end
 
@@ -2208,11 +2225,11 @@ function GundanService.start()
 	-- 外の撃破の記録を消さない
 	JoninService.defeated:Connect(function(id: string, attacker: Player?)
 		local mae = GundanService.gekihaChuFuda
-		local fuda: { [string]: boolean } = {}
+		local fuda: { [string]: GundanNotice.Kind } = {}
 		GundanService.gekihaChuFuda = fuda
 		local ok, err = xpcall(onDefeated, debug.traceback, id, attacker)
 		GundanService.gekihaChuFuda = mae
-		GundanService.gekihaAizu(id, fuda[id] == true)
+		GundanService.gekihaAizu(id, fuda[id])
 		if not ok then
 			error(err, 0)
 		end

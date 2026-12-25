@@ -152,6 +152,8 @@ BoshuHikariController.start()
 SelectionZenmenController.start()
 ResultController.start()
 SerifuController.start()
+-- 敵将の討ち取りのカットインと、敵の首領の最後の一撃（#635。自分の画面でだけ）
+require(script:WaitForChild("UchitoriEnshutsu")).start()
 KetchakuController.start()
 EventSceneController.start()
 SkipController.start()

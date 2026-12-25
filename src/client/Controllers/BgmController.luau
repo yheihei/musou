@@ -14,7 +14,7 @@
 -- - 決着の演出の間は曲を止める。その中の会話（勝利の会話。KetchakuController）の間だけは、案（ReplicatedStorage.Shared.Ketchaku の
 --   kaiwaBgmSceneOf。戦闘の曲を小さく続ける Sento・イベントシーンの曲 Scene・無音 Muon。窓口の SetKetchakuKaiwa Bgm で聞き比べる）の
 --   曲を流し、会話を終えたら下げて止める（#126 の PM判断 2026-11-10 10:58。ジングルは KetchakuController）。
---   会話の無い勝利で締め台詞と続ける行を出している間（伊賀2・伊賀3。KetchakuController.isShimeChu）も同じ案で流す
+--   会話の無い勝利で締め台詞と続ける行を出している間（伊賀2・伊賀3。KetchakuController.isKyokuTsuzuku）も同じ案で流す
 -- - イベントシーンのうち sentoBgm のシーン（EventScenes.luau。伊賀4 の孫市を倒した後）は、同じ案で戦闘の曲を小さく続ける
 -- - 曲の Sound は SoundGroup（BgmOnryo）に束ねる。奥義や敵将の討ち取りの間に曲だけを下げるのは BgmOnryo で、ここの音量とは別
 -- - 流している場面を Bgm フォルダの Attribute の Scene に、向かっている音量を Volume に書く（テストプレイでの確認用）
@@ -152,7 +152,7 @@ local function refresh()
 	local scene_ = EventScenes.get(eventSceneId)
 	local kaiwa = Ketchaku.kaiwaBgmSceneOf(
 		workspace:GetAttribute(Ketchaku.KAIWA_BGM_ATTRIBUTE),
-		(phase == "Ketchaku" and (KetchakuController.isKaiwaChu() or KetchakuController.isShimeChu()))
+		(phase == "Ketchaku" and KetchakuController.isKyokuTsuzuku())
 			or (phase == "EventScene" and scene_ ~= nil and scene_.sentoBgm == true)
 	)
 	local scene = Bgm.sceneFor(phase, waiting, victory, kaiwa)

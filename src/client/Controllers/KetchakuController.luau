@@ -8,16 +8,23 @@
 --   順に出す。カメラ・役者・黒帯には触らない。会話の間は kaiwaStarted・kaiwaStopped でスキップのボタン（SkipController）を出し、
 --   同じ合図で HUDController が会話窓とスキップに重なる戦闘 HUD を隠し、BgmController が会話の間の曲を決める（#126 の PM判断 2026-11-10 10:58）。
 --   全員がスキップするとサーバーが tobashi 付きで送り直すので、会話を閉じて帯を出す
+-- - 会話の無い締めの台詞（shime。戦闘中の台詞の枠に出る）の間も、同じ合図でスキップのボタンを出す（#635 の PM判断 2026-12-25）。
+--   飛ばしたら tobashita を発火し、SerifuController が出している台詞を閉じる
+-- - 敵の首領の撃破の勝ちは、演出が届いた時に最後の一撃（UchitoriEnshutsu.shuryo。#635）を先に出す。最初の台詞は、サーバーが
+--   その分だけ遅らせて送る
 -- - 戦闘の終わりの敵の将の撃破の知らせ（「狐白を撃破！」。#182 の PM判断 2026-11-29 13:10。ObiKanri.owari）とは重ねない。
 --   勝敗の帯は、撃破の知らせが出ている・待っている間だけ、出し切るのを待ってから出す（戦闘の終わりから Config.luau の
 --   KaiwaObi 節の OwariMachiMax 秒まで。ObiKanri.owariMatsu。余韻がその分だけ縮む。サーバーの進行は変えない）。勝利の
---   会話は時間をサーバーが進めるので待たず、最初の台詞を出す時に撃破の知らせを消す。決着の演出を抜けた時にも消す
+--   会話は時間をサーバーが進めるので待たず、最初の台詞を出す時に撃破の知らせを消す。決着の演出を抜けた時にも消す。
+--   討ち取りのカットイン（UchitoriEnshutsu）が出ていれば、それも消えきるのを待つ。どちらの待ちも、帯を最低 Config.luau の
+--   Ketchaku 節の ObiMin 秒見せられる所で切り上げる（#635）
 -- - 確かめる用に、ScreenGui（PlayerGui.Ketchaku）の Attribute に Title・Shown（帯を出した回数）、ジングルの読み込みを Jingle に書く。
 --   Kiroku は今の演出で画面に出した順（会話の台本の ID と Obi を「ID@演出が届いてからの秒」で並べた文字列）
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
@@ -32,6 +39,7 @@ local Dialogue = require(script.Parent.Parent.Dialogue)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local ObiKanri = require(script.Parent.Parent.ObiKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local UchitoriEnshutsu = require(script.Parent.Parent.UchitoriEnshutsu)
 local Ui = require(script.Parent.Parent.Ui)
 
 local KetchakuController = {}
@@ -49,15 +57,17 @@ local jingles: { [boolean]: Sound } = {}
 -- 今の演出の番号。抜けた後に遅れて覚めた待ちが帯を出さないように使う
 local generation = 0
 local playing = false
--- 今の会話の番号と、会話を流しているか。会話をやめたら番号を進め、遅れて覚めた待ちが台詞を出さないようにする
+-- 今の会話の番号と、会話か締めの台詞を流しているか。やめたら番号を進め、遅れて覚めた待ちが台詞を出さないようにする
 local kaiwaBan = 0
 local kaiwaChu = false
+-- 流しているのが、会話窓（Dialogue）に出す会話か（締めの台詞は戦闘中の台詞の枠に出るので、会話窓は触らない）
+local kaiwaMado = false
 -- 今の演出が届いた時刻（os.clock）と、画面に出した順の記録
 local todoitaAt = 0
 local kiroku: { string } = {}
 
 local kaiwaStartedEvent = Instance.new("BindableEvent")
--- 決着の演出の中の会話を流し始めたときに発火する
+-- 決着の演出の中の会話か締めの台詞を流し始めたときに発火する
 KetchakuController.kaiwaStarted = kaiwaStartedEvent.Event
 -- 勝利の演出で、会話（kaiwa）の無いまま締め台詞と続ける行を出している間（演出が届いてから勝敗の帯を出すまで）か
 local shimeChu = false
@@ -65,17 +75,20 @@ local shimeChangedEvent = Instance.new("BindableEvent")
 -- shimeChu が変わったときに発火する（BgmController が戦闘の曲を小さく続ける。伊賀2・伊賀3 の勝利の後の会話）
 KetchakuController.shimeChanged = shimeChangedEvent.Event
 local kaiwaStoppedEvent = Instance.new("BindableEvent")
--- 決着の演出の中の会話を終えた（流しきった・全員がスキップした・演出を抜けた）ときに発火する
+-- 決着の演出の中の会話か締めの台詞を終えた（流しきった・全員がスキップした・演出を抜けた）ときに発火する
 KetchakuController.kaiwaStopped = kaiwaStoppedEvent.Event
+local tobashitaEvent = Instance.new("BindableEvent")
+-- 決着の演出の中の会話か締めの台詞を、全員がスキップしたときに発火する
+KetchakuController.tobashita = tobashitaEvent.Event
 
--- 決着の演出の中の会話を流しているか
+-- 決着の演出の中の会話か締めの台詞を流しているか（スキップのボタンを出し、重なる戦闘 HUD を隠している間）
 function KetchakuController.isKaiwaChu(): boolean
 	return kaiwaChu
 end
 
--- 勝利の締め台詞を出している間か
-function KetchakuController.isShimeChu(): boolean
-	return shimeChu
+-- 戦闘の曲を小さく続ける間か（会話の間と、勝利の締め台詞の間。敗北の締め台詞の間は今までどおり曲を止める）
+function KetchakuController.isKyokuTsuzuku(): boolean
+	return kaiwaMado or shimeChu
 end
 
 local function setShimeChu(value: boolean)
@@ -91,14 +104,17 @@ local function shirusu(id: string)
 	gui:SetAttribute("Kiroku", table.concat(kiroku, ","))
 end
 
--- 会話をやめて会話窓を閉じる。流していなければ何もしない
+-- 会話か締めの台詞を終え、会話窓を使っていれば閉じる。流していなければ何もしない
 local function stopKaiwa()
 	if not kaiwaChu then
 		return
 	end
 	kaiwaChu = false
 	kaiwaBan += 1
-	Dialogue.close()
+	if kaiwaMado then
+		kaiwaMado = false
+		Dialogue.close()
+	end
 	kaiwaStoppedEvent:Fire()
 end
 
@@ -112,6 +128,7 @@ local function startKaiwa(enshutsu: RemoteSchema.KetchakuEnshutsu)
 	kaiwaBan += 1
 	local ban = kaiwaBan
 	kaiwaChu = true
+	kaiwaMado = true
 	kaiwaStartedEvent:Fire()
 	local startedAt = todoitaAt
 	task.spawn(function()
@@ -186,6 +203,7 @@ local function finish()
 	if not playing then
 		return
 	end
+	UchitoriEnshutsu.tomeru()
 	playing = false
 	generation += 1
 	stopKaiwa()
@@ -209,23 +227,45 @@ local function onEnshutsu(value: unknown)
 	todoitaAt = os.clock()
 	if enshutsu.tobashi then
 		table.insert(kiroku, "Tobashi")
+		UchitoriEnshutsu.tomeru()
+		tobashitaEvent:Fire()
 	else
 		kiroku = {}
 	end
 	gui:SetAttribute("Kiroku", table.concat(kiroku, ","))
 	if enshutsu.kaiwa then
 		startKaiwa(enshutsu)
+	elseif enshutsu.shime then
+		kaiwaChu = true
+		kaiwaStartedEvent:Fire()
 	end
 	setShimeChu(enshutsu.victory and not enshutsu.kaiwa)
+	local shuryo = RemoteSchema.ketchakuShuryoOf(enshutsu)
+	if shuryo then
+		-- 戦闘の HUD は、会話と締めの台詞の間と、小さい画面では隠れている（HUDController）
+		local hudNashi = Ui.isSmallScreen()
+			or Ketchaku.hudTaihiOf(workspace:GetAttribute(Ketchaku.KAIWA_HUD_ATTRIBUTE), kaiwaChu)
+		if UchitoriEnshutsu.shuryo(shuryo, hudNashi) then
+			shirusu("Cutin")
+		end
+	end
+	-- 撃破の知らせとカットインを待つのは、勝敗の帯を ObiMin 秒見せられる所まで（余韻はサーバーが時間で進める）
+	local kigen = todoitaAt + enshutsu.serifuSeconds + enshutsu.yoinSeconds - Config.Ketchaku.ObiMin
+	local function machiKa(): boolean
+		return run == generation and os.clock() < kigen
+	end
 	task.delay(enshutsu.serifuSeconds, function()
 		if run == generation then
 			stopKaiwa()
 			setShimeChu(false)
-			-- 戦闘の終わりの撃破の知らせを出し切るのを待ち、残っていれば消してから勝敗の帯を出す（無ければ待たない）
-			ObiKanri.owariMatsu(function(): boolean
-				return run == generation
-			end)
+			-- 戦闘の終わりの撃破の知らせとカットインを出し切るのを待ち、残っていれば消してから勝敗の帯を出す（無ければ待たない）
+			ObiKanri.owariMatsu(machiKa)
+			while UchitoriEnshutsu.isMieru() and machiKa() do
+				RunService.Heartbeat:Wait()
+			end
 			if run == generation then
+				ObiKanri.owariShimeru()
+				UchitoriEnshutsu.tomeru()
 				showTitle(enshutsu)
 			end
 		end

@@ -119,6 +119,9 @@ local gyo: { { string } } = {
 	{ "GundanNotice.Kikan.Title", "{name}が補充に戻る", "{name} is returning to regroup" },
 	{ "GundanNotice.Uchitori.Title", "{name}を撃破！", "Defeated {name}!" },
 	{ "GundanNotice.Uchitori.TitleCount", "{name}を撃破！ ×{count}", "Defeated {name}! ×{count}" },
+	-- 敵将の討ち取りのカットイン（UchitoriEnshutsu。#635）。上に将の名、下に見出しを大きく出す。人数は名だけで分からない時に添える
+	{ "UchitoriEnshutsu.Midashi", "討ち取り", "DEFEATED" },
+	{ "UchitoriEnshutsu.NaKazu", "{name} ×{count}", "{name} ×{count}" },
 	{ "GundanNotice.Kyoteki.Title", "強敵 {name} 現る", "Strong foe {name} appears" },
 	{ "GundanNotice.Kyuchi.Title", "{name}が伏兵に囲まれた！", "{name} is surrounded by an ambush!" },
 	{ "GundanNotice.Kyuchi.TitleFukusu", "{name}が伏兵に囲まれた！", "{name} are surrounded by an ambush!" },

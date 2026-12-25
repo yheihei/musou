@@ -8,6 +8,7 @@
 -- 枠の高さの真ん中に置く）。軍団の知らせには、プレイヤーの側から見た良報（歓声）か悪報（太鼓）の音を添え、敵将の撃破を
 -- 伝える札（「{名前}を撃破！」・敵将の一時退避・予備兵なし）には撃破の歓声を添える（#138 の PM判断 2026-10-22・
 -- 2026-10-23 20:10。何を鳴らすかは HokokuOto.hyojiOf。撃破したプレイヤーの台詞はサーバーの UchitoriService が戦闘中の台詞で出す）
+-- 自分が倒した敵将の撃破の札は、討ち取りのカットイン（UchitoriEnshutsu。#635 の PM判断 2026-12-25）を出せた時は出さない
 -- 知らせの音は、どの知らせも、札に持たせて札が初めて画面に見えたコマで鳴らす（#381。本人 2026-12-06「情報表示時に音が
 -- なるように」。showPanel の oto → naibu.otoWoNarasu → HokokuOtoKanri.hyoji）。届いた時には鳴らさず、出さなかった札
 -- （帯の待ちで捨てた・押し出された・戦闘の外）は鳴らさない。敵将の撃破を伝える札は帯の待ちで捨てない（#382）。退避の
@@ -4444,6 +4445,12 @@ function HikeiNoticeController.start()
 		local shori = ObiTooku.gundanOf(received.kind, ObiTooku.tookuKa(received.ichi, naibu.jibunIchi()))
 		if received.jonin then
 			naibu.tookuHazusu(received.name, received.jonin)
+		end
+		-- 自分が倒した敵将の撃破は、札の代わりに討ち取りのカットインを出す（#635。出せなければ今までどおり札）
+		if require(script.Parent.Parent.UchitoriEnshutsu).uchitori(received) then
+			naibu.taihiMotsuSuteru(received.name, received.jonin)
+			ObiKanri.rireki(`N- {received.kind} {received.id or "-"} Cutin`)
+			return
 		end
 		if shori == "Dasanai" then
 			-- 持っている同じ上忍の古い退避の知らせも捨てる（出していれば showGundan の頭で捨てていた）

@@ -41,6 +41,7 @@
 --   3 つ目の値は、この撃破の処理でその将の札を送ったか（gekihaFudaOf。#381）。合図は撃破の処理（札を送る）の後に送る。
 --   クライアントの HokokuOtoKanri は、札を送らなかった撃破だけ届いた時に歓声を鳴らし、札を送った撃破は札が画面に出た時に
 --   札が歓声を鳴らす（音は情報が出た時。#381）
+--   4 つ目の値は、その撃破の中身（倒した人・将・種類。#635。RemoteSchema の GekihaShosai）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
@@ -95,6 +96,9 @@ export type Notice = {
 	-- 出来事の水平の位置（#561。一時退避などは将の位置、再出撃は戻った拠点の位置）。受けた画面が自分からの距離で、遠い
 	-- 再出撃を出さず、遠い一時退避・予備兵なしをまとめる（ObiTooku）。分からなければ nil（今までどおり出す）
 	ichi: ObiTooku.Point?,
+	-- 敵将の撃破（Uchitori）の、倒した人の UserId（#635）。倒した瞬間に送る札だけに添える。倒した本人の画面は、札の代わりに
+	-- 討ち取りのカットインを出す（UchitoriMiseba.dasuKa）。人が倒していない・後から残った兵が尽きた札は nil（今までどおり札）
+	by: number?,
 }
 
 local GundanNotice = {}
@@ -471,6 +475,9 @@ function GundanNotice.isNotice(value: unknown): boolean
 		return false
 	end
 	if notice.ichi ~= nil and not ObiTooku.isPoint(notice.ichi) then
+		return false
+	end
+	if notice.by ~= nil and type(notice.by) ~= "number" then
 		return false
 	end
 	return notice.saki == nil or type(notice.saki) == "string"

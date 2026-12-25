@@ -14,6 +14,8 @@
 --   「この撃破で札を送った」（GundanNotice.gekihaFudaOf）なら鳴らさない（札が出た時に札が撃破の歓声を鳴らす）。札を送らなかった
 --   撃破（首領・帳簿を使わないステージ・札を黙らせる人物の一時退避）だけ、届いた時に撃破の歓声を鳴らす（本人の指示 2026-11-30
 --   「撃破時はいかなるときも歓声を鳴らすのを仕様として」）
+-- - 札の代わりに討ち取りのカットイン（UchitoriEnshutsu。#635）を出す撃破は、カットインが初めて見えたコマで hyoji を呼ぶ。もう
+--   鳴らした撃破に重ねないよう、撃破の歓声を最後に鳴らした時刻を覚えておく（gekihaNattaKa）
 -- - プレイヤーにとっての良報は、歓声の素材があれば KankiKanri に場面の歓声を頼む（#138 の PM判断 2026-10-30）。素材が無い間と
 --   読み込めていない間は、法螺貝（敵将の撃破は専用の短い金属音。Config.luau の Uchitori 節の Oto を、登録済みの音の登録と
 --   音量を変えずに、このモジュールが SoundService に置く自分の Sound（Uchitori）で鳴らす）
@@ -65,6 +67,8 @@ local fudaAriKaisu = 0
 local kaisuOf: { [string]: number } = {}
 local kiroku: { string } = {}
 local started = false
+-- 敵将の撃破の歓声（撃破を伝える札・札の出ない撃破）を最後に鳴らした時刻（os.clock）
+local gekihaAt: number? = nil
 -- 最終撃破の専用の音を鳴らす Sound（初めて鳴らすときに作る）
 local uchitoriSound: Sound? = nil
 
@@ -120,6 +124,9 @@ function HokokuOtoKanri.hyoji(oto: HokokuOto.Oto, kanou: boolean?): HokokuOto.Ke
 	local naru = kettei.oto
 	local kirokuOto = naru or "-"
 	if naru then
+		if kettei.uchitori then
+			gekihaAt = os.clock()
+		end
 		local kanki = kettei.kanki
 		if kanki and KankiKanri.narasu(kanki, kettei.naosu) then
 			kirokuOto = "Kanki"
@@ -140,6 +147,12 @@ function HokokuOtoKanri.hyoji(oto: HokokuOto.Oto, kanou: boolean?): HokokuOto.Ke
 	kaku(kettei.dedokoro, kettei.kei, kettei.kekka, kirokuOto)
 	ObiKanri.rireki(`O {kettei.dedokoro} {kettei.kekka} {kirokuOto}`)
 	return kettei.kekka
+end
+
+-- 敵将の撃破の歓声を、今から byo 秒の内に鳴らしたか
+function HokokuOtoKanri.gekihaNattaKa(byo: number): boolean
+	local at = gekihaAt
+	return at ~= nil and os.clock() - at <= byo
 end
 
 function HokokuOtoKanri.start()

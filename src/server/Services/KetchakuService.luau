@@ -4,23 +4,29 @@
 -- 戦闘の判定と AI の停止は、各サービスがフェーズ Ketchaku を見て行う。結果と報酬は StageService.finish が決着の時点で固定している。
 -- 勝利の会話のある計画（plan.kaiwa。#184 の PM判断 2026-11-10 の 2）は、シーン ID・差し込みの条件・秒数を同じ KetchakuEnshutsu に載せ、
 -- クライアントが勝敗の表示の前に会話窓で流す。全員がスキップしたら（StageService.kaiwaTobashi）、会話を飛ばした計画を tobashi 付きで送り直す。
+-- 会話の無い締めの台詞も同じに飛ばせる（#635。飛ばしたら、まだ送っていない続きの行も送らない）。
+-- 敵の首領の撃破の勝ちは、倒された首領と倒した人を添える（shuryoOf。最後の一撃を全員の画面で大きく見せる。#635 の PM判断 2026-12-25）。
 --
 -- 窓口
 -- - DumpKetchaku で、最後の計画と今のフェーズと、残している首領の体（JoninKotaiService.nokoshiOf。#126）を JSON で返す。
 --   junjo は計画の出来事の順（Ketchaku.junjoOf。at は決着からの秒）、keika は決着からの今の秒数、
---   tobashi は会話を全員がスキップした時点の決着からの秒数（飛ばしていなければ無い）、kiroku はフェーズの移りの実測（決着からの秒）
+--   tobashi は会話か締めの台詞を全員がスキップした時点の決着からの秒数（飛ばしていなければ無い）、kiroku はフェーズの移りの実測
+--   （決着からの秒）、shuryo は最後の一撃を見せる首領（無ければ無い）
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
+local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ActionService = require(script.Parent.ActionService)
 local EnemyService = require(script.Parent.EnemyService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
+local JoninService = require(script.Parent.JoninService)
 local SerifuService = require(script.Parent.SerifuService)
 local StageService = require(script.Parent.StageService)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -34,9 +40,32 @@ local lastMembers: { string } = {}
 local lastAt: number? = nil
 local lastJunjo: { Ketchaku.Dekigoto } = {}
 local lastTobashi: number? = nil
+local lastShuryo: RemoteSchema.KetchakuShuryo? = nil
 local lastKiroku: { { at: number, phase: string } } = {}
 -- 締め台詞と続ける行を送った結果（行ごとに、決着からの秒・台詞 ID・Okutta/Tobashita/Shippai/Yameta・飛ばした理由。#377）
 local lastNarabi: { { at: number, id: string, kekka: string, riyu: string? } } = {}
+-- 締め台詞の並びを送る番号。進めると、送りかけの並びの残りを送らない（次の決着・全員のスキップ）
+local okuriBan = 0
+
+-- 最後の一撃を大きく見せる敵の首領。敵の首領の撃破の勝ちでなければ nil。敵軍の首領を置かないステージは、勝ちを決めた（最後に
+-- 倒された）敵将にする。名は台詞の話者と同じ、軍の表記の無い名前（名を隠している将は「？？？」のまま）
+local function shuryoOf(plan: Ketchaku.Plan): RemoteSchema.KetchakuShuryo?
+	if not Ketchaku.saigoNoIchigekiKa(plan.victory, plan.reason) then
+		return nil
+	end
+	local stage = Stages.get(StageService.getStage())
+	local shuryo = if stage then stage.shuryo.tekigun else nil
+	local id = shuryo or JoninService.saigoTaoreta.Tekigun
+	if not id then
+		return nil
+	end
+	local todome = JoninService.todome[id]
+	return {
+		id = id,
+		name = Characters.washaFugoOf(id, "Tekigun", shuryo ~= nil),
+		by = if todome then todome.by else nil,
+	}
+end
 
 local function enshutsuOf(plan: Ketchaku.Plan): RemoteSchema.KetchakuEnshutsu
 	return {
@@ -49,11 +78,14 @@ local function enshutsuOf(plan: Ketchaku.Plan): RemoteSchema.KetchakuEnshutsu
 		kaiwaJoken = plan.kaiwaJoken,
 		kaiwaMae = plan.kaiwaMae,
 		kaiwaSeconds = plan.kaiwaSeconds,
+		reason = plan.reason,
+		shime = if plan.serifu then true else nil,
 	}
 end
 
--- 会話を見ている全員がスキップした。会話をやめさせ、勝敗の表示を出させる
+-- 会話か締めの台詞を見ている全員がスキップした。台詞をやめさせ、勝敗の表示を出させる
 local function onKaiwaTobashi(plan: Ketchaku.Plan)
+	okuriBan += 1
 	lastTobashi = if lastAt then os.clock() - lastAt else nil
 	local enshutsu = enshutsuOf(plan)
 	enshutsu.tobashi = true
@@ -69,17 +101,21 @@ local function onKetchaku(plan: Ketchaku.Plan)
 	lastTobashi = nil
 	lastKiroku = {}
 	lastNarabi = {}
+	lastShuryo = shuryoOf(plan)
+	okuriBan += 1
+	local ban = okuriBan
 	EnemyService.tomeruAll()
 	JoninKotaiService.tomeruAll()
 	local members = StageService.getMembers()
 	lastMembers = {}
 	local enshutsu = enshutsuOf(plan)
+	enshutsu.shuryo = lastShuryo
 	for _, member in members do
 		table.insert(lastMembers, member.Name)
 		ActionService.atenaoshi(member)
 		remote:FireClient(member, enshutsu)
 	end
-	-- 締め台詞（クライアントがフェーズの変わり目に戦闘中の台詞を捨てた後に届くよう、SerifuDelay 秒遅らせる）と、その後に続ける
+	-- 締め台詞（クライアントがフェーズの変わり目に戦闘中の台詞を捨てた後に届くよう、serifuDelay 秒遅らせる）と、その後に続ける
 	-- 行（Ketchaku.luau の stageShime の tsuzuki。#237。前の行を読む秒数が過ぎるたびに 1 行ずつ）を、台詞の並びとして
 	-- 共通の送り手（SerifuService.okuruNarabi。#369）に渡す。まだ戦場に着いていない話者の行は飛ばす（#184）。倒れた首領は
 	-- 正気に戻って話すので、撃破中でも話させる（taoretemo）。勝敗の表示の時刻は計画（serifuSeconds）で決まっているので、
@@ -88,7 +124,7 @@ local function onKetchaku(plan: Ketchaku.Plan)
 	if #members > 0 and #narabi > 0 then
 		SerifuService.okuruNarabi(narabi, {
 			tsuzukuKa = function()
-				return StageService.getPhase() == "Ketchaku" and lastPlan == plan
+				return StageService.getPhase() == "Ketchaku" and okuriBan == ban
 			end,
 			taoretemo = true,
 			kekka = function(gyo, kekka, riyu)
@@ -153,6 +189,7 @@ function KetchakuService.start()
 				plan = lastPlan,
 				members = lastMembers,
 				junjo = lastJunjo,
+				shuryo = lastShuryo,
 				keika = if lastAt then os.clock() - lastAt else nil,
 				tobashi = lastTobashi,
 				kiroku = lastKiroku,

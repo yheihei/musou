@@ -2851,6 +2851,7 @@ export type KetchakuSection = {
 	SerifuDelay: number,
 	NoSerifuSeconds: number,
 	YoinSeconds: number,
+	ObiMin: number,
 	JingleVolume: number,
 	JingleFade: number,
 	TitleIn: number,
@@ -3539,6 +3540,70 @@ export type DaiEnshutsuSection = {
 	KikiTime: number,
 	OugiTime: number,
 	UchitoriTime: number,
+}
+
+-- 画角・鮮やかさ・曲の一押し（Atai は増減か倍率、Iri・Tamotsu・Modoshi は入る・保つ・戻す秒）
+export type UchitoriOshi = { Atai: number, Iri: number, Tamotsu: number, Modoshi: number }
+
+-- 討ち取りのカットインの大きさと、画面の動き（ふだんの討ち取りと、首領の最後の一撃）
+export type UchitoriKata = {
+	Bairitsu: number,
+	Gakaku: UchitoriOshi,
+	Saido: UchitoriOshi,
+	Kyoku: UchitoriOshi,
+	Hikari: { Tsuyosa: number, Byo: number },
+	Yure: number,
+}
+
+export type UchitoriEnshutsuSection = {
+	MatomeByo: number,
+	TodomeByo: number,
+	MijikaiTime: number,
+	MijikaiHayasa: number,
+	KikiModoshi: number,
+	SerifuOsaeByo: number,
+	KankiAida: number,
+	ShuryoSerifuDelay: number,
+	Chushin: number,
+	Haba: number,
+	NagasaMin: number,
+	KaradaUe: number,
+	KaradaHaba: number,
+	Takasa: number,
+	ObiUe: number,
+	ObiTakasa: number,
+	ObiKoi: number,
+	KaoX: number,
+	KaoSize: number,
+	KaoKiri: number,
+	KaoWare: number,
+	MojiX: number,
+	MojiXNashi: number,
+	MojiMigi: number,
+	NaY: number,
+	NaSize: number,
+	NaMin: number,
+	MidashiY: number,
+	MidashiSize: number,
+	ObiIn: number,
+	KaoAt: number,
+	KaoIn: number,
+	KaoZure: number,
+	IssenAt: number,
+	IssenByo: number,
+	IssenKaku: number,
+	IssenNagasa: number,
+	IssenFutosa: number,
+	WareByo: number,
+	WareZure: number,
+	WareKieru: number,
+	MidashiAt: number,
+	MidashiIn: number,
+	MidashiScale: number,
+	NaAt: number,
+	NaIn: number,
+	Futsu: UchitoriKata,
+	Shuryo: UchitoriKata,
 }
 
 export type SumiobiFushime = {
@@ -4400,6 +4465,7 @@ export type Config = {
 	Settchi: { Mae: number, Ato: number, Modori: number, Uki: number },
 	GekihaEnshutsu: GekihaEnshutsuSection,
 	DaiEnshutsu: DaiEnshutsuSection,
+	UchitoriEnshutsu: UchitoriEnshutsuSection,
 	Sumiobi: SumiobiSection,
 	OugiMiseba: OugiMisebaSection,
 	Bgm: BgmSection,
@@ -11322,7 +11388,7 @@ local Config: Config = {
 	-- カメラの画角（クライアントの Gakaku.luau が、名前ごとの増減を足して書く唯一の口。#633）。Haba は増減の合計の下限と上限（度）、
 	-- Chiisai は小さい画面（Ui.isSmallScreen）で掛ける倍率（同じ動きが大きく感じる）
 	Gakaku = {
-		Haba = { -12, 9 },
+		Haba = { -16, 9 },
 		Chiisai = 0.6,
 	},
 
@@ -18514,7 +18580,10 @@ local Config: Config = {
 		SerifuSeconds = 3.5, -- 決着から勝敗の表示まで（敵軍の首領の締め台詞を読む間）
 		SerifuDelay = 0.25, -- 決着から締め台詞を送るまで（クライアントが戦闘中の台詞を捨てた後に届くように）
 		NoSerifuSeconds = 0.6, -- 締め台詞の無い首領のときの、決着から勝敗の表示までの間
-		YoinSeconds = 5, -- 勝敗の表示とジングルからリザルトまでの余韻
+		-- 勝敗の表示とジングルからリザルトまでの余韻（#635 の PM判断 2026-12-25。5 秒は長く、次の一戦へ進むのが遅れた）
+		YoinSeconds = 3.5,
+		-- 撃破の知らせ・討ち取りのカットインを待って勝敗の表示が遅れても、最低この秒は表示を見せる（待つのをここで切り上げる）
+		ObiMin = 2,
 		-- 勝敗の表示の前に戦闘画面のまま流す勝利の会話（#184 の PM判断 2026-11-10 の 2。仮の値。通常の速さで見て詰める）
 		KaiwaMae = 0.6, -- 決着から会話の最初の台詞まで
 		KaiwaAto = 0.5, -- 会話の最後の台詞を閉じてから（全員がスキップしたときは押しきってから）勝敗の表示まで
@@ -20204,6 +20273,85 @@ local Config: Config = {
 		KikiTime = 1.6, -- 味方軍の拠点の孤立・味方部隊の苦戦・味方の上忍の退避と撤退の後、危機として祝賀を端に縮める秒数
 		OugiTime = 0.75, -- 自分の奥義の発動に、墨帯と立ち絵のカットインを出す秒数（#632）
 		UchitoriTime = 1.7, -- 敵将を討ち取ったときの墨帯を出す秒数（#632）
+	},
+
+	-- 敵将の討ち取りのカットイン（倒した本人の画面だけ）と、敵の首領の最後の一撃（全員の画面）。#635 の PM判断 2026-12-25。
+	-- 秘計の墨帯（Sumiobi 節）と同じ意匠で、一回り大きく、朱と金を差す。位置と大きさは墨帯と同じ見本（1280×720）のピクセル、
+	-- 時刻は出し始めてからの秒。出しておく秒と消える秒は DaiEnshutsu 節の UchitoriTime と Kieru。出すか・まとめ・置き場所・
+	-- 時刻ごとの見え方は UchitoriMiseba.luau、表示はクライアントの UchitoriEnshutsu。遊んで確かめた値ではない
+	UchitoriEnshutsu = {
+		MatomeByo = 3, -- 前の撃破からこの秒の内の撃破は 1 枚にまとめる（名は並べ、顔は最後の 1 人）
+		-- 倒れてからこの秒の内に送る撃破の札にだけ、倒した人を添える（後から残った兵が尽きて出る札では、カットインを出さない）
+		TodomeByo = 1,
+		-- 危機の間の短い版の秒（危機で打ち切った時も、出し始めからこの秒までは名を見せる）と、その間に入りの動きを早める倍率
+		MijikaiTime = 0.8,
+		MijikaiHayasa = 2,
+		KikiModoshi = 0.1, -- 途中で打ち切った時に、画角と鮮やかさを戻す秒
+		SerifuOsaeByo = 3, -- カットインを出した人の画面で、同じ撃破の「敵将、討ち取った」の台詞を出さない秒
+		KankiAida = 0.5, -- この秒の内に撃破の歓声を鳴らしていれば、カットインでは重ねて鳴らさない
+		-- 敵の首領の撃破の決着で、最初の台詞を送るまでの秒（ほかの決着は Ketchaku 節の SerifuDelay と KaiwaMae）
+		ShuryoSerifuDelay = 1.2,
+		Chushin = 200, -- 帯の縦の真ん中（見本の画面の上から）
+		Haba = 1150, -- 帯の長さと、ほかの部品と自分の体を避けて短くする時の下限（長さに対する割合）
+		NagasaMin = 0.6,
+		-- 画面の真ん中の自分の体の上端と幅（画面の高さに対する割合。既定の戦闘のカメラでの見込み）。帯はここに掛けない
+		KaradaUe = 0.47,
+		KaradaHaba = 0.2,
+		Takasa = 214, -- 箱の高さ（箱の上端は顔の上端、下端は帯の下端）
+		ObiUe = 64, -- 帯の上端（箱の中）と高さ
+		ObiTakasa = 150,
+		ObiKoi = 0.82, -- 帯をこの割合まで濃く出し、右の端へ薄れさせる
+		KaoX = 96, -- 顔の左端と大きさ、下を切る高さ、上下に割れる所（顔の上端から。顔の大きさに対する割合）
+		KaoSize = 222,
+		KaoKiri = 8,
+		KaoWare = 0.56,
+		MojiX = 344, -- 名と「討ち取り」の左端。顔を出さない形では MojiXNashi。右は帯の右端から MojiMigi 手前まで（薄れる所に掛けない）
+		MojiXNashi = 120,
+		MojiMigi = 60,
+		-- 名の縦の真ん中（箱の中）と字の大きさ。置く所が無くて縮める時も、実際の画面で NaMin ピクセルより小さくしない
+		-- （名はカットインで必ず読ませる。下回るなら出さずに、今までの札と台詞にする）
+		NaY = 91,
+		NaSize = 40,
+		NaMin = 12,
+		MidashiY = 160, -- 「討ち取り」の縦の真ん中（箱の中）と字の大きさ
+		MidashiSize = 88,
+		ObiIn = 0.12, -- 帯が左から伸びきるまで
+		KaoAt = 0.06, -- 顔が左から寄って現れ始める時刻、現れきるまでの秒、寄る距離
+		KaoIn = 0.1,
+		KaoZure = 70,
+		IssenAt = 0.3, -- 斜めの一閃の時刻、走り抜ける秒、角度（度。負で右上がり）、長さと太さ
+		IssenByo = 0.14,
+		IssenKaku = -12,
+		IssenNagasa = 420,
+		IssenFutosa = 5,
+		-- 一閃で割れた顔が、上下で逆へ（一閃の角度に沿って）WareZure ずつずれきるまでの秒。消える間に、もう WareKieru ずつ離れる
+		WareByo = 0.16,
+		WareZure = 14,
+		WareKieru = 22,
+		MidashiAt = 0.34, -- 「討ち取り」を叩き付け始める時刻、着くまでの秒、始めの倍率
+		MidashiIn = 0.1,
+		MidashiScale = 1.6,
+		NaAt = 0.44, -- 名が現れ始める時刻と、現れきるまでの秒
+		NaIn = 0.08,
+		-- ふだんの討ち取り。Bairitsu は見本の大きさに掛ける倍率。Gakaku は画角の増減（度。負で寄る）、Saido は鮮やかさの増減、
+		-- Kyoku は曲の音量の倍率。Hikari と Yure は一閃と同時の画面の光（明るさと秒）とカメラの揺れの強さ
+		Futsu = {
+			Bairitsu = 1,
+			Gakaku = { Atai = -11, Iri = 0.1, Tamotsu = 0.25, Modoshi = 0.35 },
+			Saido = { Atai = -0.5, Iri = 0.04, Tamotsu = 0.18, Modoshi = 0.3 },
+			Kyoku = { Atai = 0.45, Iri = 0.06, Tamotsu = 0.74, Modoshi = 0.4 },
+			Hikari = { Tsuyosa = 0.16, Byo = 0.04 },
+			Yure = 0.35,
+		},
+		-- 敵の首領の最後の一撃
+		Shuryo = {
+			Bairitsu = 1.3,
+			Gakaku = { Atai = -16, Iri = 0.1, Tamotsu = 0.45, Modoshi = 0.5 },
+			Saido = { Atai = -0.8, Iri = 0.04, Tamotsu = 0.6, Modoshi = 0.4 },
+			Kyoku = { Atai = 0.3, Iri = 0.06, Tamotsu = 1.2, Modoshi = 0.6 },
+			Hikari = { Tsuyosa = 0.22, Byo = 0.05 },
+			Yure = 0.45,
+		},
 	},
 
 	-- 墨帯のカットイン（#182 の PM判断 2026-10-22 15:37・15:47）。撃破の節目と自分の秘計の発動に、画面の上寄りを横切る短い墨の帯を

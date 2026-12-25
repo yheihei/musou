@@ -705,6 +705,11 @@ end
 JoninService.kieta = {} :: { [string]: boolean }
 -- 消える時の煙の種類（kesu の kemuri。段の表の JoninKieru の欄。#415 の side②）。無ければ幻の紫の煙
 JoninService.kieKemuri = {} :: { [string]: string }
+-- 将が最後に倒れた時の、倒した人の UserId（撃破の帰属。人が倒していなければ nil）と時刻（os.clock）。将の ID から引く（#635。
+-- 倒した人の画面に討ち取りのカットインを出すため、撃破の札と合図・決着の演出に添える）
+JoninService.todome = {} :: { [string]: { by: number?, at: number } }
+-- 軍ごとの、最後に倒された将の ID（幻として消えた将は入れない。#635。敵軍の首領を置かないステージで、勝ちを決めた将を引く）
+JoninService.saigoTaoreta = {} :: { [string]: string }
 
 -- 将の見た目の欄（#331。全身のオーラの種類 aura と、登場した所に出す現れの演出の種類 araware。Config.luau の Aura 節の
 -- 名前）を返す関数の並び。どの将にどの見た目を付けるかを知っている側（強敵は KyotekiService）が、起動の時に 1 回だけ足す
@@ -741,6 +746,12 @@ JoninService.tojo = require(ReplicatedStorage.Shared.Tojo).new()
 -- 上忍 id が、倒されたのではなく幻として消えたか（kesu）。撃破の知らせ・軍全体の士気の出来事・台詞・倒れる体を出さない側が見る
 function JoninService.isKieta(id: string): boolean
 	return JoninService.kieta[id] == true
+end
+
+-- 将 id を倒した人の UserId。倒れてから byo 秒を過ぎていれば nil（後から残った兵が尽きた撃破の札に、倒した人を添えない。#635）
+function JoninService.todomeNoHito(id: string, byo: number): number?
+	local todome = JoninService.todome[id]
+	return if todome and os.clock() - todome.at <= byo then todome.by else nil
 end
 
 -- 体力を書き換える。倒れたら、率いていた部隊は残して士気だけ下げ、毒と目的地の差し替えを外す。
@@ -805,6 +816,10 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?, mo
 			if jonin.gun == "Tekigun" then
 				PlayerService.addTaishosu(credited)
 			end
+		end
+		JoninService.todome[jonin.id] = { by = if credited then credited.UserId else nil, at = os.clock() }
+		if not JoninService.isKieta(jonin.id) then
+			JoninService.saigoTaoreta[jonin.gun] = jonin.id
 		end
 		defeatedEvent:Fire(jonin.id, credited)
 	end
@@ -1562,6 +1577,8 @@ end
 local function clear()
 	table.clear(JoninService.kieta)
 	table.clear(JoninService.kieKemuri)
+	table.clear(JoninService.todome)
+	table.clear(JoninService.saigoTaoreta)
 	require(ReplicatedStorage.Shared.Tojo).clear(JoninService.tojo)
 	table.clear(joninList)
 	table.clear(tochakuMachi)

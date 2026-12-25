@@ -19,7 +19,10 @@
 --   出している枠も隠さない。画面の配置が変わったときの出し直しも、捨てた台詞は出さない。リザルト・ロビーの画面には触らない。
 --   ロビー・イベントシーン・リザルトの間に届いた台詞（窓口の PlaySerifu）は、ふだんどおり出す
 -- - 決着の演出の中の勝利の会話（KetchakuController の kaiwaStarted。会話窓 Dialogue の上部の形）は同じ場所に出るので、
---   始まったら出している1本と順番待ちを捨てて枠を隠す（同じ場所に二重に出さない。#126 の PM判断 2026-11-10 18:04）
+--   始まったら出している1本と順番待ちを捨てて枠を隠す（同じ場所に二重に出さない。#126 の PM判断 2026-11-10 18:04）。
+--   会話の無い締めの台詞も、始まる時と、全員がスキップした時（tobashita）に同じように捨てる（#635 の PM判断 2026-12-25）
+-- - 討ち取りのカットイン（UchitoriEnshutsu。#635）を出した撃破の「敵将、討ち取った」は、倒した本人の画面では出さない
+--   （serifuOsaeru。倒された将の本人の台詞は出す）
 -- - 確かめる用に、捨てて何かを隠したら ScreenGui（PlayerGui.BattleSerifu）の Attribute に、最後に捨てた台詞の数
 --   （SaigoSuteKazu。出していた1本を含む）と捨てた回数（SuteKaisu。最後に書く）を書く。出した台詞は Dashita（出した数）と
 --   SaigoId（最後に出した台詞 ID）に書く。枠の文字と顔の大きさは枠（Panel）の Attribute（KaiwaMado）
@@ -99,6 +102,7 @@ local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local ObiKanri = require(script.Parent.Parent.ObiKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SerifuIma = require(script.Parent.Parent.SerifuIma)
+local UchitoriEnshutsu = require(script.Parent.Parent.UchitoriEnshutsu)
 local Ui = require(script.Parent.Parent.Ui)
 local KetchakuController = require(script.Parent.KetchakuController)
 
@@ -427,6 +431,8 @@ function SerifuController.start()
 
 	-- 決着の演出の中の勝利の会話は同じ場所に出るので、始まったら戦闘中の台詞を捨てて枠を隠す
 	KetchakuController.kaiwaStarted:Connect(discard)
+	-- 決着の演出の締めの台詞を全員がスキップしたら、出している台詞と順番待ちを閉じる（#635）
+	KetchakuController.tobashita:Connect(discard)
 
 	-- 画面の大きさ・タッチの配置が変わったら、出している台詞を新しい置き場所で出し直す
 	KaiwaMado.onHaichiChanged(function()
@@ -476,6 +482,11 @@ function SerifuController.start()
 				byo = if Serifu.isDashiByo(dashiByo) then dashiByo :: number else nil,
 			}
 			ObiKanri.rireki(`S+ {line.id} {line.speaker}`)
+			-- 討ち取りのカットインを出した撃破の「敵将、討ち取った」は、倒した本人の画面では重ねない（#635）
+			if UchitoriEnshutsu.serifuOsaeru(line.speaker, line.id) then
+				ObiKanri.rireki(`S- {line.id} {line.speaker} Cutin`)
+				return
+			end
 			-- 今の状態と矛盾する台詞は入れず、待っている矛盾した台詞も外す
 			if mujun(line) then
 				addSeiri(1)

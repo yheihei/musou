@@ -18,7 +18,8 @@
 --   SetKaishiKaiwa はどのステージの型も上書きし（Kitei で既定へ戻す）、窓口の StartEventScene はいつもシーンを流す
 -- - 勝利の会話のあるステージ（Stages.luau の kachiKaiwa）の勝利は、決着の演出の中で会話を流す（計画は Ketchaku.luau。#126）。
 --   フェーズは Ketchaku のままで、会話の間は同じスキップの集計（SkipCount・SkipEventScene）を使う。見ている全員が押したら
---   kaiwaTobashi を発火し、会話を飛ばした計画（Ketchaku.tobashiOf）の秒数でリザルトへ進め直す。押さなくても計画の秒数で進む
+--   kaiwaTobashi を発火し、会話を飛ばした計画（Ketchaku.tobashiOf）の秒数でリザルトへ進め直す。押さなくても計画の秒数で進む。
+--   会話の無い締めの台詞も、どのステージでも同じ集計で飛ばせる（Ketchaku.tobaseruKa。#635 の PM判断 2026-12-25）
 -- - 戦闘のフェーズには制限時間（Config.luau の Stage 節）があり、終了予定の時刻（workspace:GetServerTimeNow の時刻）を
 --   workspace の Attribute の BattleDeadline に置いてクライアントへ複製する。過ぎたら時間切れで負けにする
 -- - 出撃すると、出撃するメンバーの撃破数と奥義ゲージを出撃したときの値に戻す
@@ -181,7 +182,7 @@ local ketchakuEvent = Instance.new("BindableEvent")
 -- 勝敗が決まった瞬間に、決着の演出の計画（Ketchaku.Plan）と StageResult で発火する。フェーズは Ketchaku で、戦闘の判定と AI は止まっている
 StageService.ketchaku = ketchakuEvent.Event
 local kaiwaTobashiEvent = Instance.new("BindableEvent")
--- 決着の演出の中の会話を、見ている全員がスキップしたときに、会話を飛ばした計画（Ketchaku.tobashiOf）で発火する
+-- 決着の演出の中の会話か締めの台詞を、見ている全員がスキップしたときに、台詞を飛ばした計画（Ketchaku.tobashiOf）で発火する
 StageService.kaiwaTobashi = kaiwaTobashiEvent.Event
 
 function StageService.getPhase(): StagePhase.Phase
@@ -422,7 +423,7 @@ local function machiKetchaku(current: Session, seconds: number)
 end
 
 -- イベントシーンのフェーズを終えて次のフェーズへ進める。シーンを流していなければ何もしない。
--- 決着の演出の中の会話なら、会話を飛ばして勝敗の表示へ進める（フェーズは変えない）
+-- 決着の演出の中の会話か締めの台詞なら、台詞を飛ばして勝敗の表示へ進める（フェーズは変えない）
 local function endScene(current: Session)
 	local run = current.scene
 	if session ~= current or not run then
@@ -431,7 +432,7 @@ local function endScene(current: Session)
 	current.scene = nil
 	if phase == "Ketchaku" then
 		local plan = current.plan
-		if plan and plan.kaiwa then
+		if plan and Ketchaku.tobaseruKa(plan) then
 			local next = Ketchaku.tobashiOf(plan)
 			current.plan = next
 			kaiwaTobashiEvent:Fire(next)
@@ -926,10 +927,11 @@ function StageService.finish(victory: boolean, reason: RemoteSchema.ResultReason
 	local plan = Ketchaku.planOf(stage, victory, reason, namae, if provider then provider(members) else nil)
 	current.plan = plan
 	ketchakuEvent:Fire(plan, result)
-	if plan.kaiwa then
-		-- 会話の間は、イベントシーンと同じスキップの集計を使う。勝敗の表示が出たら集計を終える
+	local daihon = plan.kaiwa or plan.serifu
+	if daihon and Ketchaku.tobaseruKa(plan) then
+		-- 会話と締めの台詞の間は、イベントシーンと同じスキップの集計を使う。勝敗の表示が出たら集計を終える
 		local run: SceneRun = {
-			id = plan.kaiwa,
+			id = daihon,
 			vote = SkipVote.new(memberIds()),
 			endsAt = os.clock() + plan.serifuSeconds,
 		}

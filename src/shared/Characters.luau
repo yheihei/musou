@@ -1215,6 +1215,13 @@ function Characters.namaeAriKa(id: string): boolean
 	return character ~= nil and character.yaku ~= true and character.shiken ~= true
 end
 
+-- キャラクター id が名を隠している将か（定義の名前が「？」だけ。甲賀1 の狐の面の忍。#635）。名を隠している間は、名と並べて顔も
+-- 出さない（正体が分かる）。定義表に無い ID は false
+function Characters.naKakushiKa(id: string): boolean
+	local character = definitions[id]
+	return character ~= nil and string.gsub(character.displayName, "？", "") == ""
+end
+
 -- クランの操作キャラクターを ID の順に返す
 function Characters.playableOf(clan: ClanId): { Character }
 	local result = {}

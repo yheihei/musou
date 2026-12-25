@@ -22,11 +22,11 @@
 -- | SkipCount | S→C | スキップした人数、全体の人数 |
 -- | PlaySerifu | S→C | CharacterId、Hyojo、SerifuId、話者の名前の符号（Serifu.speakerFugoOf。クライアントが Moji.toku で今の言語の名前に組む）、話者の軍（Gun。分からなければ nil）、出しておく秒（省ける。0 より大きい数。Serifu.isDashiByo。#365） |
 -- | StageResult | S→C | StageResult |
--- | KetchakuEnshutsu | S→C | KetchakuEnshutsu（決着の演出。勝敗・表示の文・秒数。出撃メンバーに） |
+-- | KetchakuEnshutsu | S→C | KetchakuEnshutsu（決着の演出。勝敗・表示の文・秒数。敵の首領の撃破の勝ちなら、理由・首領・倒した人を載せる。#635。出撃メンバーに） |
 -- | NotifyHikei | S→C | HikeiNotice.Notice（秘計の発動・打ち消し・期限切れ・失敗。受け取る人ごとに dare・sousa・eikyo を載せる） |
 -- | NotifyHikeiHakka | S→C | HikeiHakka.Hakka（伏兵の奇襲・爆破罠の爆発。仕掛けた本人にだけ） |
 -- | NotifyBakuhatsu | S→C | BakuhatsuEnshutsu.Bakuhatsu（爆破罠の爆発の現地の演出。爆発の中心と輪の半径。出撃メンバー全員に） |
--- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・予備兵なしの一時退避・撤退・補充の帰還・敵将の撃破・強敵の現れ・窮地の「囲まれた」「敗走」。出来事の位置 ichi は省ける。#561）。敵の将が倒された合図は、1 つ目を nil、2 つ目を GundanNotice.GEKIHA_AIZU、3 つ目をその撃破で札を送ったか（boolean。#381）にして、撃破の札の後に送る（札を送らなかった撃破だけ、届いた時に歓声）。自分の軍の拠点の制圧の合図（#225）は、1 つ目を nil、2 つ目を GundanNotice.SEIATSU_AIZU、3 つ目を拠点 ID |
+-- | NotifyGundan | S→C | GundanNotice.Notice（上忍の一時退避・再出撃・予備兵なしの一時退避・撤退・補充の帰還・敵将の撃破・強敵の現れ・窮地の「囲まれた」「敗走」。出来事の位置 ichi は省ける。#561）。敵の将が倒された合図は、1 つ目を nil、2 つ目を GundanNotice.GEKIHA_AIZU、3 つ目をその撃破で札を送ったか（boolean。#381）、4 つ目を撃破の中身（GekihaShosai。倒した人・将・種類。省ける。#635）にして、撃破の札の後に送る（札を送らなかった撃破だけ、届いた時に歓声）。自分の軍の拠点の制圧の合図（#225）は、1 つ目を nil、2 つ目を GundanNotice.SEIATSU_AIZU、3 つ目を拠点 ID |
 -- | NotifyShiki | S→C | ShikiNotice.Notice（途中で着いた将の鼓舞で、軍全体の士気が上がった・上限のまま・増えない。出来事の位置 ichi は省ける。#561） |
 -- | TokugiState | S→C | Tokugi.State（本人のキャラクターごとの巻物と覚えた特技） |
 -- | JukurendoState | S→C | Jukurendo.State（本人の系統ごとの熟練度と覚えた秘計） |
@@ -228,6 +228,29 @@ export type StageResult = {
 	members: { MemberResult },
 }
 
+-- 敵の将が倒された合図（NotifyGundan）に添える、撃破の種類（#635）。Saishu は最終撃破（「{名前}を撃破！」の札を送った撃破と、
+-- 軍団の帳簿に無い上忍の撃破）、Taihi は一時退避、Shuryo は敵の首領（決着の演出で見せる）
+export type GekihaShurui = "Saishu" | "Taihi" | "Shuryo"
+RemoteSchema.gekihaShurui = { "Saishu", "Taihi", "Shuryo" } :: { GekihaShurui }
+
+export type GekihaShosai = {
+	shurui: GekihaShurui,
+	-- 倒された将のキャラクター ID
+	jonin: string,
+	-- 倒した人の UserId。人が倒していなければ nil
+	by: number?,
+}
+
+-- 決着の演出で見せる、倒された敵の首領（#635）
+export type KetchakuShuryo = {
+	-- キャラクター ID
+	id: string,
+	-- 名前の符号（クライアントが Moji.toku で今の言語の名前に解く）
+	name: string,
+	-- 倒した人の UserId。人が倒していなければ nil
+	by: number?,
+}
+
 -- 決着の演出（#126）。勝敗の表示の文と、決着から表示までの秒数、表示からリザルトまでの秒数
 export type KetchakuEnshutsu = {
 	victory: boolean,
@@ -241,8 +264,14 @@ export type KetchakuEnshutsu = {
 	kaiwaJoken: { sortied: { [string]: boolean }, taijo: { [string]: boolean } }?,
 	kaiwaMae: number?,
 	kaiwaSeconds: number?,
-	-- 会話を全員がスキップして送り直したものか（景色の朝日は最初の 1 回だけ進め始める）
+	-- 会話か締めの台詞を全員がスキップして送り直したものか（景色の朝日は最初の 1 回だけ進め始める）
 	tobashi: boolean?,
+	-- 勝敗の理由
+	reason: ResultReason?,
+	-- 倒された敵の首領（敵の首領の撃破の勝ちだけ。最後の一撃を大きく見せる。#635）
+	shuryo: KetchakuShuryo?,
+	-- 会話の無い締めの台詞があるか（全員でスキップできる。#635）
+	shime: boolean?,
 }
 
 -- ReplicatedStorage.Remotes に宣言する RemoteEvent の名前（Action は Actions.luau が扱う）
@@ -284,6 +313,36 @@ function RemoteSchema.isId(value: unknown): boolean
 		and #value > 0
 		and #value <= RemoteSchema.MAX_ID_LENGTH
 		and string.match(value, "^[%w_]+$") ~= nil
+end
+
+-- 届いた値（NotifyGundan の 4 つ目の値）が撃破の中身ならその値。省いた値（古い形）と、形の違う値は nil
+function RemoteSchema.gekihaShosaiOf(value: unknown): GekihaShosai?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local shosai = value :: { [string]: unknown }
+	if not table.find(RemoteSchema.gekihaShurui, shosai.shurui :: any) or not RemoteSchema.isId(shosai.jonin) then
+		return nil
+	end
+	return if shosai.by == nil or type(shosai.by) == "number" then value :: any else nil
+end
+
+-- 決着の演出で、最後の一撃を大きく見せる敵の首領（#635）。敵の首領の撃破の勝ちで、飛ばして送り直したものでない時だけ。
+-- ほかの決着（脱出・本陣の制圧・時間切れ・敗北）と、欄の無い古い形は nil
+function RemoteSchema.ketchakuShuryoOf(enshutsu: KetchakuEnshutsu): KetchakuShuryo?
+	local shuryo: any = enshutsu.shuryo
+	if
+		not enshutsu.victory
+		or enshutsu.tobashi
+		or enshutsu.reason ~= "TekigunShuryoGekiha"
+		or type(shuryo) ~= "table"
+	then
+		return nil
+	end
+	if not RemoteSchema.isId(shuryo.id) or type(shuryo.name) ~= "string" or shuryo.name == "" then
+		return nil
+	end
+	return if shuryo.by == nil or type(shuryo.by) == "number" then shuryo else nil
 end
 
 local function noArguments(): boolean

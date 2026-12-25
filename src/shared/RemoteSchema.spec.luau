@@ -72,6 +72,36 @@ local function expectUnique(list: { any })
 	end
 end
 
+test(
+	"撃破の中身と決着の首領は、形の違う値と欄の無い古い形を nil にする（#635）",
+	function()
+		local shosai = { shurui = "Saishu", jonin = "Aun", by = 101 }
+		expect(RemoteSchema.gekihaShosaiOf(shosai)).toBe(shosai)
+		expect(RemoteSchema.gekihaShosaiOf({ shurui = "Taihi", jonin = "Aun" }) ~= nil).toBe(true)
+		expect(RemoteSchema.gekihaShosaiOf(nil)).toBe(nil)
+		expect(RemoteSchema.gekihaShosaiOf({ shurui = "Shiranai", jonin = "Aun" })).toBe(nil)
+		expect(RemoteSchema.gekihaShosaiOf({ shurui = "Saishu", jonin = "Aun", by = "101" })).toBe(nil)
+		local enshutsu: RemoteSchema.KetchakuEnshutsu = {
+			victory = true,
+			title = "",
+			serifuSeconds = 1,
+			yoinSeconds = 1,
+			reason = "TekigunShuryoGekiha",
+			shuryo = { id = "Atoza", name = "アトザ", by = 101 },
+		}
+		expect(RemoteSchema.ketchakuShuryoOf(enshutsu)).toBe(enshutsu.shuryo)
+		-- ほかの理由・飛ばして送り直したもの・欄の無い古い形では見せない
+		enshutsu.reason = "TekigunHonjinSeiatsu"
+		expect(RemoteSchema.ketchakuShuryoOf(enshutsu)).toBe(nil)
+		enshutsu.reason = "TekigunShuryoGekiha"
+		enshutsu.tobashi = true
+		expect(RemoteSchema.ketchakuShuryoOf(enshutsu)).toBe(nil)
+		expect(RemoteSchema.ketchakuShuryoOf({ victory = true, title = "", serifuSeconds = 1, yoinSeconds = 1 })).toBe(
+			nil
+		)
+	end
+)
+
 test("列挙の値は重ならない", function()
 	expectUnique(RemoteSchema.phases)
 	expectUnique(RemoteSchema.hyojo)

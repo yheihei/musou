@@ -1,5 +1,6 @@
 --!strict
 local Config = require("./Config")
+local DaiEnshutsu = require("./DaiEnshutsu")
 local Moji = require("./Moji")
 local Ketchaku = require("./Ketchaku")
 local RemoteSchema = require("./RemoteSchema")
@@ -24,7 +25,6 @@ test("勝利の会話の無いステージと敗北は、今までどおり会�
 	local test_ = Stages.get("Test") :: any
 	local kachi = Ketchaku.planOf(test_, true, "TekigunShuryoGekiha", nil, { sortied = { Jin = true }, taijo = {} })
 	expect(kachi.kaiwa).toBe(nil)
-	expect(kachi.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
 	expect(Ketchaku.planOf(kari, true, "TekigunShuryoGekiha").kaiwa).toBe(nil)
 	for _, reason in Shohai.reasonsOf(false) do
 		expect(Ketchaku.planOf(iga1, false, reason).kaiwa).toBe(nil)
@@ -38,11 +38,42 @@ test("戦死はソロで倒れた本人の名前。分からなければ死亡�
 	expect(Moji.tokuMoshi(Ketchaku.planOf(iga1, false, "SoloShibo").title)).toBe("力尽きた！")
 end)
 
-test("締め台詞の無い首領は台詞を飛ばし、短い間だけ置く", function()
-	local plan = Ketchaku.planOf(kari, true, "TekigunShuryoGekiha")
-	expect(plan.serifu).toBe(nil)
-	expect(plan.speaker).toBe(nil)
-	expect(plan.serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
+test(
+	"締め台詞の無い首領は台詞を飛ばし、短い間だけ置く。倒した勝ちは最後の一撃の演出が消えるまで置く",
+	function()
+		local plan = Ketchaku.planOf(kari, true, "TekigunShuryoGekiha")
+		expect(plan.serifu).toBe(nil)
+		expect(plan.speaker).toBe(nil)
+		expect(plan.serifuSeconds >= DaiEnshutsu.jikanOf("Uchitori")).toBe(true)
+		expect(Ketchaku.planOf(kari, true, "TekigunHonjinSeiatsu").serifuSeconds).toBe(Config.Ketchaku.NoSerifuSeconds)
+	end
+)
+
+test(
+	"首領を倒した勝ちだけ最初の台詞を遅らせ、遅らせた分だけ勝敗の表示も遅らせる（#635）",
+	function()
+		-- 最後の行を送ってから勝敗の表示までの間は、締め台詞が 1 本の時と同じ
+		local ma = Config.Ketchaku.SerifuSeconds - Config.Ketchaku.SerifuDelay
+		local taoshita = Ketchaku.planOf(Stages.get("Iga3") :: any, true, "TekigunShuryoGekiha")
+		local narabi = Ketchaku.narabiOf(taoshita)
+		expect(narabi[1].at).toBe(Config.UchitoriEnshutsu.ShuryoSerifuDelay)
+		expect(taoshita.serifuSeconds - (narabi[#narabi].at :: number)).toBeNear(ma, 1e-6)
+		local dasshutsu = Ketchaku.planOf(Stages.get("Iga2Shin") :: any, true, "Dasshutsu")
+		narabi = Ketchaku.narabiOf(dasshutsu)
+		expect(narabi[1].at).toBe(Config.Ketchaku.SerifuDelay)
+		expect(dasshutsu.serifuSeconds - (narabi[#narabi].at :: number)).toBeNear(ma, 1e-6)
+	end
+)
+
+test("締めの台詞も全員で飛ばせ、飛ばしても勝敗の表示と余韻は残す（#635）", function()
+	local plan = Ketchaku.planOf(iga1, false, "TimeUp")
+	expect(Ketchaku.tobaseruKa(plan)).toBe(true)
+	local tobashi = Ketchaku.tobashiOf(plan)
+	expect(idsOf(Ketchaku.junjoOf(tobashi))).toEqual({ "Obi", "Result" })
+	expect(tobashi.title).toBe(plan.title)
+	expect(tobashi.yoinSeconds).toBe(plan.yoinSeconds)
+	expect(Ketchaku.tobaseruKa(tobashi)).toBe(false)
+	expect(Ketchaku.tobaseruKa(Ketchaku.planOf(kari, true, "TekigunShuryoGekiha"))).toBe(false)
 end)
 
 -- 台本のシーンで語らない決着（アトザの締め台詞が残るもの）
