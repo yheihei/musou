@@ -404,21 +404,14 @@ function Kosen.joninNerai(list: { JoninKoho }, joninOf: (butaiId: string) -> str
 	return result
 end
 
--- 上忍同士の片方向の攻撃 nerai（joninNerai）のうち、データの上で数える組を返す（#566）。kataOf(a, b) は、攻める将 a の個体の
--- 判定のある型が相手の将 b に最後に届いた時刻（届いていなければ nil）。今 now から JoninKataKioku 秒の内に届いた組は、型で
--- 戦っているので外す（単騎の将の Tanki.fightsInData と同じ考え。同じ相手への攻撃を型とデータで二重に数えない）。向きごとに
--- 決める（b が a を攻める組は、b の型が a に届いていなければ残す）。見た目だけの型は届かないので外さない。引数の表は書き換えない
-function Kosen.joninDataNerai(
-	nerai: { Pair },
-	kataOf: (a: string, b: string) -> number?,
-	now: number,
-	params: Params?
-): { Pair }
-	local p = params or Config.Kosen
+-- 上忍同士の片方向の攻撃 nerai（joninNerai）のうち、データの上で数える組を返す（#650。本人 2026-12-26「計算だけ止める」）。
+-- mieruKa(id) は、将 id の体が出ているか。攻撃される将 b の体が出ている組は数えない（見えている将の体力は、型が当たった時だけ
+-- 減る）。向きごとに、攻撃される側だけで決める（攻撃する将の体が出ているかは見ない）。型が届くのは体の出ている将だけなので、
+-- 同じ相手への攻撃を型とデータで二重に数えることも無い（#566）。引数の表は書き換えない
+function Kosen.joninDataNerai(nerai: { Pair }, mieruKa: (id: string) -> boolean): { Pair }
 	local result: { Pair } = {}
 	for _, pair in nerai do
-		local at = kataOf(pair.a, pair.b)
-		if at == nil or now - at > p.JoninKataKioku then
+		if not mieruKa(pair.b) then
 			table.insert(result, pair)
 		end
 	end

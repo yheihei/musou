@@ -908,8 +908,8 @@ JoninKotaiService.aruki = nil :: {
 -- - 威力は、味方軍の将の型が敵軍の将へ当たるとき（engunAiteOf）と同じ倍率（Engun 節の ShoBairitsu。Engun.iryokuOf）を掛けて、
 --   将への正規の被ダメージの受け口（JoninService.damage。防御で軽減・無敵の間は減らない）へ渡す。新しい値は足していない
 -- - 反応は判定のまま渡す（のけぞり・吹き飛ばし・打ち上げ。守る人物の体と同じ。受け方は将の共通の受け ShoUke が決める）
--- - 型が届いた組（この敵軍の将 → 当たった味方軍の将）は、部隊の交戦の上忍同士の戦いでデータの上で数えない（#566。applyHit が
---   JoninService.kataTodoita で書く。前は将どうしの相手になっている間、データの計算の損害と二重に数えていた）
+-- - 体の出ている将は、部隊の交戦の上忍同士の戦いではデータの上で減らない（#650。Kosen.joninDataNerai）。部隊を率いる味方軍の将の
+--   体力が、見えている間に敵軍の将の攻撃で減るのは、ここで当たった分だけ
 JoninKotaiService.shoAite = {
 	list = function(): { HitShape.Target<Instance> }
 		local targets: { HitShape.Target<Instance> } = {}
@@ -1075,8 +1075,6 @@ end
 --   被ダメージの受け口（JoninService.damage）へ渡す。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない。
 --   反応は下忍の体の斬りと同じ（のけぞらせず押すだけ。型は止めない。semeAtaru）で、敵軍の将の狙う相手（プレイヤー優先）は
 --   変えない。ほかに戦う相手がいなくて向かった将は、とどめを刺さない（Tsuiju.shoHeDamageOf。#214）
--- - 型が届いた組（この将 → 狙っている敵軍の将）は、部隊の交戦の上忍同士の戦いでデータの上で数えない（#566。applyHit が
---   JoninService.kataTodoita で書く。二重に数えない）
 -- このファイルはトップレベルのローカルが Luau の上限に近いので、状態と関数はモジュールの表に持つ
 JoninKotaiService.engunYuko = true
 JoninKotaiService.engunWaku = {} :: { [string]: { string } }
@@ -2250,12 +2248,6 @@ local function applyHit(
 		playHitSound((ref :: Model):GetPivot().Position)
 	end
 	local result = mamoru or aite.hit(ref, origin, power, hit, kotai.id)
-	-- 相手の軍の将の個体に届いた（当たったか、構えで防がれた）型は、その組の攻撃をデータの上で数えさせない（#566。
-	-- JoninService.kataTodoita。敵軍の将の型が範囲の味方軍の将に当たる shoAite も、味方軍の将の加勢 engunAiteOf も同じ）
-	local todoitaSho = if result and ref:IsA("Model") then idOfModel[ref :: Model] else nil
-	if todoitaSho then
-		JoninService.kataTodoita(kotai.id, todoitaSho)
-	end
 	-- プレイヤーに当たった音（#138）。下忍への当たりは hitKarada が鳴らす。続けて当たっても鳴らしすぎない
 	-- 上忍どうしの見た目だけの型の最中に届いた当たりは、型を出していないときと同じ音にする（#102 の PM判断 2026-11-13 09:42）
 	local ima = kotai.run

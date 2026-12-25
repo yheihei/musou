@@ -29,7 +29,8 @@
 --   した輪、setWakuSaki = 輪の数までは個体を先に出す。値は Kyuchi.narabiOf・wakuSakiOf）。個体を席に出して席へ戻すのは
 --   GeninKotaiService で、ここは付けて外すだけ（救えた・倒された・消えたで外す。部隊が無くなれば ButaiService が忘れる）
 -- - 囲んでいる間: 将はその場にとどめたまま、上忍同士の戦いに加える（JoninService.overrideMokutekichi の tatakau。#562）。
---   体力は伏兵の頭との通常の将どうしの計算で減り（固定の秒の式は持たない）、0 になれば今ある撃破の流れ（一時退避か最終離脱）
+--   体力は伏兵の頭との通常の将どうしの計算で減り（固定の秒の式は持たない。将の体が見えている間は、頭の型が当たった分だけ
+--   減る。#650）、0 になれば今ある撃破の流れ（一時退避か最終離脱）
 --   へそのまま入る。伏兵の頭の攻撃には組の倍率（Kyuchi 節の Tsuyosa の KogekiBai）を掛ける（JoninService.setHosei）。
 --   伏兵の交戦は、その行の「救え」を出してよくなるまで待たせる（ButaiService.setKosenMachi）。目標の文「{名前}を救え！」と対象（伏兵の頭 = 目標の光とミニマップの輪）は、
 --   DankaiService へ渡す（setKyuchiProvider。何人かは 1 本にまとめる）。出すのは「救え」を出してよい行だけ

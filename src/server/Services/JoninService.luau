@@ -37,8 +37,8 @@
 --   上忍ごとに攻撃を向ける相手の上忍を1人選び（最初の相手の上忍を先に、引けなければ交戦の相手すべてから。Kosen.joninNerai）、
 --   片方向の攻撃を1回ずつ数える（Kosen.joninSenjoStep。#89）。2人の上忍が1人の上忍を同時に攻めてよく、攻められた上忍の攻撃は
 --   自分が選んだ1人へだけ向く。最後の間隔に攻撃した相手と攻撃してきた上忍は窓口の DumpJonin の joninAite・joninKogekisha。
---   攻める将の個体の判定のある型が同じ相手に届いている間（Kosen 節の JoninKataKioku 秒）は、その組をデータの上で数えない
---   （#566。型の当たりとデータの計算で同じ相手への損害を二重に数えない。Kosen.joninDataNerai。DumpJonin の joninKata）
+--   攻撃される将の体が出ている間は、その組をデータの上で数えない（#650。見えている将の体力は型が当たった時だけ減る。
+--   Kosen.joninDataNerai）
 -- - 部隊を進める間隔ごとに、上忍と首領が自分の軍の支配エリアの中かを確かめ、中なら攻撃と防御を上げる（Jonin.setShihaiArea）。
 --   中かどうかは ShihaiAreaService が setShihaiAreaProvider で渡す関数で引き、関数が無ければ外とみなす
 -- - 同じ間隔に、自軍の兵站切断の区域の中かも確かめ、体力以外の4つを下げる（Jonin.setHeitanSetsudan。#101 の PM判断 2026-11-04 20:49。
@@ -325,10 +325,6 @@ local kotaiNeraiOf: { [string]: boolean } = {}
 -- 上忍のキャラクター ID（joninKogekisha。攻撃してきた順）。間隔ごとに数え直す
 local joninAiteOf: { [string]: string } = {}
 local joninKogekishaOf: { [string]: { string } } = {}
--- 攻める将のキャラクター ID から、相手の将のキャラクター ID ごとに引く、攻める将の個体の判定のある型がその相手に最後に届いた
--- 時刻（os.clock。JoninKotaiService が kataTodoita で書く）。部隊の交戦の上忍同士の戦いで、型で戦っている組をデータの上で
--- 数えないために読む（Kosen.joninDataNerai。#566）
-local joninKataOf: { [string]: { [string]: number } } = {}
 -- 単騎の上忍の士気に使う、軍全体の士気を引く関数（ShikiService が渡す。無ければ、ステージと軍の開始時の値）
 local shikiProvider: ((gun: Gun.Gun) -> number)? = nil
 -- 伏兵部隊 ID から引く、追っている敵将のキャラクター ID（FukuheiService が setTsuigeki で渡す。#113 の PM判断 2026-10-24 00:40）
@@ -916,7 +912,6 @@ function JoninService.setKotai(id: string, present: boolean)
 	else
 		kotaiOf[id] = nil
 		kotaiNeraiOf[id] = nil
-		joninKataOf[id] = nil
 	end
 	if jonin then
 		publish(jonin)
@@ -935,21 +930,6 @@ end
 -- 狙う相手を決めるたびに呼ぶ）。単騎の上忍は、個体が実際に戦う間だけデータの上で戦わない（Tanki.fightsInData。#102）
 function JoninService.setKotaiNerai(id: string, nerai: boolean)
 	kotaiNeraiOf[id] = if nerai then true else nil
-end
-
--- 将 id の個体の判定のある型が、相手の軍の将 aiteId の個体に届いた（当たったか、構えで防がれた）ことを書く（JoninKotaiService が
--- 型の判定を当てるたびに呼ぶ。見た目だけの型は判定を出さないので呼ばない）。部隊の交戦の上忍同士の戦いは、この組の攻撃を
--- Config の Kosen 節の JoninKataKioku 秒のあいだデータの上で数えない（Kosen.joninDataNerai。#566）
-function JoninService.kataTodoita(id: string, aiteId: string)
-	local aite = joninKataOf[id] or {}
-	aite[aiteId] = os.clock()
-	joninKataOf[id] = aite
-end
-
--- 将 a の個体の型が将 b に最後に届いた時刻（届いていなければ nil）
-local function joninKataAt(a: string, b: string): number?
-	local aite = joninKataOf[a]
-	return if aite then aite[b] else nil
 end
 
 -- 個体が戻る位置。目的地を差し替えていればその目的地（関数が nil を返したら今の位置）、率いる部隊があればその位置
@@ -1615,7 +1595,6 @@ local function clear()
 	table.clear(kotaiNeraiOf)
 	table.clear(joninAiteOf)
 	table.clear(joninKogekishaOf)
-	table.clear(joninKataOf)
 	table.clear(tsuigekiOf)
 	table.clear(tsuigekiKogekiOf)
 	table.clear(atozusariOf)
@@ -2089,9 +2068,9 @@ end
 -- #89 の PM判断 2026-10-23「攻撃される側を1人に限定しない」で、2人の上忍が1人の上忍を同時に攻めてよい。攻められた上忍の攻撃は
 -- 自分が選んだ1人へだけ向き、相手の数だけ写さない（前の 28d9f26 は1人の上忍が1回に入る組を1つにしていて、加勢した上忍が
 -- 余って戦わなかった）。
--- 攻める将の個体の判定のある型が同じ相手に JoninKataKioku 秒の内に届いた組は、型で戦っているので数えない（#566。
--- Kosen.joninDataNerai。単騎の将の Tanki.fightsInData と同じ考え）。攻撃した相手（joninAite）はそのまま書き、攻撃してきた
--- 上忍（joninKogekisha。データの損害の名札）は数えた組だけで書く
+-- 攻撃される将の体が出ている組は数えない（#650。本人 2026-12-26。見えている将の体力は型が当たった時だけ減る。
+-- Kosen.joninDataNerai）。攻撃した相手（joninAite）はそのまま書き、攻撃してきた上忍（joninKogekisha。データの損害の名札）は
+-- 数えた組だけで書く
 local function fightJonin(dt: number)
 	table.clear(joninAiteOf)
 	table.clear(joninKogekishaOf)
@@ -2119,7 +2098,7 @@ local function fightJonin(dt: number)
 		end
 		joninAiteOf[pair.a] = pair.b
 	end
-	local data = Kosen.joninDataNerai(nerai, joninKataAt, os.clock())
+	local data = Kosen.joninDataNerai(nerai, JoninService.isKotai)
 	for _, pair in data do
 		local kogekisha = joninKogekishaOf[pair.b] or {}
 		table.insert(kogekisha, pair.a)
@@ -2459,7 +2438,7 @@ local function registerDebugCommands()
 			.. "押す力のうち自分へ向いた割合 tankiWariai（部隊がほかの部隊と交戦しているか、ほかの将も削っていて分けたときだけ。#102）と、"
 			.. "戦った部隊が自分を削る力から除いた個体戦の担当の兵の数 tankiKirikomi（ほかの相手と個体どうしで斬り合う兵。除いたときだけ。#102）。個体が実際に戦っている"
 			.. "（型で狙う相手を持つか、下忍の個体に斬りかかられている。単騎ならデータの上で戦わない）上忍は kotaiNerai。部隊を率いる上忍は、"
-			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89）。"
+			.. "部隊の交戦で最後の間隔に上忍同士の戦いで攻撃した相手の上忍 joninAite と、攻撃してきた上忍の並び joninKogekisha（#89。自分の体が出ている間は、データの上で数えないので無い。#650）。"
 			.. "伏兵の奇襲のきっかけで攻撃せずに後ずさる隙の間の将（#113）は atozusari（残りの秒 nokori・後ずさった距離 aruita・最後の一歩を"
 			.. "壁か岩か範囲の外で止められたか tomatta・隙の間に受けたダメージ hidan・きっかけの伏兵部隊 fukuhei）、隙を終えた将は"
 			.. "atozusariOwari（理由 riyu は Jikan 秒が過ぎた・Gekiha 倒れた・Madoguchi 窓口で外した、隙の秒 byo・aruita・tomatta・hidan・きっかけの伏兵部隊 fukuhei・終えてからの秒 ago））を"
@@ -2539,16 +2518,6 @@ local function registerDebugCommands()
 					-- 部隊の交戦で、最後の間隔に上忍同士の戦いで攻撃した相手の上忍と、攻撃してきた上忍（#89）
 					joninAite = joninAiteOf[jonin.id],
 					joninKogekisha = joninKogekishaOf[jonin.id],
-					-- joninAite へ型が届いてから JoninKataKioku 秒の内で、その攻撃をデータの上で数えていない（#566）
-					joninKata = if joninAiteOf[jonin.id]
-							and #Kosen.joninDataNerai(
-									{ { a = jonin.id, b = joninAiteOf[jonin.id] } },
-									joninKataAt,
-									os.clock()
-								)
-								== 0
-						then true
-						else nil,
 					-- 伏兵の奇襲のきっかけの隙（#113）と、最後に終えた隙
 					atozusari = describeAtozusari(jonin.id, now),
 					atozusariOwari = describeAtozusariOwari(jonin.id, now),
