@@ -26,6 +26,7 @@ local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local KekkaNarabi = require(ReplicatedStorage.Shared.KekkaNarabi)
 local Moji = require(ReplicatedStorage.Shared.Moji)
+local MojiOsame = require(ReplicatedStorage.Shared.MojiOsame)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
 local ResultMessage = require(ReplicatedStorage.Shared.ResultMessage)
 local SentakuMaki = require(ReplicatedStorage.Shared.SentakuMaki)
@@ -610,6 +611,8 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 
 		MakiKit.oku(dai, n.dai.x, n.dai.y, n.dai.width, n.dai.height)
 		Ui.osameru(dai, n.dai.width, s.Fuda.Dai, math.floor(s.Fuda.Dai * 0.7))
+		-- 絵札の題の字の下限。画面と列の倍率を掛けた後に読める大きさ（題の元の大きさは超えない）
+		local naKagen = MojiOsame.yomeruKagenOf(s.Fuda.Na, h.scale * n.retsuBai)
 		for i, r in n.fuda do
 			local fuda = fudaList[i]
 			fuda.haba, fuda.takasa = r.width, r.height
@@ -619,7 +622,8 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 			local e = SentakuMaki.oouOf(16, 9, r.width, r.height, mie.X, mie.Y, FUDA_BAI)
 			MakiKit.oku(fuda.e, e.x, e.y, e.width, e.height)
 			fuda.fuchi.set(if pc then 3 else 2, IRO.Kin)
-			-- 縮んだ札は、番号と余白も同じ割合で縮める。題の字だけは、読めるよう FUDA_JI_SAISHO までで止める
+			-- 縮んだ札は、番号と余白も同じ割合で縮める。題の字だけは FUDA_JI_SAISHO までで止め、英語の割合を掛けた後も
+			-- naKagen より小さくしない
 			local bai = r.width / s.Fuda.Haba
 			local ban = s.Fuda.Ban * bai
 			local yohaku = (if pc then 10 else 7) * bai
@@ -627,7 +631,8 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 			fuda.ban.Position = UDim2.new(0, yohaku, 1, -yohaku * 0.5)
 			fuda.ban.Size = UDim2.fromOffset(ban, ban)
 			local naX = if fuda.ban.Text ~= "" then yohaku * 1.6 + ban * 0.75 else yohaku
-			fuda.na.TextSize = s.Fuda.Na * math.max(bai, FUDA_JI_SAISHO) * (if Moji.gengo() == "en" then 0.82 else 1)
+			local naBai = math.max(bai, FUDA_JI_SAISHO) * (if Moji.gengo() == "en" then 0.82 else 1)
+			fuda.na.TextSize = math.max(s.Fuda.Na * naBai, naKagen)
 			fuda.na.Position = UDim2.new(0, naX, 1, -yohaku)
 			fuda.na.Size = UDim2.new(1, -naX - yohaku, 1, -yohaku * 2)
 			fuda.jiku.Size = UDim2.fromOffset(JIKU_HABA, r.height + JIKU_DEPPARI * 2)
