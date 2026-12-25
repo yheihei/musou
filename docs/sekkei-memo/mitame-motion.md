@@ -34,6 +34,7 @@
   - 体の止めは、自分の体の動きだけを遅らせて追い付かせる（`src/shared/AtariTome.luau`・`src/client/MitameDokei.luau`）。判定・行動の時刻・受付・筆の軌跡・火花・音は動かさない
   - 揺れは `KameraYureController`。通常の当たりで揺れるのは斬馬刀だけで、締めと奥義の最後はどの武器種も揺れる。弱い揺れは縦だけの短い形（KameraYure 節の `Yowai`）。シャオランの奥義は相棒の層が揺らす
   - 当たった体は、当てた本人の画面でだけ横に細かく震え、締めと奥義の最後では当たった所に一瞬留まってから飛ぶ。`Vfx.hit` が当てた体の光に印（`src/shared/AtariFurue.luau` のタグと Attribute）を付け、`AtariFurueController` が腰の骨の元の CFrame をずらして戻す（Animator と骨の表が書くのは Transform なのでぶつからない）。判定・位置・軌道は変えない。下忍も将も同じ決まりで、値は `Config.luau` の AtariFurue 節
+  - 大きい攻撃を受けて倒された（`Down`）・気絶した（`Kizetsu`）時は、`UketaController` が自分の画面の色を短く沈めて 1 回揺らす。小さいのけぞりでは出さない。値は `Config.luau` の Uketa 節
   - 画角を書くのは `src/client/Gakaku.luau` だけ。ほかの所は `camera.FieldOfView` を書かず、名前を付けて増減を渡す
   - OS の「動きを減らす」と演出の軽減では、止め・震え・揺れ・画角のどれも出さない。確かめるときは workspace の `TegotaeKiroku` の Attribute（出した数と一番大きい遅れ）を読み、窓口 `SetTegotae` で倍率を変える
 - 自分の体だけに、細い縁の光を付ける（#637 の PM判断 2026-12-25。#543 の「人物に光や縁を足さない」を、自分の体の縁だけ上書き）。黒い装束どうしで、群れの中の自分と味方が見分けにくいため。`JibunFuchiController` が Highlight 1 つを使い回し、体の外に置いて Adornee で自分の体を指す（体の直下に置くと、AuraController が兵站切断の縁を止める）。体に別の光（鬼神化・当たり・兵站切断の縁）がある間は消す。塗りは付けない。値は `Config.luau` の JibunFuchi 節

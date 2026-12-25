@@ -863,6 +863,16 @@ export type GamenIroSection = {
 	},
 }
 
+-- 大きい攻撃を受けた時の画面の手応え（UketaController）。Yure はカメラの揺れの強さ、Iro は画面の色の動き、Iri・Tamotsu・Modoshi は
+-- その入り・保ち・戻しの秒
+export type UketaDef = {
+	Yure: number,
+	Iro: { Akarusa: number, Kontorasuto: number, Saido: number },
+	Iri: number,
+	Tamotsu: number,
+	Modoshi: number,
+}
+
 -- 当てた体の白い光（Vfx.hit）の透明度と秒
 export type AtariHikariDef = {
 	Toumei: number,
@@ -4113,6 +4123,7 @@ export type Config = {
 	AtariFurue: AtariFurueSection,
 	Gakaku: { Haba: { number }, Chiisai: number },
 	GamenIro: GamenIroSection,
+	Uketa: { [string]: UketaDef },
 	KataHade: KataHadeSection,
 	MutoDoriMitame: MutoDoriMitameSection,
 	KintonMitame: KintonMitameSection,
@@ -11104,6 +11115,25 @@ local Config: Config = {
 			Kontorasuto = 0.6,
 			Modoshi = 0.05,
 			Shizumi = { Akarusa = 0.45, Kontorasuto = 0.4, Iri = 0.03, Tamotsu = 0.03, Modoshi = 0.16 },
+		},
+	},
+
+	-- 大きい攻撃を受けた時の、自分の画面の手応え（クライアントの UketaController。行動の名前ごと。#633 の PM判断 2026-12-25）。色を
+	-- 沈めて、光や赤は足さない（赤は撃たれた向きの印と危険の知らせに使う）
+	Uketa = {
+		Down = {
+			Yure = 0.3,
+			Iro = { Akarusa = -0.07, Kontorasuto = 0.12, Saido = -0.5 },
+			Iri = 0.03,
+			Tamotsu = 0.08,
+			Modoshi = 0.4,
+		},
+		Kizetsu = {
+			Yure = 0.22,
+			Iro = { Akarusa = -0.05, Kontorasuto = 0.08, Saido = -0.6 },
+			Iri = 0.04,
+			Tamotsu = 0.25,
+			Modoshi = 0.6,
 		},
 	},
 
