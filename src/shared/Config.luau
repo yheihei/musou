@@ -4580,6 +4580,51 @@ local TAIKYOKU = {
 local RIRI_KOROGARI = { Nagasa = 24, Haba = 9, Hayasa = 48 }
 local RIRI_OUGI = { Nagasa = 40, Haba = 24, Hayasa = 50, Nami = 200, Shime = 1.2 }
 
+-- 自分の絵が主役のチャージ（KataHade.Jinbutsu の DanBetsu。#649）。全員に掛かる層の体の光・十字の閃光・輪・土煙・火花を出さず、
+-- 当たりの光だけを色 iro で小さく残す（白い光と、判定の外まで出る輪が技の絵を食っていた）。音と揺れは共通のチャージと同じ
+local function eShuyaku(iro: { number }): KataHadeDanDef
+	return {
+		Aura = 0,
+		AuraOkisa = 3.4,
+		Atsume = 0,
+		Hikari = 0,
+		Tsuzuku = 0,
+		Senko = 0,
+		SenkoMae = 0,
+		SenkoOku = 4,
+		Wa = 0,
+		Tsuchi = 0,
+		Hibana = 0,
+		HibanaOkisa = 1,
+		Yure = 0.25,
+		Hatsudo = { Sound = "ZanbatoChargeKogeki", Volume = 0.6 },
+		Atari = { Sound = "ZanbatoHit", Volume = 0.7 },
+		Iro = iro,
+	}
+end
+
+-- 同じく、通常の段（音は共通の通常と同じ。揺れは無し）
+local function eShuyakuTsujo(iro: { number }): KataHadeDanDef
+	return {
+		Aura = 0,
+		AuraOkisa = 2.4,
+		Atsume = 0,
+		Hikari = 0,
+		Tsuzuku = 0,
+		Senko = 0,
+		SenkoMae = -2.5,
+		SenkoOku = 3,
+		Wa = 0,
+		Tsuchi = 0,
+		Hibana = 0,
+		HibanaOkisa = 0.8,
+		Yure = 0,
+		Hatsudo = { Sound = "KatanaSwing", Volume = 0.35 },
+		Atari = { Sound = "Hit", Volume = 0.45 },
+		Iro = iro,
+	}
+end
+
 local Config: Config = {
 	-- パーティー。1サーバーが1パーティーにあたる。Roblox のサーバーの最大人数も同じ値にする
 	Party = {
@@ -11245,11 +11290,17 @@ local Config: Config = {
 				RanbuNashi = true,
 			},
 			-- 孫市の橙
-			KariMagoichi = { Iro = { { 255, 150, 40 }, { 255, 220, 120 } }, Tsuyosa = 1, Senko = "JUKO" },
+			KariMagoichi = {
+				Iro = { { 255, 150, 40 }, { 255, 220, 120 } },
+				Tsuyosa = 1,
+				Senko = "JUKO",
+				DanBetsu = { Tsujo = eShuyakuTsujo({ 255, 170, 90 }), Charge = eShuyaku({ 255, 170, 80 }) },
+			},
 			-- 弁天の金と朱
 			KariBenten = {
 				Iro = { { 255, 205, 70 }, { 235, 60, 40 } },
 				Tsuyosa = 1,
+				DanBetsu = { Tsujo = eShuyakuTsujo({ 255, 205, 96 }), Charge = eShuyaku({ 255, 190, 90 }) },
 				Senko = "HAMON",
 				Kiseki = {
 					E = "GEN",
@@ -11265,11 +11316,13 @@ local Config: Config = {
 			KariKuon = {
 				Iro = { { 80, 150, 255 }, { 170, 220, 255 } },
 				Tsuyosa = 1,
+				DanBetsu = { Tsujo = eShuyakuTsujo({ 120, 180, 255 }), Charge = eShuyaku({ 120, 180, 255 }) },
 			},
 			-- 瀬織の紫
 			KariSeori = {
 				Iro = { { 170, 80, 255 }, { 220, 170, 255 } },
 				Tsuyosa = 1,
+				DanBetsu = { Tsujo = eShuyakuTsujo({ 190, 150, 240 }), Charge = eShuyaku({ 200, 140, 255 }) },
 				Kiseki = {
 					E = "OMOI",
 					Iro = { 240, 215, 255 },
@@ -11307,6 +11360,7 @@ local Config: Config = {
 					{ 190, 100, 255 },
 				},
 				Tsuyosa = 1,
+				DanBetsu = { Tsujo = eShuyakuTsujo({ 210, 190, 235 }), Charge = eShuyaku({ 210, 190, 235 }) },
 				Senko = "SHOGEKI_HOSO",
 				Kiseki = {
 					E = "KASURE",
@@ -11325,42 +11379,8 @@ local Config: Config = {
 				Tsuyosa = 1,
 				Senko = "JUKO",
 				DanBetsu = {
-					Tsujo = {
-						Aura = 0,
-						AuraOkisa = 2.4,
-						Atsume = 0,
-						Hikari = 0,
-						Tsuzuku = 0,
-						Senko = 0,
-						SenkoMae = -2.5,
-						SenkoOku = 3,
-						Wa = 0,
-						Tsuchi = 0,
-						Hibana = 0,
-						HibanaOkisa = 0.8,
-						Yure = 0,
-						Hatsudo = { Sound = "KatanaSwing", Volume = 0.35 },
-						Atari = { Sound = "Hit", Volume = 0.45 },
-						Iro = { 186, 180, 240 },
-					},
-					Charge = {
-						Aura = 0,
-						AuraOkisa = 3.4,
-						Atsume = 0,
-						Hikari = 0,
-						Tsuzuku = 0,
-						Senko = 0,
-						SenkoMae = 0,
-						SenkoOku = 4,
-						Wa = 0,
-						Tsuchi = 0,
-						Hibana = 0,
-						HibanaOkisa = 1,
-						Yure = 0.25,
-						Hatsudo = { Sound = "ZanbatoChargeKogeki", Volume = 0.6 },
-						Atari = { Sound = "ZanbatoHit", Volume = 0.7 },
-						Iro = { 170, 150, 240 },
-					},
+					Tsujo = eShuyakuTsujo({ 186, 180, 240 }),
+					Charge = eShuyaku({ 170, 150, 240 }),
 				},
 				Kiseki = {
 					E = "KASURE",

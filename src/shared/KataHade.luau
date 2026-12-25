@@ -80,9 +80,10 @@ function KataHade.danDefOf(dan: Dan, section: Config.KataHadeSection?): Config.K
 end
 
 -- 行 row の人物の型 def の、技の重さ dan の値（行に DanBetsu の値があればそれ）。判定の無い型（影分身の術など）は、自分の絵を
--- 持たないので共通の値
+-- 持たないので共通の値。通常の段の値は、待ち（Machi）のある忍術（呪いの釘など）には使わない
 function KataHade.danWo(row: Config.KataHadeJinbutsuDef, def: Config.KataDef, dan: Dan): Config.KataHadeDanDef
-	local betsu = if row.DanBetsu and #def.Hits > 0 then row.DanBetsu[dan] else nil
+	local jibun = #def.Hits > 0 and not (dan == "Tsujo" and def.Machi ~= nil)
+	local betsu = if row.DanBetsu and jibun then row.DanBetsu[dan] else nil
 	return betsu or KataHade.danDefOf(dan)
 end
 
