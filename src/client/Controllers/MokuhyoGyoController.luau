@@ -10,6 +10,7 @@
 --   そのまま付いていく。タッチの配置で縮んでも、文字は実際の大きさで MOJI_MIN より小さくしない
 -- - 段の欄 mikaeri のある段（#474。伊賀4 の策 5 つ）は、目標の行のすぐ下に見返りの 1 行（「落とせば: …」）を小さく出す
 --   （workspace の Attribute。Dankai.mikaeriBunOf）。目標の文を差し替えている間と、欄の無い段は出さない
+--   スマホの小さい画面（Ui.isSumaho）では出さない（本人 2026-12-25「見にくくて」。PC とタブレットは出す）
 -- - 出している行の高さと文字のある範囲を Ui.setMokuhyoGyo に知らせる（上部の会話の枠は高さの分だけ下げ、タッチの配置の
 --   知らせの並びと固定札は、会話の枠を出していない間も行の範囲をよけて下へ寄る。KaiwaMado）。見返りの 1 行を出している
 --   間は、高さと範囲にその行も含める
@@ -218,7 +219,10 @@ function MokuhyoGyoController.start()
 			nokoriLabel:SetAttribute("Nokori", "")
 		end
 		-- 見返りの 1 行（#474）。目標の行の文字の大きさに割合を掛けた大きさで、すぐ下に出す
-		local mikaeri = Dankai.mikaeriBunOf(workspace:GetAttribute(Dankai.MIKAERI_ATTRIBUTE), bun)
+		-- スマホの小さい画面では出さない
+		local mikaeri = if Ui.isSumaho()
+			then nil
+			else Dankai.mikaeriBunOf(workspace:GetAttribute(Dankai.MIKAERI_ATTRIBUTE), bun)
 		local mikaeriTakasa = 0
 		if mikaeri then
 			local mikaeriMoji = math.max(math.floor(moji * MIKAERI_WARIAI + 0.5), math.ceil(MIKAERI_MIN / scale))
