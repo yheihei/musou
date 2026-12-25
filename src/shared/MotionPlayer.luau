@@ -174,7 +174,8 @@ local function okureOf(
 end
 
 -- 最後の区切り（か等速の区間）を速さ speed で流している間に、当たりの止めの遅れがあれば、毎フレームのアニメーションの前に遅れた
--- 位置を置く。追い付いたら元の速さへ返す。遅れが無い間は何も書かない。okurete は流し始めにもう遅れているか
+-- 位置を置く。追い付いたら元の速さへ返す。追い付いた時に残りが短ければ、終わりの予定（scheduleEnd）は遅れを見て引いた後なので、
+-- ここで終わりの姿で止める。遅れが無い間は何も書かない。okurete は流し始めにもう遅れているか
 local function okuraseru(
 	track: AnimationTrack,
 	token: number,
@@ -204,8 +205,14 @@ local function okuraseru(
 		elseif kaiteiru then
 			kaiteiru = false
 			local moto = math.min(Motions.segmentPosition(segment, elapsed), target)
-			track.TimePosition = moto
-			track:AdjustSpeed(if moto >= target then 0 else speed)
+			if target - moto <= speed * (EARLY + dt) then
+				owatta[track] = token
+				track:AdjustSpeed(0)
+				track.TimePosition = target
+			else
+				track.TimePosition = moto
+				track:AdjustSpeed(speed)
+			end
 		end
 	end)
 end

@@ -118,7 +118,7 @@ export type Draw = (shape: HitShape.Shape, origin: HitShape.Origin) -> ()
 export type OnHit = (player: Player, model: Model) -> ()
 
 -- 奥義の中身。仮エフェクトの描き方と、判定のほかに出す中身（追撃など）と、当てた敵に付ける中身（毒など）。
--- saigoShime なら一番遅い判定を締めにする（命中の光と金鬼のカメラの揺れを強くする）
+-- saigoShime なら一番遅い判定を締めにする（命中の光を強くする。カメラの揺れと画角は、どの奥義も最後の一段で強くする。Tegotae）
 export type OugiEntry = {
 	draw: Draw,
 	perform: ((player: Player, t: number, timeline: ActionState.Timeline) -> ())?,
@@ -441,6 +441,9 @@ local function showHibana(player: Player, origin: Vector3, model: Model, hantei:
 	end
 end
 
+-- 行動 1 回の手応えの覚え。ateta は 1 体でも当てたか、shime は締めを知らせたか（Tomenai は体を止めない合図だけ）
+type TegotaeOboe = { ateta: boolean, shime: ("Tometa" | "Tomenai")? }
+
 -- 判定 1 つで当てた手応え（体の動きの止め・カメラの揺れ・画角。#633）を、当てた人の Attribute で 1 回だけ知らせる
 -- （動かすのはクライアントの TegotaeController）
 local function shiraseruTegotae(player: Player, aizu: Tegotae.Aizu)
@@ -511,7 +514,8 @@ end
 -- look を渡すと、root の向きの代わりにその水平の向きへ出す（地上の攻撃の段。hitLookOf）。
 -- kisekiKari なら、斬る・蹴る判定（見た目 Kiseki）にも技の仮エフェクトを出す（手足を動かすモーションの無い体。kisekiKariOf）。
 -- shime はこの判定が締めか（HibanaHade.isShime）、label は記録に書く技（命中の火花の強さと記録。Vfx.Hantei）、
--- otoShime は重い当たりの音を鳴らす判定か、tegotae は手応えの重さ（Tegotae.omosaOf。nil は手応えを知らせない）
+-- otoShime は重い当たりの音を鳴らす判定か、tegotae は手応えの重さ（Tegotae.omosaOf。nil は手応えを知らせない）、oboe は行動 1 回の
+-- 手応えの覚え
 local function doHit(
 	player: Player,
 	root: BasePart,
@@ -525,7 +529,8 @@ local function doHit(
 	shime: boolean?,
 	label: string?,
 	otoShime: boolean?,
-	tegotae: Tegotae.Omosa?
+	tegotae: Tegotae.Omosa?,
+	oboe: TegotaeOboe
 )
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
 	local base = Hitbox.originFor(shape, root)
@@ -560,12 +565,27 @@ local function doHit(
 	require(script.Parent.KagebunshinService).utsu(shape, origin)
 	-- 当たりの音は、すぐに当たったぶんを 1 回にまとめ、後から届いたぶん（飛び道具）は届くたびに知らせる
 	local kazoechu, sugu = true, 0
+	-- 締めの手応えを、行動ごとに 1 回だけ知らせる。tomeru は体を止める合図か（止めない合図の後に、同じ締めがすぐ当たったら出し直す）
+	local function shimeTegotae(tomeru: boolean, kazu: number, taoshita: number, sho: boolean)
+		if not tegotae or oboe.shime == "Tometa" or (oboe.shime == "Tomenai" and not tomeru) then
+			return
+		end
+		oboe.shime = if tomeru then "Tometa" else "Tomenai"
+		shiraseruTegotae(player, {
+			omosa = tegotae,
+			kazu = kazu,
+			taoshita = taoshita,
+			sho = sho,
+			hajime = if tomeru then hajime else Tegotae.TOMENAI,
+		})
+	end
 	local function atariOto(kazu: number)
 		if kazu > 0 then
 			shiraseruMeichuOto(player, `{waza}:{hajime}`, otoShime == true, style.kogeki == Actions.Ougi, kazu)
 		end
 	end
 	local function atatta()
+		oboe.ateta = true
 		if kazoechu then
 			sugu += 1
 		else
@@ -602,6 +622,9 @@ local function doHit(
 			ateta += 1
 			shoNiAtatta = shoNiAtatta or sho
 			atatta()
+			if not kazoechu and tegotae ~= "Karui" then
+				shimeTegotae(false, 1, if killed then 1 else 0, sho)
+			end
 		end
 		if killed then
 			taoshita += 1
@@ -641,11 +664,22 @@ local function doHit(
 	end
 	kazoechu = false
 	atariOto(sugu)
-	if tegotae and sugu > 0 then
-		shiraseruTegotae(
-			player,
-			{ omosa = tegotae, kazu = sugu, taoshita = taoshita, sho = shoNiAtatta, hajime = hajime }
-		)
+	if tegotae == "Karui" then
+		if sugu > 0 then
+			shiraseruTegotae(player, {
+				omosa = tegotae,
+				kazu = sugu,
+				taoshita = taoshita,
+				sho = shoNiAtatta,
+				-- 奥義の途中は、続けて振る体を止めない
+				hajime = if style.kogeki == Actions.Ougi then Tegotae.TOMENAI else hajime,
+			})
+		end
+	elseif sugu > 0 then
+		shimeTegotae(true, sugu, taoshita, shoNiAtatta)
+	elseif otoShime and oboe.ateta then
+		-- 途中の当たりで全員を倒して、最後の一段に相手が残っていない
+		shimeTegotae(false, 0, 0, false)
 	end
 	report()
 end
@@ -769,6 +803,10 @@ local function perform(
 	local label = if step then `{waza} {step}` else waza
 	-- 重い当たりの音は、どの奥義も最後の一段で鳴らす（見た目の締めを持たない奥義も）
 	local otoShimeAt = if style.kogeki == Actions.Ougi then HibanaHade.shimeAtOf(timeline) else shimeAt
+	-- 奥義の時刻は、攻撃の速さで割らない
+	local ougi = style.kogeki == Actions.Ougi
+	local hayasa = if ougi then 1 else PlayerService.getStats(player).AttackSpeed
+	local oboe: TegotaeOboe = { ateta = false }
 	local hits = ActionState.hits(timeline)
 	local times = table.create(#hits) :: { number }
 	for _, scheduled in hits do
@@ -792,7 +830,7 @@ local function perform(
 				local shime = HibanaHade.isShime(scheduled.at, shimeAt)
 				local otoShime = HibanaHade.isShime(scheduled.at, otoShimeAt)
 				-- 手応えの重さ（#633）。奥義はどれも最後の一段だけ
-				local tegotae = Tegotae.omosaOf(times, scheduled.at, otoShime, style.kogeki == Actions.Ougi)
+				local tegotae = Tegotae.omosaOf(times, scheduled.at, otoShimeAt, ougi, hayasa)
 				doHit(
 					player,
 					current,
@@ -806,7 +844,8 @@ local function perform(
 					shime,
 					label,
 					otoShime,
-					tegotae
+					tegotae,
+					oboe
 				)
 			end
 		end

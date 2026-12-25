@@ -853,6 +853,16 @@ export type TegotaeSection = {
 	Gakaku: { Shime: GakakuOshiDef, Ougi: GakakuOshiDef },
 }
 
+export type GamenIroSection = {
+	Haba: { Akarusa: number, Kontorasuto: number, Saido: number },
+	Keigen: number,
+	Hikari: {
+		Kontorasuto: number,
+		Modoshi: number,
+		Shizumi: { Akarusa: number, Kontorasuto: number, Iri: number, Tamotsu: number, Modoshi: number },
+	},
+}
+
 -- 当てた体の白い光（Vfx.hit）の透明度と秒
 export type AtariHikariDef = {
 	Toumei: number,
@@ -4070,7 +4080,8 @@ export type Config = {
 	KameraYure: KameraYureSection,
 	Tegotae: TegotaeSection,
 	AtariHikari: { Jibun: AtariHikariDef, Hoka: AtariHikariDef },
-	Gakaku: { Haba: { number }, Touch: number },
+	Gakaku: { Haba: { number }, Chiisai: number },
+	GamenIro: GamenIroSection,
 	KataHade: KataHadeSection,
 	MutoDoriMitame: MutoDoriMitameSection,
 	KintonMitame: KintonMitameSection,
@@ -11022,10 +11033,23 @@ local Config: Config = {
 	},
 
 	-- カメラの画角（クライアントの Gakaku.luau が、名前ごとの増減を足して書く唯一の口。#633）。Haba は増減の合計の下限と上限（度）、
-	-- Touch はタッチ端末で掛ける倍率（画面が小さく、同じ動きが大きく感じる）
+	-- Chiisai は小さい画面（Ui.isSmallScreen）で掛ける倍率（同じ動きが大きく感じる）
 	Gakaku = {
 		Haba = { -12, 9 },
-		Touch = 0.6,
+		Chiisai = 0.6,
+	},
+
+	-- 画面全体の短い色の動き（クライアントの GamenIro.luau が書く唯一の口。#632）。Haba は重なった合計の上限（Akarusa は明るさ、
+	-- Kontorasuto はコントラスト、Saido は鮮やかさ）、Keigen は演出の軽減の間の倍率。Hikari は一瞬の光の形で、Kontorasuto は光の
+	-- 強さに対するコントラスト、Modoshi は光が引く秒、Shizumi は光った直後の沈み（光の強さに対する割合と秒）
+	GamenIro = {
+		Haba = { Akarusa = 0.35, Kontorasuto = 0.4, Saido = 0.9 },
+		Keigen = 0.5,
+		Hikari = {
+			Kontorasuto = 0.6,
+			Modoshi = 0.05,
+			Shizumi = { Akarusa = 0.45, Kontorasuto = 0.4, Iri = 0.03, Tamotsu = 0.03, Modoshi = 0.16 },
+		},
 	},
 
 	-- 金鬼の金遁の見た目（#107 #141 の PM判断 2026-11-02 17:53「今の周囲の棒状のものではなく、包丁と読める形・演出」。金鬼は伝説の
@@ -11476,7 +11500,7 @@ local Config: Config = {
 			-- 最後に背中で滑る距離（スタッド）と秒
 			Suberi = { Kyori = 1.5, Byo = 0.22 },
 			-- 仰向けの姿の、地面から中心までの高さと、90 度に足す度（頭の側が下がる）
-			Ne = { Takasa = 0.6, Katamuki = 10 },
+			Ne = { Takasa = 0.52, Katamuki = 10 },
 			-- 着地の土けむり。Kankaku 秒ごとに Kazu 体まで、落ちる速さが Saitei 以上の着地だけ、カメラから Todoku スタッドまで
 			Kemuri = { Kankaku = 0.1, Kazu = 6, Saitei = 15, Todoku = 110 },
 		},

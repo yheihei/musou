@@ -5,7 +5,8 @@
 --
 -- - 合図は判定から通信の片道だけ遅れて届く。届いた時の姿で止めるので、打つ姿を少し過ぎた所で止まる（当たった体の白い光・
 --   のけぞり・当たりの音も同じだけ遅れて届くので、そろって見える）
--- - 合図の行動が、もう次の行動に替わっていたら体は止めない（揺れと画角は当たりの知らせとして出す）
+-- - 合図の行動が、もう次の行動に替わっていたら体は止めない（揺れと画角は当たりの知らせとして出す）。奥義の途中と、遅れて届く
+--   締めの合図（Tegotae.TOMENAI）も同じ
 -- - OS の「動きを減らす」の設定と演出の軽減（GekihaEnshutsu）では、どれも出さない
 -- - 出した数と一番大きい遅れは、workspace の TegotaeKiroku の Attribute に書く（0.03 秒の止めは録画に写りにくいので、数で確かめる）
 
@@ -45,6 +46,9 @@ local function bukishuOf(character: Model): string
 end
 
 local function tomeru(character: Model, bukishu: string, aizu: Tegotae.Aizu)
+	if aizu.hajime == Tegotae.TOMENAI then
+		return
+	end
 	local hajime = character:GetAttribute("ActionStartedAt")
 	if type(hajime) ~= "number" or character:GetAttribute("Action") == nil then
 		return

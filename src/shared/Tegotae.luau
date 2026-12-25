@@ -1,12 +1,14 @@
 --!strict
--- 当たりの手応えの合図。サーバーの CombatService が、判定 1 つで敵に当てたときに 1 回だけ、当てた人の Player の Attribute に 1 行で
--- 書き（kaku）、本人の画面の TegotaeController が読んで（yomu）、体の動きの止め（AtariTome）・カメラの揺れ（KameraYure）・画角の
+-- 当たりの手応えの合図。サーバーの CombatService が、判定 1 つで敵か壊せる物（罠の置物）に当てたときに 1 回だけ、当てた人の Player の
+-- Attribute に 1 行で書き（kaku）、本人の画面の TegotaeController が読んで（yomu）、体の動きの止め（AtariTome）・カメラの揺れ（KameraYure）・画角の
 -- 一押し（Gakaku）に配る。値は Config.luau の Tegotae 節と KameraYure 節。Roblox の API は使わない
 --
 -- - 重さは 3 つ。通常の 1〜5 段目とチャージの途中は Karui、締め（通常の 6 段目・C1〜C6 の最後・ガードカウンターの返し）は Shime、
---   奥義の最後の一段は Ougi
--- - 奥義の途中と、次の判定がすぐ（Aida 秒より早く）来る途中の当たりは知らせない（多段の技がずっと止まって見えないように）
--- - 遅れて届く当たり（飛び道具）は知らせない（投げた後の体を止めない）
+--   奥義の最後の一段は Ougi。締めの直前（Aida 秒の中）の当たりも締めに含める（C6 の、衝撃の前の重い一撃）
+-- - 次の判定がすぐ（Aida 秒より早く）来る途中の当たりは知らせない（多段の技がずっと止まって見えないように）
+-- - 締めは行動ごとに 1 回。途中の当たりで全員を倒し、最後の一段に相手が残っていなくても、当てた行動なら知らせる
+-- - 奥義の途中・相手の残っていない締め・遅れて届く締め（飛び道具）は、体を止めない合図（hajime が TOMENAI）にする。
+--   揺れと画角だけを動かし、続けて振る体と、投げ終えた体は止めない
 -- - 当たりの音の合図（MeichuOto）とは分ける。あちらは音が重ならないように間引く
 
 local Config = require("./Config")
@@ -18,8 +20,11 @@ Tegotae.ATTRIBUTE = "Tegotae"
 
 export type Omosa = "Karui" | "Shime" | "Ougi"
 
+-- 体を止めない合図の hajime
+Tegotae.TOMENAI = 0
+
 -- 判定 1 つの当たり。kazu は当てた数、taoshita はそのうち倒した下忍の数、sho は将か首領に当てたか、hajime は行動を始めた時刻
--- （キャラクターの Attribute の ActionStartedAt）
+-- （キャラクターの Attribute の ActionStartedAt。体を止めない合図は TOMENAI）
 export type Aizu = {
 	omosa: Omosa,
 	kazu: number,
@@ -35,16 +40,16 @@ local OMOSA: { [string]: Omosa } = { Karui = "Karui", Shime = "Shime", Ougi = "O
 -- 行動を始めた時刻を同じとみなす差（秒）。文字列にするときの丸めより広い
 local ONAJI = 0.001
 
--- 行動の判定の時刻 times（早い順）のうち、時刻 at の判定の重さ。知らせない判定なら nil。shime は締めの当たりか、ougi は奥義か
-function Tegotae.omosaOf(times: { number }, at: number, shime: boolean, ougi: boolean): Omosa?
-	if shime then
+-- 行動の判定の時刻 times のうち、時刻 at の判定の重さ。知らせない判定なら nil。shimeAt は締めの時刻（奥義は最後の一段。無ければ
+-- nil）、ougi は奥義か、hayasa は攻撃の速さ（times は速さで割った後の秒なので、判定の間は割る前の秒に戻して Aida と比べる。
+-- 速さの特技で、手応えの出る回数を変えない）
+function Tegotae.omosaOf(times: { number }, at: number, shimeAt: number?, ougi: boolean, hayasa: number?): Omosa?
+	local aida = Config.Tegotae.Aida / math.max(hayasa or 1, 0.01) - ONAJI
+	if shimeAt and at >= shimeAt - math.max(aida, ONAJI) and at <= shimeAt + ONAJI then
 		return if ougi then "Ougi" else "Shime"
 	end
-	if ougi then
-		return nil
-	end
 	for _, tsugi in times do
-		if tsugi > at + ONAJI and tsugi - at < Config.Tegotae.Aida then
+		if tsugi > at + ONAJI and tsugi - at < aida then
 			return nil
 		end
 	end

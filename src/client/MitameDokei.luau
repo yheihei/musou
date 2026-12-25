@@ -2,7 +2,8 @@
 -- 自分の体の動きの時計（#633）。当たりの止め（AtariTome.luau）で、自分の画面の自分の体の動きを何秒遅らせるかを 1 か所で持つ。
 -- 遅れは今の行動（キャラクターの Attribute の ActionStartedAt）ごとで、次の行動が始まったら 0 に戻る。
 -- 止めを入れるのは TegotaeController、読むのは骨の表の動き（UgokiController）と公開したクリップ（MotionController → MotionPlayer）。
--- 判定・行動の時刻・ほかの人の画面・技の絵（筆の軌跡）は遅らせない
+-- 判定・行動の時刻・技の絵（筆の軌跡）は遅らせない。骨の表の動きの止めは本人の画面だけ、公開したクリップの止めは、トラックの位置と
+-- 速さを書き換えるので、ほかの人の画面にも届きうる（害は無いので分けない）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

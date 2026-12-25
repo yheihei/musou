@@ -6,7 +6,7 @@
 -- - oku は続く増減（目標と、近づく秒を渡す。0 を渡すと戻って消える）
 -- - 距離でなく画角で動かすのは、標準のカメラのズーム・壁の手前へ寄せる処理・ガードの向き合わせを壊さないため
 -- - カメラが標準（Custom・Track）でない間（イベントシーン・決着・ロビーの選択）は足さず、元の画角へ戻す
--- - OS の「動きを減らす」の設定では動かさない。タッチ端末では小さくする
+-- - OS の「動きを減らす」の設定では動かさない。小さい画面では小さくする
 -- - サーバーへ送る視界（CameraViewController）は、下忍を画面の外に出す計算に使うので、増減の無い元の画角（motoOf）を送る
 
 local GuiService = game:GetService("GuiService")
@@ -83,8 +83,12 @@ local function step(dt: number)
 		end
 	end
 	local camera = workspace.CurrentCamera
+	if not camera then
+		-- カメラが無いコマで終えると、足した画角を戻せない。出るまで待つ
+		return
+	end
 	local kijun = moto
-	if not camera or not kijun or next(zougen) == nil then
+	if not kijun or next(zougen) == nil then
 		owaru()
 		return
 	end
@@ -111,12 +115,12 @@ local function hajimeru(name: string): Zougen
 	return z
 end
 
--- 端末と設定で変える増減の倍率。動かさないなら 0
+-- 画面の大きさと設定で変える増減の倍率。動かさないなら 0
 local function bairitsu(): number
 	if GuiService.ReducedMotionEnabled then
 		return 0
 	end
-	return if Ui.isTouchInput() then Config.Gakaku.Touch else 1
+	return if Ui.isSmallScreen() then Config.Gakaku.Chiisai else 1
 end
 
 -- 画角を一押しする。do_ は増減（度。負で寄る）、iri・tamotsu・modoshi は寄る・保つ・戻す秒

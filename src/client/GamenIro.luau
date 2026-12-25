@@ -2,7 +2,7 @@
 -- 画面全体の短い色の動き（明るさ・コントラスト・鮮やかさ）を書く共通の口（#632）。奥義のカットイン・締めの一瞬の光・敵将の討ち取りが、
 -- 名前を付けてここへ渡す。渡された分を足し合わせ、Lighting の ColorCorrectionEffect（GamenIro）1 つへ書く。
 -- 景色（KeshikiController）・闇（YamiController）・雷（TenkiController）・型の演出（KataEnshutsuController）の色とは別の 1 枚で、
--- 重ねて掛かる。強くしすぎると敵の予兆が見えなくなるので、合計は HABA の中に収める。
+-- 重ねて掛かる。強くしすぎると敵の予兆が見えなくなるので、合計に上限を置く。値は Config.luau の GamenIro 節。
 --
 -- - osu は一押し（入る・保つ・戻す秒を渡し、済んだら消える）。同じ名前で押し直すと、今の値から始める
 -- - hikari は一瞬の光。白一色で飛ばさず、明るくした直後に少し沈めて戻す（明暗を交互にすると、明るい景色でも見える）
@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local GekihaEnshutsu = require(ReplicatedStorage.Shared.GekihaEnshutsu)
 
 local GamenIro = {}
@@ -28,10 +29,9 @@ export type Iro = {
 type Atai = { a: number, k: number, s: number }
 type Oshi = { kara: Atai, mokuhyo: Atai, ima: Atai, hajime: number, iri: number, tamotsu: number, modoshi: number }
 
--- 合計の下限と上限
-local HABA = { a = 0.35, k = 0.4, s = 0.9 }
-
 local list: { [string]: Oshi } = {}
+-- 名前ごとの、最後に光らせた番号。光っている間に同じ名前で光らせ直したら、前の光の沈みを出さない
+local hikariBango: { [string]: number } = {}
 local effect: ColorCorrectionEffect? = nil
 local connection: RBXScriptConnection? = nil
 
@@ -89,15 +89,16 @@ local function step()
 		end
 		return
 	end
-	created.Brightness = math.clamp(gokei.a, -HABA.a, HABA.a)
-	created.Contrast = math.clamp(gokei.k, -HABA.k, HABA.k)
-	created.Saturation = math.clamp(gokei.s, -HABA.s, HABA.s)
+	local haba = Config.GamenIro.Haba
+	created.Brightness = math.clamp(gokei.a, -haba.Akarusa, haba.Akarusa)
+	created.Contrast = math.clamp(gokei.k, -haba.Kontorasuto, haba.Kontorasuto)
+	created.Saturation = math.clamp(gokei.s, -haba.Saido, haba.Saido)
 	created.Enabled = true
 end
 
 -- 画面の色を一押しする。iri・tamotsu・modoshi は入る・保つ・戻す秒
 function GamenIro.osu(name: string, iro: Iro, iri: number, tamotsu: number, modoshi: number)
-	local bai = if keigen() then 0.5 else 1
+	local bai = if keigen() then Config.GamenIro.Keigen else 1
 	local mae = list[name]
 	list[name] = {
 		kara = if mae then mae.ima else ZERO,
@@ -118,9 +119,21 @@ function GamenIro.hikari(name: string, tsuyosa: number, byo: number)
 	if keigen() then
 		return
 	end
-	GamenIro.osu(name, { Akarusa = tsuyosa, Kontorasuto = tsuyosa * 0.6 }, 1 / 120, byo, 0.05)
+	local def = Config.GamenIro.Hikari
+	local bango = (hikariBango[name] or 0) + 1
+	hikariBango[name] = bango
+	GamenIro.osu(name, { Akarusa = tsuyosa, Kontorasuto = tsuyosa * def.Kontorasuto }, 1 / 120, byo, def.Modoshi)
 	task.delay(byo + 1 / 60, function()
-		GamenIro.osu(name, { Akarusa = -tsuyosa * 0.45, Kontorasuto = tsuyosa * 0.4 }, 0.03, 0.03, 0.16)
+		if hikariBango[name] == bango then
+			local s = def.Shizumi
+			GamenIro.osu(
+				name,
+				{ Akarusa = -tsuyosa * s.Akarusa, Kontorasuto = tsuyosa * s.Kontorasuto },
+				s.Iri,
+				s.Tamotsu,
+				s.Modoshi
+			)
+		end
 	end)
 end
 

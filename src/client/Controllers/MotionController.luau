@@ -121,9 +121,26 @@ local function hitTimesOf(characterId: string, action: string, step: number?, du
 	return if timeline then KogekiYotei.timesOf(timeline) else nil
 end
 
--- 行動 action の区間の列 list を順に流す。duration は行動の長さ、elapsed は行動を始めてからの秒（サーバーの時間軸）。過ぎた区間は流さず、
--- 流している区間の途中で知ったら、その分だけ進めた位置から流す
-local function playRenzoku(rig: Rig, action: string, list: { Motions.RenzokuKoma }, duration: number?, elapsed: number?)
+-- 時刻 startedAt に始めた自分の行動の、当たりの止めの遅れ（#633。MotionPlayer の Options の zure）
+local function zureOf(startedAt: number?): ((saki: number) -> number)?
+	if not startedAt then
+		return nil
+	end
+	return function(saki: number): number
+		return MitameDokei.zureOf(startedAt, saki)
+	end
+end
+
+-- 行動 action の区間の列 list を順に流す。duration は行動の長さ、elapsed は行動を始めてからの秒（サーバーの時間軸）、zure は当たりの
+-- 止めの遅れ。過ぎた区間は流さず、流している区間の途中で知ったら、その分だけ進めた位置から流す
+local function playRenzoku(
+	rig: Rig,
+	action: string,
+	list: { Motions.RenzokuKoma },
+	duration: number?,
+	elapsed: number?,
+	zure: ((saki: number) -> number)?
+)
 	local token = rig.renzoku
 	local scale = Motions.renzokuScaleOf(list, duration)
 	local kiten = os.clock() - (elapsed or 0)
@@ -158,6 +175,7 @@ local function playRenzoku(rig: Rig, action: string, list: { Motions.RenzokuKoma
 			hold = true,
 			elapsed = math.max(os.clock() - kiten - hajime, 0),
 			times = times,
+			zure = zure,
 		})
 		rig.current = track
 	end
@@ -195,7 +213,7 @@ local function play(rig: Rig)
 		local renzoku = Motions.renzokuOf(MotionPlayer.tests(), characterId, action, body, duration, enshutsu)
 		if renzoku then
 			rig.current = previous
-			playRenzoku(rig, action, renzoku, duration, elapsed)
+			playRenzoku(rig, action, renzoku, duration, elapsed, zureOf(startedAt))
 			return
 		end
 		-- 骨の表（Ugoki.SOSA）で動かす行動は、前の行動のトラックだけ止めて UgokiController に任せる（#596）
@@ -228,12 +246,7 @@ local function play(rig: Rig)
 		hold = not looped,
 		elapsed = elapsed,
 		times = times,
-		-- 当たりの止めの遅れ（#633）
-		zure = if startedAt
-			then function(saki: number): number
-				return MitameDokei.zureOf(startedAt, saki)
-			end
-			else nil,
+		zure = zureOf(startedAt),
 	})
 	rig.current = track
 end

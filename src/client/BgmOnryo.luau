@@ -1,9 +1,9 @@
 --!strict
 -- 曲（BGM）だけを一瞬下げる共通の口（#632）。奥義・敵将の討ち取りの間に、曲を下げて打撃と声を前に出す。
--- 曲の Sound を SoundGroup（Bgm）に束ね、その音量だけを動かす。BgmController が場面の切り替えで書く Sound の音量とは別なので、
+-- 曲の Sound を SoundGroup（BgmOnryo）に束ね、その音量だけを動かす。BgmController が場面の切り替えで書く Sound の音量とは別なので、
 -- どちらが先でもぶつからない。
 --
--- - sageru は名前ごとに 1 つ。重なったら、一番低い値にする
+-- - sageru は名前ごとに 1 つで、同じ名前で呼び直すと今の値から始める。重なったら、一番低い値にする
 -- - 済んだら元（1）へ戻す
 
 local RunService = game:GetService("RunService")
@@ -11,7 +11,7 @@ local SoundService = game:GetService("SoundService")
 
 local BgmOnryo = {}
 
-type Sage = { bai: number, hajime: number, iri: number, tamotsu: number, modoshi: number }
+type Sage = { kara: number, ima: number, bai: number, hajime: number, iri: number, tamotsu: number, modoshi: number }
 
 local list: { [string]: Sage } = {}
 local group: SoundGroup? = nil
@@ -24,7 +24,8 @@ function BgmOnryo.group(): SoundGroup
 		return found
 	end
 	local created = Instance.new("SoundGroup")
-	created.Name = "Bgm"
+	-- BgmController が場面と音量を書くフォルダ Bgm とは名前を分ける
+	created.Name = "BgmOnryo"
 	created.Volume = 1
 	created.Parent = SoundService
 	group = created
@@ -36,18 +37,17 @@ local function step()
 	local saitei = 1
 	for name, sage in list do
 		local t = now - sage.hajime
-		local fukasa: number
 		if t < sage.iri then
-			fukasa = t / sage.iri
+			sage.ima = sage.kara + (sage.bai - sage.kara) * (t / sage.iri)
 		elseif t < sage.iri + sage.tamotsu then
-			fukasa = 1
+			sage.ima = sage.bai
 		elseif t < sage.iri + sage.tamotsu + sage.modoshi then
-			fukasa = 1 - (t - sage.iri - sage.tamotsu) / sage.modoshi
+			sage.ima = sage.bai + (1 - sage.bai) * ((t - sage.iri - sage.tamotsu) / sage.modoshi)
 		else
 			list[name] = nil
 			continue
 		end
-		saitei = math.min(saitei, 1 + (sage.bai - 1) * fukasa)
+		saitei = math.min(saitei, sage.ima)
 	end
 	BgmOnryo.group().Volume = saitei
 	if next(list) == nil and connection then
@@ -58,7 +58,11 @@ end
 
 -- 曲を bai 倍（0〜1）へ下げる。iri・tamotsu・modoshi は下げる・保つ・戻す秒
 function BgmOnryo.sageru(name: string, bai: number, iri: number, tamotsu: number, modoshi: number)
+	local mae = list[name]
+	local ima = if mae then mae.ima else 1
 	list[name] = {
+		kara = ima,
+		ima = ima,
 		bai = math.clamp(bai, 0, 1),
 		hajime = os.clock(),
 		iri = math.max(iri, 1 / 240),
