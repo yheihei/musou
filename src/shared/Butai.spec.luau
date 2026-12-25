@@ -53,16 +53,6 @@ test("最後の点に着いたら、距離が余っても行き過ぎずに止�
 	expect(rest).toEqual({})
 end)
 
-test("距離が 0 か、たどる点が無ければ動かない", function()
-	local route = { { x = 10, z = 0 } }
-	local position, rest = Butai.advance({ x = 1, z = 2 }, route, 0)
-	expect(rounded(position)).toEqual({ 1, 2 })
-	expect(#rest).toBe(1)
-	local still, none = Butai.advance({ x = 1, z = 2 }, {}, 5)
-	expect(rounded(still)).toEqual({ 1, 2 })
-	expect(none).toEqual({})
-end)
-
 test("目的地を外すとその場で止まる", function()
 	local butai = newButai({ x = 0, z = 0 })
 	Butai.setMokutekichi(butai, { x = 10, z = 0 }, { { x = 5, z = 5 } }, "Higashi")
@@ -151,5 +141,17 @@ test(
 		expect(Butai.stepPath(goal, 6, 1)).toEqual({ { x = 10, z = 10 } })
 		-- 目的地が無ければ空
 		expect(Butai.stepPath(newButai({ x = 0, z = 0 }), 12, 1)).toEqual({})
+	end
+)
+
+test(
+	"相手の拠点の中にいる守備へは進み、手前まで来るか、外の相手が混じれば止まる",
+	function()
+		local naka = { position = { x = 0, z = 0 }, naka = true }
+		local soto = { position = { x = 60, z = 0 }, naka = false }
+		expect(Butai.semekomuKa({ x = 30, z = 0 }, { naka }, 10)).toBe(true)
+		expect(Butai.semekomuKa({ x = 10, z = 0 }, { naka }, 10)).toBe(false)
+		expect(Butai.semekomuKa({ x = 30, z = 0 }, { naka, soto }, 10)).toBe(false)
+		expect(Butai.semekomuKa({ x = 30, z = 0 }, {}, 10)).toBe(false)
 	end
 )

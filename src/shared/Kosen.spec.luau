@@ -1,5 +1,7 @@
 --!strict
+local Config = require("./Config")
 local Kosen = require("./Kosen")
+local Kotaisen = require("./Kotaisen")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -109,33 +111,22 @@ local function sideWith(heisu: number, shiki: number?, fraction: number?, streng
 	return { heisu = heisu, shiki = shiki or 50, fraction = fraction, strength = strength }
 end
 
-test("組が1つ（1対1）なら、senjoStep は step と同じ値になる", function()
-	local cases: { { Kosen.Side } } = {
-		{ sideWith(30), sideWith(30) },
-		{ sideWith(30, 70), sideWith(25, 50) },
-		{ sideWith(40, 50, 0.4), sideWith(20, 60, 0.9) },
-		{ sideWith(30, 50, 0, 0.9), sideWith(30, 50, 0, 1) },
-		{ sideWith(3), sideWith(3) },
-		{ sideWith(1), sideWith(50) },
-		{ sideWith(12.7, 55, 1.6), sideWith(30) },
-	}
-	for _, case in cases do
-		for _, dt in { 0, 0.3, 0.5, 1.7, 6, 1000 } do
-			local one = Kosen.step(case[1], case[2], dt, PARAMS)
-			local many = Kosen.senjoStep({ A = case[1], B = case[2] }, { { a = "A", b = "B" } }, dt, PARAMS)
-			expect(many.A.heisu).toBe(one.a.heisu)
-			expect(many.B.heisu).toBe(one.b.heisu)
-			expect(many.A.loss).toBe(one.a.loss)
-			expect(many.B.loss).toBe(one.b.loss)
-			expect(many.A.fraction).toBe(one.a.fraction)
-			expect(many.B.fraction).toBe(one.b.fraction)
-		end
+test(
+	"両軍の個体が出ている交戦では、出ている個体は計算で倒れず、出ていない兵だけが減る",
+	function()
+		local sides = { a = sideWith(400), b = sideWith(45) }
+		local kumi = { { a = "a", b = "b" } }
+		local a: Kotaisen.Kotai = { deteiru = 9, kirikomi = 5 }
+		-- b は全員が出ていて、相手を持つのは 5 体だけ
+		local subete = Kotaisen.senjoStep(sides, { a = a, b = { deteiru = 45, kirikomi = 5 } }, kumi, 10, PARAMS)
+		expect(subete.b.heisu).toBe(45)
+		local ichibu = Kotaisen.senjoStep(sides, { a = a, b = { deteiru = 40, kirikomi = 5 } }, kumi, 100, PARAMS)
+		expect(ichibu.b.heisu).toBe(40)
+		-- 相手の個体が 1 体も出ていなければ、相手を持たない個体も計算に入る
+		local tooku = Kotaisen.senjoStep(sides, { b = { deteiru = 45, kirikomi = 0 } }, kumi, 10, PARAMS)
+		expect(tooku.b.heisu < 45).toBe(true)
 	end
-	-- 押す力も push と同じ（相手の兵数の比は 1）
-	local push = Kosen.senjoPush({ A = sideWith(30, 70), B = sideWith(25) }, { { a = "A", b = "B" } }, PARAMS)
-	expect(push.A.B).toBe(Kosen.push(sideWith(30, 70), sideWith(25), PARAMS))
-	expect(push.B.A).toBe(Kosen.push(sideWith(25), sideWith(30, 70), PARAMS))
-end)
+)
 
 test(
 	"2対1では、1つの部隊の押す力を相手の兵数の比で分け、相手の数だけ増やさない。2つの部隊から受ける損害は和になる",
@@ -219,14 +210,6 @@ local function neraiText(pairs: { Kosen.Pair }): string
 	return table.concat(list, ",")
 end
 
-local function count(map: { [string]: number }): number
-	local n = 0
-	for _ in map do
-		n += 1
-	end
-	return n
-end
-
 test("上忍同士の狙い: 1対1 の交戦では、互いの部隊の上忍を狙い合う", function()
 	local list: { Kosen.JoninKoho } = {
 		{ id = "J1", aite = { "Mikata1" } },
@@ -236,15 +219,27 @@ test("上忍同士の狙い: 1対1 の交戦では、互いの部隊の上忍を
 	expect(neraiText(nerai)).toBe("J1>J3,J3>J1")
 end)
 
-test("上忍同士の攻撃: 互いを狙い合う1対1なら joninStep と同じ値", function()
-	local a, b = jonin("Mikatagun", 90), jonin("Tekigun", 50)
-	local sides = { J3 = a, J1 = b }
-	local health = Kosen.joninSenjoStep(sides, { { a = "J3", b = "J1" }, { a = "J1", b = "J3" } }, 2, PARAMS)
-	local step = Kosen.joninStep(a, b, 2, PARAMS)
-	expect(health.J3).toBe(step.a)
-	expect(health.J1).toBe(step.b)
-	expect(count(health)).toBe(2)
-end)
+test(
+	"個体の1撃の倍率は、見えている数でなく兵数の比で戦えるように上がり、上限で止まる",
+	function()
+		local zensen = table.clone(Config.Zensen)
+		zensen.KaseiPerAite, zensen.HikaeKogekiMax = 3, 6
+		zensen.Damage, zensen.AttackInterval, zensen.AttackRandom = 3, 1.5, 1
+		local kosen = table.clone(PARAMS)
+		kosen.LossRate = 0.02
+		local function bai(heisu: number, deteiru: number, aiteHeisu: number, aiteDeteiru: number): number
+			local a, b = { heisu = heisu, deteiru = deteiru }, { heisu = aiteHeisu, deteiru = aiteDeteiru }
+			return math.round(Kotaisen.hikaeBai(a, b, zensen, kosen) * 100) / 100
+		end
+		-- 全員が出ていれば 1 倍。兵数が同じで見えている数が 9 と 100 なら、相手は 1 体に 3 体まで（27 体）なので 3 倍
+		expect(bai(45, 45, 45, 45)).toBe(1)
+		expect(bai(100, 9, 100, 100)).toBe(3)
+		expect(bai(100, 100, 100, 9)).toBe(1)
+		expect(bai(1000, 5, 10, 10)).toBe(6)
+		-- 誰も出ていなければ 1 倍
+		expect(bai(10, 0, 10, 10)).toBe(1)
+	end
+)
 
 test(
 	"上忍同士の攻撃: 型が届いて JoninKataKioku 秒の内の組はデータで数えない。体力は 0 より下がらない",

@@ -4,14 +4,13 @@
 -- Roblox の API は使わない。
 --
 -- - 攻略は、今いる拠点からつながりをたどった先の、道のりが一番近い相手の軍の拠点を目指す
--- - 防衛は、担当の拠点（配置で始まる拠点）の中心から GeigekiDistance 以内に来た相手の部隊のうち、
---   拠点に一番近い部隊を迎え撃つ（まっすぐ向かう道筋が自分の軍を止める落石の岩を横切る相手は除く。#99）。
---   いなければ担当の拠点へ戻ってとどまる。
+-- - 防衛は、担当の拠点（配置で始まる拠点）の範囲の中に入った相手の部隊（相手の部隊の naka に担当の拠点がある）のうち、拠点の中心に
+--   一番近い部隊を迎え撃つ（まっすぐ向かう道筋が自分の軍を止める落石の岩を横切る相手は除く。#99）。範囲の外の相手へは出ず、
+--   いなければ担当の拠点へ戻ってとどまる（#644。本人 2026-12-25「拠点の中に入って戦ってほしい」。前は中心から 120 スタッドまで
+--   迎えに出て、拠点の入り口でぶつかっていた。将のいる部隊も、いない部隊も同じ）。
 --   迎え撃つ部隊は、担当の拠点の中か中心から GeigekiDistance の中にいれば相手の部隊へまっすぐ向かい、その外にいれば担当の拠点へ
 --   道に沿って向かう（理由は迎え撃ちのまま。担当の拠点へたどれなければ迎え撃たずに戻る。boeiGeigeki。#102 の PM判断 2026-10-28
 --   09:45 の3。増援の合流で作り直した部隊も、増援を待つ防衛の上忍と同じ道筋で向かう）
---   籠城の部隊（部隊の rojo。配置の Haichi.luau の rojo。#523）は、担当の拠点の範囲の中にいる相手の部隊（相手の部隊の naka に
---   担当の拠点がある）だけを迎え撃つ。範囲の外の相手へは出ず、迎え撃つ相手がいなければ担当の拠点へ戻ってとどまる
 -- - 救援は、耐久が上限の KyuenRate 以下に減り、攻める軍が範囲の中にいる自分の軍の拠点（救援が要る拠点。needsKyuen）のうち、
 --   道のりが一番近い拠点へ向かう。なければ担当の拠点へ戻ってとどまる
 -- - 攻略で目指せる相手の拠点が無いときも、担当の拠点へ戻ってとどまる
@@ -205,7 +204,7 @@ export type Tsunagari = {
 
 -- 部隊が待つか動く理由（部隊の Attribute の Riyu。#119）。判断が返すもの
 -- - Koryaku 攻略（相手の拠点へ向かうか、中で攻めている）
--- - Geigeki 迎え撃ち（担当の拠点に近づいた相手の部隊へ向かう）
+-- - Geigeki 迎え撃ち（担当の拠点の範囲の中に入ったか、持ち場に近づいた相手の部隊へ向かう）
 -- - Kyuen 救援（救援が要る自分の軍の拠点へ向かうか、中にいる）
 -- - Shubi 守備（担当の拠点か自分の軍の拠点にとどまる）
 -- - Kikan 帰還（担当の拠点か自分の軍の拠点へ戻る）
@@ -309,9 +308,6 @@ export type Butai = {
 	-- yusen の拠点へ突っ込むか（配置の tokko。#507）。true なら、途中の拠点の持ち主によらず（相手の軍の拠点も通り抜けて）yusen の
 	-- 拠点を目指す。持ち場の次に、兵器・罠・孤立・撤退より先に見る（decide）
 	tokko: boolean?,
-	-- 担当の拠点の範囲の中だけで守るか（防衛の部隊だけ。配置の rojo。#523）。true なら、範囲の中にいる相手の部隊（Teki の naka に
-	-- 担当の拠点がある）だけを迎え撃つ（decide）。省くと今までどおり
-	rojo: boolean?,
 	-- 戦線の攻める先の並び（攻略の部隊だけ。配置の sensen。#243）。書いていない部隊は nil で、今までどおりの選び方
 	sensen: { string }?,
 	-- 戦線の並びの拠点のうち、門が閉じているので今は攻める先にしない拠点（配置の sensenMon の門が閉じている拠点。#268）。
@@ -383,7 +379,7 @@ export type Teki = {
 	id: string,
 	gun: Gun.Gun,
 	position: Point,
-	-- 範囲の中にいる拠点 ID の集合（籠城の部隊の担当の拠点だけ。HoshinService が渡す。#523）。省くとどの範囲にもいない
+	-- 範囲の中にいる拠点 ID の集合（防衛の部隊の担当の拠点と持ち場。HoshinService が渡す。#523 #644）。省くとどの範囲にもいない
 	naka: { [string]: boolean }?,
 }
 
@@ -469,14 +465,12 @@ export type ZoenKikan = { kyoten: string, points: { Point }, tochaku: boolean }
 -- todomaru は配置の部隊の yusenTodomaru（部隊を失っても yusen の拠点にとどまる）。sensen は配置の部隊の戦線の攻める先の並び
 -- （#243。部隊を失っても、率いていた部隊と同じ戦線の拠点を攻め、同じ拠点で待つ）
 -- mochiba は配置の部隊の持ち場の場所（#367。持ち場で待つ間だけ渡す。部隊を失っても、動き出すまで持ち場にとどまる）
--- rojo は配置の部隊の rojo（#523。部隊を失っても、担当の拠点の範囲の中の相手だけを迎え撃つ）
 export type TankiHoshin = {
 	hoshin: Haichi.Hoshin,
 	tanto: string,
 	yusen: string?,
 	todomaru: boolean?,
 	tokko: boolean?,
-	rojo: boolean?,
 	sensen: { string }?,
 	sensenTojita: { [string]: boolean }?,
 	mochiba: Point?,
@@ -724,12 +718,12 @@ local function asTettai(decision: Decision, semesaki: string?): Decision
 	return decision
 end
 
--- 防衛の部隊 butai（増援で進軍を続ける防衛の上忍も。decideTanki の mode Zoen）が、担当の拠点 tanto の中心から GeigekiDistance の
--- 中に来た相手の部隊 target を迎え撃つ判断。担当の拠点から離れた所から、相手の部隊へまっすぐ向かわない（道の無い所を横切って
+-- 防衛の部隊 butai（増援で進軍を続ける防衛の上忍も。decideTanki の mode Zoen）が、担当の拠点 tanto の範囲の
+-- 中に入った相手の部隊 target を迎え撃つ判断（#644）。担当の拠点から離れた所から、相手の部隊へまっすぐ向かわない（道の無い所を横切って
 -- 近道しない。#181 の 10/23 に上忍に入れた決まりを、#102 の PM判断 2026-10-28 09:45 の3「増援合流で再編した防衛部隊も、担当拠点
 -- から離れている間は単騎と同じ道路沿い帰還を先に行う」で部隊にも使う。配置の部隊も増援の合流で作り直した部隊も同じ決まりなので、
 -- 合流の前後で向かう道筋が変わらない）
--- - 担当の拠点の中か、担当の拠点の中心から GeigekiDistance の中（迎え撃つ相手のいる範囲）にいれば、相手の部隊の今の位置へ
+-- - 担当の拠点の中か、担当の拠点の中心から GeigekiDistance の中にいれば、相手の部隊の今の位置へ
 --   まっすぐ向かう（kind Butai）
 -- - その外にいれば、担当の拠点へ道に沿って向かう（kind Kyoten、理由は Geigeki のまま。butai と position も残す。範囲に入れば相手へ）
 -- - その外で担当の拠点へたどれなければ nil（迎え撃たない。呼ぶ側が担当の拠点か道のりが一番近い自分の軍の拠点へ戻す）
@@ -2028,16 +2022,11 @@ function Hoshin.decide(
 				if teki.gun == opponent then
 					local gap = distance(tanto.x, tanto.z, teki.position.x, teki.position.z)
 					-- まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切る相手は、迎え撃たない（#99 の PM判断
-					-- 2026-10-23 15:45。部隊のデータが岩を通り抜けて迎え撃ちに行かない）。籠城の部隊は、担当の拠点の範囲の
-					-- 中の相手だけを迎え撃つ（#523）
+					-- 2026-10-23 15:45。部隊のデータが岩を通り抜けて迎え撃ちに行かない）。担当の拠点の範囲の外の相手へは
+					-- 出ない（#644）
 					local naka = teki.naka
-					local hani = not butai.rojo or (naka ~= nil and naka[tanto.id] == true)
-					if
-						hani
-						and gap <= p.GeigekiDistance
-						and gap < bestDistance
-						and not yokogiruOf(butai, teki.position)
-					then
+					local hani = naka ~= nil and naka[tanto.id] == true
+					if hani and gap < bestDistance and not yokogiruOf(butai, teki.position) then
 						best = teki
 						bestDistance = gap
 					end
@@ -2564,8 +2553,6 @@ function Hoshin.decideTanki(
 	if mode == "Zoen" and hoshin then
 		walker.hoshin = hoshin.hoshin
 		walker.tanto = hoshin.tanto
-		-- 籠城の部隊の上忍は、部隊を失っても担当の拠点の範囲の中の相手だけを迎え撃つ（#523）
-		walker.rojo = hoshin.rojo
 	end
 	-- 持ち場で待つ部隊の上忍は、部隊を失っても、動き出すまで持ち場にとどまって守る（#367。増援でも突撃でも。攻めに出ない）。
 	-- 歩きの行き先に担当の拠点を添える（防衛の迎え撃ちと同じ。geigekiTanki）

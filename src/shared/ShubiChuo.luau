@@ -4,10 +4,11 @@
 -- 煙の秒と重ね方は Tojo 節（将の登場の煙 #336 と同じ）、出す処理と窓口は GeninKotaiService。
 --
 -- 対象（taishoKa）
--- - 分類 Shubi（HeitanHoju.bunruiOf。敵軍の、上忍が率いない拠点の守備の部隊）の個体だけ。ステージ・拠点では分けない
--- - 部隊が自分の拠点の範囲の中にいて、拠点の軍が部隊の軍と同じ間だけ。迎え撃ちで範囲の外へ出た間と、取られた後は今までどおり
+-- - 上忍が率いない、増援でもない拠点の守備の部隊の個体だけ。ステージ・拠点・軍では分けない（#644。前は敵軍だけで、味方軍の守備は
+--   拠点の全体が視界に入っていると 1 体も出られず、攻め込んだ敵兵が、見えない守備との計算で倒れていた）
+-- - 部隊が自分の拠点の範囲の中にいて、拠点の軍が部隊の軍と同じ間だけ。範囲の外にいる間（作り直した部隊が戻る途中など）と、取られた後は今までどおり
 --   （部隊の周りの、出撃メンバーの視界の外。#81・#76）
--- - 敵将の部隊（兵站の側。#181）・増援・味方軍・将を失った部隊は今までどおり
+-- - 敵将の部隊（兵站の側。#181）・味方の将の部隊・増援・将を失った部隊は今までどおり
 --
 -- 位置
 -- - 拠点の中央（目印の中心）から近い順の格子の点（kohoOf）を確かめ、最初の歩ける点（saishoOf）を拠点ごとに覚える。
@@ -20,7 +21,8 @@
 --   歩ける点が無い隅は使わない
 -- - 出す数を 2〜3 体のかたまりに分け（wakeru）、かたまりごとに場所を引く（hiku）。袋から引くので、同じ場所は続かず、一回りするまで
 --   同じ場所に偏らない。出撃メンバーの近く（MemberHanare の内）の場所は外す（tsukaeruOf。背中のすぐ後ろに出さない）
--- - 不足が KatamariMin 体より少なく、場に MatsuNokori 体より多く出ている間は出さずに待つ（matsuKa。五月雨に 1 体ずつ出さない）
+-- - 不足が KatamariMin 体より少なく、場に MatsuNokori 体より多く出ている間は出さずに待つ（matsuKa。五月雨に 1 体ずつ
+--   出さない）。待つのは敵軍だけ（味方軍が待つと、枠の返却を求め続けて敵軍の補充が止まる）
 --
 -- 煙（susumiOf）
 -- - 誰にも見られない位置（GeninKotai.canPop）は、今までどおり煙なしですぐ出す
@@ -28,7 +30,6 @@
 --   体を出す（Dasu。Tojo 節の Kasane なら同じ煙をもう 1 回重ねる）。Kigen 秒を過ぎた予約は捨てて煙から出し直す
 
 local Config = require("./Config")
-local HeitanHoju = require("./HeitanHoju")
 
 export type Params = Config.ShubiChuoSection
 
@@ -43,7 +44,8 @@ export type Susumi = "Kemuri" | "Matsu" | "Dasu"
 export type TaishoInput = {
 	-- Config の ShubiChuo 節の Enabled
 	enabled: boolean,
-	bunrui: HeitanHoju.Bunrui,
+	-- 上忍が率いない、増援でもない拠点の守備の部隊か
+	shubi: boolean,
 	-- 拠点の今の軍が部隊の軍と同じか
 	onajiGun: boolean,
 	-- 部隊が自分の拠点の範囲の中にいるか
@@ -58,7 +60,7 @@ end
 
 -- 部隊の個体を拠点の中央から出すか（冒頭の対象）
 function ShubiChuo.taishoKa(input: TaishoInput): boolean
-	return input.enabled and input.bunrui == "Shubi" and input.onajiGun and input.naka
+	return input.enabled and input.shubi and input.onajiGun and input.naka
 end
 
 -- 中央 center から近い順の候補の点。SagasuKizami 間隔の格子の、SagasuHankei の円の中の点。最初は中央そのもの。

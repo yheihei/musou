@@ -10,7 +10,7 @@
 --   いなければ（遠くにいる）ReplicatedStorage.Jonin の位置と地面への光線で置く。倒れて戦場にいない間（一時退避）は出さない
 -- - 対象の将が拠点の範囲にとどまっている間は、その拠点にも拠点の柱と円を出す（#201 の PM判断 2026-11-28 13:20。将が拠点を
 --   出たら将の柱だけ。同じ拠点に将が 2 人いても 1 組。Mokuhyo.hikariShoKyotenOf）。範囲は ReplicatedStorage.Kyoten の
---   Position・Size・Yaw を ShoKyotenHirosa だけ広げた中（拠点を攻める将は、交戦の間合いで範囲の外に止まる）で、重なる所は
+--   Position・Size・Yaw を ShoKyotenHirosa だけ広げた中（拠点を攻める将は、着くまでと、範囲の外の部隊と戦う間は縁の外にいる）で、重なる所は
 --   将と違う軍の拠点を先に選ぶ（拠点と将の Gun）。将の位置は ReplicatedStorage.Jonin の Position、進軍の途中かは将の部隊
 --   （ReplicatedStorage.Butai）の Jotai。進軍の途中でなく ShoKyotenByo 秒とどまってから出すので、通り抜ける拠点は光らない
 -- - 遠くの柱は、カメラからの距離に合わせて太く・高くする（Mokuhyo.hikariFutosaOf・hikariTakasaOf。出撃直後の立ち位置から読める

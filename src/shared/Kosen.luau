@@ -27,7 +27,7 @@
 -- 1つと将1人を同じ1つに数え、数で等しく分ける（将の体力と部隊の兵数を混ぜた重みにしない）。相手の部隊の分は、今までどおり
 -- 相手の部隊の兵数の比で分ける。将の分は Tanki.hidanRate の wariai（TankiSenjo.step と JoninService が数える）。前は、部隊どうしの
 -- 交戦の押す力と、単騎の上忍を削る力を別々に満額で求めていた（部隊は交戦の相手を押しながら、選んできた将も満額で削った）。
--- 将を削る力も、部隊どうしの交戦と同じく計算の担当（個体戦の担当 Side の kirikomi を除いた兵）から求める（Tanki.hidanRate。
+-- 将を削る力は、個体戦の担当（Side の kirikomi）だけを除いた兵から求める（Tanki.hidanRate。
 -- #102 の PM判断 2026-10-28 13:45）。
 --
 -- 両軍の上忍がいる部隊どうしの交戦では、上忍同士も戦う（joninStep）。上忍ごとに攻撃を向ける相手の上忍を1人選び（joninNerai。
@@ -152,13 +152,17 @@ function Kosen.shikiHosei(shiki: number, opponentShiki: number, params: Params?)
 	return math.clamp(1 + (shiki - opponentShiki) * p.ShikiEffect, p.ShikiHoseiMin, p.ShikiHoseiMax)
 end
 
+-- 兵数 heisu の部隊が一度に押す人数（前線の兵と、控えの兵に ReserveWeight を掛けた数の和）
+function Kosen.osuNinzu(heisu: number, params: Params?): number
+	local p = params or Config.Kosen
+	local zensen = math.min(math.max(heisu, 0), p.Zensenhaba)
+	return zensen + math.max(heisu - zensen, 0) * p.ReserveWeight
+end
+
 -- side が opponent を押す力
 function Kosen.push(side: Side, opponent: Side, params: Params?): number
 	local p = params or Config.Kosen
-	local heisu = math.max(side.heisu, 0)
-	local zensen = math.min(heisu, p.Zensenhaba)
-	local reserve = heisu - zensen
-	return (zensen + reserve * p.ReserveWeight)
+	return Kosen.osuNinzu(side.heisu, p)
 		* (side.strength or 1)
 		* (side.shihaiArea or 1)
 		* HeitanSetsudan.pushOf(side.setsudan == true)

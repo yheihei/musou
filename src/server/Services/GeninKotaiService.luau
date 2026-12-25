@@ -15,8 +15,8 @@
 --   相手の選び方と受け持ちの分け方は ReplicatedStorage.Shared.Kotaisen）。相手の部隊は同時にいくつもある（#89 の PM判断
 --   2026-10-22 18:41。守備と援軍の個体が同じ敵の部隊の個体と斬り合う）。交戦の様子（相手の部隊ごとの1回の攻撃のダメージ）は
 --   EnemyService.setKosenProvider で渡し、部隊ごとの出ている個体の数と、そのうち個体戦の相手を持つ数
---   （EnemyService.kirikomiCountOf）は ButaiService.setKotaiProvider で渡す。交戦の計算は相手を持つ個体を入れないので、
---   その兵数は個体が倒れたときだけ減る（同じ兵を二重に減らさない）。個体戦で相手の個体に倒された個体は、兵数を1減らした
+--   （EnemyService.kirikomiCountOf）は ButaiService.setKotaiProvider で渡す。交戦の計算は相手を持つ個体を入れず、相手の部隊の
+--   個体も出ていれば出ている個体を 1 体も入れないので（#644）、その兵数は個体が倒れたときだけ減る（同じ兵を二重に減らさない）。個体戦で相手の個体に倒された個体は、兵数を1減らした
 --   うえで ButaiService.noteKotaisen で交戦の損害に数える（撃破数・救援数には数えない）
 -- - 交戦の計算の損害を出ていない兵で受けきれない分（ButaiService.addKosenLostListener）は、その部隊の相手を持たない
 --   出ている個体を同じ数だけ倒れさせる（EnemyService.defeatKotai。体力の多い個体から）。兵数は交戦の計算で減らし終えて
@@ -62,11 +62,11 @@
 --   倒れたメンバーも、体が残っている間はカメラが戦場を映しているので、視界にも遠さの判定にも入れる。
 --   部隊の位置の周り（Spread の円）に出せる位置が無ければ、Spread〜WideSpread の輪の視界の外に出す（#76。正面を向いて
 --   いても、横や後ろから歩いて来る）。それでも無ければ、次の判断まで見送る（視界の中の出し入れの保留）
--- - 拠点の守備の部隊（分類 Shubi。HeitanHoju.bunruiOf）の個体は、部隊が自分の拠点の範囲の中にいて拠点が同じ軍の間、上の決まりに
+-- - 拠点の守備の部隊（両軍とも。#644）の個体は、部隊が自分の拠点の範囲の中にいて拠点が同じ軍の間、上の決まりに
 --   よらず拠点の中央と四隅の歩ける点から、2〜3 体のかたまりで出す（#482 #631。本人 2026-12-10「入口で倒したあと拠点の外の背後から
 --   補充される。中央から湧くように全ステージ一律」、2026-12-25「2,3人かたまりずつで拠点の真ん中、四隅のどこからか出る」。決まりは ReplicatedStorage.Shared.ShubiChuo、値は Config.luau の ShubiChuo 節）。
 --   視界の中でもよく、見える位置は将の登場と同じ煙（Tojo 節。#336）を先に出し、Okure 秒の後の判断で体を出す（出した位置の
---   種類 Chuo）。歩ける点が無い拠点と、範囲の外へ迎え撃ちに出た間は今までどおり。並び方の席（#356）は先に使う
+--   種類 Chuo）。歩ける点が無い拠点と、範囲の外にいる間（戻る途中など）は今までどおり。並び方の席（#356）は先に使う
 -- - 空待ち（敵軍の拠点の範囲の中に出撃メンバーがいて、その拠点の敵軍の部隊に兵数が残るのに、個体が1体も出ていない。
 --   GeninKotai.updateKaramachi）が KaramachiWait 秒続いたら、その拠点の敵軍の部隊の個体だけは、視界の中でも出撃メンバー
 --   全員から KaramachiMinDistance より離れた位置に、煙玉の見た目（Vfx.smoke）を添えて出す（#76。攻める相手も耐久の減りも
@@ -1576,20 +1576,19 @@ local function chuoTenOf(kyotenId: string, bounds: BasePart): { Basho }?
 	return nil
 end
 
--- 部隊 butaiId の個体を拠点の中央と四隅から出すなら、その拠点の出す場所（#482 #631。ShubiChuo.taishoKa。分類 Shubi の部隊が自分の拠点の範囲の
--- 中にいて、拠点が同じ軍の間）。対象でないか、歩ける点が無ければ nil
-local function chuoOf(butaiId: string, gun: Gun.Gun, bunrui: HeitanHoju.Bunrui, bounds: BasePart): Chuo?
-	if bunrui ~= "Shubi" then
+-- 部隊 butaiId の個体を拠点の中央と四隅から出すなら、その拠点の出す場所（#482 #631 #644。ShubiChuo.taishoKa。拠点の守備の部隊が自分の
+-- 拠点の範囲の中にいて、拠点が同じ軍の間。両軍とも）。対象でないか、歩ける点が無ければ nil
+local function chuoOf(butaiId: string, gun: Gun.Gun, bounds: BasePart): Chuo?
+	local kyotenId = ButaiService.shubiKyotenOf(butaiId)
+	if not kyotenId then
 		return nil
 	end
-	local kyotenId = ButaiService.shubiKyotenOf(butaiId)
 	local butai = ButaiService.get(butaiId)
-	local kyoten = if kyotenId then KyotenService.get(kyotenId) else nil
+	local kyoten = KyotenService.get(kyotenId)
 	if
-		not kyotenId
-		or not ShubiChuo.taishoKa({
+		not ShubiChuo.taishoKa({
 			enabled = Config.ShubiChuo.Enabled,
-			bunrui = bunrui,
+			shubi = butai ~= nil and butai.jonin == nil and ButaiService.zoenOf(butaiId) == nil,
 			onajiGun = kyoten ~= nil and kyoten.gun == gun,
 			naka = butai ~= nil and KyotenService.contains(kyotenId, butai.position),
 		})
@@ -1731,8 +1730,9 @@ local function chuoDasu(
 	if nokori <= 0 then
 		return spawned
 	end
-	-- 1 体だけの不足は、場に残っていれば次の 1 体が欠けるまで待つ（五月雨に出さない）
-	if chirasu.yuko and ShubiChuo.matsuKa(nokori, prune(butaiId)) then
+	-- 1 体だけの不足は、場に残っていれば次の 1 体が欠けるまで待つ（五月雨に出さない）。味方軍は待たない: 足りない間は同じまとまりの
+	-- 敵軍に枠の返却を求め続け、敵軍の補充が止まる（updateRequests）
+	if chirasu.yuko and gun == "Tekigun" and ShubiChuo.matsuKa(nokori, prune(butaiId)) then
 		chirasu.machi += 1
 		return spawned
 	end
@@ -1808,7 +1808,7 @@ local function materialize(
 		end
 	end
 	-- 拠点の守備の部隊が拠点の範囲の中にいる間は、拠点の中央と四隅から出す（#482 #631）
-	local chuo = chuoOf(butaiId, gun, bunrui, bounds)
+	local chuo = chuoOf(butaiId, gun, bounds)
 	if chuo then
 		local dashita =
 			chuoDasu(butaiId, gun, chuo, center, count - spawned, watchers, bounds, color, clan, heiKarada, bunrui, sho)
@@ -1896,8 +1896,10 @@ local function updateRequests(
 		guns[state.id] = state.gun
 	end
 	local nextRequests, notes = GeninKotai.updateRequests(plan, present, requests, function(id: string): boolean
-		-- 出すときと同じく、増援の部隊は視界の中の煙玉の位置も数える（#181。SetZoenWaku off なら前の決まり）
-		return canMaterialize(centers[id], guns[id], watchers, bounds, if zoenWakuEnabled then kemuriOf(id) else nil)
+		-- 出すときと同じく、拠点の守備は中央と四隅（#644）、増援の部隊は視界の中の煙玉の位置も数える（#181。SetZoenWaku off なら
+		-- 前の決まり）
+		return chuoOf(id, guns[id], bounds) ~= nil
+			or canMaterialize(centers[id], guns[id], watchers, bounds, if zoenWakuEnabled then kemuriOf(id) else nil)
 	end, Config.GeninKotai.MikataReclaimStep)
 
 	for id, note in notes do
@@ -2633,10 +2635,19 @@ local function kosenSideOf(butai: Butai.Butai)
 	}
 end
 
--- 交戦中の部隊の片側の様子（窓口の DumpKosenKotai）。個体ごとの個体戦の相手と距離、相手を持つ数（kirikomi）・プレイヤーを
+-- 部隊 butai の個体が、相手の部隊 aite の個体に当てる個体戦の1撃。兵数の割に、斬り合える見えている兵が相手より少ない側ほど上がる（#645。
+-- Kotaisen.hikaeBai）
+local function ichigekiOf(butai: Butai.Butai, aite: Butai.Butai): number
+	local function hikaeOf(b: Butai.Butai): Kotaisen.HikaeSide
+		return { heisu = b.heisu, deteiru = if kotaiGun[b.id] == b.gun then prune(b.id) else 0 }
+	end
+	return Kotaisen.damage(kosenSideOf(butai), kosenSideOf(aite)) * Kotaisen.hikaeBai(hikaeOf(butai), hikaeOf(aite))
+end
+
+-- 交戦中の部隊の片側の様子（窓口の DumpKosenKotai）。個体ごとの個体戦の相手と距離、相手を持つ数（kirikomi）・加勢する数（kasei。#645）・プレイヤーを
 -- 狙う数（player）・どちらでもない数（hoka）と、交戦を始めたときの兵数（kaishi）・交戦の損害の合計（songai）とその内訳
 -- （交戦の計算の損害 shukei・個体戦で倒された数 kotaisen）・それ以外の減り（sonota = kaishi − heisu − songai。プレイヤーの撃破や
--- 秘計。補充で兵数が増えると負になる）・計算の担当の兵数（tanto = heisu − kirikomi）・交戦の計算の損害で倒れさせた数（taoshita）と
+-- 秘計。補充で兵数が増えると負になる）・計算の担当の兵数（tanto。相手の部隊に出ている個体がいれば、出ていない兵の数。#644）・交戦の計算の損害で倒れさせた数（taoshita）と
 -- その個体が受けていたダメージの割合の和（hikitsugi。計算の端数に足した分）・出ている個体の体力の平均（tairyokuHeikin）と、
 -- どちらでもない個体の体力の平均（hokaHeikin）・今の個体戦の1撃のダメージ（ichigeki）と、体力の満ちた下忍を倒す1撃の回数（kaisu）。
 -- 個体戦の相手の選び方（#89 の PM判断 2026-10-22 13:45 の前後を比べる）は、今の様子として互いに狙い合う個体の数（sogo）・
@@ -2648,7 +2659,7 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 	local kotaiList = {}
 	local kirikomi, player, hoka = 0, 0, 0
 	local tairyoku, hokaTairyoku = 0, 0
-	local sogo, oikake, nerawareHoka = 0, 0, 0
+	local sogo, oikake, nerawareHoka, kasei = 0, 0, 0, 0
 	for _, entry in EnemyService.kosenKotaiOf(butai.id) do
 		local distance = entry.distance
 		table.insert(kotaiList, {
@@ -2662,9 +2673,12 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 			nerawareta = entry.nerawareta,
 			sogo = entry.sogo,
 			oikake = entry.oikake,
+			kasei = entry.kasei,
 		})
 		tairyoku += entry.health
-		if entry.aite then
+		if entry.kasei then
+			kasei += 1
+		elseif entry.aite then
 			kirikomi += 1
 		elseif entry.player then
 			player += 1
@@ -2687,7 +2701,7 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 	local songai = ButaiService.kosenLoss(butai.id) or 0
 	local record = kosenRecords[butai.id]
 	local current = if record and record.aite == aite.id then record else nil
-	local ichigeki = Kotaisen.damage(kosenSideOf(butai), kosenSideOf(aite))
+	local ichigeki = ichigekiOf(butai, aite)
 	return {
 		id = butai.id,
 		gun = butai.gun,
@@ -2702,13 +2716,14 @@ local function describeKosen(butai: Butai.Butai, aite: Butai.Butai): { [string]:
 		shukei = if detail then detail.shukei else nil,
 		kotaisen = if detail then detail.kotaisen else nil,
 		sonota = if detail then detail.kaishi - butai.heisu - songai else nil,
-		tanto = butai.heisu - kirikomi,
+		tanto = ButaiService.tantoOf(butai.id),
 		taoshita = if current then current.taoshita else 0,
 		fusoku = if current then current.fusoku else 0,
 		hikitsugi = if current then math.round(current.hikitsugi * 100) / 100 else 0,
 		tairyokuHeikin = if #kotaiList > 0 then round(tairyoku / #kotaiList) else nil,
 		hokaHeikin = if hoka > 0 then round(hokaTairyoku / hoka) else nil,
 		kirikomi = kirikomi,
+		kasei = kasei,
 		player = player,
 		hoka = hoka,
 		sogo = sogo,
@@ -3303,12 +3318,13 @@ local function registerDebugCommands()
 			.. "同じ値で出る）・出している個体の数（kotai）・個体戦の様子（kotaiList。個体の名前、"
 			.. "攻めている相手の個体 aite とその部隊 aiteButai、相手までの距離 distance、攻撃が届く距離か todoku、狙っているプレイヤー player、"
 			.. "体力 tairyoku）・出ている個体の体力の平均（tairyokuHeikin）とどちらでもない個体の体力の平均（hokaHeikin）・"
-			.. "相手を持つ個体の数（kirikomi）・プレイヤーを狙う数（player）・どちらでもない数（hoka）・交戦を始めたときの兵数（kaishi）・"
+			.. "相手を持つ個体の数（kirikomi。加勢は数えない）・加勢する個体の数（kasei。#645。kotaiList の aite には加勢の相手も入り、"
+			.. "その個体に kasei を添える）・プレイヤーを狙う数（player）・どちらでもない数（hoka）・交戦を始めたときの兵数（kaishi）・"
 			.. "交戦の損害の合計（songai）とその内訳（交戦の計算の損害 shukei・個体戦で倒された数 kotaisen）・それ以外の減り"
-			.. "（sonota = kaishi − heisu − songai。プレイヤーの撃破など）・計算の担当の兵数（tanto = heisu − kirikomi）・"
+			.. "（sonota = kaishi − heisu − songai。プレイヤーの撃破など）・計算の担当の兵数（tanto。相手の部隊に出ている個体がいれば、出ていない兵の数。#644）・"
 			.. "交戦の計算の損害で倒れさせた数（taoshita）と倒さなかった数（fusoku）・倒れさせた個体が受けていたダメージの割合の和"
 			.. "（hikitsugi。交戦の計算の端数に足した分）・今の個体戦の1撃のダメージ（ichigeki。"
-			.. "Zensen 節の軍の強さと支配エリア・士気の差の倍率込み）と体力の満ちた下忍を倒す1撃の回数（kaisu）・"
+			.. "Zensen 節の軍の強さと支配エリア・士気の差の倍率と、控えの倍率 Kotaisen.hikaeBai（#645）込み）と体力の満ちた下忍を倒す1撃の回数（kaisu）・"
 			.. "互いに狙い合う個体の数（sogo）・控え（相手もプレイヤーも持たない個体）を追っている個体の数（oikake）・"
 			.. "狙われている控えの数（nerawareHoka）と、この交戦で自分を狙う相手に応戦した回数（osen）・生きている相手を替えた回数（kae）・"
 			.. "相手を持つ時間（kirikomiByo）とそのうち控えを追う時間（oikakeByo）・互いに狙い合う時間（sogoByo）・"
@@ -3451,7 +3467,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"SetShubiChirasu",
 		"<on|off|default>",
-		"敵軍の拠点の守備の個体を、中央と四隅から 2〜3 体のかたまりで出すか（on。#631。Config.luau の ShubiChuo 節の Chirasu）、中央だけから"
+		"両軍の拠点の守備の個体を、中央と四隅から 2〜3 体のかたまりで出すか（on。#631。Config.luau の ShubiChuo 節の Chirasu）、中央だけから"
 			.. "出すか（off。#482）を切り替える。DumpHojuShutsugen の記録を数え直す。次の出し入れの判断から効き、テストプレイを止めれば消える"
 			.. "（比べる確認用）",
 		function(value)
@@ -3478,7 +3494,7 @@ local function registerDebugCommands()
 			.. "Michi 兵站の道の上・Kemuri 扇の中の煙玉・Kawari 代わりの全周・Zenshu 今までの全周・Chuo 拠点の中央と四隅（#482 #631。拠点の守備）。"
 			.. "分類ごとの出した位置の種類の数（kind）・候補の"
 			.. "数（koho）・将から見た側の数（gawa。Heitan 扇の中・Yoko 横・Hantai 反対）・出す位置が無くて見送った数（miokuri。判断ごとに足す）と、"
-			.. "将ごとの兵站の道（michi。終わりの拠点 kyoten・向きの方位 hoi・道のり nagasa）、敵軍の拠点ごとの守備を出す場所（chuo。番号 ban は 1 が"
+			.. "将ごとの兵站の道（michi。終わりの拠点 kyoten・向きの方位 hoi・道のり nagasa）、両軍の拠点ごとの守備を出す場所（chuo。番号 ban は 1 が"
 			.. "中央・2〜5 が四隅、点 x・z、拠点の中央からの距離 zure。中央に歩ける点が無ければ空）・散らしているか（chirasu）・1 体だけの"
 			.. "不足で待った判断の回数（machi）、敵軍の個体の最後の件数（省くと 30。古い順）"
 			.. "（kiroku）を出す。個体は、記録を始めてからの秒 byo・部隊 butai・将 sho・分類 bunrui・種類 kind・候補 koho・道の終わりの拠点 michi・"
@@ -3513,14 +3529,12 @@ local function registerDebugCommands()
 				end
 				table.insert(items, item)
 			end
-			-- 守備を出す場所（#482 #631）。敵軍の拠点ごとの、中央と四隅の歩ける点と、拠点の中央（目印の中心）からの距離 zure。
-			-- まだ探していない敵軍の拠点もここで探す
+			-- 守備を出す場所（#482 #631 #644）。両軍の拠点ごとの、中央と四隅の歩ける点と、拠点の中央（目印の中心）からの距離 zure。
+			-- まだ探していない拠点もここで探す
 			local chuoBounds = battleBounds()
 			if chuoBounds then
 				for _, state in KyotenService.list() do
-					if state.gun == "Tekigun" then
-						chuoTenOf(state.id, chuoBounds)
-					end
+					chuoTenOf(state.id, chuoBounds)
 				end
 			end
 			local chuoDump: { [string]: any } = {}
@@ -3753,7 +3767,7 @@ function GeninKotaiService.start()
 
 	-- 交戦中の部隊の個体は、交戦の相手の部隊の個体と個体戦をする（交戦が決着したら、部隊について歩く動きに戻る）。
 	-- 1回の攻撃のダメージは、個体どうしの1撃の軍の強さ（Zensen 節の GunStrength）と、交戦の押す力と同じ支配エリア・士気の差の
-	-- 倍率を掛けたもの
+	-- 倍率と、控えの倍率（Kotaisen.hikaeBai。#645）を掛けたもの
 	EnemyService.setKosenProvider(function(butaiId: string): EnemyService.KosenInfo?
 		local butai = ButaiService.get(butaiId)
 		if not butai then
@@ -3765,7 +3779,7 @@ function GeninKotaiService.start()
 		for _, aiteId in ButaiService.aiteListOf(butaiId) do
 			local aite = ButaiService.get(aiteId)
 			if aite then
-				damages[aite.id] = Kotaisen.damage(kosenSideOf(butai), kosenSideOf(aite))
+				damages[aite.id] = ichigekiOf(butai, aite)
 				found = true
 			end
 		end

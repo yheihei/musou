@@ -35,7 +35,8 @@
 --   判断の間は、進む一歩が岩を横切る部隊を ButaiService が止め（#114 の PM判断 2026-10-24 から、目的地を差し替えた部隊・窓口で
 --   動かす部隊も止める）、止められた部隊は同じ拠点へ向かう判断でも道筋を決め直す。
 --   窓口の DumpHoshin の部隊の iwa で、岩ごとの部隊の位置の、岩の並びの真ん中の線からの距離を見る
--- - 交戦中と、交戦中の敵の手前で待っている間、部隊は動かない（ButaiService）。目的地だけを決めておく
+-- - 交戦中と、交戦中の敵の手前で待っている間、部隊は動かない（ButaiService）。目的地だけを決めておく。相手の軍の拠点へ攻め込む部隊
+--   だけは、交戦の相手がその拠点の中にいる間、中へ進みながら戦う（#644。Butai.semekomuKa）
 -- - 道のりはつながりの経由点を含めた長さで測る。その軍が通れないつながり（落石の岩のある区間は両軍とも）は通らない
 -- - 外から目的地を差し替えた部隊（override）は、差し替えている間は判断で目的地を変えない（秘計などに使う。
 --   挑発は部隊でなく上忍の目的地を差し替える。JoninService.overrideMokutekichi）。外れたら、前の判断を引き継がずに
@@ -188,8 +189,6 @@ type Entry = {
 	mochiba: Mochiba?,
 	-- 持ち場を行き来する将の部隊（配置の ikiki。#452）の、配置の部隊 ID（IkikiService で今の行き先を引く）。書いていない部隊は nil
 	ikiki: string?,
-	-- 担当の拠点の範囲の中で守る籠城の部隊か（配置の rojo。#523）。再編や増援の合流で作り直した部隊と、部隊を失った上忍も同じ
-	rojo: boolean?,
 }
 
 -- 外から差し替えた目的地。拠点か位置のどちらか。untilTime（os.clock）を過ぎたら方針の判断に戻す。
@@ -465,7 +464,6 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 		heiki = entry.heiki,
 		mochiba = entry.mochiba,
 		ikiki = entry.ikiki,
-		rojo = entry.rojo,
 	}
 	return true
 end
@@ -659,19 +657,18 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 end
 
 -- 迎え撃つ候補の部隊（兵数のある部隊。潜んでいる伏兵部隊は見つけられないので入れない。将へ走る増援の部隊（#181）と、交戦を待つ
--- 付いてくる人物の部隊（#159）は交戦しないので入れない）。籠城の部隊（配置の rojo。#523）があれば、その担当の拠点のうち
--- 範囲の中にいる拠点を naka に添える（籠城の部隊は範囲の中の相手だけを迎え撃つ）。持ち場で待つ間に拠点の範囲の相手も
--- 迎え撃つ部隊（配置の mochibaKyoten）の拠点も同じく添える
+-- 付いてくる人物の部隊（#159）は交戦しないので入れない）。防衛の部隊の担当の拠点のうち、その中にいる拠点を naka に添える
+-- （防衛の部隊は範囲の中の相手だけを迎え撃つ。#644）。持ち場で待つ間に拠点の範囲の相手も迎え撃つ部隊（配置の mochibaKyoten）の
+-- 拠点も同じく添える
 local function tekiInputs(): { Hoshin.Teki }
-	local rojoKyoten: { string } = {}
+	local mamoruKyoten: { [string]: boolean } = {}
 	for _, entry in entries do
-		local tanto = if entry.rojo then tantoInputOf(entry) else nil
-		if tanto and not table.find(rojoKyoten, tanto) then
-			table.insert(rojoKyoten, tanto)
+		if entry.hoshin == "Boei" then
+			mamoruKyoten[tantoInputOf(entry)] = true
 		end
 		local mochibaKyoten = mochibaKyotenInputOf(entry)
-		if mochibaKyoten and not table.find(rojoKyoten, mochibaKyoten) then
-			table.insert(rojoKyoten, mochibaKyoten)
+		if mochibaKyoten then
+			mamoruKyoten[mochibaKyoten] = true
 		end
 	end
 	local result = {}
@@ -683,7 +680,7 @@ local function tekiInputs(): { Hoshin.Teki }
 			and not ButaiService.kosenMachiOf(butai.id)
 		then
 			local naka: { [string]: boolean }? = nil
-			for _, kyotenId in rojoKyoten do
+			for kyotenId in mamoruKyoten do
 				if KyotenService.contains(kyotenId, butai.position) then
 					local set = naka or {}
 					set[kyotenId] = true
@@ -709,7 +706,7 @@ local function apply(butai: Butai.Butai, decision: Hoshin.Decision)
 				ButaiService.moveToKyoten(butai.id, next)
 			end
 		elseif not KyotenService.contains(target, butai.position) then
-			-- 道筋の上では着いているが、迎え撃った帰りなどで拠点の範囲の外にいる
+			-- 道筋の上では着いているが、拠点の範囲の外にいる
 			if butai.mokutekiKyoten ~= target or tomatta then
 				ButaiService.moveToKyoten(butai.id, target)
 			end
@@ -1272,7 +1269,6 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 						yusen = yusenInputOf(entry),
 						todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 						tokko = if entry.yusen then entry.yusen.tokko else nil,
-						rojo = entry.rojo,
 						sensen = entry.sensen,
 						sensenTojita = sensenTojitaOf(entry),
 						mochiba = mochibaInputOf(entry),
@@ -1381,7 +1377,6 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, bo
 		yusen = yusenInputOf(entry),
 		todomaru = if entry.yusen then entry.yusen.todomaru else nil,
 		tokko = if entry.yusen then entry.yusen.tokko else nil,
-		rojo = entry.rojo,
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
 		mochiba = mochibaInputOf(entry),
@@ -1418,7 +1413,6 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, bo
 				input.yusen = honjin
 				input.todomaru = nil
 				input.tokko = nil
-				input.rojo = nil
 				input.sensen = nil
 				input.sensenTojita = nil
 				input.heikiMachi = nil
@@ -1972,7 +1966,6 @@ local function onStarted(info: StageService.StartInfo)
 				}
 				else nil,
 			ikiki = if butai.ikiki then butai.id else nil,
-			rojo = butai.rojo,
 		}
 		if butai.jonin then
 			haichiButaiOf[butai.jonin] = butai.id

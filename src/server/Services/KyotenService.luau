@@ -51,7 +51,7 @@
 --   関数で見る）、その部隊を所属の拠点兵に戻し、守備の部隊を重ねて作らない（#134 の PM判断 2026-10-29 13:45。
 --   Kyoten.seiatsuShozokuOf。補充はその部隊の軍団の予備兵から欠員だけ。前は制圧でいつも所属を外したので、0.5 秒後に取った軍の
 --   首領の軍団から守備の部隊を作り、元の防衛の部隊はほかの部隊になった）。
---   生きていて範囲の外にいる（迎え撃ちに出ている）間は、その兵数を所属の拠点兵に数えたまま、戻るまで補充しない。
+--   生きていて範囲の外にいる（戻る途中など）間は、その兵数を所属の拠点兵に数えたまま、戻るまで補充しない。
 --   補充したら、足した兵数（帳簿の予備兵が無ければ 0）と、守備が目標を下回ってから補充するまでの秒を hojuDone で知らせる。
 --   足せなかった補充は、守備が目標を下回る間は最初の1回だけ知らせる（HojuMachi ごとに求め直すので、記録を同じ失敗で埋めない）
 -- - 守備のいない拠点は、攻める軍（相手の軍の部隊と、倒れていない相手の軍の上忍・首領（率いる部隊が範囲の中にいればその部隊で
@@ -1001,7 +1001,7 @@ end
 
 -- 所属の拠点兵の兵数が目標（B の間隔では守備の上限）より少なければ補充する。範囲の中のほかの部隊の兵数は数えない（#134 の
 -- PM判断 2026-10-24 09:52）。補充を受ける部隊がいなければ、拠点の中心に守備の部隊を作る。
--- 補充を受ける部隊が生きていて範囲の外にいる（防衛の部隊が迎え撃ちに出ている）間は、戻るまで補充しない
+-- 補充を受ける部隊が生きていて範囲の外にいる（戻る途中など）間は、戻るまで補充しない
 -- 補充と守備の部隊を作る量を、登録した関数（軍団の帳簿）に決めさせる。関数が無ければ want のまま。
 -- 関数が失敗したら補充も作りもしない（帳簿の失敗で、同じ間隔のほかの拠点の補充と耐久の減少を止めない）
 local function hojuAmountOf(entry: Entry, butaiId: string, want: number, create: boolean): number
@@ -1805,7 +1805,7 @@ local function describe(entry: Entry): { [string]: any }
 	local shubiHeisu = furiwake.goukei
 	local mokuhyo = Kyoten.shubiMokuhyo(state.honjin)
 	local koritsu = (koritsuOf(state.id))
-	-- 補充までの残りの秒。補充を受ける守備の部隊が生きて範囲の外にいる（迎え撃ちに出ている）拠点は補充しない
+	-- 補充までの残りの秒。補充を受ける守備の部隊が生きて範囲の外にいる（戻る途中など）拠点は補充しない
 	-- ので無し。所属の拠点兵が目標を下回っていれば下回ってからの待ちの残り、B なら B の間隔の残り（短いほう）。A で目標以上の間は無し
 	local hojuIn: number? = nil
 	local designated = hojuButai[state.id]
@@ -2151,6 +2151,10 @@ function KyotenService.start()
 		if next == "Lobby" then
 			clear()
 		end
+	end)
+	ButaiService.setSemekomiProvider(function(kyotenId: string, gun: Gun.Gun, position: Butai.Point): boolean
+		local entry = find(kyotenId)
+		return entry ~= nil and entry.state.gun ~= gun and contains(entry, position.x, position.z)
 	end)
 	ButaiService.heisuLost:Connect(onHeisuLost)
 	EnemyService.gekiha:Connect(onGekiha)

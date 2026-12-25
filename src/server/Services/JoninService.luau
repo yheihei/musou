@@ -2250,7 +2250,7 @@ end
 -- 隙の間の上忍は、相手を選んで削られるが、相手を削らない（#113）。部隊が上忍を削る力は、部隊の押す力を、部隊どうしの交戦の相手の
 -- 部隊（ButaiService.kosenAiteSuOf）と、その部隊を選んだ上忍と、伏兵の追撃で加勢する将（tsuigekiSemeru）の数で分けた1つ分
 -- （#102 の PM判断 2026-10-28 11:45「同じ部隊の同じ時間分の攻撃能力を複製しない」。TankiSenjo.step）。部隊の押す力は、兵のうち
--- 個体戦の担当（ButaiService.kirikomiOf）を除いた計算の担当で求める（#102 の PM判断 2026-10-28 13:45。部隊どうしの交戦と同じ）
+-- 個体戦の担当（ButaiService.kirikomiOf）だけを除いた兵で求める（#102 の PM判断 2026-10-28 13:45）
 local function fightTanki(dt: number)
 	local points = enkeiPoints()
 	table.clear(tankiSaegirareOf)

@@ -13,6 +13,8 @@
 --   関数が無ければ、Config.luau の Shiki 節の開始時の値のまま（率いる上忍を失うと下がる）
 -- - 窓口の ShowButai で、部隊の位置に軍の色の柱と、部隊 ID と兵数を出す（確認用）
 -- - 敵味方の部隊が Config.luau の Kosen 節の StartDistance まで近づくと交戦を始め、両部隊はその場で止まる。
+--   ただし、相手の拠点へ攻め込む部隊は、交戦の相手がその拠点の範囲の中にいる間、一番近い相手の手前 SemekomiTomaru まで進みながら戦う
+--   （#644。semekomuKa）。
 --   交戦していない部隊は一番近い敵の部隊と交戦を始め、その敵が交戦中なら手前で待たずにその交戦に加わる（組み方は
 --   ReplicatedStorage.Shared.Kosen の match。#89 の PM判断 2026-10-22 18:41「複数軍団同時に戦ってほしい」。前は相手を1部隊ずつに
 --   して、交戦中の敵の部隊に近づいた部隊を手前で待たせていた）。1つの部隊が同時にいくつもの組に入る（組と部隊ごとの様子の帳簿は
@@ -26,7 +28,8 @@
 --   交戦の最初の相手（組を始めた順で一番前）は Attribute の Kosen（相手の部隊 ID）で複製する
 -- - 交戦中の部隊の出ている下忍の個体のうち、相手の部隊の個体と斬り合っている個体（個体戦の相手を持つ個体。#89 の PM判断
 --   2026-10-21。数は setKotaiProvider で登録した関数で引く）は、Kosen.step に入れず、ほかの兵（計算の担当）どうしだけを
---   押し合わせる（Kotaisen.senjoStep）。斬り合っている個体の兵数は、個体どうしの攻撃で倒れたときだけ減る（GeninKotaiService が
+--   押し合わせる（Kotaisen.senjoStep）。相手の部隊に出ている個体がいる間は、相手を持たない個体も入れず、出ていない兵どうしだけに
+--   する（#644。見えている兵が、斬られていないのに倒れない）。斬り合っている個体の兵数は、個体どうしの攻撃で倒れたときだけ減る（GeninKotaiService が
 --   changeHeisu で減らし、noteKotaisen で交戦の損害に数える）。計算の損害は出ていない兵から先に受け、受けきれない分だけ
 --   相手を持たない出ている個体を倒れさせる。受け持ちの分け方と二重に減らさない決まりは ReplicatedStorage.Shared.Kotaisen にある
 -- - 兵数が減ったら（交戦と changeHeisu）、heisuLost で部隊 ID・軍・減った兵数・その時の部隊の位置を知らせる。
@@ -269,6 +272,8 @@ local narabiOf: { [string]: KotaiNarabi.Narabi } = {}
 local wakuSakiOf: { [string]: number } = {}
 -- 軍を受け、その軍を止める落石の岩の並びを返す関数（RakusekiService が登録する。#99）
 local iwaProvider: ((gun: Gun.Gun) -> { Rakuseki.Narabi })? = nil
+-- 拠点が軍 gun の相手の軍のもので、位置がその範囲の中か（KyotenService が渡す。#644）
+local semekomiProvider: ((kyotenId: string, gun: Gun.Gun, position: Butai.Point) -> boolean)? = nil
 -- 部隊 ID から引く、この出撃で進む一歩が岩を横切るので止めた回数（窓口の確かめ用。#99）。最後の間隔で岩の手前で止めたか
 local iwaTomariOf: { [string]: number } = {}
 local iwaTomattaOf: { [string]: boolean } = {}
@@ -1484,19 +1489,34 @@ function ButaiService.kirikomiOf(id: string): number
 	return math.max(math.floor(butai.heisu), 0) - Kotaisen.tantoOf(butai.heisu, kotaiOf(id))
 end
 
--- 部隊が今の部隊どうしの交戦で押す力を向けている相手の部隊の数。自分と相手の計算の担当（個体戦の相手を持つ個体を除いた兵。
--- Kotaisen.tantoOf）がどちらも 1 以上の相手（Kosen.senjoPush が押す力を分ける相手）。交戦していないか、自分の計算の担当が 0 なら 0。
+-- 部隊の、部隊どうしの交戦の計算の担当の兵数（Kotaisen.senjoStep と同じ数え方。#644 の、交戦の相手に出ている個体がいるかを
+-- 見る）。部隊がいなければ 0
+function ButaiService.tantoOf(id: string): number
+	local butai = find(id)
+	if not butai then
+		return 0
+	end
+	local mieru = false
+	for _, aiteId in KosenKumi.aiteListOf(kumiState, id) do
+		local aite = find(aiteId)
+		if aite and Kotaisen.deteiruOf(aite.heisu, kotaiOf(aiteId)) > 0 then
+			mieru = true
+			break
+		end
+	end
+	return Kotaisen.tantoOf(butai.heisu, kotaiOf(id), mieru)
+end
+
+-- 部隊が今の部隊どうしの交戦で押す力を向けている相手の部隊の数。自分と相手の計算の担当（tantoOf）がどちらも 1 以上の相手（Kosen.senjoPush が押す力を分ける相手）。交戦していないか、自分の計算の担当が 0 なら 0。
 -- JoninService が、部隊の押す力のうち単騎の上忍へ向ける割合を決めるのに使う（#102 の PM判断 2026-10-28 11:45。Kosen.wariaiOf）。
 -- 遠くの計算で押す力を向けている壊せる物（#564。monoSuOf）も、相手の 1 つに数えて足す（将へ向ける分が物の分だけ減る）
 function ButaiService.kosenAiteSuOf(id: string): number
-	local butai = find(id)
-	if not butai or Kotaisen.tantoOf(butai.heisu, kotaiOf(id)) < 1 then
+	if ButaiService.tantoOf(id) < 1 then
 		return 0
 	end
 	local count = 0
 	for _, aiteId in KosenKumi.aiteListOf(kumiState, id) do
-		local aite = find(aiteId)
-		if aite and Kotaisen.tantoOf(aite.heisu, kotaiOf(aiteId)) >= 1 then
+		if ButaiService.tantoOf(aiteId) >= 1 then
 			count += 1
 		end
 	end
@@ -1516,7 +1536,8 @@ local function enkeiPoints(): { Enkei.Point }
 end
 
 -- 交戦中の全部隊を組でまとめて dt 秒押し合わせ、兵数に反映する（Kotaisen.senjoStep。部隊の押す力は1回だけ求めて相手の兵数の
--- 比で分け、損害は部隊ごとに1回だけ受ける。#89 の PM判断 2026-10-22 18:41）。個体戦の相手を持つ個体は交戦の計算に入れない
+-- 比で分け、損害は部隊ごとに1回だけ受ける。#89 の PM判断 2026-10-22 18:41）。個体戦の相手を持つ個体（相手の部隊に
+-- 出ている個体がいる間は、出ている個体の全部。#644）は交戦の計算に入れない
 -- （その個体は個体どうしの攻撃で倒れた分だけ兵数を減らすので、二重に減らさない）。兵数 0 の部隊の組は決着として外し（相手の残る
 -- 部隊は交戦を続ける）、兵数の減少（heisuLost と、出ている個体が受ける交戦の損害）と決着は全部隊を回し終えてから知らせる
 local function fightAll(dt: number)
@@ -1774,7 +1795,25 @@ local function stepIwa(butai: Butai.Butai, speed: number, dt: number): boolean
 	return Rakuseki.yokogiruMichi(list, butai.position.x, butai.position.z, path, 0, true)
 end
 
--- 戦闘のフェーズの間、交戦を進め、交戦していない部隊を目的地へ進める。進む一歩がその軍を止める落石の岩を横切るか岩の並びの中へ
+-- 交戦中の部隊が、目指す相手の拠点の中へ進み続けるか（#644。Butai.semekomuKa）
+local function semekomuKa(butai: Butai.Butai): boolean
+	local provider, kyotenId = semekomiProvider, butai.mokutekiKyoten
+	if not provider or not kyotenId then
+		return false
+	end
+	local aite = {}
+	for _, id in KosenKumi.aiteListOf(kumiState, butai.id) do
+		local aiteButai = find(id)
+		if aiteButai then
+			local position = aiteButai.position
+			table.insert(aite, { position = position, naka = provider(kyotenId, butai.gun, position) })
+		end
+	end
+	return Butai.semekomuKa(butai.position, aite, Config.Kosen.SemekomiTomaru)
+end
+
+-- 戦闘のフェーズの間、交戦を進め、交戦していない部隊を目的地へ進める。相手の拠点を攻める部隊は、守備との交戦が始まっても、守備の
+-- 手前まで中へ進みながら戦う（semekomuKa。交戦の組と損害は変えない）。進む一歩がその軍を止める落石の岩を横切るか岩の並びの中へ
 -- 入る部隊は、その間隔は進めずに岩の手前で止める（目的地は残し、方針の部隊は次の判断で、増援は ZoenService が道筋を決め直す。
 -- #99 の PM判断 2026-10-23 15:45・17:45。#114 の PM判断 2026-10-24 から、差し替え・窓口で動かす部隊も止める）
 local function tick(dt: number)
@@ -1788,7 +1827,7 @@ local function tick(dt: number)
 	matchAll()
 	for _, butai in butaiList do
 		local speed = ButaiService.idoSpeedOf(butai)
-		if KosenKumi.isKosen(kumiState, butai.id) then
+		if KosenKumi.isKosen(kumiState, butai.id) and not semekomuKa(butai) then
 			continue
 		end
 		if stepIwa(butai, speed, dt) then
@@ -1801,6 +1840,13 @@ local function tick(dt: number)
 			publish(butai)
 		end
 	end
+end
+
+-- 拠点 ID・軍・位置を受け、その拠点が相手の軍のもので位置が範囲の中かを返す関数を登録する（KyotenService が登録する。#644）
+function ButaiService.setSemekomiProvider(
+	provider: ((kyotenId: string, gun: Gun.Gun, position: Butai.Point) -> boolean)?
+)
+	semekomiProvider = provider
 end
 
 -- 軍を受け、その軍を止める落石の岩の並びを返す関数を登録する（RakusekiService が登録する。#99）
@@ -1966,7 +2012,7 @@ local function registerDebugCommands()
 			.. "1回だけ受ける（#89）",
 		function()
 			local now = os.clock()
-			-- 計算の担当（個体戦の相手を持つ個体を除いた兵）の、相手ごとに分けた押す力
+			-- 計算の担当（tantoOf）の、相手ごとに分けた押す力
 			local sides: { [string]: Kosen.Side } = {}
 			local kumi: { Kosen.Pair } = {}
 			for _, item in kumiState.kumi do
@@ -1975,7 +2021,7 @@ local function registerDebugCommands()
 					local sento = kumiState.sento[id]
 					if butai and sento and not sides[id] then
 						local side = sideOf(butai, sento.fraction)
-						side.heisu = Kotaisen.tantoOf(butai.heisu, sento.kotai)
+						side.heisu = ButaiService.tantoOf(id)
 						sides[id] = side
 					end
 				end

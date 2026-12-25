@@ -183,6 +183,20 @@ function Butai.kagenDeTomeru(before: number, after: number, kagen: number?): num
 	return math.max(after, math.min(kagen, before))
 end
 
+-- 交戦中の部隊が、目指す相手の拠点の中心へ進み続けるか（#644。本人 2026-12-25「入り口で停止して戦ってる時があるけど、拠点の中に
+-- 入って戦ってほしい」）。aite は交戦の相手の部隊すべての位置と、その拠点の範囲の中か。どれも中にいて、一番近い相手が tomaru より
+-- 遠い間だけ進む。範囲の外の相手が混じっていれば（道で横から当たられたなど）、その場にとどまって戦う
+function Butai.semekomuKa(position: Point, aite: { { position: Point, naka: boolean } }, tomaru: number): boolean
+	local chikai = math.huge
+	for _, item in aite do
+		if not item.naka then
+			return false
+		end
+		chikai = math.min(chikai, Butai.distance(position, item.position))
+	end
+	return #aite > 0 and chikai > tomaru
+end
+
 -- 拠点 from から拠点 to へ、つながりの道をたどるときの経由点（from → to の順）。
 -- 2つの拠点が1本のつながりで結ばれていなければ nil
 function Butai.keiyutenBetween(tsunagariList: { Tsunagari }, from: string, to: string): { Point }?
