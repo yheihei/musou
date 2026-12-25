@@ -7,7 +7,8 @@
 -- - 距離でなく画角で動かすのは、標準のカメラのズーム・壁の手前へ寄せる処理・ガードの向き合わせを壊さないため
 -- - カメラが標準（Custom・Track）でない間（イベントシーン・決着・ロビーの選択）は足さず、元の画角へ戻す
 -- - OS の「動きを減らす」の設定では動かさない。小さい画面では小さくする
--- - サーバーへ送る視界（CameraViewController）は、下忍を画面の外に出す計算に使うので、増減の無い元の画角（motoOf）を送る
+-- - サーバーへ送る視界（CameraViewController）は、下忍を画面の外に出す計算に使うので、寄せても元の画角（motoOf）より狭くしない。
+--   広げている間（疾走。#639）は、広がった今の画角を送る
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
