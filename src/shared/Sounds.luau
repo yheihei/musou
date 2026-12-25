@@ -145,11 +145,31 @@ local definitions: { [string]: Definition } = {
 	-- 疾走の踏み込みと、走っている間くり返す風
 	ShissouHajime = jisaku(122413762658321, "shissou hajime", 0.47),
 	ShissouKaze = jisaku(118716205889782, "shissou kaze", 4),
+	-- 人物ごとの奥義の音（#638。assets/oto/ougi。ougiOtoOf）。奥義を出した瞬間に頭から鳴らす。溜めで膨らみ、音の山が技の当たりの
+	-- 時刻に来るように作ってあるので、Config.luau の Ougi 節の Timelines を変えたら作り直す
+	OugiKaton = jisaku(80785163836877, "ougi katon", 1.9),
+	OugiDokushuriken = jisaku(90274549851170, "ougi dokushuriken", 1.5),
+	OugiOdenta = jisaku(83505145598042, "ougi odenta", 2.1),
+	OugiKinton = jisaku(130388573984480, "ougi kinton", 2.1),
+	OugiHyakutoso = jisaku(111066717894997, "ougi hyakutoso", 2.1),
+	OugiKyubi = jisaku(129056487162325, "ougi kyubi", 2.3),
+	OugiDoshoku = jisaku(132536218662429, "ougi doshoku", 2.5),
+	OugiRiri = jisaku(134235522154889, "ougi riri", 2.7),
+	-- 武器種ごとの振りと、チャージの出だし（#638。assets/oto/ougi）。巻物・護符・絵筆・太極拳は、前は毒の手裏剣の音を使っていた。刃の
+	-- 振り（Swing）と刀のチャージは、素材がほとんど無音だった（PlaybackLoudness が 14 と 40。ほかは 280 前後）
+	ShurikenSwing = jisaku(86570765390282, "furi shuriken", 0.2),
+	KatanaChargeKogeki = jisaku(74190609319695, "furi katana c", 0.6),
+	MakimonoSwing = jisaku(84035706984097, "furi makimono", 0.28),
+	MakimonoChargeKogeki = jisaku(135560144091750, "furi makimono c", 0.6),
+	GofuSwing = jisaku(125399349964535, "furi gofu", 0.22),
+	GofuChargeKogeki = jisaku(137833941759330, "furi gofu c", 0.6),
+	EfudeSwing = jisaku(137506436174779, "furi efude", 0.3),
+	EfudeChargeKogeki = jisaku(112004034937863, "furi efude c", 0.65),
+	TaikyokuSwing = jisaku(84456880288404, "furi ken", 0.24),
+	TaikyokuChargeKogeki = jisaku(79192494706992, "furi ken c", 0.55),
 	-- 武器種ごとの攻撃の音（#138）。名前と説明から選んだ。まだ誰も聞いていない
 	-- 刀の振り（鋭く空気を切る）
 	KatanaSwing = proSoundEffects(9119750447, "Sword Swishes 9 (SFX)", 0.6),
-	-- 刀のチャージ攻撃（頭に金属の響きがある抜き打ち）
-	KatanaChargeKogeki = proSoundEffects(9119749263, "Sword Swish 5 (SFX)", 0.6),
 	-- 刀の命中（刃が肉に入る）
 	KatanaHit = proSoundEffects(9114483731, "Flesh Slash 10 (SFX)", 0.5),
 	-- 斬馬刀の振り（重い風切り）
@@ -185,22 +205,31 @@ local definitions: { [string]: Definition } = {
 
 Sounds.definitions = definitions
 
--- 武器種ごとの攻撃の音の名前。刃の音の名前（Swing・ChargeKogeki）から、その武器種の音の名前を引く
+-- 武器種ごとの攻撃の音の名前。読み替える前の名前（Swing・ChargeKogeki）から、その武器種の音の名前を引く
 local bukishuOto: { [string]: { [string]: string } } = {
+	Shuriken = { Swing = "ShurikenSwing" },
 	Katana = { Swing = "KatanaSwing", ChargeKogeki = "KatanaChargeKogeki" },
 	Zanbato = { Swing = "ZanbatoSwing", ChargeKogeki = "ZanbatoChargeKogeki" },
 	Doku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
-	-- 巻物（於兎。#596）は、紙を振る軽い風切り。専用の音は無いので、腕で撒く酉花の音を使う
-	Makimono = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
-	-- 護符（宇迦。#597）も専用の音が無いので、紙を振る音は巻物と同じにする
-	Gofu = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
-	-- 絵筆（ネム。#600）も巻物と同じ
-	Efude = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
-	-- 太極拳（シャオラン。#601）も、振りは袖の軽い風切り
-	Taikyoku = { Swing = "DokuSwing", ChargeKogeki = "DokuChargeKogeki" },
+	Makimono = { Swing = "MakimonoSwing", ChargeKogeki = "MakimonoChargeKogeki" },
+	Gofu = { Swing = "GofuSwing", ChargeKogeki = "GofuChargeKogeki" },
+	Efude = { Swing = "EfudeSwing", ChargeKogeki = "EfudeChargeKogeki" },
+	Taikyoku = { Swing = "TaikyokuSwing", ChargeKogeki = "TaikyokuChargeKogeki" },
 }
 
 Sounds.bukishuOto = bukishuOto
+
+-- 奥義の ID（Config.luau の Ougi 節の Timelines）ごとの音の名前（#638）
+local ougiOto: { [string]: string } = {
+	Katon = "OugiKaton",
+	PoisonShuriken = "OugiDokushuriken",
+	MutoDori = "OugiOdenta",
+	Kinton = "OugiKinton",
+	Hyakutoso = "OugiHyakutoso",
+	KyubiNoHomura = "OugiKyubi",
+	DoshokuSaie = "OugiDoshoku",
+	RiriKuchiyose = "OugiRiri",
+}
 
 -- 環境音 1 つ。name は登録表の名前。loop は鳴らし続けるか（false は時々鳴らす。間隔は Config.luau の Sound 節の Kankyo.Kankaku）
 export type Kankyo = { name: string, loop: boolean }
@@ -289,11 +318,16 @@ function Sounds.hajimeOf(name: string, hyo: { [string]: number }?): number
 	return math.min(value, definition.duration)
 end
 
--- 武器種 bukishu のキャラクターが鳴らす攻撃の音の名前。oto は刃の音の名前。表に無い武器種（手裏剣）と音（奥義の Ougi など）は
+-- 武器種 bukishu のキャラクターが鳴らす攻撃の音の名前。oto は読み替える前の名前。表に無い武器種と音（手裏剣のチャージなど）は
 -- oto のまま
 function Sounds.bukishuOtoOf(bukishu: string, oto: string): string
 	local hyo = bukishuOto[bukishu]
 	return hyo and hyo[oto] or oto
+end
+
+-- 奥義 ougi（ID）を出した瞬間に鳴らす音の名前。表に無い奥義は nil
+function Sounds.ougiOtoOf(ougi: string): string?
+	return ougiOto[ougi]
 end
 
 -- 武器種 bukishu の技の音 oto（読み替える前の名前）を、行動の始めから何秒待って鳴らすか。振り音（Swing・ChargeKogeki）を、最初の

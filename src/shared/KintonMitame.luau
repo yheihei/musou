@@ -86,6 +86,8 @@ export type OkinaJotai = {
 export type Oto = {
 	at: number,
 	name: string,
+	-- 登録表の音量の代わりに使う音量。無ければ登録表のまま
+	volume: number?,
 }
 
 local function lerp(a: number, b: number, u: number): number
@@ -316,10 +318,10 @@ function KintonMitame.otoOf(timeline: ActionState.Timeline): { Oto }
 	end
 	local list: { Oto } = {}
 	for _, wa in yotei.wa do
-		table.insert(list, { at = wa.at, name = DEF.Oto.Wa })
+		table.insert(list, { at = wa.at, name = DEF.Oto.Wa, volume = DEF.Oto.KinzokuVolume })
 	end
 	table.insert(list, { at = yotei.okina.harai, name = DEF.Oto.Harai })
-	table.insert(list, { at = yotei.okina.shime, name = DEF.Oto.Shime })
+	table.insert(list, { at = yotei.okina.shime, name = DEF.Oto.Shime, volume = DEF.Oto.KinzokuVolume })
 	return list
 end
 

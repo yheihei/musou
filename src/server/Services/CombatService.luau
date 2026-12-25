@@ -1063,6 +1063,11 @@ local function registerActions()
 				-- 無双乱舞の発動音の素材があれば、今までの奥義の音に代えて 1 回鳴らす（#138）
 				local root = getRoot(player)
 				local hatsudo = root ~= nil and SoundPlayer.playMusouHatsudo(root)
+				-- 技そのものの音（炎・刃の群れ・足音など。#638）。発動音に重ねて頭から鳴らす
+				local oto = if id then Sounds.ougiOtoOf(id) else nil
+				if root and oto then
+					SoundPlayer.playAt(oto, root)
+				end
 				perform(player, t, timeline, {
 					draw = entry.draw,
 					gauge = false,
@@ -1087,7 +1092,7 @@ local function kintonNoOto(player: Player, t: number, timeline: ActionState.Time
 			local _, startedAt = ActionService.current(player)
 			local current = getRoot(player)
 			if startedAt == t and current then
-				SoundPlayer.playAt(oto.name, current)
+				SoundPlayer.playAt(oto.name, current, oto.volume)
 			end
 		end)
 	end

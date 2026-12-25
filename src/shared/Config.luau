@@ -1101,7 +1101,7 @@ export type KintonMitameSection = {
 		Kirari: { Okisa: number, Byo: number, Mae: number },
 	},
 	JimenSage: number,
-	Oto: { Wa: string, Harai: string, Shime: string },
+	Oto: { Wa: string, Harai: string, Shime: string, KinzokuVolume: number },
 	BuhinJogen: number,
 }
 
@@ -11470,7 +11470,8 @@ local Config: Config = {
 			Kirari = { Okisa = 7, Byo = 0.22, Mae = 0.04 },
 		},
 		JimenSage = 3,
-		Oto = { Wa = "Guard", Harai = "ZanbatoChargeKogeki", Shime = "Guard" },
+		-- KinzokuVolume は輪と締めの金属の音の音量（#638。ガードの音量 0.6 のままだと、重い当たりの倍を超えて技の音も隠した）
+		Oto = { Wa = "Guard", Harai = "ZanbatoChargeKogeki", Shime = "Guard", KinzokuVolume = 0.16 },
 		BuhinJogen = 480,
 	},
 
@@ -19961,10 +19962,29 @@ local Config: Config = {
 			-- 疾走。何度も入り直すので、踏み込みは武器の振りより小さく、風はごく小さくする
 			ShissouHajime = 0.14,
 			ShissouKaze = 0.3,
+			-- 人物ごとの奥義の音（#638）。体の所から鳴るので、カメラの距離で半分ほどになる。最後の山は、同時の重い当たりより小さい
+			OugiKaton = 0.26,
+			OugiDokushuriken = 0.28,
+			OugiOdenta = 0.28,
+			OugiKinton = 0.24, -- 輪と払いの金属の音（KintonMitame.otoOf）が重なる
+			OugiHyakutoso = 0.29,
+			OugiKyubi = 0.26,
+			OugiDoshoku = 0.26,
+			OugiRiri = 0.26,
+			-- 手裏剣（刃）・巻物・護符・絵筆・太極拳。振りは軽い当たり、チャージは重い当たりより小さい。刃の振りは一番多く鳴るので少し下げる
+			ShurikenSwing = 0.15,
+			MakimonoSwing = 0.17,
+			MakimonoChargeKogeki = 0.29,
+			GofuSwing = 0.2,
+			GofuChargeKogeki = 0.29,
+			EfudeSwing = 0.17,
+			EfudeChargeKogeki = 0.24,
+			TaikyokuSwing = 0.17,
+			TaikyokuChargeKogeki = 0.26,
 			-- 武器種ごとの攻撃の音（#138）。音を聞いて合わせる前の仮の値。振りは軽い当たりの音、チャージの出だしは重い当たりの音より
 			-- 小さくする（素材の大きさが違うので、値でなく PlaybackLoudness × 音量で比べる。本人 2026-12-25）
 			KatanaSwing = 0.22,
-			KatanaChargeKogeki = 0.55,
+			KatanaChargeKogeki = 0.24,
 			KatanaHit = 0.5,
 			ZanbatoSwing = 0.15,
 			TousekiHanatsu = 0.5,
@@ -20024,8 +20044,8 @@ local Config: Config = {
 		},
 		-- 振りかぶりの長い武器種の振り音（Swing・ChargeKogeki）を、最初の判定のこの秒数前に鳴らす（#141。読み直しの指摘。行動の始めに
 		-- 鳴らすと、金鬼の1段目で音が判定の 0.5 秒前に来た）。表に無い武器種（発生の短い刃・酉花）は行動の始めのまま。
-		-- 音を聞いて合わせる前の仮の値
-		FuriMae = { Katana = 0.1, Zanbato = 0.16 },
+		-- 音を聞いて合わせる前の仮の値。甲賀の 4 つの振りの音は、頭から 0.09 秒に山がある
+		FuriMae = { Katana = 0.1, Zanbato = 0.16, Makimono = 0.12, Gofu = 0.12, Efude = 0.12, Taikyoku = 0.12 },
 		-- 右上の戦況報告の良報（Seiatsu）・悪報（Kanraku）の音を続けて鳴らす最短の間隔（秒。判断は HokokuOto.luau）。同じ系統は
 		-- この間に1回まで、悪報の後は良報も、秘計の発動の音（HikeiHatsudo）の後は両方とも鳴らさない。#138 の PM判断（10/22）の
 		-- 仮の 0.8 で、音を聞いて決めた値ではない
