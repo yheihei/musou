@@ -18529,7 +18529,7 @@ local Config: Config = {
 			KazuShita = 28,
 			Hanko = 168, -- 評価の印の一辺
 			Gyo = { Haba = 340, Takasa = 42, Aida = 6, Na = 20, Kazu = 28 }, -- 仲間の行
-			Fuda = { Haba = 228, Aida = 16, Dai = 20, DaiTakasa = 28, Ban = 36, Na = 20 }, -- 開放した戦の絵札（Ban は番号）
+			Fuda = { Haba = 228, Aida = 16, Dai = 20, DaiTakasa = 28, Ban = 36, Na = 20 }, -- 開放した戦の絵札（Dai は上の見出し、Ban は番号）
 			Tachie = 660, -- 立ち絵の一辺（基準の高さの時。画面が高いほど TachieMax まで大きくする）
 			TachieMax = 700,
 			Botan = { Haba = 280, Takasa = 64, Migi = 40, Shita = 26, Ji = 26 }, -- ロビーへ戻る（出撃前の画面の決定と同じ場所）

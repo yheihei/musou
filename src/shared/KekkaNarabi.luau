@@ -204,6 +204,7 @@ function KekkaNarabi.narabiOf(h: SentakuMaki.Haichi, mono: Mono, amari: number):
 	end
 
 	local kijun = if pc then SentakuMaki.PC else SentakuMaki.TAB
+	-- 立ち絵は画面が高いほど大きくする。横いっぱいに描いた絵の端が切れないよう、右端は組む大きさの中に収める
 	local tachie = math.min(s.Tachie * h.height / kijun.height, s.TachieMax)
 	local botan = s.Botan
 	local botanY = h.height - botan.Shita - botan.Takasa

@@ -610,7 +610,7 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 			local e = SentakuMaki.oouOf(16, 9, r.width, r.height, mie.X, mie.Y, FUDA_BAI)
 			MakiKit.oku(fuda.e, e.x, e.y, e.width, e.height)
 			fuda.fuchi.set(if pc then 3 else 2, IRO.Kin)
-			-- 縮んだ札は、番号と題も同じ割合で縮める
+			-- 縮んだ札は、番号と余白も同じ割合で縮める。題の字だけは、読めるよう FUDA_JI_SAISHO までで止める
 			local bai = r.width / s.Fuda.Haba
 			local ban = s.Fuda.Ban * bai
 			local yohaku = (if pc then 10 else 7) * bai
