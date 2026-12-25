@@ -64,7 +64,7 @@ local LENGTH_WAIT = 5
 -- 折れ線を流し始めるときの、次のフレームまでの秒の見積もり（2フレーム目からは PreAnimation の秒を使う）
 local FIRST_FRAME = 1 / 60
 -- 当たりの止めの遅れを置き直す間、1 コマで先へ進めてよい秒の上限
-local SAKI_JOGEN = 1 / 30
+local SAKI_JOGEN = 1 / 60
 
 -- トラックごとの再生の番号。流し直すたびに増やし、前の再生の予定を捨てる
 local plays: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -219,7 +219,8 @@ local function okuraseru(
 				track:AdjustSpeed(0)
 				track.TimePosition = target
 			else
-				track.TimePosition = moto
+				-- 追い付いたコマも dt ぶん先へ進むので、重いコマなら、進みすぎる分だけ手前に置く
+				track.TimePosition = math.max(moto - speed * math.max(dt - SAKI_JOGEN, 0), segment.start)
 				track:AdjustSpeed(speed)
 			end
 		end
