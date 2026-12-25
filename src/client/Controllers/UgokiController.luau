@@ -20,7 +20,8 @@
 --   書く（走りのモーションのままだと、下げた腕の先で串が地面に潜る）
 -- - のけぞり・ダウンなどの反応のモーション（優先度が Action 以上）が流れている間は、何も書かずに譲る
 -- - 武器に刃の根元と切っ先の Attachment（Buki.KISEKI_MOTO・KISEKI_SAKI）がある人物は、動きの furi の間だけ、その間に
---   白い帯（Trail）を引く（#210。自分の画面にだけ作る。見た目の値は Ugoki.KISEKI）
+--   白い帯（Trail）を引く（#210。自分の画面にだけ作る。見た目の値は Ugoki.KISEKI）。型の見た目を筆の層で描いている間（#614。
+--   KataEgaku/FudeSo）は、筆と二重に見えるので引かない。判定の無い見た目だけの型は筆を描かないので、今までどおり引く
 -- - 影縫い（Ugoki.KAGE_WA の DOSA の動き）は、当たる時刻に体の足もとの地面へ暗い輪を置き、広げながら消す（#207。自分の画面に
 --   だけ作る。粒は使わず、透明な台に穴のある円柱の面を付ける。大きさと透明度は Ugoki.kageWaOf）
 -- - 操作キャラクター（全プレイヤーの Character。#596）の攻撃も、骨の動きの表（Ugoki.SOSA）のある人物はここで書く。合図は個体の
@@ -40,8 +41,10 @@ local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Karada = require(ReplicatedStorage.Shared.Karada)
+local Kata = require(ReplicatedStorage.Shared.Kata)
 local KataHayasa = require(ReplicatedStorage.Shared.KataHayasa)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
+local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Taiki = require(ReplicatedStorage.Shared.Taiki)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
@@ -271,6 +274,17 @@ local function kisekiWoTsukuru(model: Model, characterId: string): { Trail }?
 		end
 	end
 	return if atta then list else nil
+end
+
+-- 動き mei の型の見た目を、筆の層（型の Enshutsu の So。#614）で描いている間か。型の動きの名前は型 ID と同じ（Ugoki.KATA）。
+-- 描く合図（Kusari.AT）は、判定の無い見た目だけの型ではサーバーが書かないので false になり、操作キャラクターにも無い
+local function fudeDeEgaku(model: Model, mei: string?): boolean
+	if not mei or model:GetAttribute(Kusari.KATA) ~= mei or type(model:GetAttribute(Kusari.AT)) ~= "number" then
+		return false
+	end
+	local kata = Kata.get(mei)
+	local enshutsu = if kata then kata.def.Enshutsu else nil
+	return enshutsu ~= nil and enshutsu.So ~= nil
 end
 
 -- 体の武器の刃の軌跡を出し入れする（動きの furi の間だけ出す。#210）。武器を持たない人物には何もしない
@@ -517,13 +531,17 @@ local function step(model: Model, characterId: string, serverNow: number, now: n
 	local modosu = imaClip ~= nil and imaClip.tsunagu == true and dosaMokuhyo <= 0 and not yuzuru
 	current.dosa = Taiki.yoseru(current.dosa, dosaMokuhyo, dt / (if modosu then Ugoki.DE else Ugoki.IRI))
 	current.tsugimeOmomi = math.max(current.tsugimeOmomi - dt / Ugoki.TSUNAGI.MAZE, 0)
-	-- 武器の刃の軌跡は、型の動きの振りの間だけ（のけぞりなどへ譲っている間は出さない）
+	-- 武器の刃の軌跡は、型の動きの振りの間だけ（のけぞりなどへ譲っている間と、筆の層で描いている間は出さない）
 	kisekiWoAwaseru(
 		current,
 		model,
 		characterId,
 		mei,
-		clip ~= nil and current.at ~= nil and not yuzuru and Ugoki.furiChuka(clip, current.t),
+		clip ~= nil
+			and current.at ~= nil
+			and not yuzuru
+			and Ugoki.furiChuka(clip, current.t)
+			and not fudeDeEgaku(model, mei),
 		now
 	)
 	-- 影縫いの影の輪は、当たる時刻に 1 回の動きに 1 度だけ（遅れて知った動きと、のけぞりなどへ譲っている間は出さない）
