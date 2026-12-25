@@ -213,7 +213,7 @@ function KataHadeKaki.hajime(
 	end
 	local section = Config.KataHade
 	local danMei = KataHade.danOf(kata)
-	local dan = KataHade.danWo(row, danMei)
+	local dan = KataHade.danWo(row, kata, danMei)
 	local oto = KataHade.otoAru(row, danMei)
 	local tsuyosa = row.Tsuyosa
 	local colors = narabiOf(dogu, row)
@@ -337,10 +337,10 @@ local function atari(dogu: KataEgakuDogu.Dogu, shirushi: Instance)
 	end
 	local section = Config.KataHade
 	local danMei = KataHade.danOf(entry.def)
-	local dan = KataHade.danWo(row, danMei)
+	local dan = KataHade.danWo(row, entry.def, danMei)
 	local tsuyosa = row.Tsuyosa
 	atariBan += 1
-	local color = iroWo(dogu, KataHade.iroOf(row, atariBan))
+	local color = iroWo(dogu, dan.Iro or KataHade.iroOf(row, atariBan))
 	-- 当たった体の、攻撃元の側の少し手前に出す
 	local basho = ichi
 	if typeof(moto) == "Vector3" then
@@ -373,7 +373,9 @@ local function atari(dogu: KataEgakuDogu.Dogu, shirushi: Instance)
 	hibana.Lifetime = NumberRange.new(0.25, 0.45)
 	hibana.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, okisa), NumberSequenceKeypoint.new(1, 0) })
 	hibana.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.6) })
-	hibana:Emit(math.max(math.floor(dan.Hibana * tsuyosa + 0.5), 1))
+	if dan.Hibana > 0 then
+		hibana:Emit(math.max(math.floor(dan.Hibana * tsuyosa + 0.5), 1))
+	end
 	dogu.tasu({
 		hajime = os.clock(),
 		-- 火花の粒が消えるまで玉を残す

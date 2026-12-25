@@ -79,9 +79,11 @@ function KataHade.danDefOf(dan: Dan, section: Config.KataHadeSection?): Config.K
 	return (section or Config.KataHade).Dan[dan]
 end
 
--- 行 row の人物の、技の重さ dan の値（行に DanBetsu の値があればそれ）
-function KataHade.danWo(row: Config.KataHadeJinbutsuDef, dan: Dan): Config.KataHadeDanDef
-	return (row.DanBetsu and row.DanBetsu[dan]) or KataHade.danDefOf(dan)
+-- 行 row の人物の型 def の、技の重さ dan の値（行に DanBetsu の値があればそれ）。判定の無い型（影分身の術など）は、自分の絵を
+-- 持たないので共通の値
+function KataHade.danWo(row: Config.KataHadeJinbutsuDef, def: Config.KataDef, dan: Dan): Config.KataHadeDanDef
+	local betsu = if row.DanBetsu and #def.Hits > 0 then row.DanBetsu[dan] else nil
+	return betsu or KataHade.danDefOf(dan)
 end
 
 -- 行 row の人物の、技の重さ dan の型で、この層の発動と当たりの音を鳴らすか

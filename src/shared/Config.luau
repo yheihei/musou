@@ -1139,6 +1139,8 @@ export type KataHadeDanDef = {
 	Yure: number,
 	Hatsudo: { Sound: string, Volume: number },
 	Atari: { Sound: string, Volume: number },
+	-- 当たりの光の色（人物の行の DanBetsu で使う。省けば人物の Iro。#649）
+	Iro: { number }?,
 }
 
 -- 武器の軌跡（UgokiController の Trail）の人物ごとの見た目（#555）。E は筋の絵（KataKazari.E の名前。無ければ無地）、Iro・Iro2 は
@@ -1168,7 +1170,8 @@ export type KataHadeJinbutsuDef = {
 	RanbuNashi: boolean?,
 	-- 真なら、チャージの型ではこの層の発動と当たりの音を鳴らさない（見た目はそのまま。型の Oto・既定の振りの音は今までどおり）
 	ChargeOtoNashi: boolean?,
-	-- 技の重さごとの、この人物だけの値（省いた重さは Dan の共通の値。#649。Senko・Wa・Tsuchi は 0 なら出さない）
+	-- 技の重さごとの、この人物だけの値（省いた重さと判定の無い型は Dan の共通の値。#649。Senko・Wa・Tsuchi・Hibana は 0 なら
+	-- 出さない）
 	DanBetsu: { [string]: KataHadeDanDef }?,
 }
 
@@ -11315,8 +11318,8 @@ local Config: Config = {
 				},
 			},
 			-- 凪紗の水色
-			-- 通常とチャージは、巻物の紙と墨の影（KataEgaku/Nagisa.luau）を主役にするので、体の光・十字の閃光・輪・土煙を
-			-- 出さない（#649。白い光と水色の輪が影より目立っていた）
+			-- 通常とチャージは、巻物の紙と墨の影（KataEgaku/Nagisa.luau）を主役にするので、体の光・十字の閃光・輪・土煙・
+			-- 火花を出さず、当たりの光も墨の色で小さくする（#649。白い光と水色の輪・粒が影より目立っていた）
 			KariNagisa = {
 				Iro = { { 120, 220, 255 }, { 220, 250, 255 } },
 				Tsuyosa = 1,
@@ -11326,35 +11329,37 @@ local Config: Config = {
 						Aura = 0,
 						AuraOkisa = 2.4,
 						Atsume = 0,
-						Hikari = 0.5,
+						Hikari = 0,
 						Tsuzuku = 0,
 						Senko = 0,
 						SenkoMae = -2.5,
 						SenkoOku = 3,
 						Wa = 0,
 						Tsuchi = 0,
-						Hibana = 5,
-						HibanaOkisa = 1.1,
+						Hibana = 0,
+						HibanaOkisa = 0.8,
 						Yure = 0,
 						Hatsudo = { Sound = "KatanaSwing", Volume = 0.35 },
 						Atari = { Sound = "Hit", Volume = 0.45 },
+						Iro = { 186, 180, 240 },
 					},
 					Charge = {
 						Aura = 0,
 						AuraOkisa = 3.4,
 						Atsume = 0,
-						Hikari = 0.8,
+						Hikari = 0,
 						Tsuzuku = 0,
 						Senko = 0,
 						SenkoMae = 0,
 						SenkoOku = 4,
 						Wa = 0,
 						Tsuchi = 0,
-						Hibana = 8,
-						HibanaOkisa = 1.6,
+						Hibana = 0,
+						HibanaOkisa = 1,
 						Yure = 0.25,
 						Hatsudo = { Sound = "ZanbatoChargeKogeki", Volume = 0.6 },
 						Atari = { Sound = "ZanbatoHit", Volume = 0.7 },
+						Iro = { 170, 150, 240 },
 					},
 				},
 				Kiseki = {
@@ -15838,7 +15843,7 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "NagisaUchi",
-						Iro = { 186, 196, 240 },
+						Iro = { 170, 160, 246 },
 						Iro2 = { 84, 70, 160 },
 						Kazu = 6,
 						Nobi = 0.08,
@@ -15935,8 +15940,8 @@ local Config: Config = {
 					Enshutsu = {
 						Kind = "NagisaKagenui",
 						Iro = { 92, 74, 176 },
-						Iro2 = { 186, 196, 240 },
-						Kazu = 6,
+						Iro2 = { 150, 134, 236 },
+						Kazu = 5,
 						Nobi = 0.12,
 						Nokori = 0.78,
 						Gamen = 0,
