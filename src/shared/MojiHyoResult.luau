@@ -15,6 +15,10 @@ local gyo: { { string } } = {
 	{ "Result.Reason.GoeiShibo", "守るべき仲間が倒れた", "The ally you were guarding went down" },
 	{ "Result.Reason.HeiryokuZero", "兵力が尽きた", "Out of respawns" },
 	{ "Result.Reason.TimeUp", "時間切れ", "Time's up" },
+	-- 結果の画面で、撃破数の下に並べる数の名前（#636）
+	{ "Result.Komoku.Sho", "敵将", "Enemy Jonin" },
+	{ "Result.Komoku.Toki", "時間", "Time" },
+	{ "Result.Komoku.Kizu", "傷", "Damage Taken" },
 	{ "Result.Section.Gekihasu", "撃破数", "KOs" },
 	{ "Result.Section.Makimono", "得た巻物", "Scrolls Earned" },
 	{ "Result.Section.Jukurendo", "忍計の熟練度", "Stratagem Mastery" },

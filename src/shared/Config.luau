@@ -2852,6 +2852,54 @@ export type HyokaSection = HyokaKijun & {
 	Stage: { [string]: { [string]: any } },
 }
 
+-- 結果の画面の、配置の型ごとの寸法（組む大きさのピクセル。KekkaNarabi.luau）
+export type KekkaSunpo = {
+	Hidari: number,
+	Joge: number,
+	Men: number,
+	MenAida: number,
+	Midashi: number,
+	MidashiTakasa: number,
+	Riyu: number,
+	RiyuTakasa: number,
+	RiyuShita: number,
+	Gekiha: number,
+	GekihaShita: number,
+	Na: number,
+	NaTakasa: number,
+	Kazu: number,
+	KazuTakasa: number,
+	KazuShita: number,
+	Hanko: number,
+	Gyo: { Haba: number, Takasa: number, Aida: number, Na: number, Kazu: number },
+	Fuda: { Haba: number, Aida: number, Dai: number, DaiTakasa: number, Ban: number, Na: number },
+	Tachie: number,
+	TachieMax: number,
+	Botan: { Haba: number, Takasa: number, Migi: number, Shita: number, Ji: number },
+	Machi: number,
+}
+
+export type KekkaSection = {
+	Jikan: {
+		Maku: number,
+		Midashi: number,
+		Kazoe: number,
+		Aida: number,
+		Deru: number,
+		Hanko: number,
+		Hikari: number,
+	},
+	MidashiBai: number,
+	KazuBai: number,
+	KomokuBai: number,
+	HankoBai: number,
+	Yure: number,
+	RetsuBai: number,
+	FudaSaisho: number,
+	Pc: KekkaSunpo,
+	Tab: KekkaSunpo,
+}
+
 export type KaishiSection = {
 	KaiwaKata: string,
 	StageKata: { [string]: string },
@@ -4296,6 +4344,7 @@ export type Config = {
 	Serifu: SerifuSection,
 	Ketchaku: KetchakuSection,
 	Hyoka: HyokaSection,
+	Kekka: KekkaSection,
 	Kaishi: KaishiSection,
 	Mokuhyo: MokuhyoSection,
 	Dankai: DankaiSection,
@@ -18437,6 +18486,80 @@ local Config: Config = {
 		Chi = 3, -- 合計がこの点以上で地。届かなければ人
 		-- ステージごとの上書き（ステージ ID → 上の値のうち替えるもの）。今は無い
 		Stage = {},
+	},
+
+	-- 結果の画面（#636 の PM判断 2026-12-25。全部仮の値で、遊んで決める）。並びと時刻は KekkaNarabi.luau、描くのは
+	-- クライアントの KekkaGamen.luau
+	Kekka = {
+		-- 順に出す秒。始めから終わりまで 2.4 秒以内（出すものがいちばん多い、将と印と絵札のある勝利で 2.4）
+		Jikan = {
+			Maku = 0.2, -- 墨の幕が掛かりきるまで
+			Midashi = 0.2, -- 勝敗の見出しが縮んで収まるまで
+			Kazoe = 0.8, -- 撃破数を 0 から数え上げる間。0 体の時は数えず、Aida だけ置く
+			Aida = 0.3, -- 敵将・時間と傷・評価の印・絵札を、続けて出す間隔
+			Deru = 0.15, -- 項目・絵札・ボタンが 1 つ収まるまで。ボタンは絵札のこの秒の後に出す
+			Hanko = 0.12, -- 評価の印が捺されるまで
+			Hikari = 0.25, -- 数え終わりと印の、光・飛沫・揺れが引くまで
+		},
+		MidashiBai = 1.3, -- 出た時の倍率（1 倍へ縮んで収まる）。勝敗の見出し
+		KazuBai = 1.12, -- 数え終わった時に弾む撃破数
+		KomokuBai = 1.2, -- 敵将・時間・傷と、撃破の組
+		HankoBai = 1.8, -- 評価の印
+		Yure = 6, -- 印が捺された時に、左の列が揺れる幅（組む大きさのピクセル）
+		RetsuBai = 1.35, -- 出すものが少なくて縦が空く時に、左の列を拡大する上限
+		FudaSaisho = 0.6, -- 左の列を拡大する時に、絵札をこの割合（下の Fuda.Haba に対して）より細くしない
+		-- 寸法（組む大きさのピクセル。基準は SentakuMaki の PC 1366×710 と TAB 740×360）。Midashi などは字の大きさ、
+		-- …Takasa はその行の高さ、…Shita は次の段までの間、Gekiha は右上の撃破数の枠（GekihaEnshutsu.wakuOf）に掛ける倍率
+		Pc = {
+			Hidari = 56, -- 左の余白
+			Joge = 40, -- 上下の余白の下限
+			Men = 600, -- 右の、人物の面の幅
+			MenAida = 24, -- 左の列と人物の面の間
+			Midashi = 96,
+			MidashiTakasa = 104,
+			Riyu = 24,
+			RiyuTakasa = 32,
+			RiyuShita = 10,
+			Gekiha = 1.6,
+			GekihaShita = 20,
+			Na = 22, -- 敵将・時間・傷の名前
+			NaTakasa = 26,
+			Kazu = 48, -- 敵将・時間・傷の数
+			KazuTakasa = 50,
+			KazuShita = 28,
+			Hanko = 168, -- 評価の印の一辺
+			Gyo = { Haba = 340, Takasa = 42, Aida = 6, Na = 20, Kazu = 28 }, -- 仲間の行
+			Fuda = { Haba = 228, Aida = 16, Dai = 20, DaiTakasa = 28, Ban = 36, Na = 20 }, -- 開放した戦の絵札（Ban は番号）
+			Tachie = 660, -- 立ち絵の一辺（基準の高さの時。画面が高いほど TachieMax まで大きくする）
+			TachieMax = 700,
+			Botan = { Haba = 280, Takasa = 64, Migi = 40, Shita = 26, Ji = 26 }, -- ロビーへ戻る（出撃前の画面の決定と同じ場所）
+			Machi = 20, -- リーダー以外の待ちの文
+		},
+		Tab = {
+			Hidari = 16,
+			Joge = 16,
+			Men = 268,
+			MenAida = 12,
+			Midashi = 46,
+			MidashiTakasa = 50,
+			Riyu = 14,
+			RiyuTakasa = 18,
+			RiyuShita = 4,
+			Gekiha = 0.8,
+			GekihaShita = 8,
+			Na = 13,
+			NaTakasa = 16,
+			Kazu = 28,
+			KazuTakasa = 29,
+			KazuShita = 10,
+			Hanko = 92,
+			Gyo = { Haba = 200, Takasa = 28, Aida = 4, Na = 13, Kazu = 18 },
+			Fuda = { Haba = 150, Aida = 10, Dai = 13, DaiTakasa = 18, Ban = 24, Na = 13 },
+			Tachie = 300,
+			TachieMax = 330,
+			Botan = { Haba = 164, Takasa = 50, Migi = 10, Shita = 12, Ji = 19 },
+			Machi = 14,
+		},
 	},
 
 	-- 出撃した直後の開始の会話（#87 の PM判断 2026-11-10。伊賀1の通常出撃は戦闘画面で流す）
