@@ -21,8 +21,8 @@
 --   閉じた直後（Ui.MENU_SWITCH_GUARD 秒）は入口を受けない
 -- - ゲームパッドのときは、画面が開いたら最初のボタンを選ぶ（スティックと十字キーで移動、A で押す）。選べるのは今の段のボタンと、
 --   下の帯の決定。Y（ShutsugekiHe）は決定、B（Modoru）は戻る。出撃の段では Y で出撃の面を選ぶ（押すのは A）。段が移ったら、
---   その段のボタンを選び直す。タイトル画面を閉じた直後は Ui.MENU_SWITCH_GUARD 秒あけ、A を離してから選ぶ
---   （連打と長押しで最初のボタンを押さないように）。開いた時に選ぶのと、外れた選択を戻すのは SentakuMamori（#640）
+--   その段のボタンを選び直す。開いた時に選ぶのと、外れた選択を戻すのは SentakuMamori（#640。タイトル画面や結果の画面から
+--   続けて押した A が止まるまでは、最初のボタンを選ばない）
 -- - 人数・ステージ・キャラクターを本人が選んだら、その選択が届いたところで決定へフォーカスを移す（OKURU。本人 2026-12-23。#608）。
 --   マウスで選んだ人も Enter で決定できる。断られた時・段が移った時・待つ間に別のボタンへ動かした時は移さない。
 --   ゲームパッドのほかは札へフォーカスを移さず、段が移って決定を押せなければ外す。タッチは枠の動きだけを見せる
@@ -387,9 +387,6 @@ function SelectionZenmenController.start()
 		end, false, Enum.ContextActionPriority.High.Value, key)
 	end
 
-	-- ゲームパッドで選んでよくなる時刻（time()）。タイトル画面を閉じた直後は、連打した A を受けないように少しあける
-	local erabuAt = 0
-
 	-- 画面を出す元の条件（ロビーのフェーズの待機中でない人で、タイトル画面を出しておらず、切符からの出撃を待つ間でもない）。
 	-- 最新の PartyState の写しで決める。本人が閉じている間は、この条件でも画面を出さずに入口を出す（SentakuHiraki）
 	local function shouldShow(): boolean
@@ -415,11 +412,8 @@ function SelectionZenmenController.start()
 	local wasVisible = false
 	-- 知らせに出した、サーバーを移れなかった文の番号（同じ文を出し直さない）
 	local shippaiBan: number? = nil
-	-- タイトル画面を出していたか（閉じた直後に開いたかを見分ける）
-	local titleWasOpen = TitleController.isOpen()
 	local function refresh()
 		local state = PartyClient.get()
-		local titleOpen = TitleController.isOpen()
 		local hyoji = SentakuHiraki.miru(hiraki, shouldShow(), kumiChu())
 		local visible = hyoji.gamen
 		gamen.screen.Enabled = visible
@@ -432,7 +426,6 @@ function SelectionZenmenController.start()
 		if visible and not wasVisible then
 			dan = nil
 			osita = false
-			erabuAt = if titleWasOpen then time() + Ui.MENU_SWITCH_GUARD else 0
 			-- ファネルの記録（#441）。出撃の準備の画面が出た
 			FunnelShirase.shiraseru("Junbi")
 		end
@@ -481,7 +474,6 @@ function SelectionZenmenController.start()
 			shippaiBan = nil
 		end
 		wasVisible = visible
-		titleWasOpen = titleOpen
 	end
 	refreshNow = refresh
 
@@ -513,7 +505,7 @@ function SelectionZenmenController.start()
 	SentakuMamori.toroku({
 		screen = gamen.screen,
 		hiraku = function(): boolean
-			return gamen.screen.Enabled and dan ~= nil and time() >= erabuAt
+			return gamen.screen.Enabled and dan ~= nil
 		end,
 		saisho = function(): GuiObject?
 			return if dan then gamen.saisho(dan.ima) else nil

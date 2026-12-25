@@ -7,9 +7,11 @@
 -- - 開いている画面のうち一番上（DisplayOrder が大きい方）の、見えて選べる部品を選んでいなければ、選び直す。戻す先は、その画面で
 --   直前に選んでいた部品。それが無いか選べなければ、画面の最初のボタン
 -- - 見るのは、決まった間ごと・選択が変わった時・ゲームパッドの入力が来た時。きっかけの知らせが 1 つも来なくても戻る
--- - 選び直しに使った A がそのボタンを押さないよう、A を離すまで待つ。入室した直後は選ばない（Ui.canSelectNow）
+-- - 選び直しに使った A がそのボタンを押さないよう、A を離すまで待つ。開いたばかりの画面では、前の画面で連打した A が止まるまで待つ。
+--   入室した直後は選ばない（Ui.canSelectNow）
 -- - 開いている画面が無い間（戦闘中など）は、見えない部品に残った選択を外す（戦闘の A を取られないように）
--- - SELECT で選択を付け外しする Roblox の仕組み（AutoSelectGuiEnabled）は切る
+-- - SELECT（と、キーボードの「\」）で選択を付け外しする Roblox の仕組みは切らない（キーボードだけで画面を操る人が使う）。外れても戻る
+-- - START の直後は少し休む。SELECT の無いゲームパッドでは、START の 1 回目が選択を外し、2 回目で Roblox のメニューへ行くため
 -- - 決まりは ReplicatedStorage.Shared.SentakuFukki。失った選択を戻したら InputLog とコンソールに 1 行残す
 
 local GuiService = game:GetService("GuiService")
@@ -29,6 +31,8 @@ local KANKAKU = 0.1
 local PAD_AIDA = 2
 -- スティックを倒したと見る深さ
 local TAOSU = 0.5
+-- START の後に休む秒。ほかのボタンかスティックを使えば、すぐ見張りに戻る
+local START_YASUMI = 2
 -- 見えていると見る、切り取られずに残った幅と高さ（ピクセル）
 local MIERU_OKISA = 4
 
@@ -89,17 +93,21 @@ local function ueNoGamen(): Gamen?
 	return ue
 end
 
--- ゲームパッドの入力が来た時刻・選択を失った時刻・選び直した時刻（os.clock）
+-- ゲームパッドの入力が来た時刻・決定（A）を最後に押していた時刻・START の後に休み終える時刻・選択を失った時刻・選び直した時刻（os.clock）
 local padAt = -math.huge
+local ketteiAt = -math.huge
+local yasumuMade = -math.huge
 local ushinatta: number? = nil
 local eranda = -math.huge
--- 直前に選んでいた部品と、その画面
-local mae: { gamen: Gamen, buhin: GuiObject }? = nil
+-- 今の一番上の画面と、それが上に出てから一度でも選べたか・直前に選んでいた部品
+local ueGamen: Gamen? = nil
+local erabeta = false
+local mae: GuiObject? = nil
 
 -- 戻す先
 local function modoshisaki(gamen: Gamen): GuiObject?
-	if mae and mae.gamen == gamen and mae.buhin:IsDescendantOf(gamen.screen) and SentakuMamori.eraberu(mae.buhin) then
-		return mae.buhin
+	if mae and mae:IsDescendantOf(gamen.screen) and SentakuMamori.eraberu(mae) then
+		return mae
 	end
 	local saisho = gamen.saisho()
 	return if saisho and SentakuMamori.eraberu(saisho) then saisho else nil
@@ -108,7 +116,17 @@ end
 -- 今の選択を見て、直す
 function SentakuMamori.miru()
 	local ima = os.clock()
+	local osaeru = Ui.isKetteiHeld()
+	if osaeru then
+		ketteiAt = ima
+	end
+	if ima < yasumuMade then
+		return
+	end
 	local gamen = ueNoGamen()
+	if gamen ~= ueGamen then
+		ueGamen, erabeta, mae, ushinatta = gamen, false, nil, nil
+	end
 	local selected = GuiService.SelectedObject
 	local deteiru = selected ~= nil and mieru(selected)
 	local yoi = selected ~= nil
@@ -116,10 +134,8 @@ function SentakuMamori.miru()
 		and deteiru
 		and selected.Selectable
 		and selected:IsDescendantOf(gamen.screen)
-	if not gamen then
-		mae = nil
-	elseif yoi and selected then
-		mae = { gamen = gamen, buhin = selected }
+	if yoi then
+		erabeta, mae = true, selected
 	end
 	if yoi or not gamen then
 		ushinatta = nil
@@ -131,7 +147,9 @@ function SentakuMamori.miru()
 		sentaku = if not selected then "Nashi" elseif yoi then "Yoi" else "Dame",
 		mieru = deteiru,
 		pad = Ui.inputKind() == "Gamepad" or ima - padAt < PAD_AIDA,
-		osaeru = Ui.isKetteiHeld(),
+		osaeru = osaeru,
+		hajime = not erabeta,
+		hanashite = ima - ketteiAt,
 		matta = ima - (ushinatta or ima),
 		mae = ima - eranda,
 	})
@@ -144,6 +162,10 @@ function SentakuMamori.miru()
 	end
 	local botan = if gamen then modoshisaki(gamen) else nil
 	if not gamen or not botan then
+		-- 戻す先がまだ無い間も、見えない部品に残った選択は外しておく
+		if selected and not deteiru then
+			GuiService.SelectedObject = nil
+		end
 		return
 	end
 	eranda = ima
@@ -166,12 +188,17 @@ function SentakuMamori.saishoHe()
 end
 
 function SentakuMamori.start()
-	GuiService.AutoSelectGuiEnabled = false
 	local function padKara(input: InputObject)
-		if Ui.inputKindOf(input.UserInputType) == "Gamepad" then
-			padAt = os.clock()
-			SentakuMamori.miru()
+		if Ui.inputKindOf(input.UserInputType) ~= "Gamepad" then
+			return
 		end
+		local ima = os.clock()
+		padAt = ima
+		yasumuMade = if input.KeyCode == Enum.KeyCode.ButtonStart then ima + START_YASUMI else -math.huge
+		if input.KeyCode == Enum.KeyCode.ButtonA then
+			ketteiAt = ima
+		end
+		SentakuMamori.miru()
 	end
 	UserInputService.InputBegan:Connect(padKara)
 	UserInputService.InputChanged:Connect(function(input)

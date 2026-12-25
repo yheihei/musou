@@ -6,6 +6,10 @@ local SentakuFukki = {}
 
 -- 決定（A）を押したままの間、選び直しを待つ秒数の上限（押しっぱなしの A が、選び直したボタンを押さないように）
 SentakuFukki.HANASU_MACHI = 3
+-- 開いたばかりの画面で最初のボタンを選ぶまでに、A を押さずにいてほしい秒数（前の画面で連打した A が、次の画面のボタンを押さない
+-- ように。#148）と、押し続けている人を待つ秒数の上限
+SentakuFukki.RENDA_AKI = 0.4
+SentakuFukki.RENDA_MACHI = 1.5
 -- 選び直してから、もう一度選び直すまであける秒数（Roblox が受け付けない部品を、毎コマ選ぼうとしない）
 SentakuFukki.AIDA = 0.3
 
@@ -21,6 +25,10 @@ export type Yousu = {
 	pad: boolean,
 	-- 決定（A）を押したままか
 	osaeru: boolean,
+	-- 画面が出てから、まだ一度も選べていないか
+	hajime: boolean,
+	-- 決定（A）を最後に押していた時からの秒
+	hanashite: number,
 	-- 選択を失ってからの秒と、前に選び直してからの秒
 	matta: number,
 	mae: number,
@@ -35,6 +43,9 @@ function SentakuFukki.kimeru(y: Yousu): "Sonomama" | "Erabu" | "Hazusu"
 		return "Sonomama"
 	end
 	if y.osaeru and y.matta < SentakuFukki.HANASU_MACHI then
+		return "Sonomama"
+	end
+	if y.hajime and y.hanashite < SentakuFukki.RENDA_AKI and y.matta < SentakuFukki.RENDA_MACHI then
 		return "Sonomama"
 	end
 	return if y.mae < SentakuFukki.AIDA then "Sonomama" else "Erabu"

@@ -12,6 +12,8 @@ local function kimeru(kae: { [string]: any }): string
 		mieru = false,
 		pad = true,
 		osaeru = false,
+		hajime = false,
+		hanashite = math.huge,
 		matta = 1,
 		mae = math.huge,
 	}
@@ -35,6 +37,16 @@ test("A を押したままなら離すまで待ち、上限を過ぎたら選び
 	expect(kimeru({ osaeru = true })).toBe("Sonomama")
 	expect(kimeru({ osaeru = true, matta = SentakuFukki.HANASU_MACHI })).toBe("Erabu")
 end)
+
+test(
+	"開いたばかりの画面では、連打した A が止まるまで待ち、上限を過ぎたら選ぶ",
+	function()
+		expect(kimeru({ hajime = true, hanashite = 0.1 })).toBe("Sonomama")
+		expect(kimeru({ hajime = true, hanashite = SentakuFukki.RENDA_AKI })).toBe("Erabu")
+		expect(kimeru({ hajime = true, hanashite = 0.1, matta = SentakuFukki.RENDA_MACHI })).toBe("Erabu")
+		expect(kimeru({ hanashite = 0.1 })).toBe("Erabu")
+	end
+)
 
 test("選び直した直後は間をあける", function()
 	expect(kimeru({ mae = SentakuFukki.AIDA / 2 })).toBe("Sonomama")
