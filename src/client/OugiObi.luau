@@ -79,12 +79,16 @@ type Gui = {
 -- 出している 1 回
 type Play = {
 	han: OugiMiseba.Han,
+	characterId: string,
+	mei: string,
 	keigen: boolean,
 	hajime: number,
 	okiba: Sumiobi.Okiba,
 	nagasa: number,
 	-- 打ち切った時刻
 	kirisuteAt: number?,
+	-- 立ち絵の大きさ（置き場所で決まる）
+	tachie: OugiMiseba.Tachie,
 }
 
 local gui: Gui? = nil
@@ -140,12 +144,10 @@ local function build(): Gui
 	local tachie = Ui.create("ImageLabel", {
 		Name = "Tachie",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(P.Tachie.Okisa, P.Tachie.Okisa),
 		Active = false,
 	}) :: ImageLabel
 	local tachieWaku = ireru("Tachie", {
 		ClipsDescendants = true,
-		Size = UDim2.fromOffset(P.Tachie.Okisa, H.Takasa),
 		ZIndex = 2,
 	}, { tachie })
 
@@ -159,7 +161,6 @@ local function build(): Gui
 	local meiBai = Ui.create("UIScale", { Name = "Bai" }) :: UIScale
 	local meiWaku = ireru("Mei", {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromOffset(P.Mei.X, P.Mei.Y),
 		ZIndex = 4,
 	}, { meiKage, mei, meiBai })
 
@@ -199,32 +200,39 @@ local function build(): Gui
 	}
 end
 
--- 今の画面のミニマップの範囲（画面のピクセル）と、間にあける幅
-local function minimapOf(): (Sumiobi.Rect?, number)
+-- 今の画面のミニマップの範囲（画面のピクセル）と、間にあける幅と、上の真ん中の戦況の左端（操作ボタンを出している配置では nil）
+local function minimapOf(): (Sumiobi.Rect?, number, number?)
 	local layout = Ui.touchLayout()
 	local placement = layout.placement
 	if layout.active and placement then
 		local s = placement.scale
 		local r = TouchLayout.screensOf(placement.width, placement.height, nil, s).Minimap
-		return { x = r.x * s, y = r.y * s, width = r.width * s, height = r.height * s }, Config.TouchControls.Gap * s
+		return { x = r.x * s, y = r.y * s, width = r.width * s, height = r.height * s },
+			Config.TouchControls.Gap * s,
+			nil
 	end
 	local size = Ui.realSafeAreaSize()
 	local maisu = #Hikei.decodeList(player:GetAttribute(Hikei.MOCHIKOMI_ATTRIBUTE))
-	return TouchLayout.pcScreensOf(size.X, size.Y, maisu).Minimap, Config.SmallScreen.Gap
+	local screens = TouchLayout.pcScreensOf(size.X, size.Y, maisu)
+	return screens.Minimap, Config.SmallScreen.Gap, screens.BattleStatus.x
 end
 
 -- 部品を、置き場所 okiba の長さ nagasa の箱に並べる
-local function narabu(g: Gui, okiba: Sumiobi.Okiba, nagasa: number)
+local function narabu(g: Gui, okiba: Sumiobi.Okiba, nagasa: number, tachie: OugiMiseba.Tachie)
 	local sen = math.max(SEN_THICKNESS, 1 / okiba.scale)
-	g.root.Position = UDim2.fromOffset(okiba.x, okiba.y)
-	g.root.Size = UDim2.fromOffset(nagasa, H.Takasa)
+	-- 箱は、立ち絵が帯の上へはみ出す分だけ上へ伸ばす
+	g.root.Position = UDim2.fromOffset(okiba.x, okiba.y - tachie.Ue * okiba.scale)
+	g.root.Size = UDim2.fromOffset(nagasa, H.Takasa + tachie.Ue)
+	g.tachieWaku.Size = UDim2.fromOffset(tachie.Okisa, H.Takasa + tachie.Ue)
+	g.tachie.Size = UDim2.fromOffset(tachie.Okisa, tachie.Okisa)
 	g.scale.Scale = okiba.scale
 	g.ji.Size = UDim2.fromOffset(nagasa, H.ObiTakasa)
 	g.ueSen.Size = UDim2.fromOffset(nagasa, sen)
 	g.shitaKiri.Position = UDim2.fromOffset(0, H.ObiUe + H.ObiTakasa - sen)
 	g.shitaSen.Size = UDim2.fromOffset(nagasa, sen)
 	-- 名前。長い名前は幅に収まる大きさへ縮める（影も同じ大きさになる）
-	local haba = math.max(nagasa * P.Mei.Migi - P.Mei.X, 1)
+	local haba = math.max(nagasa * P.Mei.Migi - tachie.MeiX, 1) / P.Mei.Kihon
+	g.meiWaku.Position = UDim2.fromOffset(tachie.MeiX, P.Mei.Y)
 	for _, label in { g.mei, g.meiKage } do
 		MakiKit.osameru(label, haba, P.Mei.Size)
 	end
@@ -235,10 +243,10 @@ local function narabu(g: Gui, okiba: Sumiobi.Okiba, nagasa: number)
 end
 
 -- 人物の絵・地の色・奥義の名前を入れておく
-local function ireteOku(g: Gui, characterId: string, mei: string)
+local function ireteOku(g: Gui, characterId: string, mei: string, tachie: OugiMiseba.Tachie)
 	local id = KaoGraphic.tachieOf(characterId)
 	g.tachie.Image = if id then `rbxassetid://{id}` else ""
-	g.tachie.Position = UDim2.fromOffset(0, P.Tachie.MeY - KaoGraphic.meOf(characterId) * P.Tachie.Okisa)
+	g.tachie.Position = UDim2.fromOffset(0, tachie.Ue + tachie.MeY - KaoGraphic.meOf(characterId) * tachie.Okisa)
 	local iro = SUMI:Lerp(Color3.fromHex(KaoGraphic.jiOf(characterId)), P.Obi.Ji)
 	g.jiIro.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, iro),
@@ -293,14 +301,14 @@ local function step()
 	-- 操作ボタンを出している配置では、消え際に右へ動かさない（帯の右のボタンに掛けない。秘計の帯と同じ）
 	local haichi = Ui.touchLayout()
 	local yoko = if haichi.active and haichi.placement then 0 else jotai.zureX
-	g.ugoki.Position = UDim2.fromOffset(yoko, 0)
+	g.ugoki.Position = UDim2.fromOffset(yoko, p.tachie.Ue)
 	local haba = p.nagasa * jotai.obi
 	g.obi.Size = UDim2.fromOffset(haba, H.ObiTakasa)
 	g.shitaKiri.Size = UDim2.fromOffset(haba, g.shitaSen.Size.Y.Offset)
 	applyKoi(g.obiFades, koi)
-	g.tachieWaku.Position = UDim2.fromOffset(P.Tachie.X + jotai.tachieX, 0)
+	g.tachieWaku.Position = UDim2.fromOffset(p.tachie.X + jotai.tachieX, -p.tachie.Ue)
 	applyKoi(g.tachieFades, jotai.tachie * koi)
-	g.meiBai.Scale = jotai.meiBai
+	g.meiBai.Scale = jotai.meiBai * P.Mei.Kihon
 	-- 白から金への色を下へずらしておき、着いてから戻す（白く光って着き、下から金へ冷める）。色は縦に並ぶので横の分は見え方を
 	-- 変えないが、ずらす向きが回した後の向きで数えられても同じになるよう、両方に入れる
 	g.meiIro.Offset = Vector2.new(jotai.hikari, jotai.hikari)
@@ -308,18 +316,18 @@ local function step()
 	g.root.Visible = true
 end
 
--- 今の画面での置き場所と帯の長さ。置けなければ nil
-local function okibaOf(): (Sumiobi.Okiba?, number)
+-- 今の画面での置き場所と帯の長さと立ち絵の大きさ。置けなければ nil
+local function okibaOf(): (Sumiobi.Okiba?, number, OugiMiseba.Tachie)
 	local okiba = SumiobiHyoji.okibaOf("Hikei")
 	if not okiba then
-		return nil, 0
+		return nil, 0, P.Tachie.Chiisai
 	end
-	local minimap, aida = minimapOf()
-	return okiba, OugiMiseba.nagasaOf(okiba, minimap, aida)
+	local minimap, aida, jokyoX = minimapOf()
+	return okiba, OugiMiseba.nagasaOf(okiba, minimap, aida), OugiMiseba.tachieOf(okiba, jokyoX)
 end
 
 local function oku(g: Gui, p: Play)
-	narabu(g, p.okiba, p.nagasa)
+	narabu(g, p.okiba, p.nagasa, p.tachie)
 	local s = p.okiba.scale
 	local ue = p.okiba.y + H.ObiUe * s
 	shirusu("SaigoObi", Rect.new(p.okiba.x, ue, p.okiba.x + p.nagasa * s, ue + H.ObiTakasa * s))
@@ -331,13 +339,17 @@ local function okinaosu()
 	if not g or not p or p.kirisuteAt then
 		return
 	end
-	local okiba, nagasa = okibaOf()
+	local okiba, nagasa, tachie = okibaOf()
 	if not okiba then
 		DaiEnshutsuKanri.uchikiru("Ougi")
 		return
 	end
 	p.okiba = okiba
 	p.nagasa = nagasa
+	if tachie ~= p.tachie then
+		p.tachie = tachie
+		ireteOku(g, p.characterId, p.mei, tachie)
+	end
 	oku(g, p)
 	step()
 end
@@ -349,8 +361,9 @@ function OugiObi.junbi(characterId: string, mei: string)
 	if not g or play then
 		return
 	end
-	ireteOku(g, characterId, mei)
-	MakiKit.osameru(g.mei, H.Haba * P.Mei.Migi - P.Mei.X, P.Mei.Size)
+	local _, _, tachie = okibaOf()
+	ireteOku(g, characterId, mei, tachie)
+	MakiKit.osameru(g.mei, (H.Haba * P.Mei.Migi - tachie.MeiX) / P.Mei.Kihon, P.Mei.Size)
 end
 
 -- 帯を出し始める。han は版、mei は奥義の名前、keigen は演出の軽減の間か。置けない画面では出さずに false を返す
@@ -359,17 +372,20 @@ function OugiObi.dasu(han: OugiMiseba.Han, characterId: string, mei: string, kei
 	if not g then
 		return false
 	end
-	local okiba, nagasa = okibaOf()
+	local okiba, nagasa, tachie = okibaOf()
 	if not okiba then
 		return false
 	end
-	ireteOku(g, characterId, mei)
+	ireteOku(g, characterId, mei, tachie)
 	local p: Play = {
 		han = han,
+		characterId = characterId,
+		mei = mei,
 		keigen = keigen,
 		hajime = os.clock(),
 		okiba = okiba,
 		nagasa = nagasa,
+		tachie = tachie,
 		kirisuteAt = nil,
 	}
 	play = p

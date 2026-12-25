@@ -3524,6 +3524,8 @@ export type SumiobiSection = {
 	Hikei: SumiobiHikei,
 }
 
+export type OugiMisebaTachie = { X: number, Okisa: number, MeY: number, Ue: number, MeiX: number }
+
 export type OugiMisebaSection = {
 	Aida: number,
 	Kieru: number,
@@ -3532,9 +3534,9 @@ export type OugiMisebaSection = {
 	Zure: number,
 	Obi: { In: number, Ji: number, JiNagasa: number },
 	Tachie: {
-		X: number,
-		Okisa: number,
-		MeY: number,
+		Oo: OugiMisebaTachie,
+		Chiisai: OugiMisebaTachie,
+		Migi: number,
 		At: number,
 		In: number,
 		Fade: number,
@@ -3542,10 +3544,10 @@ export type OugiMisebaSection = {
 		Iki: number,
 	},
 	Mei: {
-		X: number,
 		Y: number,
 		Migi: number,
 		Size: number,
+		Kihon: number,
 		At: number,
 		In: number,
 		Fade: number,
@@ -20048,16 +20050,28 @@ local Config: Config = {
 		Zure = 40, -- 消すときに右へ動かす距離（操作ボタンを出している配置では動かさない）
 		-- 墨の帯。In は横に走りきる秒、Ji は左の端で墨に差す人物の地の色（KaoGraphic.jiOf）の割合、JiNagasa は色が墨へ戻る所（帯の長さの割合）
 		Obi = { In = 0.1, Ji = 0.6, JiNagasa = 0.6 },
-		-- 立ち絵。X と Okisa は左端と一辺、MeY は目の高さ（箱の上端から。人物ごとの目の高さは KaoGraphic.meOf）。At から In 秒で左から
-		-- Zure だけ滑り込み、Iki の強さで少し行き過ぎて戻る（1.7 で道のりの 1 割）。Fade は濃くなる秒
-		Tachie = { X = 85, Okisa = 250, MeY = 134, At = 0.05, In = 0.2, Fade = 0.06, Zure = 70, Iki = 1.7 },
-		-- 奥義の名前。X は左端、Y は縦の真ん中、Migi は右の限り（帯の長さの割合。長い名前は収まる大きさへ縮める）、Size は字の大きさ。
+		-- 立ち絵。X と Okisa は左端と一辺、MeY は目の高さ（箱の上端から。人物ごとの目の高さは KaoGraphic.meOf）、Ue は帯の箱から上へ
+		-- はみ出してよい高さ、MeiX は奥義の名前の左端。Oo は PC の広い窓、Chiisai は操作ボタンを出している配置と、絵の右端（一辺の Migi 倍）が
+		-- 上の真ん中の戦況に掛かる狭い窓。At から In 秒で左から Zure だけ滑り込み、Iki の強さで少し行き過ぎて戻る（1.7 で道のりの 1 割）。
+		-- Fade は濃くなる秒
+		Tachie = {
+			Oo = { X = 30, Okisa = 400, MeY = 120, Ue = 130, MeiX = 430 },
+			Chiisai = { X = 85, Okisa = 250, MeY = 134, Ue = 0, MeiX = 346 },
+			Migi = 0.8,
+			At = 0.05,
+			In = 0.2,
+			Fade = 0.06,
+			Zure = 110,
+			Iki = 1.7,
+		},
+		-- 奥義の名前。Y は縦の真ん中、Migi は右の限り（帯の長さの割合。長い名前は収まる大きさへ縮める）、Size は字の
+		-- 大きさ（Roblox の上限の 100）で、出すときに Kihon 倍する。
 		-- At から In 秒で Bai 倍から 1 倍へ叩き付け（短い版は出し始めから）、着いてから Hikari 秒で白から金へ冷める
 		Mei = {
-			X = 346,
 			Y = 126,
 			Migi = 0.93,
-			Size = 88,
+			Size = 100,
+			Kihon = 1.2,
 			At = 0.1,
 			In = 0.1,
 			Fade = 0.04,

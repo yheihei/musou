@@ -19,6 +19,7 @@ local OugiMiseba = {}
 local P = Config.OugiMiseba
 
 export type Han = "Nagai" | "Mijikai" | "Nashi"
+export type Tachie = Config.OugiMisebaTachie
 
 -- 1 回の奥義の当たりの時刻（発動からの秒）。saisho は最初、saigo は最後の一撃
 export type Yotei = {
@@ -140,6 +141,16 @@ function OugiMiseba.nagasaOf(okiba: Sumiobi.Okiba, minimap: Sumiobi.Rect?, aida:
 		return okiba.nagasa
 	end
 	return math.max((minimap.x - aida - okiba.x) / okiba.scale, 0)
+end
+
+-- 立ち絵の大きさ。大きい立ち絵（帯の上へはみ出す）は、上の真ん中の戦況の左端 jokyoX（画面のピクセル。操作ボタンを出している配置では
+-- nil）に掛からない時だけ使う
+function OugiMiseba.tachieOf(okiba: Sumiobi.Okiba, jokyoX: number?): Tachie
+	local oo = P.Tachie.Oo
+	if jokyoX and okiba.x + (oo.X + oo.Okisa * P.Tachie.Migi) * okiba.scale <= jokyoX then
+		return oo
+	end
+	return P.Tachie.Chiisai
 end
 
 -- 夜の場面か（溜めの間に画面を沈める強さを弱める）。jikoku は画面の時刻（0〜24）、yami は岩爺の闇の濃さ（0〜1）
