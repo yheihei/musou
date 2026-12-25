@@ -1,7 +1,8 @@
 --!strict
--- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（#179。計算は TemaeTomei.luau、値は Config.luau の TemaeTomei 節）。
--- workspace.Enemies の個体だけを見る。上忍と首領は攻撃の予兆を読むので薄くしない。
--- 個体が Enemies を離れる（倒れてプールへ戻る）ときは薄さを 0 に戻す。判定と当たりはサーバーのまま。
+-- カメラのすぐ手前の下忍と味方の将を自分の画面でだけ薄くする（#179。計算は TemaeTomei.luau、値は Config.luau の TemaeTomei 節）。
+-- workspace.Enemies の個体（両軍の下忍）と、workspace.JoninKotai の味方軍の将を見る。敵の上忍と首領は攻撃の予兆を読むので薄くしない。
+-- 味方の将は、手前へ来ると頭が画面の下の真ん中をおおい、自分と足元が見えなくなるので足した（#637 の PM判断 2026-12-25）。
+-- 個体がフォルダを離れる（倒れてプールへ戻る）ときは薄さを 0 に戻す。判定と当たりはサーバーのまま。
 -- 窓口の SetTemaeTomei が workspace の Attribute TemaeTomei に書いた真偽を、Config より先に見る
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +17,12 @@ type Kotai = {
 	parts: { BasePart | Decal },
 	ima: number,
 	mokuhyo: number,
+}
+
+-- 見るフォルダと、その中で薄くする体の軍（nil は両軍）
+local FOLDERS: { { name: string, gun: string? } } = {
+	{ name = "Enemies" },
+	{ name = "JoninKotai", gun = "Mikatagun" },
 }
 
 local kotaiOf: { [Instance]: Kotai } = {}
@@ -38,7 +45,7 @@ local function hajimeru(model: Instance, mokuhyo: number)
 	kotaiOf[model] = { parts = parts, ima = 0, mokuhyo = mokuhyo }
 end
 
-local function mitsukeru(folder: Instance)
+local function mitsukeru(folder: Instance, gun: string?)
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return
@@ -51,7 +58,7 @@ local function mitsukeru(folder: Instance)
 	local look = cf.LookVector
 	local focusFukasa = (camera.Focus.Position - cf.Position):Dot(look)
 	for _, model in folder:GetChildren() do
-		if not model:IsA("Model") then
+		if not model:IsA("Model") or (gun and model:GetAttribute("Gun") ~= gun) then
 			continue
 		end
 		local mokuhyo = 0
@@ -70,19 +77,25 @@ end
 
 function TemaeTomeiController.start()
 	task.spawn(function()
-		local folder = workspace:WaitForChild("Enemies")
-		folder.ChildRemoved:Connect(function(model)
-			local kotai = kotaiOf[model]
-			if kotai then
-				kaku(kotai, 0)
-				kotaiOf[model] = nil
-			end
-		end)
+		local miru: { { folder: Instance, gun: string? } } = {}
+		for _, def in FOLDERS do
+			local folder = workspace:WaitForChild(def.name)
+			folder.ChildRemoved:Connect(function(model)
+				local kotai = kotaiOf[model]
+				if kotai then
+					kaku(kotai, 0)
+					kotaiOf[model] = nil
+				end
+			end)
+			table.insert(miru, { folder = folder, gun = def.gun })
+		end
 		RunService.Heartbeat:Connect(function(dt)
 			machi -= dt
 			if machi <= 0 then
 				machi = Config.TemaeTomei.Kankaku
-				mitsukeru(folder)
+				for _, item in miru do
+					mitsukeru(item.folder, item.gun)
+				end
 			end
 			for model, kotai in kotaiOf do
 				if kotai.ima ~= kotai.mokuhyo then

@@ -898,6 +898,13 @@ export type TemaeTomeiSection = {
 	Kankaku: number,
 }
 
+export type JibunFuchiSection = {
+	Yuko: boolean,
+	Iro: { number },
+	Toumei: number,
+	Kankaku: number,
+}
+
 export type KuraSukashiSection = {
 	Yuko: boolean,
 	Tomeido: number,
@@ -2176,6 +2183,8 @@ export type KyotenSection = {
 	StageTaikyu: { [string]: { [string]: { Kyoten: number, Honjin: number, ById: { [string]: number }? } } },
 	-- 拠点の範囲に敷く軍の色の板の透け具合。Kitei が全ステージの値で、Stage はステージ ID から引く上書き（Kyoten.banToumeiOf）
 	BanToumei: { Kitei: number, Stage: { [string]: number } },
+	-- 板の四辺の線の幅（スタッド）と透け具合
+	BanFuchi: { Haba: number, Toumei: number },
 	-- 制圧した直後の耐久の、制圧した軍の上限に対する割合
 	SeiatsuRate: number,
 	GeninGekiha: number,
@@ -4086,6 +4095,7 @@ export type Config = {
 	MutoDoriMitame: MutoDoriMitameSection,
 	KintonMitame: KintonMitameSection,
 	TemaeTomei: TemaeTomeiSection,
+	JibunFuchi: JibunFuchiSection,
 	KuraSukashi: KuraSukashiSection,
 	Kamae: KamaeSection,
 	KuchuUde: KuchuUdeSection,
@@ -10554,10 +10564,19 @@ local Config: Config = {
 	TemaeTomei = {
 		Yuko = true,
 		Kin = 7,
-		En = 11,
+		En = 12.5,
 		Mae = 2,
 		Tomeido = 0.8,
 		Hayasa = 4,
+		Kankaku = 0.1,
+	},
+
+	-- 自分の体の細い縁の光（JibunFuchiController。#637 の PM判断 2026-12-25）。塗りは付けない。Iro は縁の色、Toumei は縁の透け具合、
+	-- Kankaku は出すかを見直す秒
+	JibunFuchi = {
+		Yuko = true,
+		Iro = { 255, 244, 214 },
+		Toumei = 0.35,
 		Kankaku = 0.1,
 	},
 
@@ -16845,7 +16864,10 @@ local Config: Config = {
 		-- 既定 0.85 → 0.925、伊賀2 0.93 → 0.965）。
 		-- Stage の Iga2Shin: 夜の景色（Keshiki 節の Iga2Shin）では光る板が床より明るく浮くので、既定より薄くする（#154 で 0.93 に
 		-- 画面で合わせた。0.93 で赤と青が分かり、床の模様も残った）
-		BanToumei = { Kitei = 0.925, Stage = { Iga2Shin = 0.965 } },
+		-- 2026-12-25 に、範囲と所属を四辺の線（BanFuchi）で見せて、塗りはさらに半分にした。光る板をやめて景色の暗さに従わせる（#637。
+		-- 既定 0.925 → 0.965、伊賀2 0.965 → 0.98）
+		BanToumei = { Kitei = 0.965, Stage = { Iga2Shin = 0.98 } },
+		BanFuchi = { Haba = 0.8, Toumei = 0.6 },
 		-- 制圧した直後の耐久。制圧した軍の上限に掛ける割合。1 は満耐久で、制圧した直後と取り返した直後は新しい所属の上限から
 		-- 始まる（#134 の PM判断 2026-10-22 15:36・本人の「占領直後に取り返される往復でテンポが悪い」。前は 0.5）。
 		-- 守備の補充では耐久を戻さない
@@ -21060,25 +21082,27 @@ do
 	Config.Keshiki.Koga1 = {
 		-- 高い草の上でも敵の型の外周を読めるよう、縁だけを足す（伊賀4 と同じ。#535）
 		Yocho = { Kara = 0, Made = 0, Futosa = 1, Akarusa = 1, Fuchi = 1 },
+		-- 日差しを強めて環境光を下げ、影と日なたの差を付ける。明るい所のにじみ（Bloom）は、白い服が塊に飛ばない所まで下げる
+		-- （#637 の PM判断 2026-12-25。前は明るさ 2.3・露出 0.45・コントラスト 0.04・Bloom 0.6/1.15 で、全体が白くかすんで見えた）
 		Hajime = {
 			ClockTime = 7.8,
 			GeographicLatitude = 35,
-			Brightness = 2.3,
-			ExposureCompensation = 0.45,
-			Ambient = { 124, 138, 130 },
-			OutdoorAmbient = { 190, 206, 196 },
+			Brightness = 2.9,
+			ExposureCompensation = 0.36,
+			Ambient = { 116, 130, 122 },
+			OutdoorAmbient = { 166, 180, 172 },
 			EnvironmentDiffuseScale = 0.8,
 			EnvironmentSpecularScale = 0.45,
 			Kiri = {
-				Density = 0.3,
+				Density = 0.27,
 				Offset = 0.12,
 				Color = { 228, 238, 230 },
 				Decay = { 206, 220, 212 },
 				Glare = 0.35,
 				Haze = 2.4,
 			},
-			Iro = { Brightness = 0.02, Contrast = 0.04, Saturation = -0.08, TintColor = { 240, 250, 242 } },
-			Bloom = { Intensity = 0.6, Size = 28, Threshold = 1.15 },
+			Iro = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.04, TintColor = { 240, 250, 242 } },
+			Bloom = { Intensity = 0.4, Size = 28, Threshold = 1.5 },
 			SunRays = { Intensity = 0.06, Spread = 0.7 },
 			Kumo = { Cover = 0.72, Density = 0.5, Color = { 226, 234, 230 } },
 		},

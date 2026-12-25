@@ -250,6 +250,8 @@ require(Controllers:WaitForChild("OkimonoEgakuController")).start()
 -- ロビーの高札の絵を、言語に合わせて自分の画面でだけ替える（#394。日本語の人にはプレースの絵のまま）
 require(Controllers:WaitForChild("KosatsuController")).start()
 ChushiController.start()
+-- 群れの中で自分を見分ける細い縁の光（#637）
+require(Controllers:WaitForChild("JibunFuchiController")).start()
 MokuhyoGyoController.start()
 -- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（TemaeTomei.luau）
 TemaeTomeiController.start()

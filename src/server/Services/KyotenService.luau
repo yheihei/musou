@@ -229,6 +229,8 @@ KyotenService.BAN_ATTRIBUTE = "Ban"
 -- 2026-11-02 に、敵の本陣で足が赤い面に埋まって見える本人の報告（#86）から、厚み 0.01 にして、飾りの床も下げた（yukaSageru）
 local MARKER_THICKNESS = 0.01
 local MARKER_UKI = 0.02
+-- 板の四辺の線の部品の名前（#637）
+local MARKER_FUCHI = "Fuchi"
 -- 板を敷く高さを決めるために地面の面を探す、範囲の中の間隔と、目印の下の面からの上下の幅（スタッド）。この幅の中の一番高い面
 -- から MARKER_UKI だけ浮かせる（#86 の PM判断 2026-11-01 08:46。伊賀1の8拠点は広場の板の上面が 0.15 で、目印の下の面 0 から
 -- 敷いた板の上面 0.15 と重なり、縞とまだらに見えた。幅より高い柵・箱・建物は数えず、板はその中を通す）
@@ -480,6 +482,35 @@ local function yukaSageru(kukaku: Instance)
 	end
 end
 
+-- 板の四辺に、軍の色の細い線を敷く（#637 の PM判断 2026-12-25）。塗りは敵と技の色を沈めるので薄くし、範囲と所属は
+-- 境目で見せる。値は Config の Kyoten 節の BanFuchi
+local function addFuchi(marker: BasePart)
+	local params = Config.Kyoten.BanFuchi
+	local haba = params.Haba
+	local x, z = marker.Size.X, marker.Size.Z
+	for _, def in
+		{
+			{ Vector3.new(x, MARKER_THICKNESS, haba), Vector3.new(0, 0, (z - haba) / 2) },
+			{ Vector3.new(x, MARKER_THICKNESS, haba), Vector3.new(0, 0, (haba - z) / 2) },
+			{ Vector3.new(haba, MARKER_THICKNESS, z - haba * 2), Vector3.new((x - haba) / 2, 0, 0) },
+			{ Vector3.new(haba, MARKER_THICKNESS, z - haba * 2), Vector3.new((haba - x) / 2, 0, 0) },
+		}
+	do
+		local part = Instance.new("Part")
+		part.Name = MARKER_FUCHI
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Transparency = params.Toumei
+		part.Size = def[1]
+		part.CFrame = marker.CFrame * CFrame.new(def[2] + Vector3.new(0, MARKER_THICKNESS, 0))
+		part.Parent = marker
+	end
+end
+
 -- 拠点の範囲に軍の色の板を敷く。名前と耐久の名札は、クライアント（LabelSentakuController）が選んで出す
 local function updateMarker(entry: Entry)
 	local container = markerFolder
@@ -495,7 +526,7 @@ local function updateMarker(entry: Entry)
 		created.CanTouch = false
 		created.CanQuery = false
 		created.CastShadow = false
-		created.Material = Enum.Material.Neon
+		created.Material = Enum.Material.SmoothPlastic
 		created.Transparency = Kyoten.banToumeiOf(entry.state.stageId)
 		created.Size = Vector3.new(entry.size.X, MARKER_THICKNESS, entry.size.Z)
 		-- 範囲の地面の一番高い面（無ければ目印の底面）から少し浮かせて敷く（地面と同じ高さの面がちらつかないように）。
@@ -505,11 +536,17 @@ local function updateMarker(entry: Entry)
 		local shita = Kyoten.banShitaOf(soko, takasa, MARKER_UKI)
 		created:SetAttribute("Jimen", math.round((shita - MARKER_UKI) * 1000) / 1000)
 		created.CFrame = entry.cframe * CFrame.new(0, -entry.size.Y / 2 + (shita - soko) + MARKER_THICKNESS / 2, 0)
+		addFuchi(created)
 		created.Parent = container
 		marker = created
 	end
 	local part = marker :: Part
 	part.Color = Colors.Gun[entry.state.gun]
+	for _, child in part:GetChildren() do
+		if child:IsA("BasePart") and child.Name == MARKER_FUCHI then
+			child.Color = part.Color
+		end
+	end
 end
 
 -- 拠点の今の状態を Attribute に書いてクライアントへ複製する。確認用の板を出していれば塗り直す
