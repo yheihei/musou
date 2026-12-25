@@ -41,6 +41,10 @@ KataKazari.E = {
 	NUIME = "rbxassetid://98072214893410",
 	-- 呪符 4 種（2×2 の格子。色つきの絵なので白のまま出す）
 	OFUDA = "rbxassetid://80976539337964",
+	-- 字の書かれた巻物の帯（色つき。上下がつながる）
+	KAMI = "rbxassetid://108677757096748",
+	-- 筆で描いた、炎の舌のある狐の尾（下が付け根、上が先。縦:横 = 2:1。上下はつながらない。宇迦の奥義の尾と狐火。#634）
+	KITSUNE_O = "rbxassetid://136334732392533",
 }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -272,6 +276,7 @@ export type Wa = {
 	beams: { Beam },
 	hankei: number,
 	toumei: number,
+	neru: boolean,
 }
 
 -- 輪を何本の弧でつなぐか（3 本なら、1 本が 120 度の弧で、ほぼ真円になる）
@@ -279,8 +284,8 @@ local WA_BUN = 3
 
 -- 輪の絵の帯を作る（まだ透明で、置いていない）。弧 3 本をつないだ輪で、置く所・半径は waWoOku、濃さは waWoMiseru で毎フレーム
 -- 書ける。広がる輪・回る陣に使う（前は Neon の部品を並べた輪で、角ばった白い棒に見えた。#557）。haba は帯の幅。
--- 絵は弧 1 本に 1 枚（輪 1 周に 3 枚）
-function KataKazari.wa(dogu: Dogu, haba: number, image: string, color: Color3, hikari: number): Wa
+-- 絵は弧 1 本に 1 枚（輪 1 周に 3 枚）。帯は円の面に垂直に立つ（低い筒の形）。neru なら円の面に寝かせる（地面の陣。#634）
+function KataKazari.wa(dogu: Dogu, haba: number, image: string, color: Color3, hikari: number, neru: boolean?): Wa
 	local dai = dogu.buhin(Vector3.new(0.2, 0.2, 0.2), color, 1)
 	local tsuke: { Attachment } = {}
 	for index = 1, WA_BUN do
@@ -308,7 +313,7 @@ function KataKazari.wa(dogu: Dogu, haba: number, image: string, color: Color3, h
 		beam.Parent = dai
 		beams[index] = beam
 	end
-	return { dai = dai, tsuke = tsuke, beams = beams, hankei = -1, toumei = 1 }
+	return { dai = dai, tsuke = tsuke, beams = beams, hankei = -1, toumei = 1, neru = neru == true }
 end
 
 -- 輪 wa を、中心と向き base の面の上に、半径 hankei で置く（base を回せば輪の絵も回る）
@@ -321,11 +326,14 @@ function KataKazari.waWoOku(wa: Wa, base: CFrame, hankei: number)
 	local hiraki = math.pi * 2 / WA_BUN
 	-- 円弧に近い曲線になる、端から制御点までの長さ
 	local magari = 4 / 3 * math.tan(hiraki / 4) * hankei
+	-- 帯の幅は Attachment の Y 軸の向きに広がるので、寝かせる時は進む向き（X 軸）のまわりに倒す
+	local taosu = if wa.neru then CFrame.Angles(math.pi / 2, 0, 0) else CFrame.identity
 	for index, attachment in wa.tsuke do
 		-- 円の上の点で、X 軸を進む向き（接線）、Y 軸を円の面の向きにする（koObi と同じ）
 		attachment.CFrame = CFrame.Angles(0, hiraki * (index - 1), 0)
 			* CFrame.new(0, 0, -hankei)
 			* CFrame.Angles(0, math.pi, 0)
+			* taosu
 	end
 	for _, beam in wa.beams do
 		beam.CurveSize0 = magari
@@ -377,10 +385,10 @@ function KataKazari.eOf(name: string): string?
 end
 
 -- 絵を貼った見えない帯を、消さずに持っておく。取っておいただけの絵は、帯（Beam）に初めて貼ってから約 0.3 秒のあいだ絵にならず、
--- 地面の帯が色の板に見えた（コンガの地割れ。#557）
-local function motsu()
+-- 地面の帯が色の板に見えた（コンガの地割れ。#557）。粒（ParticleEmitter）の絵も、持っておかないと初めの約 0.4 秒はぼける（#634）
+function KataKazari.motsu(name: string, images: { string }): Part
 	local dai = Instance.new("Part")
-	dai.Name = "KataKazariE"
+	dai.Name = name
 	dai.Anchored = true
 	dai.CanCollide = false
 	dai.CanQuery = false
@@ -392,7 +400,7 @@ local function motsu()
 	local saki = Instance.new("Attachment")
 	saki.Position = Vector3.new(0, 0, -1)
 	saki.Parent = dai
-	for _, image in KataKazari.E :: { [string]: string } do
+	for _, image in images do
 		local beam = Instance.new("Beam")
 		beam.Attachment0 = moto
 		beam.Attachment1 = saki
@@ -402,21 +410,24 @@ local function motsu()
 		beam.Parent = dai
 	end
 	dai.Parent = workspace
+	return dai
 end
 
 -- 絵を先に読む（初めて出す時に、灰色やぼやけた絵で出るのを防ぐ）
 function KataKazari.yomu()
 	local list: { Instance } = {}
+	local images: { string } = {}
 	for _, image in KataKazari.E :: { [string]: string } do
 		local label = Instance.new("ImageLabel")
 		label.Image = image
 		table.insert(list, label)
+		table.insert(images, image)
 	end
 	ContentProvider:PreloadAsync(list)
 	for _, instance in list do
 		instance:Destroy()
 	end
-	motsu()
+	KataKazari.motsu("KataKazariE", images)
 end
 
 return KataKazari

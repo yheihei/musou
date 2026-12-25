@@ -3,7 +3,8 @@
 -- 形と道具は KataEgakuDogu.luau、呼ぶのは KataEnshutsuController（種類で引くだけ）。描くだけで、判定・ダメージ・予兆の印には触らない。
 --
 -- 色は橙・朱・金と白い芯（姉のイズナの青白い狐火と分ける）。通常とチャージの素材は、呪符の絵と筆の筋の絵（KataKazari。#557。
--- 前は白い Neon の板の護符と、Neon の線・円柱で、仮の部品に見えた）と組み込みの粒の絵。乱舞（UkaKyubi）は前のまま
+-- 前は白い Neon の板の護符と、Neon の線・円柱で、仮の部品に見えた）と組み込みの粒の絵。乱舞（UkaKyubi）は、将は前のまま、操作
+-- キャラ（型の Enshutsu の O を渡された時）は尾と火柱を筆で描いた狐の尾の絵にする（#634）
 -- - UkaFuda（札打ち）: 判定の時刻に、呪符 1 枚が直線の上を判定の速さで飛ぶ（朱の残光）。届く時刻 = 当たる時刻。届いた所に細かい閃光
 -- - UkaNimai（二枚返し）: 判定 1 つにつき 1 枚（判定の Yaw の向きへ）。左右へ開いた 2 枚になる
 -- - UkaKitsunebi（狐火の札）: 溜めの後半、前の地面に貼った札から朱のかすれた筋が帯の先まで伸びる。当たりで筋の上を手前から奥へ
@@ -18,6 +19,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionState = require(ReplicatedStorage.Shared.ActionState)
+local Config = require(ReplicatedStorage.Shared.Config)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local Hibashira = require(script.Parent.Parent.Hibashira)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
@@ -58,9 +60,22 @@ local O_AKI = 0.42
 local O_NOBIRU = 0.16
 local O_FURU_MAE = 0.14
 local O_FURU = 0.2
--- 尾の付け根の後ろへの離れと、いちばん濃い時の透明度（どちらも、根の高さ・開きと同じく型の Enshutsu の O で替えられる。#612）
+-- 尾の付け根の後ろへの離れと、いちばん濃い時の透明度
 local O_USHIRO = 0.7
 local O_TOUMEI = 0.12
+-- 操作キャラの奥義の尾（型の Enshutsu の O を渡された時だけ。#612・#634）。筆で描いた狐の尾の絵の帯: 1 本が伸びる秒、伸びきる時に
+-- 行き過ぎて戻る強さ、付け根と先の曲がり（扇の外の向きへ。長さの向きを 1 として）、曲がりの揺れ、振り下ろす時に先が付け根に遅れる秒、
+-- 帯の分け方、光り方、柱の代わりに立てる狐火の幅（高さに対する割合）と、濃いまま残る割合（Nokori に対して）
+local FO_NOBIRU = 0.22
+local FO_HAZUMI = 1.5
+local FO_NE_MAGARI = -0.5
+local FO_SAKI_MAGARI = 0.6
+local FO_YURE = 0.2
+local FO_OKURE = 0.07
+local FO_FUSHI = 10
+local FO_HIKARI = 0.3
+local FO_HONOO = 0.52
+local FO_TAMOTSU = 0.45
 -- 護符の絵（KataKazari.E.OFUDA。2×2 の格子に 4 種）。1 コマのピクセル、コマの中の札の幅と長さ（コマに対する割合）、コマごとの
 -- 格子の位置と絵の中の札の傾き（度。同じだけ回して、板にまっすぐ貼る）
 local FUDA_E_PX = 256
@@ -287,14 +302,29 @@ end
 -- 炎の尾を立てる（Hibashira の柱と同じ並びの表）。柱ごとに、okure 秒後に根元から立ち上がり、先を揺らしながら nokori 秒で
 -- 薄れて消える絵の帯（根元が太く先が細い。カメラへ向く）。帯は立ち始める時に作る（1 フレームに HONOO_KOMA 本まで）。
 -- akari なら真ん中の 1 本に明かりを付ける
-local function honooWoTateru(dogu: Dogu, iro: Color3, nokori: number, list: { Hashira }, akari: boolean)
+local function honooWoTateru(
+	dogu: Dogu,
+	iro: Color3,
+	nokori: number,
+	list: { Hashira },
+	akari: boolean,
+	kitsunebi: boolean?
+)
 	local items: { { obi: KataKazari.Obi?, saki: Attachment?, hashira: Hashira } } = {}
 	local saigo = 0
 	for index, hashira in list do
 		items[index] = { obi = nil, saki = nil, hashira = hashira }
 		saigo = math.max(saigo, hashira.okure)
 	end
-	local iroNami = ColorSequence.new(iro:Lerp(SHIN, HONOO_SHIN), SHU)
+	local iroNami = if kitsunebi
+		then ColorSequence.new({
+			ColorSequenceKeypoint.new(0, SHIN),
+			ColorSequenceKeypoint.new(0.35, iro:Lerp(SHIN, HONOO_SHIN)),
+			ColorSequenceKeypoint.new(1, iro:Lerp(SHU, 0.35)),
+		})
+		else ColorSequence.new(iro:Lerp(SHIN, HONOO_SHIN), SHU)
+	-- 狐火は、立った後しばらく濃いまま残ってから薄れる
+	local tamotsu = if kitsunebi then nokori * FO_TAMOTSU else 0
 	local akariBan = math.ceil(#list / 2)
 	dogu.tasu({
 		hajime = os.clock(),
@@ -314,20 +344,21 @@ local function honooWoTateru(dogu: Dogu, iro: Color3, nokori: number, list: { Ha
 						continue
 					end
 					tsukutta += 1
-					local haba = hashira.futosa * HONOO_HABA
+					local haba = if kitsunebi then hashira.takasa * FO_HONOO else hashira.futosa * HONOO_HABA
 					-- 先は少し横へずらして張る（真上へ張ると台の向きが定まらない。先は下で毎フレーム置き直す）
 					local made = KataKazari.obi(
 						dogu,
 						ne,
 						ue + Vector3.new(0.1, 0, 0),
 						haba,
-						haba * HONOO_SAKI,
-						KataKazari.E.OMOI,
+						if kitsunebi then haba else haba * HONOO_SAKI,
+						if kitsunebi then KataKazari.E.KITSUNE_O else KataKazari.E.OMOI,
 						iro,
 						HONOO_HIKARI
 					)
 					made.beam.Color = iroNami
-					made.beam.TextureSpeed = HONOO_NAGARE
+					-- 尾の絵は 1 つの形なので流さない（上下がつながらない）
+					made.beam.TextureSpeed = if kitsunebi then 0 else HONOO_NAGARE
 					if akari and index == akariBan then
 						local light = Instance.new("PointLight")
 						light.Color = iro
@@ -340,7 +371,7 @@ local function honooWoTateru(dogu: Dogu, iro: Color3, nokori: number, list: { Ha
 				end
 				local obi = item.obi :: KataKazari.Obi
 				local nobi = math.clamp(u / HONOO_TATSU, 0, 1)
-				local kosa = 1 - math.clamp((u - HONOO_TATSU) / nokori, 0, 1)
+				local kosa = 1 - math.clamp((u - HONOO_TATSU - tamotsu) / (nokori - tamotsu), 0, 1)
 				local saki = item.saki
 				if saki then
 					local yure = HONOO_YURE * nobi
@@ -687,8 +718,10 @@ Uka.UkaHomuraOgi = {
 	end,
 }
 
--- 九尾: 尾 1 本（節 3 つと白い先）。kaku は扇の中の向き（度。真上が 0、体の右が正）、deru は開き始める秒、furu は振り下ろす判定の時刻
-type O = { fushi: { Part }, saki: Part, kaku: number, deru: number, furu: number, ban: number }
+-- 九尾: 尾 1 本の段取り。kaku は扇の中の向き（度。真上が 0、体の右が正）、deru は開き始める秒、furu は振り下ろす判定の時刻
+type ODan = { kaku: number, deru: number, furu: number }
+-- 尾の並びの置き方。ne は付け根、mae と migi は体の前と右（水平）
+type ONarabi = { oku: (t: number, ne: Vector3, mae: Vector3, migi: Vector3) -> (), kesu: () -> () }
 
 -- 尾の節の太さ（根・中・先。狐の尾のふくらみ）
 local O_FUTOSA = { 0.6, 1, 0.75 }
@@ -705,52 +738,177 @@ local function kumiOf(j: number, kazu: number, kai: number): number
 	return math.min(3, kai)
 end
 
+-- 尾 kazu 本を、真上から左右へ hiraki 度の扇に並べる。開く順は 真ん中 → 右隣 → 左隣 → …（1 本ずつ）
+local function oNoDan(bamen: Bamen, kazu: number, hiraki: number): { ODan }
+	local yobi = bamen.timeline.Startup
+	local toki: { number } = {}
+	for index, hit in ActionState.hits(bamen.timeline) do
+		toki[index] = hit.at
+	end
+	local naka = (kazu + 1) / 2
+	local list: { ODan } = {}
+	for j = 1, kazu do
+		local jun = math.max(math.abs(j - naka) * 2 - (if j < naka then 1 else 0), 0)
+		list[j] = {
+			kaku = if kazu > 1 then hiraki * (1 - 2 * (j - 1) / (kazu - 1)) else 0,
+			deru = O_HAJIME + math.max(yobi - O_HAJIME - O_AKI, 0) * (if kazu > 1 then jun / (kazu - 1) else 0),
+			furu = toki[kumiOf(j, kazu, math.max(#toki, 1))] or yobi,
+		}
+	end
+	return list
+end
+
+-- 振り下ろしの進み（0〜1。1 で消える）
+local function oNoFuri(dan: ODan, t: number): number
+	return math.clamp((t - (dan.furu - O_FURU_MAE)) / O_FURU, 0, 1)
+end
+
+-- 尾 j 本目の、時刻 t の向き。開いた尾はゆっくり揺れ、振り下ろす尾は、いったん頭の上へ立ってから前（少し上）へ倒れる（体の横を
+-- 通さない）。倒れる先は、開いていた側へ少し振る
+local function oNoMuki(dan: ODan, j: number, t: number, mae: Vector3, migi: Vector3): Vector3
+	local furi = oNoFuri(dan, t)
+	local a = math.rad(dan.kaku) + math.rad(5) * math.sin(t * 3.2 + j * 1.7)
+	local hiraku = migi * math.sin(a) + UP * math.cos(a)
+	local saki = (mae + UP * 0.25).Unit
+	local ue = (UP + hiraku * 0.35).Unit
+	local mukau = (saki + migi * (math.sin(math.rad(dan.kaku)) * 0.35)).Unit
+	local awase = if furi < 0.45 then hiraku:Lerp(ue, furi / 0.45) else ue:Lerp(mukau, (furi - 0.45) / 0.55)
+	return if awase.Magnitude > 0.01 then awase.Unit else saki
+end
+
+-- 将の尾: 部品の節 3 つと白い先
+local function buhinNoO(dogu: Dogu, list: { ODan }, iro: Color3, iro2: Color3): ONarabi
+	local fushiIro = { iro, iro:Lerp(iro2, 0.5), iro2 }
+	local oList: { { fushi: { Part }, saki: Part } } = {}
+	for j in list do
+		local fushi: { Part } = {}
+		for index = 1, 3 do
+			fushi[index] = dogu.buhin(Vector3.new(O_FUTOSA[index], 0.45, 1), fushiIro[index], 1)
+		end
+		local saki = dogu.buhin(Vector3.new(0.9, 0.9, 0.9), SHIN, 1)
+		saki.Shape = Enum.PartType.Ball
+		oList[j] = { fushi = fushi, saki = saki }
+	end
+	return {
+		oku = function(t: number, ne: Vector3, mae: Vector3, migi: Vector3)
+			for j, o in oList do
+				local dan = list[j]
+				local nobi = math.clamp((t - dan.deru) / O_NOBIRU, 0, 1)
+				local furi = oNoFuri(dan, t)
+				if nobi <= 0 or furi >= 1 then
+					for _, part in o.fushi do
+						part.Transparency = 1
+					end
+					o.saki.Transparency = 1
+					continue
+				end
+				local muki = oNoMuki(dan, j, t, mae, migi)
+				local nagasa = O_NAGASA * (1 - (1 - nobi) ^ 2) * (1 + 0.45 * furi)
+				local fukurami = 1.3 * (1 - furi)
+				local toumei = dogu.toumeiOf(O_TOUMEI, nobi * (1 - math.clamp((furi - 0.55) / 0.45, 0, 1)))
+				local mae0 = ne
+				for index, part in o.fushi do
+					local s = index / 3
+					local ten = ne + muki * (nagasa * s) - mae * (fukurami * math.sin(math.pi * s * 0.9))
+					local sa = ten - mae0
+					local fushiNagasa = sa.Magnitude
+					if fushiNagasa > 0.02 then
+						part.Size = Vector3.new(O_FUTOSA[index], 0.45, fushiNagasa * 1.1)
+						part.CFrame = CFrame.lookAt(mae0 + sa / 2, ten)
+					end
+					part.Transparency = toumei
+					mae0 = ten
+				end
+				o.saki.Position = mae0
+				o.saki.Transparency = toumei
+			end
+		end,
+		kesu = function()
+			for _, o in oList do
+				dogu.kesuAll(o.fushi)
+				o.saki:Destroy()
+			end
+		end,
+	}
+end
+
+-- 操作キャラの尾（#634。前は将と同じ部品で、節の継ぎ目が見えた）: 筆で描いた狐の尾の絵を、カメラへ向く曲がった帯に貼る。体の周りの
+-- 輪の外から伸び、先が扇の外へ反って揺れる。振り下ろす時は、先が付け根に遅れてしなる
+local function fudeNoO(dogu: Dogu, oki: Config.OMitameDef, list: { ODan }, iro: Color3, iro2: Color3): ONarabi
+	local iroNami = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, SHU:Lerp(iro, 0.25)),
+		ColorSequenceKeypoint.new(0.45, iro),
+		ColorSequenceKeypoint.new(0.8, iro2),
+		ColorSequenceKeypoint.new(1, SHIN),
+	})
+	local oList: { { dai: Part, beam: Beam, moto: Attachment, saki: Attachment } } = {}
+	for j in list do
+		local obi = KataKazari.obi(dogu, Vector3.zero, UP, 1, 1, KataKazari.E.KITSUNE_O, iro, FO_HIKARI)
+		obi.beam.Color = iroNami
+		obi.beam.Segments = FO_FUSHI
+		oList[j] = {
+			dai = obi.dai,
+			beam = obi.beam,
+			moto = obi.beam.Attachment0 :: Attachment,
+			saki = obi.beam.Attachment1 :: Attachment,
+		}
+	end
+	return {
+		oku = function(t: number, ne: Vector3, mae: Vector3, migi: Vector3)
+			for j, o in oList do
+				local dan = list[j]
+				local nobi = math.clamp((t - dan.deru) / FO_NOBIRU, 0, 1)
+				local furi = oNoFuri(dan, t)
+				if nobi <= 0 or furi >= 1 then
+					o.beam.Enabled = false
+					continue
+				end
+				local muki = oNoMuki(dan, j, t, mae, migi)
+				local mukiSaki = oNoMuki(dan, j, t - FO_OKURE, mae, migi)
+				-- 伸びきる時に少し行き過ぎて戻る
+				local x = nobi - 1
+				local nagasa = oki.Nagasa * (1 + (FO_HAZUMI + 1) * x ^ 3 + FO_HAZUMI * x ^ 2) * (1 + 0.45 * furi)
+				local moto = ne + muki * oki.Uchi
+				local saki = ne + mukiSaki * (oki.Uchi + nagasa)
+				-- 扇の面の中で、尾の長さの向きから外（体から離れる側）への向き
+				local soto = muki:Cross(mae) * (if dan.kaku < 0 then -1 else 1)
+				local magaru = 1 - furi
+				local yure = FO_YURE * math.sin(t * 5 + j * 1.3)
+				local deru = (muki + soto * ((FO_NE_MAGARI + yure) * magaru)).Unit
+				local hairu = (mukiSaki + soto * ((FO_SAKI_MAGARI - yure) * magaru)).Unit
+				-- Beam の曲がりは、Attachment の X 軸の向きへふくらむ
+				o.moto.WorldCFrame = CFrame.lookAt(moto, moto + deru, mae) * CFrame.Angles(0, math.pi / 2, 0)
+				o.saki.WorldCFrame = CFrame.lookAt(saki, saki + hairu, mae) * CFrame.Angles(0, math.pi / 2, 0)
+				o.beam.CurveSize0 = nagasa * 0.38
+				o.beam.CurveSize1 = nagasa * 0.38
+				o.beam.Width0 = nagasa * oki.Haba
+				o.beam.Width1 = nagasa * oki.Haba
+				o.beam.Transparency = NumberSequence.new(
+					dogu.toumeiOf(oki.Toumei, math.min(nobi * 2, 1) * (1 - math.clamp((furi - 0.55) / 0.45, 0, 1)))
+				)
+				o.beam.Enabled = true
+			end
+		end,
+		kesu = function()
+			for _, o in oList do
+				o.dai:Destroy()
+			end
+		end,
+	}
+end
+
 Uka.UkaKyubi = {
 	-- 溜めの間: 背に尾が真ん中から外へ 1 本ずつ開く。当たりの少し前から、その回の組の尾が前へ振り下ろされて消える
 	hajime = function(dogu: Dogu, bamen: Bamen)
 		local def = bamen.def
-		local yobi = bamen.timeline.Startup
-		local toki: { number } = {}
-		for index, hit in ActionState.hits(bamen.timeline) do
-			toki[index] = hit.at
-		end
-		local kai = math.max(#toki, 1)
+		local oki = def.O
 		local kazu = math.clamp(math.floor(def.Kazu), 1, 12)
 		local iro = dogu.iroOf(def.Iro)
 		local iro2 = dogu.iroOf(def.Iro2)
-		-- 尾の置き方（操作キャラの奥義だけが渡す。#612）。無ければ腰から開く
-		local oki = def.O
+		local list = oNoDan(bamen, kazu, if oki then oki.Hiraki else O_HIRAKI)
+		local narabi = if oki then fudeNoO(dogu, oki, list, iro, iro2) else buhinNoO(dogu, list, iro, iro2)
 		local neTakasa = if oki then oki.Ne else O_NE
 		local neUshiro = if oki then oki.Ushiro else O_USHIRO
-		local uchi = if oki then oki.Uchi else 0
-		local hiraki = if oki then oki.Hiraki else O_HIRAKI
-		local koi = if oki then oki.Toumei else O_TOUMEI
-		local kurai = Color3.new(0, 0, 0)
-		local oIro = if oki then kurai:Lerp(iro, oki.Akarusa) else iro
-		local oIro2 = if oki then kurai:Lerp(iro:Lerp(iro2, oki.Saki), oki.Akarusa) else iro2
-		local fushiIro = { oIro, oIro:Lerp(oIro2, 0.5), oIro2 }
-		local naka = (kazu + 1) / 2
-		local oList: { O } = {}
-		for j = 1, kazu do
-			-- 開く順: 真ん中 → 右隣 → 左隣 → …（1 本ずつ）
-			local hanare = math.abs(j - naka)
-			local jun = math.max(hanare * 2 - (if j < naka then 1 else 0), 0)
-			local fushi: { Part } = {}
-			for index = 1, 3 do
-				fushi[index] = dogu.buhin(Vector3.new(O_FUTOSA[index], 0.45, 1), fushiIro[index], 1)
-			end
-			local saki = dogu.buhin(Vector3.new(0.9, 0.9, 0.9), if oki then oIro2 else SHIN, 1)
-			saki.Shape = Enum.PartType.Ball
-			local ban = kumiOf(j, kazu, kai)
-			oList[j] = {
-				fushi = fushi,
-				saki = saki,
-				kaku = if kazu > 1 then hiraki * (1 - 2 * (j - 1) / (kazu - 1)) else 0,
-				deru = O_HAJIME + math.max(yobi - O_HAJIME - O_AKI, 0) * (if kazu > 1 then jun / (kazu - 1) else 0),
-				furu = toki[ban] or yobi,
-				ban = ban,
-			}
-		end
 		-- 溜めから締めまで、腰から立ちのぼる火の粉
 		local hinoko = dogu.buhin(Vector3.new(2.4, 0.6, 2.4), iro, 1)
 		local emitter = Instance.new("ParticleEmitter")
@@ -766,61 +924,20 @@ Uka.UkaKyubi = {
 		emitter.Rate = 16
 		emitter.Enabled = false
 		emitter.Parent = hinoko
-		local owari = toki[#toki] or yobi
+		local owari = bamen.timeline.Startup
+		for _, hit in ActionState.hits(bamen.timeline) do
+			owari = math.max(owari, hit.at)
+		end
 		bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
 			local here = root.Position
 			local mae = mukiOf(root)
-			local migi = mae:Cross(UP)
 			local ne = Vector3.new(here.X, ashimoto + neTakasa, here.Z) - mae * neUshiro
 			hinoko.Position = ne
 			emitter.Enabled = t >= O_HAJIME and t <= owari
-			-- 振り下ろす先（前・少し上）
-			local saki = (mae + UP * 0.25).Unit
-			for j, o in oList do
-				local nobi = math.clamp((t - o.deru) / O_NOBIRU, 0, 1)
-				local furi = math.clamp((t - (o.furu - O_FURU_MAE)) / O_FURU, 0, 1)
-				if nobi <= 0 or furi >= 1 then
-					for _, part in o.fushi do
-						part.Transparency = 1
-					end
-					o.saki.Transparency = 1
-					continue
-				end
-				-- 開いた尾は、ゆっくり揺れる
-				local a = math.rad(o.kaku) + math.rad(5) * math.sin(t * 3.2 + j * 1.7)
-				local hiraku = migi * math.sin(a) + UP * math.cos(a)
-				-- 振り下ろす尾は、いったん頭の上へ立ってから前へ倒れる（体の横を通さない）。倒れる先は、開いていた側へ少し振る
-				local ue = (UP + hiraku * 0.35).Unit
-				local mukau = (saki + migi * (math.sin(math.rad(o.kaku)) * 0.35)).Unit
-				local awase = if furi < 0.45 then hiraku:Lerp(ue, furi / 0.45) else ue:Lerp(mukau, (furi - 0.45) / 0.55)
-				local muki = if awase.Magnitude > 0.01 then awase.Unit else saki
-				local nagasa = O_NAGASA * (1 - (1 - nobi) ^ 2) * (1 + 0.45 * furi)
-				local fukurami = 1.3 * (1 - furi)
-				local kosa = nobi * (1 - math.clamp((furi - 0.55) / 0.45, 0, 1))
-				local toumei = dogu.toumeiOf(koi, kosa)
-				local moto = ne + muki * uchi
-				local mae0 = moto
-				for index, part in o.fushi do
-					local s = index / 3
-					local ten = moto + muki * (nagasa * s) - mae * (fukurami * math.sin(math.pi * s * 0.9))
-					local sa = ten - mae0
-					local fushiNagasa = sa.Magnitude
-					if fushiNagasa > 0.02 then
-						part.Size = Vector3.new(O_FUTOSA[index], 0.45, fushiNagasa * 1.1)
-						part.CFrame = CFrame.lookAt(mae0 + sa / 2, ten)
-					end
-					part.Transparency = toumei
-					mae0 = ten
-				end
-				o.saki.Position = mae0
-				o.saki.Transparency = toumei
-			end
+			narabi.oku(t, ne, mae, mae:Cross(UP))
 		end
 		table.insert(bamen.jotai.kesu, function()
-			for _, o in oList do
-				dogu.kesuAll(o.fushi)
-				o.saki:Destroy()
-			end
+			narabi.kesu()
 			emitter.Enabled = false
 			-- 出ていた粒が消えてから片付ける
 			task.delay(1, function()
@@ -865,9 +982,14 @@ Uka.UkaKyubi = {
 				})
 			end
 		end
-		hibashira(dogu, def, list, true)
-		local base = CFrame.lookAt(jimen + Vector3.new(0, UKI, 0), jimen + Vector3.new(0, UKI, 0) + mae)
-		ogiNoNami(dogu, def, base, hankei, math.rad(kaku), iro, if saigo then 0.9 else 0.5)
+		if def.O then
+			-- 操作キャラの奥義は、光る柱と地面の弧（白と黄の棒に見える）の代わりに、尾の絵の狐火を立てる
+			honooWoTateru(dogu, iro, def.Nokori, list, true, true)
+		else
+			hibashira(dogu, def, list, true)
+			local base = CFrame.lookAt(jimen + Vector3.new(0, UKI, 0), jimen + Vector3.new(0, UKI, 0) + mae)
+			ogiNoNami(dogu, def, base, hankei, math.rad(kaku), iro, if saigo then 0.9 else 0.5)
+		end
 		if saigo then
 			local naka = jimen + mae * (hankei * 0.55) + Vector3.new(0, 4, 0)
 			-- 締めの火の粉と煙は、操作キャラの手前に重なる時は減らす（体を隠さない。#307）

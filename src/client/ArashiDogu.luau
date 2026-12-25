@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local KataMesh = require(ReplicatedStorage.Shared.KataMesh)
 local KataEgakuDogu = require(script.Parent.KataEgakuDogu)
+local KataKazari = require(script.Parent.KataKazari)
 
 type Dogu = KataEgakuDogu.Dogu
 
@@ -72,7 +73,7 @@ ArashiDogu.ZAN_SEISAI = yotsuSeisai("111195616291610")
 ArashiDogu.KINTON_WARE = yotsuSeisai("134273274012065")
 ArashiDogu.TSUCHI = yotsuSeisai("137767309941926")
 -- 巻物の帯（Beam の絵。Beam は絵の縦を長さの向きに張るので、帯を縦に置いた絵。上下がつながる）
-ArashiDogu.KAMI = "rbxassetid://108677757096748"
+ArashiDogu.KAMI = KataKazari.E.KAMI
 
 -- 片付けで 1 フレームに消す物の数と、片付け終えるまでの秒の上限
 local KATAZUKE_HITOKOMA = 8
@@ -263,6 +264,37 @@ function ArashiDogu.herasu(dogu: Dogu, ichi: Vector3, haba: number): number
 	return 1 - 0.75 * math.max(dogu.temaeOf(ichi, haba), soba)
 end
 
+-- 操作キャラの技（C4 と奥義）の粒の絵。選んでいる人物の分だけ、読んだ後も手放さずに持つ（KataKazari.motsu）。手放した絵は低い
+-- 解像度から読み直すので、出撃して初めての奥義だけ、粒が約 0.4 秒ぼけていた（#634）。ネムとシャオランの絵は WazaIkimono が持つ
+local SOSA: { [string]: { E } } = {
+	Jin = {
+		ArashiDogu.BAKUEN,
+		ArashiDogu.KEMURI_SUJI,
+		ArashiDogu.KATON,
+		ArashiDogu.BAKUHATSU,
+		ArashiDogu.HONOO_AKA,
+	},
+	Torika = { ArashiDogu.DOKU_SHIBUKI, ArashiDogu.DOKU_EKI, ArashiDogu.DOKU_AWA, ArashiDogu.BAKUEN },
+	Sekishusai = { ArashiDogu.ZAN_SEISAI },
+	KanaOni = { ArashiDogu.KINTON_WARE, ArashiDogu.TSUCHI },
+	Oto = { ArashiDogu.USAGI, ArashiDogu.USAGI_HIDARI },
+	Uka = { ArashiDogu.KITSUNE_AKA, ArashiDogu.HONOO_AKA },
+}
+local sosaDai: Part? = nil
+
+-- 選んでいる人物の粒の絵に持ち替える
+local function sosaWoMotsu()
+	local images: { string } = {}
+	for _, e in SOSA[Players.LocalPlayer:GetAttribute("CharacterId") or ""] or {} do
+		table.insert(images, e.image)
+	end
+	local mae = sosaDai
+	sosaDai = if #images > 0 then KataKazari.motsu("ArashiE", images) else nil
+	if mae then
+		mae:Destroy()
+	end
+end
+
 -- 絵とメッシュを先に読む（初めての乱舞の途中まで、粒が出ない・釘が灰色のままになるのを防ぐ）
 function ArashiDogu.yomu()
 	local list: { Instance } = {}
@@ -322,6 +354,8 @@ function ArashiDogu.yomu()
 			instance:Destroy()
 		end
 	end
+	Players.LocalPlayer:GetAttributeChangedSignal("CharacterId"):Connect(sosaWoMotsu)
+	sosaWoMotsu()
 end
 
 return ArashiDogu

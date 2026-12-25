@@ -13,7 +13,8 @@
 --   群れが走り切る頃に、大兎が於兎の後ろへ落ちて白い粒を上げる。群れと大兎の部品は、予備動作の間に数フレームに分けて
 --   先に作り、見えないまま置いておく（#317。当たりのフレームに作る重さを分ける。見た目は同じ）
 --
--- 色は桜色（Iro か Iro2）と白と生成りの紙。乱舞の陣・紙・輪は光る部品（Neon）。兎は光らせない（#308。昼の戦場で白く飛んで玉に
+-- 色は桜色（Iro か Iro2）と白と生成りの紙。乱舞の陣・紙・輪は、将は光る部品（Neon）、操作キャラ（型の Enshutsu の Fude）は筆の輪と
+-- 字の書かれた巻物の帯の絵（#634。光る部品は後ろのカメラで白い塊と線に見えた）。兎は光らせない（#308。昼の戦場で白く飛んで玉に
 -- 見えた）。体・頭・耳・顔を色で分けた 12 部品で組む（下の USAGI_BUHIN）
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +28,23 @@ type Bamen = KataEgakuDogu.Bamen
 
 -- 生成りの紙の色（乱舞の頭の上の紙の輪。通常の 3 つの紙の帯は型の Iro）
 local KAMI = Color3.fromRGB(255, 244, 214)
+-- 頭の上の紙の輪の、開き始める秒・開ききるまでの秒・足もとからの高さ・開く前と開いた分の半径
+local KAMI_HAJIME = 0.15
+local KAMI_HIRAKU = 0.3
+local KAMI_TAKASA = 6.9
+local KAMI_HANKEI = { 0.6, 2.8 }
+-- 操作キャラの奥義の陣と紙の輪（#634）: 筆の輪（判定の半径まで広がる外と、足もとの内）の幅・内の輪の半径・薄さ・回る速さ、巻物の帯の
+-- 高さ・幅と絵 1 枚の長さ・開いた半径（スタッド）・回る速さ・輪の傾き（ラジアン）
+local FUDE_JIN_HABA = { 2.8, 2.2 }
+local FUDE_JIN_UCHI = 5.6
+local FUDE_JIN_TOUMEI = 0.1
+local FUDE_JIN_MAWARU = 1.1
+local MAKI_TAKASA = 7.3
+local MAKI_HABA = 1.5
+local MAKI_E_NAGASA = 6
+local MAKI_HANKEI = 3.6
+local MAKI_MAWARU = 5
+local MAKI_KATAMUKI = 0.16
 -- 地面の線の、地面からの高さ
 local UKI = 0.22
 -- 通常の筆の帯（#557。巻物から走る墨の跡。かすれた筆の絵 KASURE の帯で、面はカメラへ向く）。光の足し込みと、いちばん濃い時の
@@ -781,13 +799,17 @@ local function kakudoOf(root: BasePart): number
 	return math.atan2(-muki.X, -muki.Z)
 end
 
--- 乱舞（口寄せ・百兎走）の予兆。頭の上に開いた紙の輪と、足もとに判定の半径まで広がる陣（外の輪と、兎の走る向きの線）
-local function hyakuHajime(dogu: Dogu, bamen: Bamen)
-	local def = bamen.def
-	local hankei = bamen.hankei
-	local yobi = bamen.timeline.Startup
-	local momo = dogu.iroOf(def.Iro)
-	local kazu = math.max(math.floor(def.Kazu), 1)
+-- 乱舞の予兆の見た目。jin は足もとの陣（base は中心、r は今の半径、moto は体の向き）、kami は頭の上の紙の輪（hiraku は開いた割合。
+-- nil なら隠す）
+type Yochou = {
+	jin: (t: number, base: CFrame, r: number, moto: number, kosa: number) -> (),
+	kami: (t: number, ichi: Vector3, hiraku: number?) -> (),
+	jinKesu: () -> (),
+	kamiKesu: () -> (),
+}
+
+-- 将の予兆: 光る部品の輪と、兎の走る向きの細い線、紙の輪
+local function buhinNoYochou(dogu: Dogu, momo: Color3, kazu: number, hankei: number): Yochou
 	local soto = dogu.waWoTsukuru(20, momo)
 	local sen: { Part } = {}
 	for index = 1, kazu do
@@ -799,6 +821,116 @@ local function hyakuHajime(dogu: Dogu, bamen: Bamen)
 	local senCframes: { CFrame } = {}
 	local senNagasa = -1
 	local senToumei = -1
+	return {
+		jin = function(t: number, base: CFrame, r: number, moto: number, kosa: number)
+			dogu.waWoOku(
+				soto,
+				base * CFrame.Angles(0, t * 0.6, 0),
+				r,
+				0,
+				math.pi * 2,
+				0.35,
+				0.12,
+				dogu.toumeiOf(0.1, kosa),
+				false,
+				1
+			)
+			-- 兎の走る向きの細い線（中心の近くから輪の手前まで）
+			local uchi = hankei * 0.1
+			local nagasa = math.max(r * 0.96 - uchi, 0.1)
+			-- 長さと透明度は変わった時だけ書き、置き場所は BulkMoveTo で 1 回に書く（#317。当たりの後は群れと重なって続く）
+			local senKaeru = nagasa ~= senNagasa
+			senNagasa = nagasa
+			local toumei = dogu.toumeiOf(0.35, kosa)
+			local toumeiKaeru = toumei ~= senToumei
+			senToumei = toumei
+			for index, part in sen do
+				if senKaeru then
+					part.Size = Vector3.new(0.22, 0.12, nagasa)
+				end
+				if toumeiKaeru then
+					part.Transparency = toumei
+				end
+				senParts[index] = part
+				senCframes[index] = base
+					* CFrame.Angles(0, moto + (index - 1) * math.pi * 2 / kazu, 0)
+					* CFrame.new(0, 0, -(uchi + nagasa / 2))
+			end
+			matometeOku(senParts, senCframes)
+		end,
+		kami = function(t: number, ichi: Vector3, hiraku: number?)
+			if not hiraku then
+				kakusu(kami)
+				kakusu(kamiSen)
+				return
+			end
+			local base = CFrame.new(ichi) * CFrame.Angles(0, -t * 2.4, 0)
+			local r = KAMI_HANKEI[1] + KAMI_HANKEI[2] * hiraku
+			dogu.waWoOku(kami, base, r, 0, math.pi * 2, 0.12, 1.2, 0.08, false, 1)
+			dogu.waWoOku(kamiSen, base, r, 0, math.pi * 2, 0.26, 0.2, 0, false, 1)
+		end,
+		jinKesu = function()
+			dogu.kesuAll(soto)
+			dogu.kesuAll(sen)
+		end,
+		kamiKesu = function()
+			dogu.kesuAll(kami)
+			dogu.kesuAll(kamiSen)
+		end,
+	}
+end
+
+-- 操作キャラの予兆（#634）: 逆に回る 2 本の筆の輪と、頭の上で回る、字の書かれた巻物の帯の輪
+local function fudeNoYochou(dogu: Dogu, momo: Color3): Yochou
+	local soto = KataKazari.wa(dogu, FUDE_JIN_HABA[1], KataKazari.E.OMOI, momo, FUDE_HIKARI, true)
+	local uchi = KataKazari.wa(dogu, FUDE_JIN_HABA[2], KataKazari.E.KASURE, momo:Lerp(KAMI, 0.5), FUDE_HIKARI, true)
+	local maki = KataKazari.wa(dogu, MAKI_HABA, KataKazari.E.KAMI, Color3.new(1, 1, 1), 0)
+	for _, beam in maki.beams do
+		beam.TextureMode = Enum.TextureMode.Static
+		beam.TextureLength = MAKI_E_NAGASA
+		beam.LightInfluence = 0.25
+	end
+	return {
+		jin = function(t: number, base: CFrame, r: number, _moto: number, kosa: number)
+			local toumei = dogu.toumeiOf(FUDE_JIN_TOUMEI, kosa)
+			for index, wa in { soto, uchi } do
+				local mawari = t * FUDE_JIN_MAWARU * (if index == 1 then 1 else -1.6)
+				KataKazari.waWoOku(
+					wa,
+					base * CFrame.Angles(0, mawari, 0),
+					if index == 1 then r else math.min(r, FUDE_JIN_UCHI)
+				)
+				KataKazari.waWoMiseru(wa, toumei)
+			end
+		end,
+		kami = function(t: number, ichi: Vector3, hiraku: number?)
+			if hiraku then
+				-- 行き過ぎて戻る開き方
+				local x = hiraku - 1
+				local r = KAMI_HANKEI[1] + (MAKI_HANKEI - KAMI_HANKEI[1]) * (1 + 2.7 * x ^ 3 + 1.7 * x ^ 2)
+				local katamuki = CFrame.Angles(MAKI_KATAMUKI * math.sin(t * 3), 0, MAKI_KATAMUKI * math.cos(t * 3))
+				KataKazari.waWoOku(maki, CFrame.new(ichi) * katamuki * CFrame.Angles(0, -t * MAKI_MAWARU, 0), r)
+			end
+			KataKazari.waWoMiseru(maki, if hiraku then 0 else 1)
+		end,
+		jinKesu = function()
+			soto.dai:Destroy()
+			uchi.dai:Destroy()
+		end,
+		kamiKesu = function()
+			maki.dai:Destroy()
+		end,
+	}
+end
+
+-- 乱舞（口寄せ・百兎走）の予兆。頭の上に開いた紙の輪と、足もとに判定の半径まで広がる陣
+local function hyakuHajime(dogu: Dogu, bamen: Bamen)
+	local def = bamen.def
+	local hankei = bamen.hankei
+	local yobi = bamen.timeline.Startup
+	local momo = dogu.iroOf(def.Iro)
+	local kazu = math.max(math.floor(def.Kazu), 1)
+	local yochou = if def.Fude then fudeNoYochou(dogu, momo) else buhinNoYochou(dogu, momo, kazu, hankei)
 	local kieta = false
 	local kamiKieta = false
 	-- 当たりで走らせる兎は、陣と紙を作ったフレームの次から、当たりの前までに先に作る（見えないまま。#317）
@@ -819,78 +951,36 @@ local function hyakuHajime(dogu: Dogu, bamen: Bamen)
 		if kosa <= 0 then
 			-- 群れが走り出したら、陣と紙は片付ける（部品を残さない）
 			kieta = true
-			dogu.kesuAll(soto)
-			dogu.kesuAll(sen)
+			yochou.jinKesu()
 			return
 		end
 		-- 陣は予備動作の 6 割で判定の半径へ届き、当たりまでその大きさで回る
 		local a = math.clamp(t / (yobi * 0.6), 0, 1)
 		local hirogari = 1 - (1 - a) ^ 2
 		local base = CFrame.new(here.X, ashimoto + UKI, here.Z)
-		local r = math.max((hankei - 0.5) * hirogari, 0.2)
-		dogu.waWoOku(
-			soto,
-			base * CFrame.Angles(0, t * 0.6, 0),
-			r,
-			0,
-			math.pi * 2,
-			0.35,
-			0.12,
-			dogu.toumeiOf(0.1, kosa),
-			false,
-			1
-		)
-		-- 兎の走る向きの細い線（中心の近くから輪の手前まで）
-		local moto = kakudoOf(root)
-		local uchi = hankei * 0.1
-		local nagasa = math.max(r * 0.96 - uchi, 0.1)
-		-- 長さと透明度は変わった時だけ書き、置き場所は BulkMoveTo で 1 回に書く（#317。当たりの後は群れと重なって続く）
-		local senKaeru = nagasa ~= senNagasa
-		senNagasa = nagasa
-		local toumei = dogu.toumeiOf(0.35, kosa)
-		local toumeiKaeru = toumei ~= senToumei
-		senToumei = toumei
-		for index, part in sen do
-			if senKaeru then
-				part.Size = Vector3.new(0.22, 0.12, nagasa)
-			end
-			if toumeiKaeru then
-				part.Transparency = toumei
-			end
-			senParts[index] = part
-			senCframes[index] = base
-				* CFrame.Angles(0, moto + (index - 1) * math.pi * 2 / kazu, 0)
-				* CFrame.new(0, 0, -(uchi + nagasa / 2))
-		end
-		matometeOku(senParts, senCframes)
+		yochou.jin(t, base, math.max((hankei - 0.5) * hirogari, 0.2), kakudoOf(root), kosa)
 		-- 頭の上の紙の輪（巻物を掲げた頃から開き、回る）。叩きつけた後は粒になって散る（hyakuAtari）
 		if t >= yobi then
 			if not kamiKieta then
 				kamiKieta = true
-				dogu.kesuAll(kami)
-				dogu.kesuAll(kamiSen)
+				yochou.kamiKesu()
 			end
-		elseif t < 0.15 then
-			kakusu(kami)
-			kakusu(kamiSen)
 		else
-			local hiraku = math.clamp((t - 0.15) / 0.3, 0, 1)
-			local kamiBase = CFrame.new(here.X, ashimoto + 6.9, here.Z) * CFrame.Angles(0, -t * 2.4, 0)
-			local kamiHankei = 0.6 + 2.8 * hiraku
-			dogu.waWoOku(kami, kamiBase, kamiHankei, 0, math.pi * 2, 0.12, 1.2, 0.08, false, 1)
-			dogu.waWoOku(kamiSen, kamiBase, kamiHankei, 0, math.pi * 2, 0.26, 0.2, 0, false, 1)
+			yochou.kami(
+				t,
+				Vector3.new(here.X, ashimoto + (if def.Fude then MAKI_TAKASA else KAMI_TAKASA), here.Z),
+				if t < KAMI_HAJIME then nil else math.clamp((t - KAMI_HAJIME) / KAMI_HIRAKU, 0, 1)
+			)
 		end
 	end
 	table.insert(jotai.kesu, function()
 		if not kieta then
 			kieta = true
-			dogu.kesuAll(soto)
-			dogu.kesuAll(sen)
+			yochou.jinKesu()
 		end
 		if not kamiKieta then
 			kamiKieta = true
-			dogu.kesuAll(kami)
-			dogu.kesuAll(kamiSen)
+			yochou.kamiKesu()
 		end
 		-- 当たりの前にやめた時は、先に作った兎を片付ける（当たりで受け取った兎は、当たりの見た目が片付ける）
 		if junbiOf[jotai] == junbi then

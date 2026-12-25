@@ -325,16 +325,16 @@ export type BukishuSection = {
 
 -- 体の後ろに開く尾の見た目の置き方（#612。今は宇迦の九尾。操作キャラの真後ろから見る普段のカメラで、体を隠さないため）。
 -- Ne は尾の付け根の高さ（足もとから）、Ushiro は後ろへの離れ、Uchi は付け根から空ける半径（尾は、この輪の外から始まる）、
--- Hiraki は真上から左右へ開く角度（度）、Toumei はいちばん濃い時の透明度、Akarusa は色の明るさの倍率（光る素材の白飛びを抑える）、
--- Saki は尾の先の色を型の主の色から副の色へ寄せる割合（先の玉も、白い芯でなくこの色になる）
+-- Hiraki は真上から左右へ開く角度（度）、Toumei はいちばん濃い時の透明度、Nagasa は尾の長さ、Haba は長さに対する幅（尾の絵は
+-- 縦:横 = 2:1。#634）
 export type OMitameDef = {
 	Ne: number,
 	Ushiro: number,
 	Uchi: number,
 	Hiraki: number,
 	Toumei: number,
-	Akarusa: number,
-	Saki: number,
+	Nagasa: number,
+	Haba: number,
 }
 
 -- プレイヤーの技の見た目の層 1 つ（判定の見た目 Waza。#596）。層は合わせる判定の時刻に出し、判定の範囲の中に収める。
@@ -356,6 +356,8 @@ export type AibouHaneruDef = {
 export type WazaMitameSoDef = {
 	-- Kata の描き手が体の後ろに開く尾の置き方（KataEnshutsuDef の O と同じ。省くと描き手の値。#612）
 	O: OMitameDef?,
+	-- Kata の描き手に、筆と巻物の絵で描かせる（KataEnshutsuDef の Fude と同じ。#634）
+	Fude: boolean?,
 	-- 合わせる判定（ActionState.hits の並びの番号。1 から）
 	Hit: number,
 	-- 種類。Fude は筆の跡の弧の帯、Obi は前へまっすぐ伸びる紙の帯、Kami は体の周りで回って広がる紙の輪、Usagi・Kitsune・Doku・
@@ -1720,6 +1722,8 @@ export type KataEnshutsuDef = {
 	Ushiro: number?,
 	-- 体の後ろに開く尾の置き方（#612。省くと描き手の値。今は宇迦の九尾）
 	O: OMitameDef?,
+	-- 光る部品の輪と線の代わりに、筆と巻物の絵で描く（操作キャラの奥義だけ。今は於兎の陣と紙の輪。#634）
+	Fude: boolean?,
 }
 
 export type KataDef = {
@@ -9715,6 +9719,7 @@ local Config: Config = {
 						NamiByo = 0.9,
 						-- 締めの大兎は体の前へ落とす（後ろだと、普段のカメラと体の間に立って体を隠す）
 						Ushiro = -9,
+						Fude = true,
 						Nobi = 0.8,
 						Nokori = 0.3,
 					},
@@ -9735,7 +9740,7 @@ local Config: Config = {
 						Kazu = 9,
 						Hankei = 22,
 						-- 尾は、体の周りの輪の外から開く（根が腰だと、真後ろのカメラと体の間に扇が立って体を隠す。#612）
-						O = { Ne = 3, Ushiro = 0.4, Uchi = 2.9, Hiraki = 84, Toumei = 0.25, Akarusa = 0.6, Saki = 0.25 },
+						O = { Ne = 3, Ushiro = 0.4, Uchi = 2.4, Hiraki = 84, Toumei = 0.06, Nagasa = 7.2, Haba = 0.5 },
 						Nobi = 0.2,
 						Nokori = 0.45,
 					},
