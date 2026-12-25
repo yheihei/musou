@@ -49,10 +49,9 @@
 --   時刻を並べて待ち（ShurikenMitame.kataHasshaOf）、それぞれの時刻に、そのときの向きと届く長さ（KataNageMuki・KataNageNagasa。
 --   狙いを追う型はサーバーが書き直す）で投げる。KataNageAt が消えたら待っている発を捨て、KataNageYameta の時刻から後の発だけを
 --   取り消す（ShurikenMitame.torikesuOf。先に投げた発はそのまま飛ぶ）
--- - 三味線の音の波（#488。判定の Mitame の Otonami。弁天）も狐火と同じ口で飛ぶ。見えない台の Part に、前・上へ反った光る弧
---   （Beam を Attachment の向きと CurveSize で曲げる）を Kata 節の Otonami の Kazu 本、後ろへ少しずつ重ね、光（PointLight）・
---   金の粒（ParticleEmitter）・音符の字（BillboardGui の TextLabel）を付ける。画像は使わない。大きさは判定の直線の幅で決め
---   （ShurikenMitame.okisaOf。型は個体の Attribute の KataNageHaba）、幅ごとに写す元を 1 つ組む。Model の名前は NageOtonami で、
+-- - 三味線の音の波（#488。判定の Mitame の Otonami。弁天）も狐火と同じ口で飛ぶ。見た目は Otonami.luau（#649。大きな音符の絵の札と
+--   筆の弧。判定の直線の幅で大きさを決める。型は個体の Attribute の KataNageHaba）。型の波は、札の絵が弾いた時に間に合うよう、型の始めに
+--   写しを見えない濃さで出しておき（otonamiMae）、投げる時にそれを飛ばす。Model の名前は NageOtonami（待つ間は OtonamiMae）で、
 --   Folder の Attribute の Otonami に出した数を書く
 
 local Debris = game:GetService("Debris")
@@ -71,6 +70,7 @@ local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
 local MojiKaku = require(ReplicatedStorage.Shared.MojiKaku)
 local ShurikenMitame = require(ReplicatedStorage.Shared.ShurikenMitame)
 local MojiSho = require(script.Parent.Parent.MojiSho)
+local Otonami = require(script.Parent.Parent.Otonami)
 
 local NageShurikenController = {}
 
@@ -82,8 +82,8 @@ local SHURIKEN_NAME = "NageShuriken"
 local KITSUNEBI_NAME = "NageKitsunebi"
 local KITSUNEBI_SHIN = "Shin"
 local KITSUNEBI_SOTO = "Soto"
--- 三味線の音の波（#488）の Model の名前
-local OTONAMI_NAME = "NageOtonami"
+-- 投げる時を待つ三味線の音の波（#649）の Model の名前
+local OTONAMI_MAE = "OtonamiMae"
 -- 宙に書いた字（#487）の Model の名前と、字の芯（見えない部品。字の真ん中）の名前
 local MOJI_NAME = "NageMoji"
 local MOJI_SHIN = "Shin"
@@ -148,8 +148,8 @@ local kazu: { [string]: number } = {
 local kataMachi: { [Model]: { shohatsu: number, list: { number } } } = {}
 -- 狐火の光る玉の写す元（1回だけ組み、投げるたびに写す。#293）
 local kitsunebi: Model? = nil
--- 三味線の音の波の写す元（幅ごとに 1 回だけ組む。#488）
-local otonami: { [string]: Model } = {}
+-- 型を出している個体の、投げる時を待つ三味線の音の波（見えない濃さで先に出してある。#649）
+local otonamiMae: { [Model]: Model } = {}
 -- 宙に書いた字の写す元（字 → Model。1回だけ組み、投げるたびに写す。#487）
 local mojiMoto: { [string]: Model } = {}
 
@@ -283,112 +283,6 @@ local function kitsunebiOf(): Model
 	return model
 end
 
--- 三味線の音の波の写す元（#488）。見えない台（PrimaryPart）の前（-Z）へ反った光る弧を Kazu 本、後ろ（+Z）へ Aida ずつ重ね、
--- 台に光と金の粒、弧の周りに音符の字を付ける。大きさは判定の直線の幅 haba で決める（ShurikenMitame.okisaOf）。値は Config.luau の
--- Kata 節の Otonami
-local function otonamiOf(haba: number): Model
-	local key = string.format("%.2f", haba)
-	local cached = otonami[key]
-	if cached then
-		return cached
-	end
-	local def = Config.Kata.Otonami
-	local k = ShurikenMitame.okisaOf("Otonami", haba)
-	local model = Instance.new("Model")
-	model.Name = OTONAMI_NAME
-	local dai = Instance.new("Part")
-	dai.Name = "Dai"
-	dai.Size = Vector3.one * 0.2
-	dai.Transparency = 1
-	dai.Anchored = true
-	dai.CanCollide = false
-	dai.CanQuery = false
-	dai.CanTouch = false
-	dai.CastShadow = false
-	-- 弧の両端（左右へ幅の Hiraki 倍。少し下げる）。両端の Attachment の X の軸を前・上へ向け、CurveSize で真ん中を前・上へ反らせる
-	-- （3 次の曲線の真ん中は制御点の 0.75 倍まで出るので、Sori を 0.75 で割る）
-	local hashi = haba * def.Hiraki / 2
-	local sori = def.Sori * k / 0.75
-	local muki = Vector3.new(0, 0.6, -1).Unit
-	local ue = Vector3.new(0, 1, 0.6).Unit
-	local honsu = math.max(math.floor(def.Kazu), 1)
-	local saki, ato = iroOf(def.Iro), iroOf(def.AtoIro)
-	for index = 1, honsu do
-		local wariai = if honsu > 1 then (index - 1) / (honsu - 1) else 0
-		local z = (index - 1) * def.Aida * k
-		local hidari = Instance.new("Attachment")
-		hidari.CFrame = CFrame.fromMatrix(Vector3.new(-hashi, -0.4 * k, z), muki, ue)
-		hidari.Parent = dai
-		local migi = Instance.new("Attachment")
-		migi.CFrame = CFrame.fromMatrix(Vector3.new(hashi, -0.4 * k, z), muki, ue)
-		migi.Parent = dai
-		local beam = Instance.new("Beam")
-		beam.Attachment0 = hidari
-		beam.Attachment1 = migi
-		beam.CurveSize0 = sori
-		beam.CurveSize1 = -sori
-		beam.Segments = 12
-		beam.FaceCamera = true
-		beam.Width0 = def.Futosa * k * (1 - 0.3 * wariai)
-		beam.Width1 = beam.Width0
-		beam.Color = ColorSequence.new(saki:Lerp(ato, wariai))
-		local tomei = def.Tomei + (1 - def.Tomei) * 0.6 * wariai
-		beam.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.2, tomei),
-			NumberSequenceKeypoint.new(0.8, tomei),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		beam.LightEmission = 1
-		beam.LightInfluence = 0
-		beam.Parent = dai
-	end
-	local hikari = Instance.new("PointLight")
-	hikari.Color = iroOf(def.Hikari.Iro)
-	hikari.Brightness = def.Hikari.Akarusa
-	hikari.Range = def.Hikari.Todoku * math.sqrt(k)
-	hikari.Shadows = false
-	hikari.Parent = dai
-	local kona = Instance.new("ParticleEmitter")
-	kona.Rate = def.Kona.Rate
-	kona.Lifetime = NumberRange.new(def.Kona.Jumyo[1], def.Kona.Jumyo[2])
-	kona.Speed = NumberRange.new(def.Kona.Hayasa[1], def.Kona.Hayasa[2])
-	kona.SpreadAngle = Vector2.new(180, 180)
-	kona.Size = NumberSequence.new(def.Kona.Okisa * math.sqrt(k), 0)
-	kona.Color = ColorSequence.new(iroOf(def.Kona.Iro))
-	kona.Transparency = NumberSequence.new(def.Kona.Tomei, 1)
-	kona.LightEmission = 1
-	kona.LightInfluence = 0
-	kona.Parent = dai
-	-- 音符の字。弧の左右の上に浮かべる（字は画面の向きのまま）
-	local onpu = def.Onpu
-	local onpuKazu = math.max(math.floor(onpu.Kazu), 0)
-	for index = 1, onpuKazu do
-		local yoko = if onpuKazu > 1 then (index - 1) / (onpuKazu - 1) * 2 - 1 else 0
-		local basho = Instance.new("Attachment")
-		basho.Position = Vector3.new(yoko * hashi * 0.7, def.Sori * k * 0.9, (index % 2) * def.Aida * k)
-		basho.Parent = dai
-		local gui = Instance.new("BillboardGui")
-		gui.Adornee = basho
-		gui.Size = UDim2.fromScale(onpu.Okisa * math.sqrt(k), onpu.Okisa * math.sqrt(k))
-		gui.LightInfluence = 0
-		gui.Parent = dai
-		local moji = Instance.new("TextLabel")
-		moji.BackgroundTransparency = 1
-		moji.Size = UDim2.fromScale(1, 1)
-		moji.Text = onpu.Moji[(index - 1) % #onpu.Moji + 1]
-		moji.TextScaled = true
-		moji.TextColor3 = iroOf(onpu.Iro)
-		moji.TextStrokeTransparency = 0.5
-		moji.Font = Enum.Font.GothamBold
-		moji.Parent = gui
-	end
-	dai.Parent = model
-	model.PrimaryPart = dai
-	otonami[key] = model
-	return model
-end
-
 -- 宙に書いた字 ji の写す元（#487）。字の真ん中の見えない芯に、明朝体の字の札（MojiSho。前からも後ろからも読める。#555）を置く。
 -- 型の見た目（KataEgaku/Ichiya.luau）が書いた字と同じ札・大きさ・色。値は Config.luau の Kata 節の Moji。字の表（MojiKaku）に無い字は nil
 local function mojiOf(ji: string?): Model?
@@ -416,13 +310,13 @@ local function mojiOf(ji: string?): Model?
 	return model
 end
 
--- 見た目 mitame の飛ぶ物の写す元（#293）。狐火は部品から組んだ玉、音の波（#488）は幅 haba の弧、字は字の画（ji。#487）、
+-- 見た目 mitame の飛ぶ物の写す元（#293）。狐火は部品から組んだ玉、音の波（#488）は幅 haba の波（Otonami）、字は字の画（ji。#487）、
 -- ほかは武器 bukiId の手裏剣のモデル（無ければ nil）
 local function motoOf(mitame: string, bukiId: string, haba: number?, ji: string?): Model?
 	if mitame == "Kitsunebi" then
 		return kitsunebiOf()
 	elseif mitame == "Otonami" then
-		return otonamiOf(haba or Config.Kata.Otonami.Kijun)
+		return Otonami.motoOf(haba or Config.Kata.Otonami.Kijun)
 	elseif mitame == "Moji" then
 		return mojiOf(ji)
 	end
@@ -501,12 +395,14 @@ type TobasuArgs = {
 	doku: boolean,
 	-- 飛ぶ物の見た目（判定の Mitame。#293）
 	mitame: string,
+	-- 先に出してある写し（source を写さずに、これを飛ばす。#649）
+	mae: Model?,
 }
 
 -- 手裏剣を写して、投げてからの秒の所へ置き、飛んでいる手裏剣に加える。写した手裏剣と、残光を引いたかを返す
 local function tobasu(args: TobasuArgs): (Model, boolean)
 	local keika = math.max(args.keika, 0)
-	local model = args.source:Clone()
+	local model = args.mae or args.source:Clone()
 	local position, forward = args.position, args.forward
 	local facing = CFrame.lookAt(position, position + forward)
 	local length, speed = args.length, args.speed
@@ -520,10 +416,16 @@ local function tobasu(args: TobasuArgs): (Model, boolean)
 		zankoNagasa = if args.shime then def.ShimeNagasa else def.Nagasa
 		dai, ato = zankoOf(model, args.shime, args.doku)
 	end
+	local otonami = if args.mitame == "Otonami"
+		then Otonami.ugokasu(model, ShurikenMitame.jikanOf(length, speed))
+		else nil
 	local function place(t: number)
 		local kyori = ShurikenMitame.kyoriOf(length, speed, t)
 		local moved = facing + forward * kyori
 		model:PivotTo(if mawaru then moved * CFrame.Angles(0, ShurikenMitame.kaitenOf(t), 0) * SHURIKEN_FLAT else moved)
+		if otonami then
+			otonami(t)
+		end
 		-- 残光の台は回さず、手裏剣の位置で飛ぶ向き（-Z）へ向け、後ろの端を投げた所の手前までの後ろ（+Z）へ置く
 		if dai and ato then
 			dai.CFrame = moved
@@ -638,6 +540,36 @@ local function teOf(kotai: Model, root: BasePart): Vector3
 	return root.Position
 end
 
+-- 個体 kotai の、使わなかった音の波を消す
+local function otonamiWoKesu(kotai: Model)
+	local mae = otonamiMae[kotai]
+	if mae then
+		otonamiMae[kotai] = nil
+		mae:Destroy()
+	end
+end
+
+-- 型の始めに、三味線の音の波の写しを個体 kotai の所へ見えない濃さで出しておく（#649）。ほかの飛ぶ物なら何もしない
+local function otonamiWoDasu(kotai: Model)
+	otonamiWoKesu(kotai)
+	local root = kotai:FindFirstChild("HumanoidRootPart")
+	if kotai:GetAttribute(ShurikenMitame.KATA_NAGE_MITAME) ~= "Otonami" or not root or not root:IsA("BasePart") then
+		return
+	end
+	local haba = numberAttribute(kotai, ShurikenMitame.KATA_NAGE_HABA) or Config.Kata.Otonami.Kijun
+	local model = Otonami.motoOf(haba):Clone()
+	model.Name = OTONAMI_MAE
+	model:PivotTo(root.CFrame)
+	model.Parent = folderOf()
+	otonamiMae[kotai] = model
+end
+
+-- 個体 kotai の投げる手裏剣の待ちを捨てる（投げ終えた・型をやめた・体が消えた）
+local function kataMachiWoSuteru(kotai: Model)
+	kataMachi[kotai] = nil
+	otonamiWoKesu(kotai)
+end
+
 -- 型を出している個体 kotai の手裏剣を、時刻 now に手元から判定の直線の端へ投げる。型をやめていれば Attribute が消えて呼ばれない（#108）。
 -- shohatsu はその型の初発の時刻（続けて投げる型の発をまとめて見分ける。#293）
 local function kataNageru(kotai: Model, shohatsu: number, hassha: number, now: number)
@@ -654,6 +586,10 @@ local function kataNageru(kotai: Model, shohatsu: number, hassha: number, now: n
 	-- 宙に書いた字（#487）は、書いた所から判定の直線の端の同じ高さへ水平に飛ぶ。ほかは手元から直線の端へ
 	local moji = mitame == "Moji"
 	local te = if moji then ShurikenMitame.mojiMotoOf(root.Position :: any, muki :: any) :: any else teOf(kotai, root)
+	-- 音の波（#649）は、直線の真ん中を体の真ん中の高さで水平に飛ぶ
+	if mitame == "Otonami" then
+		te = ShurikenMitame.otonamiMotoOf(te :: any, root.Position :: any, muki :: any) :: any
+	end
 	local moto = if moji then ShurikenMitame.mojiHashiOf(root.Position :: any) :: any else root.Position
 	local forward, kyori = ShurikenMitame.kataMichiOf(te :: any, moto :: any, muki :: any, nagasa)
 	local jotai, keika = ShurikenMitame.jotaiOf(hassha, now, kyori, hayasa)
@@ -666,6 +602,11 @@ local function kataNageru(kotai: Model, shohatsu: number, hassha: number, now: n
 	)
 	if jotai == "Owari" or not source then
 		return
+	end
+	local mae = if mitame == "Otonami" then otonamiMae[kotai] else nil
+	if mae then
+		otonamiMae[kotai] = nil
+		mae.Name = Otonami.NAME
 	end
 	local model, zanko = tobasu({
 		character = kotai,
@@ -680,6 +621,7 @@ local function kataNageru(kotai: Model, shohatsu: number, hassha: number, now: n
 		shime = false,
 		doku = false,
 		mitame = mitame,
+		mae = mae,
 	})
 	model:SetAttribute("Waza", "Kata")
 	if zanko then
@@ -801,7 +743,7 @@ local function update()
 	-- 型の手裏剣を、投げる時刻になった個体の手元から投げる。続けて投げる型は、時刻の来た発だけを投げて残りを待たせる（#293）
 	for kotai, item in kataMachi do
 		if kotai.Parent == nil then
-			kataMachi[kotai] = nil
+			kataMachiWoSuteru(kotai)
 		elseif now >= item.list[1] then
 			local nokori: { number } = {}
 			for _, hassha in item.list do
@@ -814,7 +756,7 @@ local function update()
 			if #nokori > 0 then
 				item.list = nokori
 			else
-				kataMachi[kotai] = nil
+				kataMachiWoSuteru(kotai)
 			end
 		end
 	end
@@ -851,7 +793,7 @@ local function kataTorikeshi(kotai: Model, yameta: number)
 		if #nokori > 0 then
 			machiItem.list = nokori
 		else
-			kataMachi[kotai] = nil
+			kataMachiWoSuteru(kotai)
 		end
 	end
 	for _, item in tobi do
@@ -875,16 +817,19 @@ local function kataWoMiru(child: Instance)
 	-- 数と間隔は時刻より前に書かれるが、知らせの届く順に頼らないよう、数と間隔が変わったときも今の時刻から並べ直す
 	local function kawatta()
 		local at = numberAttribute(child, ShurikenMitame.KATA_NAGE_AT)
-		kataMachi[child] = if at
-			then {
-				shohatsu = at,
-				list = ShurikenMitame.kataHasshaOf(
-					at,
-					numberAttribute(child, ShurikenMitame.KATA_NAGE_KAZU) or 1,
-					numberAttribute(child, ShurikenMitame.KATA_NAGE_MA) or 0
-				),
-			}
-			else nil
+		if not at then
+			kataMachiWoSuteru(child)
+			return
+		end
+		kataMachi[child] = {
+			shohatsu = at,
+			list = ShurikenMitame.kataHasshaOf(
+				at,
+				numberAttribute(child, ShurikenMitame.KATA_NAGE_KAZU) or 1,
+				numberAttribute(child, ShurikenMitame.KATA_NAGE_MA) or 0
+			),
+		}
+		otonamiWoDasu(child)
 	end
 	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_AT):Connect(kawatta)
 	child:GetAttributeChangedSignal(ShurikenMitame.KATA_NAGE_KAZU):Connect(kawatta)
@@ -900,6 +845,7 @@ end
 
 function NageShurikenController.start()
 	folderOf()
+	Otonami.yomu()
 	RunService.Heartbeat:Connect(update)
 	local function foldaWoMiru(kotaiFolder: Instance)
 		kotaiFolder.ChildAdded:Connect(kataWoMiru)

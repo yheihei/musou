@@ -1,15 +1,14 @@
 --!strict
 -- 弁天（KariBenten。三味線と撥）の型の見た目の描き手（#488。わいへい 2026-12-10「べんてんねえさんは、通常こうげきもチャージ攻撃も
 -- 楽器を弾いてそのおとが飛んでくる感じで」）。種類（型の Enshutsu の Kind）→ 描き手の表を返す（形と道具は KataEgakuDogu.luau。
--- 呼ぶのは KataEnshutsuController）。大きさの計算は ReplicatedStorage.Shared の BentenEnshutsu（決まりは BentenEnshutsu.spec.luau）。
+-- 呼ぶのは KataEnshutsuController）。大きさと並びの計算は ReplicatedStorage.Shared の BentenEnshutsu。色は金（Iro）と朱（Iro2）。
 --
--- 色は金（Iro）と朱（Iro2）。素材は部品（Neon）と、エンジンの組み込みの粒の絵だけ。
---
--- - 通常 3 段（BentenBachi・BentenKaeshi・BentenTsurune。直線）: 予備動作の間、撥の手に金の光が灯って濃くなる。弾いた瞬間
---   （判定の時刻）、手元から音の波紋（金と朱の、揺れる輪の絵。#555）が広がり、金と朱の粒が散る。飛ぶ音の波そのものは判定の見た目（Mitame の
---   Otonami。NageShurikenController）が描く。3 段目は輪と粒を大きくし、カメラを少し揺らす（dogu.shime）
--- - チャージ（BentenGenha。前への帯。#489）: 溜めの間、撥の手に光を灯したまま、速くかき鳴らすたびに手元から金と朱の粒が散る。
---   締めの一撥で大きな音の輪と粒、カメラの揺れ。飛ぶ大きな音の波は Mitame の Otonami
+-- 見分けは「大きな音符」（#649）。芯は飛ぶ音の波（判定の見た目 Mitame の Otonami。描くのは Otonami.luau）の音符の絵で、ここは手もとの
+-- 脇役だけを描く。光の玉・輪・明かり・光の粒は出さない。
+-- - 通常 3 段（BentenBachi・BentenKaeshi・BentenTsurune。直線）: 弾いた瞬間（判定の時刻）、撥の一打の飛沫（朱の絵の札 1 つ。下に濃い
+--   同じ絵）が体の後ろで弾けて消える。3 段目はカメラを少し揺らす（dogu.shime）
+-- - チャージ（BentenGenha。前への帯。#489）: 溜めの間、速くかき鳴らすたびに、小さな音符の札が金と朱の交互に、三味線から左右の上へ
+--   昇って消える。締めの一撥で飛沫とカメラの揺れ
 -- - 乱舞（BentenRanbu。足元の円。#490）: 掲げて溜める間、撥の手に光が灯って大きくなる。6 回の当たりごとに、足元から金と朱の
 --   音の輪が交互に判定の半径まで広がり（輪の部品は 2 組を作って使い回す）、手元に粒が散る。弾いている間、撥の手が光って
 --   軌跡（Trail）を残し、音符が三味線から四方八方へ嵐のように噴き出して判定の円を埋め尽くす（#549。粒の絵と
@@ -23,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local BentenEnshutsu = require(ReplicatedStorage.Shared.BentenEnshutsu)
 local Kiseki = require(ReplicatedStorage.Shared.Kiseki)
+local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local KataEnshutsu = require(ReplicatedStorage.Shared.KataEnshutsu)
 local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
@@ -32,11 +32,22 @@ type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
 type Katachi = BentenEnshutsu.Katachi
 
--- 手元の音の波紋。手から前へ出すスタッド、輪の半径に対する絵の大きさの割合、朱の波紋の遅れ（秒）
-local HAMON_MAE = 0.8
-local HAMON_BAI = 1.5
-local HAMON_OKURE = 0.08
--- 弾いた所の粒の大きさと速さ
+-- 撥の一打の飛沫: 体の真ん中から後ろ・上への離れ（体を隠さない）、出た時の大きさの割合、下に敷く濃い絵の大きさの倍率と明るさ、
+-- 型ごとの傾き（度。時計回り。絵は右上へ跳ねるので、表に無い型は真上。1 段目は右上、返し撥は左上）
+local SHIBUKI_USHIRO = 0.7
+local SHIBUKI_UE = 0.3
+local SHIBUKI_HAJIME = 0.4
+local SHIBUKI_SHITA = 1.12
+local SHIBUKI_KURAI = 0.28
+local SHIBUKI_KATAMUKI: { [string]: number } = { BentenBachi = 0, BentenKaeshi = -90 }
+local SHIBUKI_MAUE = -45
+-- 昇る小さな音符の傾き（度。昇る側へ）、体の真ん中からの高さ、途中で型が止まった時に薄れて消える秒
+local NOBORU_KATAMUKI = 10
+local NOBORU_TAKASA = 0.2
+local NOBORU_KESU = 0.15
+-- 予備動作の間、札を見えない濃さで先に出しておく（宙の札の絵は、初めて出してから約 0.4 秒写らない）
+local ATATAME = 0.98
+-- 弾いた所の粒の大きさと速さ（乱舞）
 local TSUBU_OKISA = 0.6
 local TSUBU_HAYASA = 7
 -- 骨の見つからない体の、撥の手の位置（体の真ん中から前・上へ）
@@ -103,75 +114,144 @@ local function teOf(model: Model, root: BasePart, ashimoto: number): Vector3
 	return Vector3.new(ichi.X, math.max(ichi.Y, ashimoto + BentenEnshutsu.TE_SHITA), ichi.Z)
 end
 
--- 予備動作の間、撥の手に金の光を灯す（振りかぶるにつれて濃くなり、弾く時刻に消える）。かき鳴らす型は、かき鳴らすたびに
--- 手元から粒を散らす（型を出し始めてからの秒で数えるので、遅れて見え始めても散らしすぎない）
-local function tomosu(dogu: Dogu, bamen: Bamen, katachi: Katachi)
+-- 撥の一打の飛沫の札。shita は濃い絵（札の大きさいっぱい）、ue は上に重ねる朱の絵
+type Shibuki = { dai: Part, shita: ArashiDogu.Fuda, ue: ImageLabel, okisa: number }
+-- 弾くのを待っている飛沫（型の始めに見えない濃さで出し、当たりで弾けさせる）
+local shibukiOf: { [KataEgakuDogu.Jotai]: Shibuki } = setmetatable({}, { __mode = "k" }) :: any
+
+local function shibukiWoTsukuru(dogu: Dogu, bamen: Bamen): Shibuki
+	local iro = dogu.iroOf(bamen.def.Iro2)
+	local dai = dogu.buhin(Vector3.one * 0.2, iro, 1)
+	local e: ArashiDogu.E = { image = KataKazari.E.SHIBUKI, koma = 1, layout = Enum.ParticleFlipbookLayout.None }
+	local shita = ArashiDogu.fuda(dai, e, 1, Color3.new():Lerp(iro, SHIBUKI_KURAI))
+	-- 1 枚の絵なので、切り出さずに全体を使う
+	shita.label.ImageRectSize = Vector2.zero
+	-- 斜めに傾けると飛沫の先が札の枠からはみ出すので、枠で切らない
+	shita.gui.ClipsDescendants = false
+	local ue = shita.label:Clone()
+	ue.ImageColor3 = iro
+	ue.ImageTransparency = 1
+	ue.AnchorPoint = Vector2.one / 2
+	ue.Position = UDim2.fromScale(0.5, 0.5)
+	ue.Size = UDim2.fromScale(1 / SHIBUKI_SHITA, 1 / SHIBUKI_SHITA)
+	ue.Rotation = 0
+	ue.ZIndex = shita.label.ZIndex + 1
+	-- 傾きは下の絵と一緒に回る
+	ue.Parent = shita.label
+	return { dai = dai, shita = shita, ue = ue, okisa = BentenEnshutsu.teWaOf(bamen.def.Kind, bamen.kata) * 2 }
+end
+
+-- 飛沫の札を、体の後ろに置く。wari は広がりきった大きさに対する割合
+local function shibukiWoOku(dogu: Dogu, one: Shibuki, root: BasePart, wari: number, toumei: number, katamuki: number)
+	local ichi = root.Position - mukiOf(root) * SHIBUKI_USHIRO + Vector3.new(0, SHIBUKI_UE, 0)
+	ArashiDogu.fudaWoOku(dogu, one.shita, ichi, one.okisa * SHIBUKI_SHITA * wari, toumei, katamuki)
+end
+
+-- 型の始め: 飛沫の札を見えない濃さで出しておく。かき鳴らす型は、そのたびに小さな音符を昇らせる
+local function kamaeru(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	local def = bamen.def
-	local model = bamen.model
+	local jotai = bamen.jotai
 	local yobi = bamen.timeline.Startup
-	local naratta = BentenEnshutsu.kakinarashiOf(bamen.jotai.mae, yobi)
-	local tama = dogu.buhin(Vector3.one * katachi.tomoshi, dogu.iroOf(def.Iro), 1)
-	tama.Shape = Enum.PartType.Ball
-	local akari = Instance.new("PointLight")
-	akari.Color = dogu.iroOf(def.Iro)
-	akari.Range = 8
-	akari.Brightness = 0
-	akari.Shadows = false
-	akari.Parent = tama
-	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
-		local kosa = BentenEnshutsu.tomoshiOf(t, yobi)
-		if kosa <= 0 then
-			tama.Transparency = 1
-			akari.Brightness = 0
-			return
+	local machi = shibukiWoTsukuru(dogu, bamen)
+	shibukiOf[jotai] = machi
+	local onpuDai: Part? = nil
+	local onpuList: { ArashiDogu.Fuda } = {}
+	if katachi.kakinarasu then
+		local dai = dogu.buhin(Vector3.one * 0.2, dogu.iroOf(def.Iro), 1)
+		onpuDai = dai
+		for ban = 1, BentenEnshutsu.noboruKazuOf(yobi) do
+			local iro = if ban % 2 == 1 then def.Iro else def.Iro2
+			-- 隣どうしが違う音符になるように選ぶ
+			onpuList[ban] = ArashiDogu.fuda(dai, ArashiDogu.ONPU, ban * 3 + 1, dogu.iroOf(iro))
 		end
-		local te = teOf(model, root, ashimoto)
-		tama.Position = te
-		if katachi.kakinarasu then
-			local kaisu = BentenEnshutsu.kakinarashiOf(t, yobi)
-			if kaisu > naratta then
-				naratta = kaisu
-				local iro = if kaisu % 2 == 0 then def.Iro else def.Iro2
-				dogu.chirasu(te, dogu.KIRAMEKI, dogu.iroOf(iro), 3, TSUBU_OKISA * 0.8, TSUBU_HAYASA * 0.6)
+	end
+	jotai.koshin = function(t: number, root: BasePart, _ashimoto: number)
+		if shibukiOf[jotai] then
+			shibukiWoOku(dogu, machi, root, 1, ATATAME, 0)
+		end
+		local migi = mukiOf(root):Cross(Vector3.yAxis)
+		local moto = root.Position + Vector3.new(0, NOBORU_TAKASA, 0)
+		for ban, fuda in onpuList do
+			local u = BentenEnshutsu.noboruOf(t, yobi, ban)
+			if u then
+				local katamuki = if u.yoko > 0 then -NOBORU_KATAMUKI else NOBORU_KATAMUKI
+				ArashiDogu.fudaWoOku(
+					dogu,
+					fuda,
+					moto + migi * u.yoko + Vector3.new(0, u.ue, 0),
+					u.okisa,
+					u.toumei,
+					katamuki
+				)
+			elseif t < yobi then
+				ArashiDogu.fudaWoOku(dogu, fuda, moto, BentenEnshutsu.NOBORU_OKISA[2], ATATAME, 0)
+			else
+				ArashiDogu.fudaWoKakusu(fuda)
 			end
 		end
-		tama.Size = Vector3.one * katachi.tomoshi * (0.5 + 0.5 * kosa + math.sin(t * 30) * 0.06)
-		tama.Transparency = dogu.toumeiOf(0.15, kosa)
-		akari.Brightness = 2 * kosa
 	end
-	table.insert(bamen.jotai.kesu, function()
-		tama:Destroy()
+	table.insert(jotai.kesu, function()
+		-- 弾いた後の飛沫は、dogu.tasu が薄れるまで動かして消す
+		if shibukiOf[jotai] then
+			shibukiOf[jotai] = nil
+			machi.dai:Destroy()
+		end
+		-- 昇っている途中の音符は、短く薄れて消える（1 コマで消えない）
+		local dai = onpuDai
+		if not dai then
+			return
+		end
+		local kieru: { ArashiDogu.Fuda } = {}
+		for _, fuda in onpuList do
+			if fuda.mieru and fuda.toumei < ATATAME - 0.1 then
+				table.insert(kieru, fuda)
+			else
+				ArashiDogu.fudaWoKakusu(fuda)
+			end
+		end
+		if #kieru == 0 then
+			dai:Destroy()
+			return
+		end
+		dogu.tasu({
+			hajime = os.clock(),
+			nagasa = NOBORU_KESU,
+			koshin = function(t: number)
+				for _, fuda in kieru do
+					fuda.label.ImageTransparency = fuda.toumei + (1 - fuda.toumei) * math.clamp(t / NOBORU_KESU, 0, 1)
+				end
+			end,
+			kesu = function()
+				dai:Destroy()
+			end,
+		})
 	end)
 end
 
--- 弾いた瞬間: 手元から前へ向いた音の輪が広がり、金と朱の粒が散る。締め（ban == kazu）は dogu.shime
+-- 弾いた瞬間: 先に出しておいた飛沫が弾けて消える。締め（ban == kazu）は dogu.shime
 local function hajiku(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
 	local def = bamen.def
 	local root = bamen.root
-	local hankei = BentenEnshutsu.teWaOf(def.Kind, bamen.kata)
-	local te = teOf(bamen.model, root, bamen.ashimoto)
-	local mae = mukiOf(root)
-	if hankei > 0 then
-		-- 音の波紋（揺れる三重の輪の絵。#555。前は Neon の部品を並べた輪）。金の後に朱が遅れて広がる
-		local byo = KataEnshutsu.nagasaOf(def)
-		local moto = te + mae * HAMON_MAE
-		local okisa = hankei * 2 * HAMON_BAI
-		KataKazari.hirogaru(dogu, moto, dogu.iroOf(def.Iro), okisa * 0.3, okisa, byo, 0, KataKazari.E.HAMON, 0)
-		KataKazari.hirogaru(
-			dogu,
-			moto,
-			dogu.iroOf(def.Iro2),
-			okisa * 0.2,
-			okisa * 0.75,
-			byo,
-			0,
-			KataKazari.E.HAMON,
-			HAMON_OKURE
-		)
-	end
-	local tsubu = math.max(math.floor(def.Kazu), 1)
-	dogu.chirasu(te, dogu.KIRAMEKI, dogu.iroOf(def.Iro), tsubu, TSUBU_OKISA, TSUBU_HAYASA)
-	dogu.chirasu(te, dogu.KIRAMEKI, dogu.iroOf(def.Iro2), math.ceil(tsubu / 2), TSUBU_OKISA, TSUBU_HAYASA * 0.6)
+	local jotai = bamen.jotai
+	local one = shibukiOf[jotai] or shibukiWoTsukuru(dogu, bamen)
+	shibukiOf[jotai] = nil
+	local katamuki = SHIBUKI_KATAMUKI[def.Kind] or SHIBUKI_MAUE
+	local iro = dogu.iroOf(def.Iro2)
+	local nagasa = KataEnshutsu.nagasaOf(def)
+	dogu.tasu({
+		hajime = os.clock(),
+		nagasa = nagasa,
+		koshin = function(t: number)
+			-- 当たりの印と同じ見え方（白く光ってから朱になり、上の絵から先に薄れる）
+			local hirogari, akarui, koi, shiro = HibanaHade.hamonOf(t / nagasa)
+			one.ue.ImageTransparency = akarui
+			one.ue.ImageColor3 = iro:Lerp(Color3.new(1, 1, 1), shiro)
+			shibukiWoOku(dogu, one, root, SHIBUKI_HAJIME + (1 - SHIBUKI_HAJIME) * hirogari, koi, katamuki)
+		end,
+		kesu = function()
+			one.dai:Destroy()
+		end,
+	})
 	if ban >= kazu then
 		dogu.shime(def, root.Position, bamen.hankei)
 	end
@@ -180,7 +260,7 @@ end
 local function hikuOf(katachi: Katachi): KataEgakuDogu.Egakite
 	return {
 		hajime = function(dogu: Dogu, bamen: Bamen)
-			tomosu(dogu, bamen, katachi)
+			kamaeru(dogu, bamen, katachi)
 		end,
 		atari = function(dogu: Dogu, bamen: Bamen, ban: number, kazu: number)
 			hajiku(dogu, bamen, ban, kazu)

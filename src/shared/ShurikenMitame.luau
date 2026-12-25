@@ -22,8 +22,8 @@
 --   Config.luau の Kata 節の Kitsunebi）。位置と時刻の決め方は同じで、玉は回さない（tobuOf・mawaruOf）。Moji（#487）は
 --   宙に書いた漢字一字（判定の Ji。形は MojiKaku）で、書いた所（mojiMotoOf）から水平に飛び、回さない。型の飛ぶ物の Mitame も
 --   個体の Attribute（KATA_NAGE_MITAME）で届く
--- - Otonami は三味線の音の波（#488。弁天）。狐火と同じく部品で組み、回さない。大きさは判定の直線の幅で決める（okisaOf。値は
---   Kata 節の Otonami）。型の幅は個体の Attribute（KATA_NAGE_HABA）で届く
+-- - Otonami は三味線の音の波（#488。弁天）。音符の絵と筆の弧で組み（#649）、回さない。大きさは判定の直線の幅で決める（okisaOf。値は
+--   Kata 節の Otonami）。型の幅は個体の Attribute（KATA_NAGE_HABA）で届く。型は otonamiMotoOf から水平に飛ぶ
 -- - 続けて投げる型（判定の Repeat。イズナの管狐の弾の 3 発。#293）は、型の始めに初発の時刻・数・間隔を書き（renshaOf）、
 --   クライアントが全部の発の時刻を並べて待つ（kataHasshaOf）。サーバーが投げなかった発から後だけを取り消す（yametaOf・torikesuOf）
 
@@ -208,6 +208,12 @@ end
 -- 宙に書いた字の飛ぶ先の基準（kataMichiOf の moto）。体の真ん中から上へ Ue（字の高さのまま飛ぶ）
 function ShurikenMitame.mojiHashiOf(moto: vector): vector
 	return moto + vector.create(0, Config.Kata.Moji.Ue, 0)
+end
+
+-- 音の波（見た目 Otonami。#649）の飛び始める所。手元 te の前への離れのまま、判定の直線の真ん中の、体の真ん中 moto の高さに寄せる
+-- （撥を振り抜いた手は低く横へ外れていて、手から出すと音符が後ろのカメラで操作キャラの頭に隠れる）。muki は水平の向き
+function ShurikenMitame.otonamiMotoOf(te: vector, moto: vector, muki: vector): vector
+	return moto + muki * math.max(vector.dot(te - moto, muki), 0)
 end
 
 -- 上忍と首領の型が続けて投げる数と間隔（秒。#293）。投げる順の並び list（nageOf）の先頭から、初発と同じ向き・長さ・速さ・見た目で、

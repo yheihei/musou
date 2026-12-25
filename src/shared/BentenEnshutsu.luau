@@ -1,14 +1,13 @@
 --!strict
 -- 弁天（KariBenten。三味線と撥）の型の見た目の計算（#488。わいへい 2026-12-10「楽器を弾いてそのおとが飛んでくる感じで」）。
--- 型の定義の Enshutsu（Config.luau の KataEnshutsuDef）と判定の形から、弾く手元の光の大きさを決める。描くのはクライアントの
--- 描き手（KataEgaku/Benten.luau）。飛ぶ音の波そのものは判定の見た目（Mitame の Otonami。NageShurikenController）が描く。
--- 判定には関わらない（サーバーは読まない）。
+-- 型の定義の Enshutsu（Config.luau の KataEnshutsuDef）と判定の形から、弾く手元の見た目の大きさと、音符の並びを決める。描くのは
+-- クライアントの描き手（KataEgaku/Benten.luau と、飛ぶ音の波の Otonami.luau）。判定には関わらない（サーバーは読まない）。
 --
--- - 弾く手元の光: 予備動作（撥を振りかぶる間）に撥の手に灯る光と、弾いた瞬間に手元から前へ向いて広がる音の輪と光の粒。
---   輪の半径は判定の直線の幅の半分の内（帯の外へ出さない）
--- - 3 段目（弦音）は強くかき鳴らすので輪を大きく、粒を多くし、締めとしてカメラを少し揺らす
--- - チャージ（弦波。#489）は、溜めの 1.2 秒の間、撥の手に光を灯したまま、KAKINARASU 秒ごとに手元から粒を散らす（速くかき鳴らす）。
---   締めの一撥で大きな音の輪と粒、カメラの揺れ。飛ぶ大きな音の波は Mitame の Otonami（直線の幅 8 で大きくなる）
+-- - 飛ぶ音の波（#649。Mitame の Otonami）: 大きな音符の札の数・大きさ・置く所を、判定の直線の幅から決める（onpuOf。値は Config の
+--   Kata 節の Otonami）。幅の外へ出さない
+-- - 弾いた瞬間の、撥の一打の飛沫の大きさは、判定の直線の幅に対する割合（teWaOf。帯の外へ出さない）
+-- - チャージ（弦波。#489）は、溜めの 1.2 秒の間、KAKINARASU 秒ごとにかき鳴らし、そのたびに小さな音符が三味線から左右の上へ昇る
+--   （noboruOf）。締めの一撥でもう 2 つ昇り、カメラが揺れる
 -- - 乱舞（弁財天の調べ。#490）は、当たり・秒・予兆を変えずに見た目だけを足す。6 回の当たりごとに足元から金と朱の音の輪が
 --   交互に判定の半径まで広がり（waIroOf。輪の部品は 2 組を使い回す）、音符が四方八方へ飛んで円を埋め尽くす（ARASHI_*・fudaOf。#549）。
 --   撥の手が光って軌跡を残す。締めの一撥で大きな輪と光の柱（hashiraOf）、カメラの揺れ（Enshutsu の Yure）
@@ -19,24 +18,20 @@ local BentenEnshutsu = {}
 
 export type Def = Config.KataEnshutsuDef
 
--- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。wa は手元の音の輪の半径の、判定の直線の幅の半分に対する割合（1 以下）、
--- tomoshi は予備動作の間に撥の手に灯す光の大きさ（スタッド）、kakinarasu は予備動作の間にかき鳴らす粒を散らすか（チャージ）。
--- ranbu は乱舞の描き方（足もとの輪・渦・柱）で描くか。乱舞は手元の輪を出さない（wa 0）
+-- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。wa は弾いた瞬間に手元へ広がる飛沫の半径の、判定の直線の幅の半分に対する割合
+-- （1 以下）、tomoshi は予備動作の間に撥の手に灯す光の大きさ（スタッド。乱舞だけ）、kakinarasu は予備動作の間にかき鳴らして音符を
+-- 昇らせるか（チャージ）。ranbu は乱舞の描き方（足もとの輪・渦・柱）で描くか。乱舞は手元の飛沫を出さない（wa 0）
 export type Katachi = { wa: number, tomoshi: number, kakinarasu: boolean, ranbu: boolean }
 BentenEnshutsu.KATACHI = {
-	BentenBachi = { wa = 0.8, tomoshi = 0.5, kakinarasu = false, ranbu = false },
-	BentenKaeshi = { wa = 0.8, tomoshi = 0.5, kakinarasu = false, ranbu = false },
-	BentenTsurune = { wa = 0.95, tomoshi = 0.8, kakinarasu = false, ranbu = false },
-	BentenGenha = { wa = 0.9, tomoshi = 1, kakinarasu = true, ranbu = false },
+	BentenBachi = { wa = 0.92, tomoshi = 0, kakinarasu = false, ranbu = false },
+	BentenKaeshi = { wa = 0.92, tomoshi = 0, kakinarasu = false, ranbu = false },
+	BentenTsurune = { wa = 0.76, tomoshi = 0, kakinarasu = false, ranbu = false },
+	BentenGenha = { wa = 0.6, tomoshi = 0, kakinarasu = true, ranbu = false },
 	BentenRanbu = { wa = 0, tomoshi = 1.2, kakinarasu = false, ranbu = true },
 } :: { [string]: Katachi }
 
--- 描き手が作る部品（dogu.buhin）の数（描き手 KataEgaku/Benten.luau を変えたら合わせる。Studio の実測は workspace.KataOmosa）。
--- 弾く手元の音の輪の部品、乱舞の足もとの輪 1 組の部品（2 組を使い回す）、地面に広がる輪（dogu.hirogaruWa。KataEnshutsuController
--- の WA_KAZU）の部品
-BentenEnshutsu.TE_WA_KAZU = 10
+-- 乱舞の足もとの輪 1 組の部品（dogu.buhin）の数（2 組を使い回す）
 BentenEnshutsu.RANBU_WA_KAZU = 16
-BentenEnshutsu.WA_BUHIN = 24
 
 -- 乱舞の音符の嵐（#549。わいへい 2026-12-15「もっと音符を四方八方に嵐のように出してそれが攻撃範囲を埋め尽くす感じ」）。円いっぱいに
 -- 舞う粒の区画の数・1 区画 1 色の毎秒の数・区画の回る速さ（ラジアン/秒）、弾くたびに噴く数（1 色）、大きな音符の札の数
@@ -58,8 +53,20 @@ local HASHIRA_TAKASA = 18
 local HASHIRA_WARIAI = 0.12
 local HASHIRA_SAIDAI = 2.4
 
--- チャージのかき鳴らす間隔（秒）。この秒ごとに手元から粒を散らす
+-- チャージのかき鳴らす間隔（秒）。この秒ごとに小さな音符が 1 つ昇る
 BentenEnshutsu.KAKINARASU = 0.15
+-- 昇る小さな音符: 締めの一撥で足す数、見えている秒、薄れ始める割合、体の真ん中からの横の離れ（始め・終わり）、昇る高さ（いちばん
+-- 低い物・高い物）、大きさ（始め・終わり）。後ろのカメラで、操作キャラの頭より上・弁天の左右に見える
+local NOBORU_SHIME = 2
+local NOBORU_BYO = 0.5
+local NOBORU_KIERU = 0.6
+local NOBORU_YOKO = { 0.9, 2.8 }
+local NOBORU_UE = { 2, 2.9 }
+BentenEnshutsu.NOBORU_OKISA = { 1.1, 2.1 }
+
+-- 音符の絵（ArashiDogu.ONPU）のコマごとの、絵の幅と高さ（コマの一辺に対する割合。四分・八分・連桁・連桁 2 本）
+local E_HABA = { 0.324, 0.484, 0.715, 0.715 }
+local E_TAKASA = 0.76
 
 -- 手元の光の、足もとからの高さの下限（周りを囲む下忍の頭より上には上げない。撥の手が低い時の下限）
 BentenEnshutsu.TE_SHITA = 2.4
@@ -77,7 +84,7 @@ function BentenEnshutsu.habaOf(kata: Config.KataDef): number?
 	return if type(width) == "number" and width > 0 then width else nil
 end
 
--- 種類 kind の型の、弾いた瞬間に手元から広がる音の輪の半径。判定の直線の幅の半分 × 形の wa（帯の内）。形か直線が無ければ 0
+-- 種類 kind の型の、弾いた瞬間に手元へ広がる飛沫の半径。判定の直線の幅の半分 × 形の wa（帯の内）。形か直線が無ければ 0
 function BentenEnshutsu.teWaOf(kind: string, kata: Config.KataDef): number
 	local katachi = BentenEnshutsu.KATACHI[kind]
 	local haba = BentenEnshutsu.habaOf(kata)
@@ -87,8 +94,7 @@ function BentenEnshutsu.teWaOf(kind: string, kata: Config.KataDef): number
 	return haba / 2 * math.clamp(katachi.wa, 0, 1)
 end
 
--- 予備動作 yobi 秒の型の、始めから t 秒の撥の手の光の濃さ（0〜1）。振りかぶるにつれて濃くなり、弾く時刻（yobi）で消える
--- （その先は飛ぶ音の波が描かれる）
+-- 予備動作 yobi 秒の型の、始めから t 秒の撥の手の光の濃さ（0〜1。乱舞）。振りかぶるにつれて濃くなり、弾く時刻（yobi）で消える
 function BentenEnshutsu.tomoshiOf(t: number, yobi: number): number
 	if t < 0 or t >= yobi or yobi <= 0 then
 		return 0
@@ -106,17 +112,66 @@ function BentenEnshutsu.kakinarashiOf(t: number, yobi: number): number
 	return math.max(math.floor(made / BentenEnshutsu.KAKINARASU), 0)
 end
 
--- 種類 kind の型 1 回で作る部品のいちばん多い数。弾く型は撥の手の光 1 つ + 当たりごとの手元の輪、乱舞は撥の手の光・
--- 音符の札の台の 2 つ + 音符の舞う区画の台 + 足もとの輪 2 組 + 締めの広がる輪と光の柱（輪は使い回すので当たりの数で増えない）
-function BentenEnshutsu.buhinKazuOf(kind: string, kazu: number): number
-	local katachi = BentenEnshutsu.KATACHI[kind]
-	if not katachi then
-		return 0
+-- 予備動作 yobi 秒の型で昇る小さな音符の数（かき鳴らすたびに 1 つと、締めの一撥の NOBORU_SHIME）
+function BentenEnshutsu.noboruKazuOf(yobi: number): number
+	return BentenEnshutsu.kakinarashiOf(yobi, yobi) + NOBORU_SHIME
+end
+
+-- ban 番目の昇る音符の、型の始めから t 秒の様子（体の真ん中から右へ yoko・上へ ue、大きさ okisa、透明度）。左右へ交互に昇って
+-- 薄れて消える。まだ鳴らしていない・消えた音符は nil
+export type Noboru = { yoko: number, ue: number, okisa: number, toumei: number }
+function BentenEnshutsu.noboruOf(t: number, yobi: number, ban: number): Noboru?
+	local u = (t - math.min(ban * BentenEnshutsu.KAKINARASU, yobi)) / NOBORU_BYO
+	if u < 0 or u >= 1 then
+		return nil
 	end
-	if katachi.ranbu then
-		return 2 + BentenEnshutsu.ARASHI_KUKAKU + BentenEnshutsu.RANBU_WA_KAZU * 2 + BentenEnshutsu.WA_BUHIN + 1
+	local susumi = 1 - (1 - u) ^ 1.8
+	local okisa = BentenEnshutsu.NOBORU_OKISA
+	local takame = NOBORU_UE[1] + (NOBORU_UE[2] - NOBORU_UE[1]) * ((ban * 0.414) % 1)
+	return {
+		yoko = (if ban % 2 == 1 then 1 else -1) * (NOBORU_YOKO[1] + (NOBORU_YOKO[2] - NOBORU_YOKO[1]) * susumi),
+		ue = takame * susumi,
+		okisa = okisa[1] + (okisa[2] - okisa[1]) * susumi,
+		toumei = math.clamp((u - NOBORU_KIERU) / (1 - NOBORU_KIERU), 0, 1),
+	}
+end
+
+-- 飛ぶ音の波の音符の札の並び（#649）。判定の直線の幅 haba から、数と大きさと置く所を決める。yoko は波の真ん中から右へ、ue は上へ
+-- （スタッド）、okisa は札の一辺、hanhaba は傾けた絵の半分の幅（札はこの分だけ内へ寄せて、判定の幅の外へ出さない）、shu は朱か
+export type Onpu = {
+	koma: number,
+	yoko: number,
+	ue: number,
+	okisa: number,
+	hanhaba: number,
+	katamuki: number,
+	shu: boolean,
+}
+function BentenEnshutsu.onpuOf(haba: number): { Onpu }
+	local hyo = Config.Kata.Otonami.Onpu.Kumi
+	local kumi = hyo[1]
+	for _, one in hyo do
+		if haba >= one.Haba then
+			kumi = one
+		end
 	end
-	return 1 + BentenEnshutsu.TE_WA_KAZU * math.max(math.floor(kazu), 1)
+	local moto = kumi.Okisa * haba / kumi.Haba
+	local list: { Onpu } = {}
+	for index, one in kumi.Narabi do
+		local okisa = moto * (one.Bai or 1)
+		local kakudo = math.rad(math.abs(one.Katamuki))
+		local hanhaba = okisa * (E_HABA[one.Koma] * math.cos(kakudo) + E_TAKASA * math.sin(kakudo)) / 2
+		list[index] = {
+			koma = one.Koma,
+			yoko = one.Yoko * math.max(haba / 2 - hanhaba, 0),
+			ue = one.Ue * moto,
+			okisa = okisa,
+			hanhaba = hanhaba,
+			katamuki = one.Katamuki,
+			shu = one.Shu == true,
+		}
+	end
+	return list
 end
 
 -- 乱舞の ban 回目の当たりの輪の色と、使い回す輪の組（1 = 金の Iro、2 = 朱の Iro2。交互）

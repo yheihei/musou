@@ -193,8 +193,8 @@ export type ShapeDef = {
 -- Hanafubuki は花吹雪（扇形と輪だけ。サーバーの Combat/Vfx.hanafubuki が判定の面へ花びらの粒を散らす。結の型。#208）。
 -- Kitsunebi は狐火の光る玉（直線だけ。#293）。Shuriken と同じ経路で判定の直線に沿って飛び、飛ぶ物だけが青白い玉と光と尾に替わる
 -- （部品だけで組む。値は Kata 節の Kitsunebi、飛ぶ物の Mitame の決まりは ShurikenMitame.luau、描くのは NageShurikenController）
--- Otonami は三味線の音の波（直線だけ。#488）。狐火と同じ経路で飛び、飛ぶ物が光る弧と音符の粒に替わる。大きさは判定の直線の Width
--- （値は Kata 節の Otonami。幅が Kijun の時の大きさで、ほかの幅は幅に比べて大きくする。ShurikenMitame.okisaOf）
+-- Otonami は三味線の音の波（直線だけ。#488）。狐火と同じ経路で飛び、飛ぶ物が大きな音符の絵と筆の弧に替わる（#649）。大きさは判定の
+-- 直線の Width（値は Kata 節の Otonami。弧は幅が Kijun の時の大きさで、ほかの幅は幅に比べて大きくする。ShurikenMitame.okisaOf）
 -- Moji は宙に書いた漢字一字（直線だけ。#487。イチヤのチャージ）。狐火と同じ経路で判定の直線に沿って飛び、飛ぶ物が字の画に替わる
 -- （字は判定の欄 Ji、形は MojiKaku.luau の表、大きさ・置き場所・色は Kata 節の Moji。描くのは NageShurikenController）
 -- Hibashira は当たりの所に立つ火柱（内の穴の無い輪と球だけ。#544）。サーバーの Combat/Vfx.hibashira が中心の地面に目印を置き、
@@ -1986,24 +1986,53 @@ export type KitsunebiDef = {
 	Kona: { Rate: number, Jumyo: { number }, Hayasa: { number }, Okisa: number, Iro: { number }, Tomei: number },
 }
 
--- 三味線の音の波の見た目（#488。弁天の通常 3 段・チャージ）。判定の直線の幅が Kijun の時の大きさで、ほかの幅は 幅 / Kijun 倍にする
--- （ShurikenMitame.okisaOf）。前・上へ反った光る弧（Beam）を Kazu 本、Aida ずつ後ろへ重ねる。Hiraki は弧の両端の間の、判定の幅に
--- 対する割合（幅の外へ出さない）、Sori は弧の真ん中が前・上へ張り出す長さ、Futosa は弧の線の太さ。Iro は先頭の弧の色、AtoIro は
--- 後ろの弧の色、Tomei は先頭の透明度（後ろほど薄い）。Onpu は弧の周りに浮かぶ音符の字（Moji を順に Kazu 個。Okisa は字の大きさ）、
--- Kona は後ろへこぼれる光の粒。値は見た目の仮で、判定には関係しない
+-- 三味線の音の波の見た目（#488 #649。弁天の通常 3 段・チャージ）。描くのはクライアントの Otonami.luau。芯は大きな音符の絵の札、脇は
+-- 後ろの筆の弧。値は見た目だけで、判定には関係しない。
+-- - Hado（筆の弧）: 判定の直線の幅が Kijun の時の大きさで、ほかの幅は 幅 / Kijun 倍（ShurikenMitame.okisaOf）。Hiraki は両端の間の、
+--   判定の幅に対する割合（端の筆の太さの分だけ 1 より小さくして、幅の外へ出さない）、Takasa・Sori は真ん中が上・前へ張り出す長さ、Sage は両端が波の真ん中より下がる幅、Futosa は筆の
+--   太さ、Toumei は濃い所の透明度、Hikari は光の足し込み。Kasane は重ねる弧（Bai は大きさの倍率、Aida は後ろへの離れ）、Shita は
+--   それぞれの下に敷く濃い筆（Haba は太さの倍率）
+-- - Onpu（音符の札）: Kumi から、幅が Haba 以上の最後の組を選ぶ。Okisa は幅が Haba の時の札の一辺（スタッド）で、幅に比べて大きくする。
+--   Narabi は札ごとの、絵のコマ Koma（1 四分・2 八分・3 連桁・4 連桁 2 本）、判定の幅の内での横の位置 Yoko（-1〜1。1 は撃つ人の右の縁で、
+--   向き合うカメラでは左）、高さ Ue（Okisa の倍率）、傾き Katamuki（度。時計回り）、朱か Shu、大きさの倍率 Bai。Mae は弧より前へ出す離れ
+-- - Hiraku は出てから広がりきる秒、Hajime は出た時の大きさの割合、Kie は飛ぶ秒の終わりの、薄れて消える割合
+-- - Temae は操作キャラの手前に重なった所をいちばん透かした時の割合。重なりは、弧は点ごとに TemaeHaba、札は絵の半分の幅の TemaeHaba 倍で
+--   見る。Chikai は、カメラからこの距離で消え、2 つ目の距離で全部見える
+export type OtonamiOnpuDef = {
+	Koma: number,
+	Yoko: number,
+	Ue: number,
+	Katamuki: number,
+	Shu: boolean?,
+	Bai: number?,
+}
 export type OtonamiDef = {
 	Kijun: number,
-	Hiraki: number,
-	Sori: number,
-	Futosa: number,
-	Kazu: number,
-	Aida: number,
-	Iro: { number },
-	AtoIro: { number },
-	Tomei: number,
-	Hikari: { Iro: { number }, Akarusa: number, Todoku: number },
-	Onpu: { Moji: { string }, Kazu: number, Okisa: number, Iro: { number } },
-	Kona: { Rate: number, Jumyo: { number }, Hayasa: { number }, Okisa: number, Iro: { number }, Tomei: number },
+	Hiraku: number,
+	Hajime: number,
+	Kie: number,
+	Temae: number,
+	Hado: {
+		Hiraki: number,
+		Takasa: number,
+		Sori: number,
+		Sage: number,
+		Futosa: number,
+		Toumei: number,
+		Hikari: number,
+		Kasane: { { Bai: number, Aida: number, Iro: { number } } },
+		Shita: { Haba: number, Iro: { number }, Toumei: number },
+		TemaeHaba: number,
+		Chikai: { number },
+	},
+	Onpu: {
+		Mae: number,
+		Iro: { number },
+		Iro2: { number },
+		Kumi: { { Haba: number, Okisa: number, Narabi: { OtonamiOnpuDef } } },
+		TemaeHaba: number,
+		Chikai: { number },
+	},
 }
 
 -- 花吹雪の花びら（#208 の追加分。花びらの形の薄い部品を各端末が舞わせる。舞い方は Hanabira.luau）。Kazu・WaKazu は扇形と輪の
@@ -15643,7 +15672,7 @@ local Config: Config = {
 			-- 通常 3 段は三味線を弾いた音が飛ぶ当たり（#488。わいへい 2026-12-10「楽器を弾いてそのおとが飛んでくる感じで」）。
 			-- 1・2 段目は細い音の波、3 段目は太い波で、どれも前への直線（予兆は帯）を判定の見た目 Otonami（Kata 節の Otonami。
 			-- 大きさは直線の幅）が飛ぶ。間合いは中距離（12。単独で出せる型で待ちを持たない上限）。壁に遮られる（Saegirareru）。
-			-- 弾く手元の光（Enshutsu）は src/client/KataEgaku/Benten.luau（計算は BentenEnshutsu.luau）
+			-- 弾く手元の飛沫と昇る音符（Enshutsu）は src/client/KataEgaku/Benten.luau（計算は BentenEnshutsu.luau）
 			KariBenten = {
 				-- 1 段目（撥打ち）。撥を振り下ろして一撥弾くと、細い音の波が前へ飛ぶ（直線 長さ 16・幅 3.5・速さ 80）。帯の横へ出て避ける
 				BentenBachi = {
@@ -15746,7 +15775,7 @@ local Config: Config = {
 				},
 				-- チャージ（弦波）。片膝をついて三味線をかき鳴らし続け（予兆は前への帯 長さ 26・幅 8 が 1.2 秒。#489）、締めの一撥で
 				-- 大きな音の波（Otonami。幅 8 なので細い波の約 2.3 倍）が帯に沿って速さ 65 で飛び、当たると吹き飛ばす。耐える。帯の横へ
-				-- 出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる。かき鳴らす手元の光は Enshutsu
+				-- 出て避け、後隙 1.1 秒に反撃する。10 秒に 1 回まで。敵のガードの反撃にも選ばれる。かき鳴らす間に昇る音符は Enshutsu
 				BentenGenha = {
 					Tosoku = true,
 					Charge = true,
@@ -17218,27 +17247,65 @@ local Config: Config = {
 				Tomei = 0.25,
 			},
 		},
-		-- 三味線の音の波の見た目（#488。弁天の通常 3 段の細い波は幅 3.5、3 段目とチャージは太い波）。金の弧を朱の弧で追い、
-		-- 音符の字と金の粒を散らす。値は見た目の仮で、判定には関係しない
+		-- 三味線の音の波の見た目（#488 #649。弁天の通常 1・2 段目は幅 3.5、3 段目は 5、チャージは 8）。大きな音符の絵が、金と朱の筆の弧を
+		-- 引き連れて飛ぶ。音符は後ろのカメラで操作キャラの左右と頭の上を抜ける所に置く。値は見た目の仮で、判定には関係しない
 		Otonami = {
 			Kijun = 3.5,
-			Hiraki = 0.9,
-			Sori = 1.2,
-			Futosa = 0.45,
-			Kazu = 3,
-			Aida = 0.9,
-			Iro = { 255, 226, 140 },
-			AtoIro = { 255, 96, 70 },
-			Tomei = 0.05,
-			Hikari = { Iro = { 255, 200, 120 }, Akarusa = 2.5, Todoku = 12 },
-			Onpu = { Moji = { "♪", "♫" }, Kazu = 2, Okisa = 1.6, Iro = { 255, 236, 190 } },
-			Kona = {
-				Rate = 40,
-				Jumyo = { 0.25, 0.45 },
-				Hayasa = { 1, 3 },
-				Okisa = 0.6,
-				Iro = { 255, 210, 130 },
-				Tomei = 0.3,
+			Hiraku = 0.06,
+			Hajime = 0.45,
+			Kie = 0.2,
+			Temae = 0.85,
+			Hado = {
+				Hiraki = 0.8,
+				Takasa = 2,
+				Sori = 0.6,
+				Sage = 0.6,
+				Futosa = 0.55,
+				Toumei = 0.05,
+				Hikari = 0.1,
+				Kasane = {
+					{ Bai = 1, Aida = 0, Iro = { 235, 165, 50 } },
+					{ Bai = 0.66, Aida = 0.5, Iro = { 215, 60, 38 } },
+				},
+				Shita = { Haba = 1.45, Iro = { 52, 26, 14 }, Toumei = 0.3 },
+				TemaeHaba = 0.9,
+				Chikai = { 8, 13 },
+			},
+			Onpu = {
+				Mae = 0.8,
+				Iro = { 255, 214, 96 },
+				Iro2 = { 255, 96, 64 },
+				Kumi = {
+					{
+						Haba = 3.5,
+						Okisa = 2.5,
+						Narabi = {
+							{ Koma = 1, Yoko = -1, Ue = 0.5, Katamuki = 10 },
+							{ Koma = 2, Yoko = 1, Ue = 0.6, Katamuki = -10, Shu = true },
+						},
+					},
+					{
+						Haba = 5,
+						Okisa = 3,
+						Narabi = {
+							{ Koma = 3, Yoko = -1, Ue = 0.35, Katamuki = 8 },
+							{ Koma = 2, Yoko = 1, Ue = 0.45, Katamuki = -10, Shu = true },
+							{ Koma = 1, Yoko = 0.1, Ue = 1.05, Katamuki = -4, Bai = 0.9 },
+						},
+					},
+					{
+						Haba = 8,
+						Okisa = 4.5,
+						Narabi = {
+							{ Koma = 3, Yoko = -1, Ue = 0.25, Katamuki = 8 },
+							{ Koma = 2, Yoko = 1, Ue = 0.35, Katamuki = -10, Shu = true },
+							{ Koma = 1, Yoko = -0.3, Ue = 0.95, Katamuki = 6, Shu = true, Bai = 0.9 },
+							{ Koma = 4, Yoko = 0.6, Ue = 1, Katamuki = -6, Bai = 0.9 },
+						},
+					},
+				},
+				TemaeHaba = 0.65,
+				Chikai = { 7, 11 },
 			},
 		},
 		-- 宙に書いて飛ばす漢字一字の見た目（#487。イチヤのチャージ）。字の横の広がり（大きさ 4 で 2 ほど）は判定の直線の幅 7 の
