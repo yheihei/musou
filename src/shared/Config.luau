@@ -16097,22 +16097,23 @@ local Config: Config = {
 			-- 欄 Oki の Atari で当てる（プレイヤーだけ）。段 3 の伏兵（KariKuonFuse1〜3）は別の人物で、ここでは変えない。
 			-- 人物の動き（Ugoki。UgokiKuon.luau。#463）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku。
 			-- 鬼火を放った後の追う秒・止まる秒は飛ぶ物なので前から割らない）。当たりの形・威力・秒は開発の仮の値。
-			-- 見た目（Enshutsu。#471）は、鬼火の青白い色（Iro。鬼火の火の玉 Oki.Tama.Iro と同じ）と白い芯（Iro2）。猫の爪は箱の中の
-			-- 三本の筋、鬼火払いは扇の内の弧、鬼火爆ぜは足もとへ落ちて爆ぜる鬼火、鬼火の輪は体の周りを巡って外へ弾ける鬼火、乱舞は
-			-- 頭上の鬼火と輪の内へ降る鬼火。描き手は src/client/KataEgaku/Kuon.luau、形の計算は KuonEnshutsu.luau。Kazu は爪の火花・
-			-- 爆ぜの煙の粒の数、払いの弧の節の数、巡る鬼火・頭上の鬼火の数。猫の目と鬼火は判定を持たないので見た目の欄を持たない
-			-- （印・火の玉・落ちた所の炎は KataOkiService）。判定・威力・秒・動きは変えていない
+			-- 見た目（Enshutsu。#471。通常とチャージは #649 で炎の絵と筆に描き直し）は、青い炎の札と、濃い藍（Iro2）を下に敷いた青い筆
+			-- （Iro）。猫の爪は箱の中の太い三本の爪痕、鬼火払いは扇の内の筆の弧とその上に点く炎、鬼火爆ぜは足もとへ落とした所から
+			-- 噴き上がる炎、鬼火の輪は体の周りを巡って外へ弾ける炎。乱舞は頭上の鬼火と輪の内へ降る鬼火（Iro2 は白い芯）。描き手は
+			-- src/client/KataEgaku/Kuon.luau、形の計算は KuonEnshutsu.luau。Kazu は払いの弧に点く炎・爆ぜる炎・巡る鬼火・頭上の鬼火の数
+			-- （払いは 4、爆ぜは 5 まで。猫の爪では使わない）。猫の目と鬼火は判定を持たないので見た目の欄を持たない（印・火の玉・
+			-- 落ちた所の炎は KataOkiService）。判定・威力・秒・動きは変えていない
 			KariKuon = {
 				-- 1 段目（猫の爪）。鬼火をまとった手で、踏み込んで引っ掻く。前の箱 8×6 なので、正面から外れて避ける
 				KuonTsume = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "KuonTsume",
-						Iro = { 140, 210, 255 },
-						Iro2 = { 235, 250, 255 },
-						Kazu = 8,
+						Iro = { 90, 170, 255 },
+						Iro2 = { 10, 18, 76 },
+						Kazu = 3,
 						Nobi = 0.08,
-						Nokori = 0.18,
+						Nokori = 0.22,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0,
@@ -16139,11 +16140,11 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "KuonHarai",
-						Iro = { 140, 210, 255 },
-						Iro2 = { 235, 250, 255 },
-						Kazu = 10,
-						Nobi = 0.1,
-						Nokori = 0.2,
+						Iro = { 80, 150, 255 },
+						Iro2 = { 12, 22, 84 },
+						Kazu = 4,
+						Nobi = 0.12,
+						Nokori = 0.34,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0,
@@ -16172,11 +16173,11 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "KuonHaze",
-						Iro = { 140, 210, 255 },
-						Iro2 = { 235, 250, 255 },
-						Kazu = 12,
+						Iro = { 80, 150, 255 },
+						Iro2 = { 12, 22, 84 },
+						Kazu = 5,
 						Nobi = 0.12,
-						Nokori = 0.3,
+						Nokori = 0.5,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0.15,
@@ -16202,11 +16203,11 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "KuonOnibiWa",
-						Iro = { 140, 210, 255 },
-						Iro2 = { 235, 250, 255 },
+						Iro = { 80, 150, 255 },
+						Iro2 = { 12, 22, 84 },
 						Kazu = 6,
-						Nobi = 0.15,
-						Nokori = 0.3,
+						Nobi = 0.18,
+						Nokori = 0.5,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0.2,

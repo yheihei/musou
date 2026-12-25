@@ -1,12 +1,13 @@
 --!strict
 -- 久遠（KariKuon。雑賀の将、武器は鬼火）の型の見た目の計算（#471。わいへい 2026-12-10「主要敵キャラの攻撃時のエフェクトが
--- まだなさそう」）。型の定義の Enshutsu（Config.luau の KataEnshutsuDef）と判定の形から、爪の三本筋・鬼火の払いの弧・
+-- まだなさそう」）。型の定義の Enshutsu（Config.luau の KataEnshutsuDef）と判定の形から、鬼火の払いの弧・
 -- 落ちる鬼火・巡る鬼火・降る鬼火の位置を決める。描くのはクライアントの描き手（KataEgaku/Kuon.luau）。判定には関わらない
 -- （サーバーは読まない）。位置はどれも、足もとを原点に体の向きを前にした（前 mae・右 migi・高さ takasa）で返す。
 --
--- - 猫の爪（KuonTsume）: 体の前の箱の中に、右上から左下へ引っ掻く平行な三本の筋（tsumeOf）
--- - 鬼火払い（KuonHarai）: 扇の内側を左から右へ払う鬼火の弧（haraiOf。開きは扇の開きの内）
--- - 鬼火爆ぜ（KuonHaze）: 予備動作の間に手の鬼火が足もとへ落ち（hazeTamaOf）、当たりで爆ぜて判定の輪まで広がる
+-- - 猫の爪（KuonTsume）: 体の前の箱の幅いっぱいの三本の爪痕。弧の大きさは描き手が箱の形から決める
+-- - 鬼火払い（KuonHarai）: 扇の内側を左から右へ払う弧（haraiOf。開きは扇の開きの内）
+-- - 鬼火爆ぜ（KuonHaze）: 予備動作の間に手の鬼火を頭の上へ掲げて足もとへ落とし（hazeTamaOf）、当たりで爆ぜて判定の輪まで広がる。噴き上がる炎の
+--   並びは描き手が持つ
 -- - 鬼火の輪（KuonOnibiWa）: 予備動作の間、体の周りを Kazu 個の鬼火が巡り（KataEnshutsu.jinOf の巡り方。wakaOf）、当たりで
 --   判定の半径の内まで外へ弾ける（tobuOf）
 -- - 乱舞（KuonRanbu）: 頭上に Kazu 個の鬼火を灯して巡らせ（zujoOf）、空から火の玉が判定の輪の内いっぱいに絶え間なく降り注ぐ
@@ -25,36 +26,17 @@ export type Def = Config.KataEnshutsuDef
 -- 足もとを原点に、体の向きを前にした位置
 export type Ten = { mae: number, migi: number, takasa: number }
 
--- 種類（= 型 ID）→ 描き方
-KuonEnshutsu.TSUME = "KuonTsume"
-KuonEnshutsu.HARAI = "KuonHarai"
-KuonEnshutsu.HAZE = "KuonHaze"
-KuonEnshutsu.WA = "KuonOnibiWa"
-KuonEnshutsu.RANBU = "KuonRanbu"
-KuonEnshutsu.SHURUI = {
-	KuonEnshutsu.TSUME,
-	KuonEnshutsu.HARAI,
-	KuonEnshutsu.HAZE,
-	KuonEnshutsu.WA,
-	KuonEnshutsu.RANBU,
-}
-
--- 爪の筋の数と、1 本の筋の節の数
-KuonEnshutsu.TSUME_HON = 3
-KuonEnshutsu.TSUME_FUSHI = 4
--- 爪の筋の面の前の位置（箱の前の長さに対する割合）、横の広がり（箱の幅の半分に対する割合）、上と下の端の高さ、筋どうしの間
-local TSUME_MAE = 0.5
-local TSUME_YOKO = 0.7
-local TSUME_UE = 5.4
-local TSUME_SHITA = 3.9
-local TSUME_AIDA = 0.55
 -- 払いの弧の半径（扇の半径に対する割合）・開き（扇の開きに対する割合）・高さ
 local HARAI_HANKEI = 0.75
 local HARAI_HIRAKI = 0.85
 local HARAI_TAKASA = 4
--- 爆ぜの鬼火の、手の位置（始め）と、落ちる所（終わり）
+-- 爆ぜの鬼火の、手の位置（始め）・頭の上に掲げる所・落ちる所（終わり）と、掲げきる時と落とし始める時（予備動作の割合。体の動き
+-- （UgokiKuon の KuonHaze）の、両手を上げきる時と振り下ろす時に合わせる）
 local HAZE_TE: Ten = { mae = 1.2, migi = 0.8, takasa = 4.2 }
+local HAZE_UE: Ten = { mae = 0.5, migi = 0, takasa = 6.2 }
 local HAZE_JIMEN: Ten = { mae = 1.5, migi = 0, takasa = 0.4 }
+local HAZE_AGARU = 0.5
+local HAZE_OTOSU = 0.74
 -- 巡る鬼火の高さと、上下に揺れる幅
 local WA_TAKASA = 4.2
 local WA_YURE = 0.4
@@ -82,33 +64,10 @@ KuonEnshutsu.AME_HAZE = 24
 local HASHIRA = { kazu = 3, tsubu = 6 }
 local HASHIRA_SHIME = { kazu = 10, tsubu = 9 }
 local HASHIRA_HIKAE = 1.6
--- 地面に広がる輪（dogu.hirogaruWa）の部品の数（KataEnshutsuController の WA_KAZU）
-KuonEnshutsu.WA_BUHIN = 24
 
 local function shapeOf(kata: Config.KataDef): any
 	local hit = kata.Hits[1]
 	return if hit then hit.Shape :: any else nil
-end
-
-export type Suji = { hajime: Ten, owari: Ten }
-
--- 猫の爪の三本の筋（右上から左下へ）。箱（前 Range・幅 Width）の中。箱でない型は nil
-function KuonEnshutsu.tsumeOf(kata: Config.KataDef): { Suji }?
-	local shape = shapeOf(kata)
-	if not shape or shape.Kind ~= "Box" or type(shape.Range) ~= "number" or type(shape.Width) ~= "number" then
-		return nil
-	end
-	local mae = shape.Range * TSUME_MAE
-	local yoko = shape.Width / 2 * TSUME_YOKO
-	local result: { Suji } = {}
-	for index = 1, KuonEnshutsu.TSUME_HON do
-		local zure = (index - (KuonEnshutsu.TSUME_HON + 1) / 2) * TSUME_AIDA
-		table.insert(result, {
-			hajime = { mae = mae, migi = yoko, takasa = TSUME_UE + zure },
-			owari = { mae = mae, migi = -yoko, takasa = TSUME_SHITA + zure },
-		})
-	end
-	return result
 end
 
 export type Harai = { hankei: number, hiraki: number, takasa: number }
@@ -126,13 +85,17 @@ function KuonEnshutsu.haraiOf(kata: Config.KataDef): Harai?
 	}
 end
 
--- 鬼火爆ぜの、予備動作の割合 a（0〜1）の鬼火の位置。手から足もとへ、だんだん速く落ちる
+-- 鬼火爆ぜの、予備動作の割合 a（0〜1）の鬼火の位置。手から頭の上へ掲げ、足もとへだんだん速く落ちる
 function KuonEnshutsu.hazeTamaOf(a: number): Ten
-	local s = math.clamp(a, 0, 1) ^ 2
+	local otosu = a > HAZE_OTOSU
+	local moto, saki = if otosu then HAZE_UE else HAZE_TE, if otosu then HAZE_JIMEN else HAZE_UE
+	local s = if otosu
+		then math.clamp((a - HAZE_OTOSU) / (1 - HAZE_OTOSU), 0, 1) ^ 2
+		else 1 - (1 - math.clamp(a / HAZE_AGARU, 0, 1)) ^ 2
 	return {
-		mae = HAZE_TE.mae + (HAZE_JIMEN.mae - HAZE_TE.mae) * s,
-		migi = HAZE_TE.migi + (HAZE_JIMEN.migi - HAZE_TE.migi) * s,
-		takasa = HAZE_TE.takasa + (HAZE_JIMEN.takasa - HAZE_TE.takasa) * s,
+		mae = moto.mae + (saki.mae - moto.mae) * s,
+		migi = moto.migi + (saki.migi - moto.migi) * s,
+		takasa = moto.takasa + (saki.takasa - moto.takasa) * s,
 	}
 end
 
@@ -211,29 +174,6 @@ function KuonEnshutsu.hashiraOf(kata: Config.KataDef, ban: number, kazu: number)
 		table.insert(result, { x = x, z = z, kazu = def.tsubu })
 	end
 	return result
-end
-
--- 描き手が 1 つの型で作る部品（dogu.buhin）の数（型の始めから終わりまでの合計）。粒を散らす元は 1 つ、広がる輪は WA_BUHIN
--- （描き手 KataEgaku/Kuon.luau を変えたら合わせる。Studio の実測は workspace.KataOmosa）
-function KuonEnshutsu.buhinKazuOf(kind: string, kazu: number): number
-	local n = math.max(math.floor(kazu), 1)
-	if kind == KuonEnshutsu.TSUME then
-		-- 筋と、火花の元
-		return KuonEnshutsu.TSUME_HON * KuonEnshutsu.TSUME_FUSHI + 1
-	elseif kind == KuonEnshutsu.HARAI then
-		-- 弧と、煙の元
-		return n + 1
-	elseif kind == KuonEnshutsu.HAZE then
-		-- 落ちる鬼火・爆ぜの玉・輪・煙の元
-		return 1 + 1 + KuonEnshutsu.WA_BUHIN + 1
-	elseif kind == KuonEnshutsu.WA then
-		-- 巡る鬼火・弾ける鬼火・輪・煙の元
-		return n * 2 + KuonEnshutsu.WA_BUHIN + 1
-	elseif kind == KuonEnshutsu.RANBU then
-		-- 着いた所の炎の元と、降る玉・空の火の筋・巡る鬼火の台、締めの輪と煙の元
-		return KuonEnshutsu.AME_HAZE + 3 + KuonEnshutsu.WA_BUHIN + 1
-	end
-	return 0
 end
 
 return KuonEnshutsu
