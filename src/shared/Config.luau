@@ -936,6 +936,7 @@ export type TemaeTomeiSection = {
 	Hayasa: number,
 	Kankaku: number,
 	Kie: number,
+	Mikata: { Tomeido: number, Naka: number, Soto: number, Tate: number, Mae: number },
 }
 
 export type TairyokuZanzoSection = {
@@ -944,13 +945,6 @@ export type TairyokuZanzoSection = {
 	Hazumu: number,
 	Hazumi: number,
 	HazumiByo: number,
-}
-
-export type JibunFuchiSection = {
-	Yuko: boolean,
-	Iro: { number },
-	Toumei: number,
-	Kankaku: number,
 }
 
 export type KuraSukashiSection = {
@@ -3517,7 +3511,6 @@ export type DaiEnshutsuSection = {
 	HikeiTime: number,
 	SeiatsuTime: number,
 	KikiTime: number,
-	OugiTime: number,
 	UchitoriTime: number,
 }
 
@@ -3652,45 +3645,18 @@ export type SumiobiSection = {
 	Hikei: SumiobiHikei,
 }
 
-export type OugiMisebaTachie = { X: number, Okisa: number, MeY: number, Ue: number, MeiX: number }
-
 export type OugiMisebaSection = {
 	Aida: number,
-	Kieru: number,
-	Mijikai: { Jikan: number, Kieru: number },
 	Yameru: number,
-	Zure: number,
-	Obi: { In: number, Ji: number, JiNagasa: number },
-	Tachie: {
-		Oo: OugiMisebaTachie,
-		Chiisai: OugiMisebaTachie,
-		Migi: number,
-		At: number,
-		In: number,
-		Fade: number,
-		Zure: number,
-		Iki: number,
-	},
-	Mei: {
-		Y: number,
-		Migi: number,
-		Size: number,
-		Kihon: number,
-		At: number,
-		In: number,
-		Fade: number,
-		Bai: number,
-		Hikari: number,
-	},
 	Iro: {
 		Akarusa: number,
 		Saido: number,
 		Kontorasuto: number,
 		Iri: number,
-		Tamotsu: number,
 		Modoshi: number,
 		Yoru: number,
 	},
+	Akari: { Akarusa: number, Kaku: number, Takasa: number, Temae: number, Todoku: number, Iro: { number } },
 	Yoru: { Asa: number, Ban: number, Yami: number },
 	Gakaku: { Do: number, Iri: number, IriMin: number, Mae: number, Modoshi: number },
 	Hikari: { Tsuyosa: number, Byo: number },
@@ -4344,7 +4310,6 @@ export type Config = {
 	MutoDoriMitame: MutoDoriMitameSection,
 	KintonMitame: KintonMitameSection,
 	TemaeTomei: TemaeTomeiSection,
-	JibunFuchi: JibunFuchiSection,
 	TairyokuZanzo: TairyokuZanzoSection,
 	KuraSukashi: KuraSukashiSection,
 	Kamae: KamaeSection,
@@ -10774,15 +10739,9 @@ local Config: Config = {
 		Hayasa = 4,
 		Kankaku = 0.1,
 		Kie = 0.35, -- 倒れた体を、サーバーが消すこの秒だけ前から薄れさせる
-	},
-
-	-- 自分の体の細い縁の光（JibunFuchiController。#637 の PM判断 2026-12-25）。塗りは付けない。Iro は縁の色、Toumei は縁の透け具合、
-	-- Kankaku は出すかを見直す秒
-	JibunFuchi = {
-		Yuko = true,
-		Iro = { 255, 244, 214 },
-		Toumei = 0.12,
-		Kankaku = 0.1,
+		-- 画面の上で自分の体に重なる、手前の味方の下忍と将の薄さ（#641）。横のずれが Naka スタッドまでは Tomeido、Soto で 0。
+		-- 上下は Tate まで、自分より Mae 以上手前の体だけ
+		Mikata = { Tomeido = 0.7, Naka = 1, Soto = 2, Tate = 4, Mae = 0.5 },
 	},
 
 	-- 自分の体力のゲージの、減った分の残像と数の弾み（TairyokuZanzo。#637 の PM判断 2026-12-25）。Iro と Toumei は残像の色と透け具合、
@@ -20178,7 +20137,6 @@ local Config: Config = {
 		-- （#182 の PM判断 10/22 朝。知らせそのものは Hikei 節の NoticeTime 秒出す）
 		SeiatsuTime = 1.4,
 		KikiTime = 1.6, -- 味方軍の拠点の孤立・味方部隊の苦戦・味方の上忍の退避と撤退の後、危機として祝賀を端に縮める秒数
-		OugiTime = 0.75, -- 自分の奥義の発動に、墨帯と立ち絵のカットインを出す秒数（#632）
 		UchitoriTime = 1.4, -- 敵将を討ち取ったときの墨帯を出す秒数（#632。1.7 から縮めた。戦場を隠す時間を減らす）
 	},
 
@@ -20340,64 +20298,32 @@ local Config: Config = {
 		},
 	},
 
-	-- 自分の奥義の発動の見せ場（#634 の PM判断 2026-12-25。本人「より爽快により派手に」）。出した本人の画面だけの見た目で、判定・威力・
-	-- 技の長さは変えない。決め方は OugiMiseba.luau、帯は OugiObi、まとめるのは OugiMisebaController、ゲージの合図は OugiAizu
-	-- （クライアント）。位置と大きさは Sumiobi 節と同じ見本（1280×720 の画面）のピクセルで、箱は秘計の帯と同じ（Sumiobi 節の Hikei の
-	-- 帯の上端・高さ・濃く出す割合を読む）。時刻は、帯・立ち絵・名前は出し始めてから、画角と曲は奥義を始めてからの秒。
-	-- 長い版を出しておく秒は DaiEnshutsu 節の OugiTime。どれも遊んで確かめた値ではない
+	-- 自分の奥義の発動の見せ場（#634 #642。本人 2026-12-25「奥義は頻繁に出すので帯にしない方がいいかも」「特別感を出すのは賛成」）。出した
+	-- 本人の画面だけの見た目で、判定・威力・技の長さは変えない。決め方は OugiMiseba.luau、まとめるのは OugiMisebaController、ゲージの合図は
+	-- OugiAizu（クライアント）。時刻は奥義を始めてからの秒。どれも遊んで確かめた値ではない
 	OugiMiseba = {
-		Aida = 8, -- 前の奥義からこの秒の中に出した奥義は、短い版（名前だけ）にする
-		Kieru = 0.2, -- 長い版を薄くして消す秒
-		Mijikai = { Jikan = 0.35, Kieru = 0.1 }, -- 短い版の消えきるまでの秒と、そのうち薄くして消す秒
+		Aida = 8, -- 前の奥義からこの秒の中に出した奥義では、画面を沈めない
 		Yameru = 0.12, -- 奥義が途中で止まった時に、画面の色と画角を戻す秒
-		Zure = 40, -- 消すときに右へ動かす距離（操作ボタンを出している配置では動かさない）
-		-- 墨の帯。In は横に走りきる秒、Ji は左の端で墨に差す人物の地の色（KaoGraphic.jiOf）の割合、JiNagasa は色が墨へ戻る所（帯の長さの割合）
-		Obi = { In = 0.1, Ji = 0.6, JiNagasa = 0.6 },
-		-- 立ち絵。X と Okisa は左端と一辺、MeY は目の高さ（箱の上端から。人物ごとの目の高さは KaoGraphic.meOf）、Ue は帯の箱から上へ
-		-- はみ出してよい高さ、MeiX は奥義の名前の左端。Oo は PC の広い窓、Chiisai は操作ボタンを出している配置と、絵の右端（一辺の Migi 倍）が
-		-- 上の真ん中の戦況に掛かる狭い窓。At から In 秒で左から Zure だけ滑り込み、Iki の強さで少し行き過ぎて戻る（1.7 で道のりの 1 割）。
-		-- Fade は濃くなる秒
-		Tachie = {
-			Oo = { X = 30, Okisa = 400, MeY = 120, Ue = 130, MeiX = 430 },
-			Chiisai = { X = 85, Okisa = 250, MeY = 134, Ue = 0, MeiX = 346 },
-			Migi = 0.8,
-			At = 0.05,
-			In = 0.2,
-			Fade = 0.06,
-			Zure = 110,
-			Iki = 1.7,
-		},
-		-- 奥義の名前。Y は縦の真ん中、Migi は右の限り（帯の長さの割合。長い名前は収まる大きさへ縮める）、Size は字の
-		-- 大きさ（Roblox の上限の 100）で、出すときに Kihon 倍する。
-		-- At から In 秒で Bai 倍から 1 倍へ叩き付け（短い版は出し始めから）、着いてから Hikari 秒で白から金へ冷める
-		Mei = {
-			Y = 126,
-			Migi = 0.93,
-			Size = 100,
-			Kihon = 1.2,
-			At = 0.1,
-			In = 0.1,
-			Fade = 0.04,
-			Bai = 1.25,
-			Hikari = 0.16,
-		},
-		-- 溜めの間の画面の色（長い版だけ。GamenIro）。Yoru は夜の場面で掛ける倍率（暗い場面で敵の予兆を隠さない）
+		-- 溜めの間の画面の色（GamenIro）。Iri 秒で沈め、最初の当たりから Modoshi 秒で戻す。Yoru は夜の場面で掛ける倍率（暗い場面で敵の
+		-- 予兆を隠さない）
 		Iro = {
 			Akarusa = -0.12,
 			Saido = -0.35,
 			Kontorasuto = 0.08,
 			Iri = 0.06,
-			Tamotsu = 0.18,
 			Modoshi = 0.25,
 			Yoru = 0.5,
 		},
+		-- 溜めの間、自分にだけ上から当てる光（JibunAkari。SpotLight）。Akarusa は明るさ、Kaku は広がる角度、Takasa と Temae は体からの高さと
+		-- カメラの側への離れ（スタッド）、Todoku は届く長さ、Iro は色。Akarusa を 9 にすると白い服が飛んだ。5 で昼も夜も体の色が沈まない
+		Akari = { Akarusa = 5, Kaku = 40, Takasa = 13, Temae = 5, Todoku = 30, Iro = { 255, 240, 205 } },
 		-- 夜とみなす、画面の時刻（Lighting の ClockTime）の境（Asa より前か Ban から後）と、岩爺の闇の濃さ（0〜1。これより濃い間）
 		Yoru = { Asa = 6.3, Ban = 17.3, Yami = 0.3 },
-		-- 溜めの画角（長い版だけ。度。負で寄る）。最初の当たりの Mae 秒前に戻し始める。寄せる秒が IriMin も取れない（通信が遅い）なら寄らない
+		-- 溜めの画角（度。負で寄る）。最初の当たりの Mae 秒前に戻し始める。寄せる秒が IriMin も取れない（通信が遅い）なら寄らない
 		Gakaku = { Do = -6, Iri = 0.12, IriMin = 0.06, Mae = 0.05, Modoshi = 0.16 },
-		-- 最後の一撃が当たった時の光（GamenIro.hikari。どの版でも 1 回の奥義に 1 回だけ）
+		-- 最後の一撃が当たった時の光（GamenIro.hikari。1 回の奥義に 1 回だけ）
 		Hikari = { Tsuyosa = 0.12, Byo = 0.05 },
-		-- 曲の下げ（長い版だけ。BgmOnryo）。Bai 倍まで Iri 秒で下げ、最後の一撃の Ato 秒後まで保ち、Modoshi 秒で戻す
+		-- 曲の下げ（BgmOnryo）。Bai 倍まで Iri 秒で下げ、最後の一撃の Ato 秒後まで保ち、Modoshi 秒で戻す
 		Kyoku = { Bai = 0.5, Iri = 0.06, Ato = 0.2, Modoshi = 0.5 },
 		-- 奥義がたまった合図（音も文字も出さない）。1 本たまったら、その丸を MaruBai 倍から MaruByo 秒で戻し、金の輪を WaBai 倍（タッチの
 		-- 奥義のボタンは WaBaiBotan 倍）へ WaByo 秒で広げて消す。満タンになった時だけ、ゲージに光を左から右へ HashiruByo 秒で走らせ、

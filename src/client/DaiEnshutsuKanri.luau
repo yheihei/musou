@@ -55,7 +55,7 @@ function DaiEnshutsuKanri.katachiOf(shurui: DaiEnshutsu.Shurui, hakka: boolean?)
 	return DaiEnshutsu.katachiOf(state, shurui, os.clock(), DaiEnshutsuKanri.isKiki(hakka))
 end
 
--- 大演出 shurui より上の大演出を今出しているか。危機は数えない（自分の奥義は、危機の間も名前だけは出すので分けて見る。#634）
+-- 大演出 shurui より上の大演出を今出しているか。危機は数えない（自分の奥義が、危機と分けて見る。#634）
 function DaiEnshutsuKanri.ueGaDeteiru(shurui: DaiEnshutsu.Shurui): boolean
 	return DaiEnshutsu.katachiOf(state, shurui, os.clock(), false) == "Hashi"
 end

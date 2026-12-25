@@ -264,10 +264,10 @@ src/
     Dialogue    イベントシーンの会話窓
     GekihaHyoji  HUD の撃破数の表示と撃破の演出（加算・節目の墨帯を出す判断・撃破の音）
     SumiobiHyoji  撃破の節目と自分の秘計の発動の、画面の上寄りを横切る墨帯のカットイン
-    OugiObi     自分の奥義の発動の墨帯のカットイン（いつ出すかは Controllers/OugiMisebaController）
+    JibunAkari  奥義の溜めの間、自分にだけ上から当てる光（いつ灯すかは Controllers/OugiMisebaController）
     UchitoriEnshutsu  敵将の討ち取りのカットインと、敵の首領の最後の一撃（判定と置き場所は src/shared/UchitoriMiseba）
     OugiAizu    奥義がたまった合図（左下のストックの丸とゲージ・タッチの奥義のボタン。音は HokokuOto の Ougi）
-    DaiEnshutsuKanri  HUD の大演出（節目の墨帯・自分の秘計の枚の光と墨帯・自分の奥義の墨帯・拠点の制圧の知らせの払い・敵将の討ち取り）を同時に1件にし、危機の間は端に縮める順番
+    DaiEnshutsuKanri  HUD の大演出（節目の墨帯・自分の秘計の枚の光と墨帯・自分の奥義の溜めの沈み・拠点の制圧の知らせの払い・敵将の討ち取り）を同時に1件にし、危機の間は端に縮める順番
     HudIsho     戦闘の HUD の共通の意匠（暗い半透明の帯・薄い金属の縁・斜めの切り込み・白から薄い金への太字）
     AntenClient  戦場へ出るときの暗転（組み上がる途中の戦場を幕で隠し、組み上がったら明ける。出撃は障子が開き、再出撃は黒のフェード。#352・#605）
     KuroMaku    画面を覆う幕の部品（見出しと状態の 1 行と 3 つの点。地は黒か障子。移動の覆いと暗転が同じ形で使う）

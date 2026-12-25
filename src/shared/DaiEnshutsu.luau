@@ -14,6 +14,7 @@
 -- - 拠点の制圧（味方軍が拠点を取った。#182 の PM判断 10/22 朝の、資料の「拠点制圧 1.4 + 0.3 秒」）は、画面の真ん中に出さず、
 --   今ある秘計の知らせの並び（右上、ミニマップの左）に「拠点制圧」の知らせを出し、大演出の間だけ払いと金の線と飛沫を添える。
 --   端に縮めるときは払いを出さず、知らせだけを出す。知らせを出している間の次の制圧は1件にまとめる（seiatsuTextOf）
+-- - 自分の奥義は帯を出さず、溜めの間に画面を沈めて寄るだけ（#642）。沈めている間だけ大演出として数える
 -- - 危機は、続く状態（自分の体力が KIKEN_TAIRYOKU 以下、残り時間の危険の赤）と、出来事（味方軍の拠点の孤立・味方部隊の苦戦・
 --   味方の上忍の一時退避・再出撃不可・撤退）の後の KikiTime + Kieru 秒
 -- - 大演出を出すときに、それより上の大演出か危機があれば端に縮める（Hashi。節目は文を出さずに数字の飾りだけにし、秘計は使用済みの
@@ -70,15 +71,14 @@ function DaiEnshutsu.new(): State
 	return { dashite = {}, kikiUntil = -math.huge, kusenUntil = -math.huge, hakka = false }
 end
 
--- 大演出 shurui を出す秒数（消すのにかける Kieru 秒を足した、消えきるまでの秒数）。節目は格 kaku の秒数
+-- 大演出 shurui を出す秒数（消すのにかける Kieru 秒を足した、消えきるまでの秒数）。節目は格 kaku の秒数。自分の奥義は溜めの長さが
+-- 技で違うので、出す側（OugiMisebaController）が決める
 function DaiEnshutsu.jikanOf(shurui: Shurui, kaku: number?): number
 	local p = Config.DaiEnshutsu
 	if shurui == "Hikei" then
 		return p.HikeiTime + p.Kieru
 	elseif shurui == "Seiatsu" then
 		return p.SeiatsuTime + p.Kieru
-	elseif shurui == "Ougi" then
-		return p.OugiTime + p.Kieru
 	elseif shurui == "Uchitori" then
 		return p.UchitoriTime + p.Kieru
 	end

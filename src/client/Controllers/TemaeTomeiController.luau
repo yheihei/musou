@@ -2,11 +2,14 @@
 -- カメラのすぐ手前の下忍と味方の将を自分の画面でだけ薄くする（#179。計算は TemaeTomei.luau、値は Config.luau の TemaeTomei 節）。
 -- workspace.Enemies の個体（両軍の下忍）と、workspace.JoninKotai の味方軍の将を見る。敵の上忍と首領は攻撃の予兆を読むので薄くしない。
 -- 味方の将は、手前へ来ると頭が画面の下の真ん中をおおい、自分と足元が見えなくなるので足した（#637 の PM判断 2026-12-25）。
+-- 画面の上で自分の体に重なる味方の下忍と将は、カメラから離れていても薄くする（#641）。自分の体に縁を付ける代わりで、敵は薄くしない。
+-- 標準のカメラの間だけ（イベントシーンの画は変えない）。
 -- 個体がフォルダを離れる（倒れてプールへ戻る）ときは薄さを 0 に戻す。判定と当たりはサーバーのまま。
 -- 倒れた体（両軍の下忍と将）は、サーバーが消す直前に薄れさせる（#633 の PM判断 2026-12-25。まとめて倒した体が一斉にぱっと消えた）。
 -- 戦闘のフェーズだけで、決着の演出の間に残す首領の体は薄れさせない。
 -- 窓口の SetTemaeTomei が workspace の Attribute TemaeTomei に書いた真偽を、Config より先に見る
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -30,6 +33,8 @@ local FOLDERS: { Miru } = {
 }
 
 local kotaiOf: { [Instance]: Kotai } = {}
+-- 味方軍の下忍の体の CollisionGroup（下忍は軍の Attribute を持たない）
+local MIKATA_GROUP = "Mikatagun"
 -- 倒れているのを初めて見た時刻
 local taoretaAt: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
 local machi = 0
@@ -63,6 +68,34 @@ local function kieruKa(model: Model, jumyo: number, now: number): boolean
 	return now - at >= jumyo - Config.TemaeTomei.Kie
 end
 
+-- 味方軍の下忍か将か
+local function mikataKa(model: Model): boolean
+	if model:GetAttribute("Gun") == "Mikatagun" then
+		return true
+	end
+	local root = model:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and root:IsA("BasePart") and root.CollisionGroup == MIKATA_GROUP
+end
+
+-- カメラから見た位置
+local function ichiOf(position: Vector3, cf: CFrame): TemaeTomei.Ichi
+	local sonoba = cf:PointToObjectSpace(position)
+	return { migi = sonoba.X, ue = sonoba.Y, fukasa = -sonoba.Z }
+end
+
+-- 戦っている自分の体の、カメラから見た位置。標準のカメラでない間・倒れている間は nil
+local function jibunOf(camera: Camera): TemaeTomei.Ichi?
+	if camera.CameraType ~= Enum.CameraType.Custom and camera.CameraType ~= Enum.CameraType.Track then
+		return nil
+	end
+	local character = Players.LocalPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if not character or not humanoid or humanoid.Health <= 0 then
+		return nil
+	end
+	return ichiOf(character:GetPivot().Position, camera.CFrame)
+end
+
 local function mitsukeru(folder: Instance, def: Miru)
 	local camera = workspace.CurrentCamera
 	if not camera then
@@ -78,6 +111,7 @@ local function mitsukeru(folder: Instance, def: Miru)
 	local now = os.clock()
 	local state = PartyClient.get()
 	local sentou = state ~= nil and state.phase == "Battle"
+	local jibun = if sentou then jibunOf(camera) else nil
 	for _, model in folder:GetChildren() do
 		if not model:IsA("Model") then
 			continue
@@ -86,8 +120,13 @@ local function mitsukeru(folder: Instance, def: Miru)
 		if kieruKa(model, def.jumyo, now) and sentou then
 			mokuhyo = 1
 		elseif yuko and (def.gun == nil or model:GetAttribute("Gun") == def.gun) then
-			local rel = model:GetPivot().Position - cf.Position
+			local position = model:GetPivot().Position
+			local rel = position - cf.Position
 			mokuhyo = TemaeTomei.mokuhyoOf(rel:Dot(look), rel.Magnitude, focusFukasa, Config.TemaeTomei)
+			if jibun and mikataKa(model) then
+				mokuhyo =
+					math.max(mokuhyo, TemaeTomei.kasanariOf(ichiOf(position, cf), jibun, Config.TemaeTomei.Mikata))
+			end
 		end
 		local kotai = kotaiOf[model]
 		if kotai then

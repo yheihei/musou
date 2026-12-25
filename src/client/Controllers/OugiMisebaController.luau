@@ -1,16 +1,17 @@
 --!strict
--- 自分の奥義の発動の見せ場をまとめる（#634 の PM判断 2026-12-25。本人「より爽快により派手に」）。自分のキャラクターの行動の
--- Attribute（Action・ActionDuration・ActionStartedAt）で奥義の始まりを知り、帯（OugiObi）・画面の色（GamenIro）・画角（Gakaku）・
--- 曲（BgmOnryo）に配る。当たる時刻は奥義のタイムライン（KogekiYotei）から読み、人物やステージで分けない。判定と命中はサーバーが
--- 決め、ここは出した本人の画面と曲だけを動かす。決め方は ReplicatedStorage.Shared.OugiMiseba、値は Config.luau の OugiMiseba 節。
+-- 自分の奥義の発動の見せ場をまとめる（#634 #642。本人 2026-12-25「奥義は頻繁に出すので帯にしない方がいいかも」「特別感を出すのは賛成」）。
+-- 自分のキャラクターの行動の Attribute（Action・ActionDuration・ActionStartedAt）で奥義の始まりを知り、画面の色（GamenIro）・自分に当てる
+-- 光（JibunAkari）・画角（Gakaku）・曲（BgmOnryo）に配る。画面の上に重ねる物（帯・立ち絵・名前）は出さない。当たる時刻は奥義の
+-- タイムライン（KogekiYotei）から読み、人物やステージで分けない。判定と命中はサーバーが決め、ここは出した本人の画面と曲だけを動かす。
+-- 決め方は ReplicatedStorage.Shared.OugiMiseba、値は Config.luau の OugiMiseba 節。
 --
--- - 長い版だけ、画面を薄く沈め（夜の場面は弱める）、最初の当たりの少し前まで寄り、最後の一撃の少し後まで曲を下げる
--- - 最後の一撃が当たった合図で、どの版でも、1 回の奥義に 1 回だけ光らせ、圧と風の音（OugiShime。#638）を重ねる。合図は、サーバーが Player に書く Tegotae（#633）の
---   「奥義の最後の一段」。1 体にも当てていない奥義では書かれない。同じ合図で、画角は TegotaeController が開く
--- - 途中で止まった・倒れた・戦闘の外に出た（イベントシーンと決着も。GekihaHyoji.isActive）ら、帯はすぐ消し、色・画角・曲を戻す
--- - 立ち絵は、操作キャラクターが決まった時と戦闘に入った時に読んでおく（KaoSakiyomi が 1 回描く。透明のままだと読み込まれない）
--- - 確かめるための値を OugiObi の ScreenGui に書く。SaigoHan は最後の発動の版（帯を出さない Nashi も）、SaigoYose は溜めの画角を寄せた
---   秒（寄らなければ 0）、SaigoYoru は夜の場面にしたか、HikariKaisu は最後の一撃で光らせた回数、ChudanKaisu は途中で止めた回数
+-- - 溜めの間は、画面を薄く沈め（夜の場面は弱める）、自分にだけ上から光を当てて、少し寄る。どれも最初の当たりで開く。曲は最後の一撃の
+--   少し後まで下げる。続けて出した奥義・危機・演出の軽減・上の大演出の間は、どれもしない
+-- - 最後の一撃が当たった合図で、沈めたかによらず、1 回の奥義に 1 回だけ光らせ、圧と風の音（OugiShime。#638）を重ねる。合図は、サーバーが
+--   Player に書く Tegotae（#633）の「奥義の最後の一段」。1 体にも当てていない奥義では書かれない。同じ合図で、画角は TegotaeController が開く
+-- - 途中で止まった・倒れた・戦闘の外に出た（イベントシーンと決着も。GekihaHyoji.isActive）ら、色・光・画角・曲を戻す
+-- - 確かめるための値を workspace の OugiKiroku に書く。SaigoShizumi は最後の発動で画面を沈めたか、SaigoYose は溜めの画角を寄せた秒
+--   （寄らなければ 0）、SaigoYoru は夜の場面にしたか、HikariKaisu は最後の一撃で光らせた回数、ChudanKaisu は途中で止めた回数
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -27,8 +28,7 @@ local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local Gakaku = require(script.Parent.Parent.Gakaku)
 local GamenIro = require(script.Parent.Parent.GamenIro)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
-local KaoSakiyomi = require(script.Parent.Parent.KaoSakiyomi)
-local OugiObi = require(script.Parent.Parent.OugiObi)
+local JibunAkari = require(script.Parent.Parent.JibunAkari)
 local YamiController = require(script.Parent.YamiController)
 
 local OugiMisebaController = {}
@@ -39,11 +39,11 @@ local P = Config.OugiMiseba
 local NAMAE = "Ougi"
 local HIKARI = "OugiHikari"
 
--- 追っている奥義 1 回。hajime は始めた時刻（サーバーの時計）、nagai は長い版か、hikatta は最後の一撃で光らせたか
+-- 追っている奥義 1 回。hajime は始めた時刻（サーバーの時計）、shizumeta は溜めで画面を沈めたか、hikatta は最後の一撃で光らせたか
 type Kai = {
 	hajime: number,
 	yotei: OugiMiseba.Yotei,
-	nagai: boolean,
+	shizumeta: boolean,
 	hikatta: boolean,
 }
 
@@ -51,6 +51,8 @@ local kai: Kai? = nil
 -- 前の奥義を始めた時刻（サーバーの時計）
 local maeHajime: number? = nil
 local hikariKaisu, chudanKaisu = 0, 0
+-- 確かめるための値を書く所
+local kiroku = Instance.new("Folder")
 
 -- 操作キャラクターの ID。先に渡したものの CharacterId を使う
 local function characterIdOf(list: { Instance }): string
@@ -63,39 +65,36 @@ local function characterIdOf(list: { Instance }): string
 	return Characters.DEFAULT_ID
 end
 
--- 人物 characterId の奥義の名前（今の言語）
-local function meiOf(characterId: string): string
-	local character = Characters.get(characterId)
-	local ougi = character and character.ougi
-	return if ougi then Characters.ougiNameOf(ougi) else ""
-end
-
--- 奥義を途中でやめた。帯をすぐ消し、色・画角・曲を戻す。何も出していなければ何もしない
+-- 奥義を途中でやめた。色・光・画角・曲を戻す。何も出していなければ何もしない
 local function yameru()
 	local k = kai
 	kai = nil
-	OugiObi.kesu()
 	DaiEnshutsuKanri.owaru(NAMAE)
 	GamenIro.modosu(NAMAE, P.Yameru)
+	JibunAkari.kesu(P.Yameru)
 	Gakaku.oku(NAMAE, 0, P.Yameru)
 	-- 曲は、まだ下げている間だけ戻し始める（戻り終えた後に押すと、逆に下がる）
-	if k and k.nagai and workspace:GetServerTimeNow() < k.hajime + k.yotei.saigo + P.Kyoku.Ato then
+	if k and k.shizumeta and workspace:GetServerTimeNow() < k.hajime + k.yotei.saigo + P.Kyoku.Ato then
 		BgmOnryo.sageru(NAMAE, P.Kyoku.Bai, 0, 0, P.Kyoku.Modoshi)
 	end
 end
 
--- 長い版の、画面の色・溜めの画角・曲。okure は発動の知らせが届くまでに過ぎた秒
+-- 溜めの画面の色・自分に当てる光・画角と、最後の一撃までの曲。okure は発動の知らせが届くまでに過ぎた秒
 local function shizumeru(yotei: OugiMiseba.Yotei, okure: number)
 	local iro = P.Iro
+	-- 最初の当たりで開くように、それまで沈めておく
+	local tame = math.max(yotei.saisho - okure - iro.Iri, 0)
+	DaiEnshutsuKanri.hajimeru(NAMAE, iro.Iri + tame)
 	local yoru = OugiMiseba.yoruKa(Lighting.ClockTime, YamiController.omo())
 	local bai = if yoru then iro.Yoru else 1
 	GamenIro.osu(
 		NAMAE,
 		{ Akarusa = iro.Akarusa * bai, Kontorasuto = iro.Kontorasuto * bai, Saido = iro.Saido * bai },
 		iro.Iri,
-		iro.Tamotsu,
+		tame,
 		iro.Modoshi
 	)
+	JibunAkari.tomosu(iro.Iri, tame, iro.Modoshi)
 	local iri, tamotsu = OugiMiseba.yoseOf(yotei.saisho, okure)
 	if iri then
 		Gakaku.osu(NAMAE, P.Gakaku.Do, iri, tamotsu, P.Gakaku.Modoshi)
@@ -108,8 +107,8 @@ local function shizumeru(yotei: OugiMiseba.Yotei, okure: number)
 		math.max(yotei.saigo + kyoku.Ato - kyoku.Iri - okure, 0),
 		kyoku.Modoshi
 	)
-	OugiObi.shirusu("SaigoYoru", yoru)
-	OugiObi.shirusu("SaigoYose", iri or 0)
+	kiroku:SetAttribute("SaigoYoru", yoru)
+	kiroku:SetAttribute("SaigoYose", iri or 0)
 end
 
 -- 自分のキャラクターが、時刻 hajime に奥義を始めた
@@ -128,22 +127,16 @@ local function hajimeru(character: Model, hajime: number)
 	if okure >= yotei.saigo then
 		return
 	end
-	local keigen = GekihaHyoji.isKeigen()
-	local han = OugiMiseba.hanOf(
+	local shizumeta = OugiMiseba.shizumeruKa(
 		if maeHajime then hajime - maeHajime else nil,
 		DaiEnshutsuKanri.isKiki(),
-		keigen,
+		GekihaHyoji.isKeigen(),
 		DaiEnshutsuKanri.ueGaDeteiru(NAMAE)
 	)
 	maeHajime = hajime
-	kai = { hajime = hajime, yotei = yotei, nagai = han == "Nagai", hikatta = false }
-	OugiObi.shirusu("SaigoHan", han)
-	-- 帯を置けない画面では帯だけを出さない（出さなかった帯のために、ほかの大演出を打ち切らない）
-	if han ~= "Nashi" and OugiObi.dasu(han, id, meiOf(id), keigen) then
-		local _, total = OugiMiseba.jikanOf(han)
-		DaiEnshutsuKanri.hajimeru(NAMAE, total)
-	end
-	if han == "Nagai" then
+	kai = { hajime = hajime, yotei = yotei, shizumeta = shizumeta, hikatta = false }
+	kiroku:SetAttribute("SaigoShizumi", shizumeta)
+	if shizumeta then
 		shizumeru(yotei, okure)
 	end
 end
@@ -157,7 +150,7 @@ local function kawatta(character: Model)
 	end
 	if k and hajime < k.hajime + k.yotei.saigo then
 		chudanKaisu += 1
-		OugiObi.shirusu("ChudanKaisu", chudanKaisu)
+		kiroku:SetAttribute("ChudanKaisu", chudanKaisu)
 		yameru()
 	end
 	if character:GetAttribute("Action") == "Ougi" then
@@ -183,14 +176,7 @@ local function tegotaeGaKita()
 	end
 	GamenIro.hikari(HIKARI, P.Hikari.Tsuyosa, P.Hikari.Byo)
 	hikariKaisu += 1
-	OugiObi.shirusu("HikariKaisu", hikariKaisu)
-end
-
--- 操作キャラクターの立ち絵を読み、帯に入れておく
-local function sakiyomi()
-	local id = characterIdOf({ player })
-	KaoSakiyomi.yomuWasha({ id })
-	OugiObi.junbi(id, meiOf(id))
+	kiroku:SetAttribute("HikariKaisu", hikariKaisu)
 end
 
 local setsuzoku: { RBXScriptConnection } = {}
@@ -213,19 +199,17 @@ local function mimamoru(character: Model)
 end
 
 function OugiMisebaController.start()
-	OugiObi.start()
-	OugiObi.shirusu("HikariKaisu", 0)
-	OugiObi.shirusu("ChudanKaisu", 0)
+	kiroku.Name = "OugiKiroku"
+	kiroku:SetAttribute("HikariKaisu", 0)
+	kiroku:SetAttribute("ChudanKaisu", 0)
+	kiroku.Parent = workspace
 	-- 上の大演出か危機に譲る。曲は、最後の一撃まで下げたままにする
 	DaiEnshutsuKanri.onUchikiri(NAMAE, function()
-		OugiObi.uchikiri()
 		GamenIro.modosu(NAMAE, Config.Sumiobi.Uchikiri)
+		JibunAkari.kesu(Config.Sumiobi.Uchikiri)
 		Gakaku.oku(NAMAE, 0, Config.Sumiobi.Uchikiri)
 	end)
 	GekihaHyoji.onHazureru(yameru)
-	GekihaHyoji.onHairu(sakiyomi)
-	player:GetAttributeChangedSignal("CharacterId"):Connect(sakiyomi)
-	sakiyomi()
 	player:GetAttributeChangedSignal(Tegotae.ATTRIBUTE):Connect(tegotaeGaKita)
 	player.CharacterAdded:Connect(mimamoru)
 	player.CharacterRemoving:Connect(yameru)

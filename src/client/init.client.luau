@@ -242,7 +242,7 @@ require(Controllers:WaitForChild("SeiatsuHikariController")).start()
 require(Controllers:WaitForChild("ChakuchiController")).start()
 -- 兵と将の出入り・影分身・変わり身の、筆の煙（#76 #632）
 require(Controllers:WaitForChild("KemuriController")).start()
--- 自分の奥義の発動の見せ場（墨帯のカットイン・画面の色・溜めの画角・曲の下げ・最後の一撃の光。#634）
+-- 自分の奥義の発動の見せ場（画面の色・自分に当てる光・溜めの画角・曲の下げ・最後の一撃の光。#634 #642）
 require(Controllers:WaitForChild("OugiMisebaController")).start()
 -- 攻撃が敵に当たった音（通常は軽く、締めは重く）。ローカル変数を増やさないよう、その場で読む
 require(Controllers:WaitForChild("MeichuOtoController")).start()
@@ -270,10 +270,8 @@ require(Controllers:WaitForChild("OkimonoEgakuController")).start()
 -- ロビーの高札の絵を、言語に合わせて自分の画面でだけ替える（#394。日本語の人にはプレースの絵のまま）
 require(Controllers:WaitForChild("KosatsuController")).start()
 ChushiController.start()
--- 群れの中で自分を見分ける細い縁の光（#637）
-require(Controllers:WaitForChild("JibunFuchiController")).start()
 MokuhyoGyoController.start()
--- カメラのすぐ手前の下忍を自分の画面でだけ薄くする（TemaeTomei.luau）
+-- カメラのすぐ手前の下忍と、自分の体に重なる味方を、自分の画面でだけ薄くする（TemaeTomei.luau）
 TemaeTomeiController.start()
 -- カメラから自分の体を遮る蔵の部品を自分の画面でだけ透かす（KuraSukashi.luau。#184）
 KuraSukashiController.start()

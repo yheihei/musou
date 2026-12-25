@@ -1,5 +1,5 @@
 --!strict
--- 画面全体の短い色の動き（明るさ・コントラスト・鮮やかさ）を書く共通の口（#632）。奥義のカットイン・締めの一瞬の光・敵将の討ち取りが、
+-- 画面全体の短い色の動き（明るさ・コントラスト・鮮やかさ）を書く共通の口（#632）。奥義の溜め・締めの一瞬の光・敵将の討ち取りが、
 -- 名前を付けてここへ渡す。渡された分を足し合わせ、Lighting の ColorCorrectionEffect（GamenIro）1 つへ書く。
 -- 景色（KeshikiController）・闇（YamiController）・雷（TenkiController）・型の演出（KataEnshutsuController）の色とは別の 1 枚で、
 -- 重ねて掛かる。強くしすぎると敵の予兆が見えなくなるので、合計に上限を置く。値は Config.luau の GamenIro 節。
