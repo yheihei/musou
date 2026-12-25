@@ -49,21 +49,26 @@ local HANATSU = 2
 local KIRI_TSUBU = 1
 -- 3 回目の毒霧の札（方向ごとに 1 枚）。端からの割合、大きさ、膨らむ秒と残る秒
 local KIRI_ICHI = { 0.55, 0.9 }
-local KIRI_OKISA = { 5, 13 }
-local KIRI_HIROGARU = 0.35
-local KIRI_BYO = 2.3
+local KIRI_OKISA = { 5, 10 }
+local KIRI_HIROGARU = 0.2
+local KIRI_BYO = 1.4
 -- 撒く瞬間の芯の札（体の後ろ）
 local SHIN_OKISA = { 2.5, 6.5 }
 local SHIN_BYO = 0.28
+-- 最後の撒きの芯（いちばん強い一撃なので、途中の 2 回より大きく長い）
+local SHIN_SAIGO_OKISA = { 4, 11 }
+local SHIN_SAIGO_BYO = 0.36
 local SHIN_USHIRO = 1.4
 -- 3 回目の地面の輪
-local WA_HABA = 2
+local WA_HABA = 3
 local WA_HIROGARU = 0.3
 local WA_KIERU = 0.6
 -- 明かり
 local AKARI = 1.8
 local AKARI_HANI = 16
 local AKARI_BYO = 0.25
+local AKARI_SAIGO = 4
+local AKARI_SAIGO_BYO = 0.35
 -- カメラの側の割合（自分の技・ほかの人の技）
 local KAMERA_GAWA = { 0.05, 0.5 }
 -- 最後の撒きが端に着いてから片付けるまで
@@ -333,11 +338,17 @@ local function hajime(bamen: Bamen): Kai
 				end
 			end
 			local s = t - nami.at
-			hikari = math.max(hikari, AKARI * math.clamp(1 - s / AKARI_BYO, 0, 1) ^ 2)
+			local akari = if nami.saigo then AKARI_SAIGO else AKARI
+			hikari = math.max(
+				hikari,
+				akari * math.clamp(1 - s / (if nami.saigo then AKARI_SAIGO_BYO else AKARI_BYO), 0, 1) ^ 2
+			)
 			-- 芯の札（体の後ろで弾ける飛沫）
-			if s < SHIN_BYO then
-				local u = s / SHIN_BYO
-				local okisa = SHIN_OKISA[1] + (SHIN_OKISA[2] - SHIN_OKISA[1]) * (1 - (1 - u) ^ 2)
+			local shinByo = if nami.saigo then SHIN_SAIGO_BYO else SHIN_BYO
+			if s < shinByo then
+				local u = s / shinByo
+				local haba = if nami.saigo then SHIN_SAIGO_OKISA else SHIN_OKISA
+				local okisa = haba[1] + (haba[2] - haba[1]) * (1 - (1 - u) ^ 2)
 				ArashiDogu.fudaWoOku(dogu, kit.shin, kit.dai.Position + UP * 0.4, okisa, u ^ 1.5, s * 50 + nami.at * 97)
 			end
 			local hiku = jimen

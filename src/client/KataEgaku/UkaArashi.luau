@@ -40,6 +40,14 @@ local O_HANKEI = { 1.5, 5.5 }
 local O_BYO = 1
 local ATAMA_OKISA = { 6, 15 }
 local ATAMA_BYO = 1.1
+-- 操作キャラの奥義（def.ShimeBetsu。#649）: 締めに上がる炎の数と、手前から縁まで順に上がる秒、火の粉の光り方、狐の頭を置く所（扇の
+-- 半径の割合）と大きさ・秒（周りの炎と一緒に消す）。後ろのカメラから見るので、尾は開かず、狐の頭を体の前に出す
+local BETSU_SHIME = 24
+local BETSU_JUN = 0.15
+local BETSU_HIKARI = 0.3
+local BETSU_ATAMA = 0.62
+local BETSU_ATAMA_OKISA = { 6, 12.5 }
+local BETSU_ATAMA_BYO = 0.75
 
 -- 体の向き（水平の前と右）
 local function mukiOf(root: BasePart): (Vector3, Vector3)
@@ -63,7 +71,8 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 	local kaku = kakuOf(bamen)
 	local soto = ba.hankei - YOHAKU
 	-- 炎の上がる点（扇の中の前・右と、上がる時刻）。当たりちょうどの物は扇の全体に、間の物は薙ぐ向きに並べる
-	local ochi = Arashi.ochiOf(ba.jikoku, HI, CHOUDO, SHIME)
+	local betsu = def.ShimeBetsu == true
+	local ochi = Arashi.ochiOf(ba.jikoku, HI, CHOUDO, if betsu then BETSU_SHIME else SHIME)
 	local tenList: { { at: number, mae: number, migi: number } } = {}
 	for index, item in ochi do
 		local mae, migi = Arashi.ogiTenOf(index, soto, UCHI, kaku * 0.92)
@@ -77,7 +86,11 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			local r = math.sqrt(mae * mae + migi * migi)
 			mae, migi = r * math.cos(kakudo), r * math.sin(kakudo)
 		end
-		table.insert(tenList, { at = item.at, mae = mae, migi = migi })
+		local at = item.at
+		if betsu and at >= ba.saigo then
+			at += BETSU_JUN * math.sqrt(mae * mae + migi * migi) / soto
+		end
+		table.insert(tenList, { at = at, mae = mae, migi = migi })
 	end
 	table.sort(tenList, function(a, b)
 		return a.at < b.at
@@ -105,11 +118,11 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			},
 		},
 		{
-			kazu = 3,
+			kazu = if betsu then 1 else 3,
 			atai = {
 				Texture = dogu.KIRAMEKI,
 				Color = ColorSequence.new(iro2, iro),
-				LightEmission = 1,
+				LightEmission = if betsu then BETSU_HIKARI else 1,
 				Size = NumberSequence.new(0.6, 0),
 				Lifetime = NumberRange.new(0.5, 0.9),
 				Speed = NumberRange.new(9, 17),
@@ -124,7 +137,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 	local kitsunebi = ArashiBuhin.fudaList(ba, ArashiDogu.KITSUNE_AKA, KITSUNEBI, function(): number
 		return 3
 	end)
-	local o = ArashiBuhin.fudaList(ba, ArashiDogu.HONOO_AKA, O, function(index: number): number
+	local o = ArashiBuhin.fudaList(ba, ArashiDogu.HONOO_AKA, if betsu then 0 else O, function(index: number): number
 		return ({ 1, 4 })[index % 2 + 1]
 	end)
 	local atama = ArashiBuhin.fudaList(ba, ArashiDogu.KITSUNE_AKA, 1, function(): number
@@ -215,17 +228,18 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			)
 		end
 		-- 締め: 将の背の上に、炎の狐の頭が浮かぶ
-		local u = shime / ATAMA_BYO
+		local u = shime / (if betsu then BETSU_ATAMA_BYO else ATAMA_BYO)
 		local item = atama[1]
 		if item then
 			if u <= 0 or u >= 1 then
 				ArashiDogu.fudaWoKakusu(item)
 			else
-				local okisa = ATAMA_OKISA[1] + (ATAMA_OKISA[2] - ATAMA_OKISA[1]) * (1 - (1 - math.min(u / 0.35, 1)) ^ 3)
+				local haba = if betsu then BETSU_ATAMA_OKISA else ATAMA_OKISA
+				local okisa = haba[1] + (haba[2] - haba[1]) * (1 - (1 - math.min(u / 0.35, 1)) ^ 3)
 				ArashiDogu.fudaWoOku(
 					dogu,
 					item,
-					ichiOf(-3, okisa * 0.5 + 4, 0),
+					if betsu then ichiOf(soto * BETSU_ATAMA, okisa * 0.45, 0) else ichiOf(-3, okisa * 0.5 + 4, 0),
 					okisa,
 					ArashiBuhin.toumeiOf(u, 0.1, 0.4),
 					0

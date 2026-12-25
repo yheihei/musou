@@ -70,8 +70,9 @@ local CHIGIRE_OKISA = 1.2
 local CHIGIRE_HAYASA = NumberRange.new(26, 48)
 local CHIGIRE_OCHIRU = 62
 local CHIGIRE_BYO = NumberRange.new(0.35, 0.6)
--- 明かり
+-- 明かり（芯のある技と、無い技）
 local AKARI = 3.2
+local AKARI_SHIN_NASHI = 1.6
 local AKARI_HANI = 16
 local AKARI_BYO = 0.35
 
@@ -138,6 +139,7 @@ function WazaShime.egakiOf(so: So, kami: Color3, momo: Color3): Egaki
 	light.Range = AKARI_HANI
 	light.Brightness = 0
 	light.Shadows = false
+	local akari = if shin then AKARI else AKARI_SHIN_NASHI
 	light.Parent = dai
 	-- 切れ端は芯の所から飛ぶ（扇の技は扇の中ほど）。芯の無い技では作らない（体の足もとや輪の上に、小さな点が浮いて見える）
 	local chigire: ParticleEmitter? = nil
@@ -316,7 +318,7 @@ function WazaShime.egakiOf(so: So, kami: Color3, momo: Color3): Egaki
 							(index % 2 * 2 - 1) * (6 + u * 10)
 						)
 					end
-					light.Brightness = AKARI * math.clamp(1 - t / AKARI_BYO, 0, 1) ^ 2
+					light.Brightness = akari * math.clamp(1 - t / AKARI_BYO, 0, 1) ^ 2
 				end,
 				kesu = function()
 					for _, item in ko do

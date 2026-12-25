@@ -439,6 +439,8 @@ export type WazaMitameSoDef = {
 	Subete: boolean?,
 	-- Kata の描き手が体の後ろへずらして置く物の離れ（スタッド。負なら前。省くと描き手の値）
 	Ushiro: number?,
+	-- Kata の描き手に、締めの光る粒と煙を出させない（KataEnshutsuDef の ShimeBetsu と同じ。締めは Shime の層で描く。#649）
+	ShimeBetsu: boolean?,
 	-- 色（省くと組の色）
 	Iro: { number }?,
 	Iro2: { number }?,
@@ -1717,6 +1719,9 @@ export type KataEnshutsuDef = {
 	-- IroNami は画の色の並び（画ごとに順に回す）
 	Ji: { string }?,
 	IroNami: { { number } }?,
+	-- 締めの光る粒と煙を減らし、操作キャラの後ろのカメラ向けに置き直す（操作キャラの奥義だけ。締めの衝撃は WazaMitame の Shime の
+	-- 層が描く。今は宇迦と於兎。#649）
+	ShimeBetsu: boolean?,
 	-- 上に重ねる見た目の種類（#552）。Kind の見た目はそのままで、この種類の描き手（KataEgaku）も同じ時刻に呼ぶ
 	Kasane: string?,
 	-- 体の後ろへずらして置く物の離れ（スタッド。負なら前。省くと描き手の値。今は於兎の乱舞の大兎）
@@ -9751,10 +9756,23 @@ local Config: Config = {
 						Hankei = 23,
 						NamiByo = 0.9,
 						-- 締めの大兎は体の前へ落とす（後ろだと、普段のカメラと体の間に立って体を隠す）
-						Ushiro = -9,
+						Ushiro = -12,
+						ShimeBetsu = true,
 						Fude = true,
 						Nobi = 0.8,
 						Nokori = 0.3,
+					},
+					-- 大兎が落ちた所から広がる衝撃（群れの走り切る NamiByo 秒後）
+					{
+						Hit = 1,
+						Shu = "Shime",
+						Iro2 = { 150, 62, 104 },
+						Hayame = -0.9,
+						Zenpo = 12,
+						Hankei = 11,
+						Haba = 3.4,
+						Nobi = 0.16,
+						Nokori = 0.5,
 					},
 				},
 			},
@@ -9770,6 +9788,7 @@ local Config: Config = {
 						Kata = "UkaKyubi",
 						Kasane = "UkaArashi",
 						Subete = true,
+						ShimeBetsu = true,
 						Kazu = 9,
 						Hankei = 22,
 						-- 尾は、体の周りの輪の外から開く（根が腰だと、真後ろのカメラと体の間に扇が立って体を隠す。#612）
@@ -9778,6 +9797,18 @@ local Config: Config = {
 						Nokori = 0.45,
 					},
 					{ Hit = 3, Shu = "Kitsune", Kazu = 8, Hankei = 10, Haba = 12, Senko = 8, Nobi = 0.1, Nokori = 0.8 },
+					{
+						Hit = 3,
+						Shu = "Shime",
+						Iro = { 255, 176, 92 },
+						Iro2 = { 96, 44, 34 },
+						Hankei = 22,
+						Kara = -50,
+						Made = 50,
+						Haba = 3.2,
+						Nobi = 0.18,
+						Nokori = 0.6,
+					},
 				},
 			},
 			-- 動植綵絵（#623）。薙いだ筆の跡から牡丹が前へ帯になって咲き進み、返した筆の跡から魚と小鳥が横いっぱいに並んで突き抜け、
@@ -22166,6 +22197,10 @@ do
 		end
 		return yoko, tate, tsuki, wa
 	end
+	-- C6 の締め。奥義の締めと同じ層を、一回り弱く
+	local function shime(hit: number, hankei: number, haba: number): So
+		return { Hit = hit, Shu = "Shime", Hankei = hankei, Haba = haba, Nobi = 0.15, Nokori = 0.4 } :: any
+	end
 	-- 前の地面から跳ね上がる粒
 	local function haneru(hit: number, shu: string, hankei: number, kazu: number): So
 		return { Hit = hit, Shu = shu, Hankei = hankei, Haba = 5, Kazu = kazu, Nobi = 0.1, Nokori = 0.5 } :: any
@@ -22173,7 +22208,7 @@ do
 
 	-- 刃。2 本目の筆は細く、少し内側と上を通る
 	do
-		local yoko, tate, tsuki, wa =
+		local yoko, tate, tsuki =
 			fudeOf({ Takasa = 3, Hankei = 7.4, Haba = 1.3, Hayame = 0.03, Nobi = 0.07, Nokori = 0.1 })
 		local function nihon(egaku: Tsukuru, hit: number, kara: number, made: number, kae: Kae): (So, So)
 			local futoi = egaku(hit, kara, made, kae) :: any
@@ -22227,7 +22262,7 @@ do
 					yoko(1, 60, -50, { Katamuki = -12, Takasa = 3.6, Hankei = 6.6 }),
 					yoko(6, -60, 50, { Katamuki = 12, Takasa = 3.6, Hankei = 6.6 }),
 					yoko(11, 60, -50, { Katamuki = -12, Takasa = 3.6, Hankei = 6.6 }),
-					wa(16, { Hankei = 12, Haba = 1.8 }),
+					shime(16, 12, 2.6),
 				},
 			},
 		}
@@ -22235,8 +22270,7 @@ do
 
 	-- 酉花。しなる筆がゆっくり消える
 	do
-		local yoko, tate, _, wa =
-			fudeOf({ Takasa = 3, Hankei = 7.6, Haba = 1.9, Hayame = 0.03, Nobi = 0.1, Nokori = 0.2 })
+		local yoko, tate = fudeOf({ Takasa = 3, Hankei = 7.6, Haba = 1.9, Hayame = 0.03, Nobi = 0.1, Nokori = 0.2 })
 		Config.WazaMitame.Bukishu.Doku = {
 			Iro = { 190, 130, 235 },
 			Iro2 = { 160, 235, 100 },
@@ -22287,7 +22321,7 @@ do
 					yoko(1, 60, -50, { Katamuki = -12, Takasa = 3.6, Hankei = 6.8, Haba = 1.5 }),
 					yoko(6, -60, 50, { Katamuki = 12, Takasa = 3.6, Hankei = 6.8, Haba = 1.5 }),
 					yoko(11, 60, -50, { Katamuki = -12, Takasa = 3.6, Hankei = 6.8, Haba = 1.5 }),
-					wa(16, { Hankei = 12, Haba = 2.2 }),
+					shime(16, 12, 2.8),
 					haneru(16, "Doku", 6, 12),
 				},
 			},
@@ -22296,7 +22330,7 @@ do
 
 	-- 石舟斎。細く長い一筆が鋭く走って、すっと消える
 	do
-		local yoko, tate, tsuki, wa =
+		local yoko, tate, tsuki =
 			fudeOf({ Takasa = 3.2, Hankei = 8.8, Haba = 1.5, Hayame = 0.03, Nobi = 0.08, Nokori = 0.13 })
 		Config.WazaMitame.Bukishu.Katana = {
 			Hito = "Yaiba",
@@ -22332,7 +22366,7 @@ do
 				-- 大上段。落ちた刃から、足もとを一周する輪
 				{
 					tate(1, 112, -14, { Hankei = 10.2, Haba = 2.4, Senko = 6, Nobi = 0.1, Nokori = 0.24 }),
-					wa(2, { Hankei = 13, Haba = 1.6 }),
+					shime(2, 13, 2.8),
 				},
 			},
 		}
@@ -22376,7 +22410,7 @@ do
 				-- 渾身の叩きつけ
 				{
 					tate(1, 105, -14, { Hankei = 10.4, Haba = 3.3, Senko = 7, Nokori = 0.28 }),
-					wa(2, { Hankei = 15, Haba = 2.4 }),
+					shime(2, 15, 3.6),
 					haneru(1, "Hinoko", 6.5, 22),
 				},
 			},

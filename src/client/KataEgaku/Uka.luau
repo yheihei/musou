@@ -994,8 +994,10 @@ Uka.UkaKyubi = {
 			local naka = jimen + mae * (hankei * 0.55) + Vector3.new(0, 4, 0)
 			-- 締めの火の粉と煙は、操作キャラの手前に重なる時は減らす（体を隠さない。#307）
 			local nokosu = 1 - (1 - Hibashira.TEMAE_KONA) * dogu.temaeOf(naka, 4.6 / 2 + Hibashira.TEMAE_KARADA)
-			dogu.chirasu(naka, dogu.KIRAMEKI, dogu.iroOf(def.Iro2), math.round(40 * nokosu), 1.2, hankei * 0.7)
-			dogu.chirasu(naka, dogu.KEMURI, iro, math.round(14 * nokosu), 4, hankei * 0.3)
+			if not def.ShimeBetsu then
+				dogu.chirasu(naka, dogu.KIRAMEKI, dogu.iroOf(def.Iro2), math.round(40 * nokosu), 1.2, hankei * 0.7)
+				dogu.chirasu(naka, dogu.KEMURI, iro, math.round(14 * nokosu), 4, hankei * 0.3)
+			end
 			dogu.shime(def, here, hankei)
 		else
 			dogu.chirasu(list[1].ichi + Vector3.new(0, 3, 0), dogu.KIRAMEKI, iro, 14, 0.9, 8)

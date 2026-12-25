@@ -121,6 +121,10 @@ local OUSAGI_NOKORU = 0.75
 local OUSAGI_USHIRO = 5.2
 -- 乱舞の大兎の大きさ
 local OUSAGI_OKISA = 3
+-- 着地で沈む深さ（スタッド）と前への傾き（ラジアン）、起き上がるまでの秒（操作キャラの奥義 def.ShimeBetsu だけ。#649）
+local OUSAGI_SHIZUMU = 0.7
+local OUSAGI_NOMERI = 0.28
+local OUSAGI_SHIZUMU_BYO = 0.22
 -- 乱舞の兎（群れと大兎）を予備動作の間に先に作る、1 フレームの匹数（#317。1 匹 12 部品）
 local HYAKU_TSUKURU = 2
 
@@ -1081,15 +1085,23 @@ local function hyakuAtari(dogu: Dogu, bamen: Bamen, _ban: number, _kazu: number)
 			else
 				if not ochita then
 					ochita = true
-					dogu.chirasu(tatsu + Vector3.new(0, -0.5, 0), dogu.KEMURI, shiro, 22, 3.4, 18)
-					dogu.chirasu(tatsu + Vector3.new(0, 2.5, 0), dogu.KIRAMEKI, momo, 26, 1.1, 24)
+					if not def.ShimeBetsu then
+						dogu.chirasu(tatsu + Vector3.new(0, -0.5, 0), dogu.KEMURI, shiro, 22, 3.4, 18)
+						dogu.chirasu(tatsu + Vector3.new(0, 2.5, 0), dogu.KIRAMEKI, momo, 26, 1.1, 24)
+					end
 				end
 				-- 着地で小さく弾み、後半で薄れる
 				takasa = 0.9 * math.abs(math.sin(ato * 9)) * math.max(1 - ato / 0.5, 0)
 				toumei = math.clamp((ato - 0.35) / (OUSAGI_NOKORU - 0.35), 0, 1)
 			end
 			local ichi = tatsu + Vector3.new(0, takasa, 0)
-			usagiWoOku(ousagi, CFrame.lookAt(ichi, ichi + muki), okisa, toumei)
+			local cframe = CFrame.lookAt(ichi, ichi + muki)
+			if def.ShimeBetsu and ato >= 0 then
+				-- 着地の重さ: 前へつんのめって沈み、すぐ起き上がる
+				local shizumi = math.max(1 - ato / OUSAGI_SHIZUMU_BYO, 0) ^ 2
+				cframe *= CFrame.new(0, -OUSAGI_SHIZUMU * shizumi, 0) * CFrame.Angles(-OUSAGI_NOMERI * shizumi, 0, 0)
+			end
+			usagiWoOku(ousagi, cframe, okisa, toumei)
 		end,
 		kesu = function()
 			usagiWoKesu(ousagi)
