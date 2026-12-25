@@ -1458,6 +1458,21 @@ function JoninService.setHikeiHosei(id: string, hikeiId: string, modifiers: { St
 	return JoninService.setHosei(id, hikeiId, modifiers)
 end
 
+-- 敵軍の将 id が、体の戦いで先に狙う味方軍の将 → 将の ID（#651 の本人の選択 2026-12-26「将も狙わせる。伏兵の頭が、囲んだ味方の将を
+-- 近くでも斬りに行く」。窮地の伏兵の頭に KyuchiService が付ける。戦闘が終わると消える）。このファイルはローカルの数が上限に近いので、
+-- モジュールの表に持つ
+JoninService.neraiSho = {} :: { [string]: string }
+
+-- 敵軍の将 id に、先に狙う味方軍の将 sho を付ける（nil で外す）
+function JoninService.setNeraiSho(id: string, sho: string?)
+	JoninService.neraiSho[id] = sho
+end
+
+-- 敵軍の将 id が先に狙う味方軍の将（いなければ nil）
+function JoninService.neraiShoOf(id: string): string?
+	return JoninService.neraiSho[id]
+end
+
 -- 将 id の体に出す弱体の見た目（#372。Config.luau の Jakutai 節の Teigi の名前。nil で外す）を、状態の Attribute の Jakutai に
 -- 書く（描くのはクライアントの JakutaiController）。状態は再起しても同じものを使うので、再起の後も残る。いなければ false
 function JoninService.setJakutai(id: string, jakutaiId: string?): boolean
@@ -1556,6 +1571,7 @@ end
 
 local function clear()
 	table.clear(JoninService.kieta)
+	table.clear(JoninService.neraiSho)
 	table.clear(JoninService.kieKemuri)
 	table.clear(JoninService.todome)
 	table.clear(JoninService.saigoTaoreta)

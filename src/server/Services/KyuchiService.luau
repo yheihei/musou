@@ -294,12 +294,16 @@ local function kakomu(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi): boolean
 	return true
 end
 
--- 待たせていた伏兵の交戦を始める（#562。「救え」を出してよくなった時）。囲んだ将の部隊と伏兵を交戦にし、伏兵の場所に出る
+-- 待たせていた伏兵の交戦を始める（#562。「救え」を出してよくなった時）。伏兵の頭は、この時から囲んだ将 sho を先に狙う（#651）。囲んだ将の部隊と伏兵を交戦にし、伏兵の場所に出る
 -- 罠の主（#500）も囲んだ将の部隊と戦わせる（戦場にいて倒れていない間。もう組なら何もしない）
-local function kosenHajimeru(teigi: Dankai.Kyuchi)
+local function kosenHajimeru(teigi: Dankai.Kyuchi, sho: string?)
 	local shoButai = kosenMachi[teigi.id]
 	kosenMachi[teigi.id] = nil
 	ButaiService.setKosenMachi(teigi.fukuhei, false)
+	local kashira = kashiraOf[teigi.id]
+	if kashira then
+		JoninService.setNeraiSho(kashira, sho)
+	end
 	if not shoButai then
 		return
 	end
@@ -314,7 +318,7 @@ local function kosenHajimeru(teigi: Dankai.Kyuchi)
 	end
 end
 
--- 囲む部隊に付けた欄（個体の並び方と枠の優先。#356）と、交戦の待ち・伏兵の頭の攻撃の倍率（#562）を外す。部隊がもう無ければ
+-- 囲む部隊に付けた欄（個体の並び方と枠の優先。#356）と、交戦の待ち・伏兵の頭の攻撃の倍率（#562）・狙う将（#651）を外す。部隊がもう無ければ
 -- 何もしない
 local function hazusuRan(teigi: Dankai.Kyuchi)
 	ButaiService.setNarabi(teigi.fukuhei, nil)
@@ -322,6 +326,10 @@ local function hazusuRan(teigi: Dankai.Kyuchi)
 	if kosenMachi[teigi.id] ~= nil then
 		kosenMachi[teigi.id] = nil
 		ButaiService.setKosenMachi(teigi.fukuhei, false)
+	end
+	local neraiMoto = kashiraOf[teigi.id]
+	if neraiMoto then
+		JoninService.setNeraiSho(neraiMoto, nil)
 	end
 	local kashira = kashiraHosei[teigi.id]
 	if kashira then
@@ -533,7 +541,7 @@ local function susumeru(dt: number)
 	local now = os.clock()
 	for _, wana in current.list do
 		if kosenMachi[wana.teigi.id] ~= nil and wana.jotai == "Kakomi" and Kyuchi.sukueDeruKa(wana, now) then
-			kosenHajimeru(wana.teigi)
+			kosenHajimeru(wana.teigi, wana.sho)
 		end
 	end
 end

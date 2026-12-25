@@ -141,6 +141,31 @@ function Kata.yusenKoho<K>(
 	return if #shibori > 0 then shibori else candidates
 end
 
+-- 決まった相手 nerai（窮地で囲んだ将。#651）を先に狙う個体の候補。nerai を狙えるなら、nerai と、最後に攻撃してから AttackerMemory
+-- 秒以内の相手 attacker だけに絞る（chooseTarget は attacker を先に選ぶので、斬りかかった人が引き付けている間は nerai から離れ、
+-- 攻撃が止めば nerai へ戻る）。nerai がいないか狙えなければ nil（呼ぶ側のふだんの決まりで選ぶ）
+function Kata.neraiKoho<K>(
+	candidates: { Candidate<K> },
+	nerai: K?,
+	attacker: Attacker<K>?,
+	now: number,
+	params: Params?,
+	uchi: number?
+): { Candidate<K> }?
+	local p = params or Config.Kata
+	local nerau = false
+	local result: { Candidate<K> } = {}
+	for _, candidate in candidates do
+		if nerai ~= nil and candidate.key == nerai then
+			nerau = Kata.canTarget(candidate, p, uchi)
+			table.insert(result, candidate)
+		elseif attacker and candidate.key == attacker.key and now - attacker.at <= p.AttackerMemory then
+			table.insert(result, candidate)
+		end
+	end
+	return if nerau then result else nil
+end
+
 -- 狙う相手を選ぶ。current は今狙っている相手、attacker は最後に攻撃してきた相手、uchi は追いかける範囲の中の相手を狙える
 -- 距離（canTarget。迎え撃ちの間だけ渡す）。狙える相手がいなければ nil
 function Kata.chooseTarget<K>(

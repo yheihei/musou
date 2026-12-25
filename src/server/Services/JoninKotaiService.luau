@@ -907,6 +907,7 @@ JoninKotaiService.aruki = nil :: {
 -- （GoeiAite）で、狙う相手には入れず、型の範囲に入ったときだけ当てる。人物・首領・ステージでは分けない。
 -- - 威力は、味方軍の将の型が敵軍の将へ当たるとき（engunAiteOf）と同じ倍率（Engun 節の ShoBairitsu。Engun.iryokuOf）を掛けて、
 --   将への正規の被ダメージの受け口（JoninService.damage。防御で軽減・無敵の間は減らない）へ渡す。新しい値は足していない
+-- - 窮地の伏兵の頭だけは、囲んだ将を狙う相手にも入れる（#651 の本人の選択 2026-12-26。fight の neraiRef）。当て方はここのまま
 -- - 反応は判定のまま渡す（のけぞり・吹き飛ばし・打ち上げ。守る人物の体と同じ。受け方は将の共通の受け ShoUke が決める）
 -- - 体の出ている将は、部隊の交戦の上忍同士の戦いではデータの上で減らない（#650。Kosen.joninDataNerai）。部隊を率いる味方軍の将の
 --   体力が、見えている間に敵軍の将の攻撃で減るのは、ここで当たった分だけ
@@ -3359,6 +3360,20 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	if kyokai then
 		kotai.oiKyokaiSoto = sotoIma
 	end
+	-- 先に狙う味方軍の将（JoninService.setNeraiSho。窮地の伏兵の頭が囲んだ将。#651）の体が出ていて見通せれば、候補に足す。
+	-- 当たりは shoAite が当てる（ふだんの巻き込みと同じ威力・反応・構え）
+	local neraiShoId = if kotai.gun == "Tekigun" then JoninService.neraiShoOf(kotai.id) else nil
+	local neraiSho = if neraiShoId then kotaiOf[neraiShoId] else nil
+	local neraiRef: Instance? = nil
+	if neraiSho and neraiSho.gun == "Mikatagun" and not neraiSho.dying and neraiSho.humanoid.Health > 0 then
+		local at = neraiSho.root.Position
+		if mitooshi(here.x, here.z, at.X, at.Z) then
+			neraiRef = neraiSho.model
+			positionOf[neraiSho.model] = at
+			zoneOfRef[neraiSho.model] = zone
+			table.insert(candidates, Kata.candidateOf(neraiSho.model :: Instance, here, { x = at.X, z = at.Z }, zone))
+		end
+	end
 	-- 迎え撃ちの間は、追いかける範囲の中の相手を距離によらず狙う（範囲の外へは追わない）
 	local geigeki = isGeigeki(jonin.id)
 	local uchi = if geigeki or mochibaClamp then math.huge else nil
@@ -3411,8 +3426,13 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	-- 部隊を率いる上忍と首領は、出撃メンバーを狙える間は下忍の体より先に狙う（プレイヤーとの戦いを今までどおり先にする。
 	-- #102 の PM判断 2026-11-15 の keep）。単騎の上忍は今までどおり、近い相手と最後に攻撃してきた相手で選ぶ
 	-- 味方軍の個体は、加勢の相手（敵軍の将の個体。engunAiteOf が候補に足した分）を狙える間は下忍の体より先に狙う（#102）
-	local neraiKoho = if kotai.gun == "Mikatagun"
-		then Kata.yusenKoho(candidates, function(ref: Instance): boolean
+	-- 先に狙う将（neraiRef。#651）を狙える間は、その将と、斬りかかってきたばかりのプレイヤーだけから選ぶ（Kata.neraiKoho）
+	-- 味方軍の下忍の斬りも lastAttacker に入るので、プレイヤーの時だけ渡す（下忍に斬られても将から離れない）
+	local hikitsuke = if attacker and attacker:IsA("Player") then remembered else nil
+	local neraiShoKoho = if neraiRef then Kata.neraiKoho(candidates, neraiRef, hikitsuke, now, nil, uchi) else nil
+	local neraiKoho = if neraiShoKoho
+		then neraiShoKoho
+		elseif kotai.gun == "Mikatagun" then Kata.yusenKoho(candidates, function(ref: Instance): boolean
 			return ref:IsA("Model") and idOfModel[ref] ~= nil
 		end, nil, uchi)
 		elseif JoninService.isTanki(kotai.id) then candidates
