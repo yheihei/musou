@@ -10619,12 +10619,12 @@ local Config: Config = {
 		-- 小さくし、大きく広がるのは中の空いた輪だけにする。Funbari は上忍・首領が押し戻されずに耐えた時（琥珀）、TekiGuard は
 		-- 敵がガードで防いだ時（青白）の筆の輪
 		Hamon = {
-			Tsujo = { Shibuki = { 1.6, 3.2 }, Nokori = 0.15, Akarusa = 2 },
-			Shime = { Shibuki = { 2, 4.2 }, Nokori = 0.17, Akarusa = 2 },
-			Akusento = { Shibuki = { 2.6, 5 }, Enso = { 2, 6.8 }, Nokori = 0.22, Akarusa = 2 },
+			Tsujo = { Shibuki = { 1.6, 3.2 }, Nokori = 0.15, Akarusa = 1.25 },
+			Shime = { Shibuki = { 2, 4.2 }, Nokori = 0.17, Akarusa = 1.25 },
+			Akusento = { Shibuki = { 2.6, 5 }, Enso = { 2, 6.8 }, Nokori = 0.22, Akarusa = 1.25 },
 			Kemuri = { Enso = { 3, 16 }, Nokori = 0.26, Akarusa = 2, Iro = { 255, 210, 120 } },
-			Funbari = { Enso = { 1.4, 4.8 }, Nokori = 0.2, Akarusa = 1.4, Iro = { 255, 205, 90 } },
-			TekiGuard = { Enso = { 1.8, 5 }, Nokori = 0.2, Akarusa = 1.4, Iro = { 185, 225, 255 } },
+			Funbari = { Enso = { 1.4, 4.8 }, Nokori = 0.2, Akarusa = 1.25, Iro = { 255, 205, 90 } },
+			TekiGuard = { Enso = { 1.8, 5 }, Nokori = 0.2, Akarusa = 1.25, Iro = { 185, 225, 255 } },
 		},
 	},
 
