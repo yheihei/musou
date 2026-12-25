@@ -630,8 +630,8 @@ function Vfx.slash(position: Vector3, look: Vector3)
 	flash(part, SLASH_LIFETIME)
 end
 
--- 煙玉の仮エフェクト（空待ちで、下忍の個体を視界の中に出すとき。#76）。position（体の中ほど）の周りに灰色の玉を出し、
--- 膨らませながら消す。見た目は KemuriDama（イベントシーンの役者が煙に消える手順と同じ。#590）
+-- 煙とともに現れる・消える時の合図（空待ちで、下忍の個体を視界の中に出すとき。#76）。position は体の中ほど。煙は各自の画面が
+-- 描く（KemuriController。#632）。イベントシーンの役者が煙に消える手順と同じ煙（KemuriDama。#590）
 function Vfx.smoke(position: Vector3)
 	KemuriDama.dasu(position)
 end
