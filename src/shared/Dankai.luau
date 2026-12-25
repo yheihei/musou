@@ -1198,7 +1198,7 @@ definitions.Iga4 = {
 		},
 		-- 6 中の柵の弁天（#501。6 段を 2 つの段に分けて持つ）: 柵が開くと、中の柵の防衛の弁天が立ちはだかる。倒すと、込め直しが
 		-- その時の秒から延びる → 下の平野の柵 3 つ。弁天を先に倒していても、柵を先に落としていても数える（弁天の段を先に置くのは、
-		-- 倒した時にすぐ込め直しを延ばすため）
+		-- 倒した時にすぐ込め直しを延ばすため）。令の「鉄砲が鈍るはずよ」は、雨乞いに失敗した回だけ（雨の回は鉄砲がもう止まっている。#648）
 		{
 			id = "Benten",
 			mokuhyo = "DankaiIga4Benten",
@@ -1209,6 +1209,7 @@ definitions.Iga4 = {
 				{
 					shurui = "Serifu",
 					narabi = { { speaker = "KariRei", hyojo = "Yorokobi", id = "Iga4Benten", at = 0 } },
+					moshi = { dan = "Inori", shippai = true },
 				},
 			},
 		},

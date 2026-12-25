@@ -150,7 +150,7 @@ export type Butai = {
 	heiKarada: string?,
 	-- この部隊の飛び道具（#402。伊賀4 の鉄砲隊。Tobidogu.luau）。shurui は種類の ID（Config.luau の Tobidogu 節の Shurui の行）。
 	-- 書くと、この部隊は狙う → 一斉に撃つ → 込め直す、をくり返す（TobidoguService。率いる上忍を倒されると、行の Midare 秒
-	-- 乱れて撃たない）。yane は屋根の下の印（本山の鉄砲櫓。雨でも撃てる）。再編・増援で作り直した部隊も、同じ軍団なら同じ
+	-- 乱れて撃たない）。yane は屋根の下の印（雨でも撃てる。今の配置に書いた隊は無い。#648）。再編・増援で作り直した部隊も、同じ軍団なら同じ
 	-- 欄（tobidoguOf）。兵数・方針・交戦は変えない。どちらの軍の部隊にも書ける。省くと今までどおり（撃たない）。
 	-- shikaku は席を配る四角（#425。伊賀4 の本山の鉄砲櫓の屋根の下。HeiKumiNarabi.luau）: 書くと、隊の個体の並びの席を
 	-- 帯の元の後ろの列でなく、この四角の中だけに配る（入りきらない体は後ろで待つ）。省くと今までどおりの列。
@@ -1547,7 +1547,7 @@ definitions.Iga3 = {
 --   久遠の伏兵・動かない狐白）は、後の Issue で足す
 -- - 将のいない拠点の守備は敵軍の拠点 17 に 1 隊ずつで、兵数は倍率の後で 45（#388 と同じ引き方。Config.luau の Butai 節）
 -- - 鉄砲（#402・#405）: 鉄砲頭 7 人の隊は鉄砲隊（部隊の欄 tobidogu。狙う → 一斉に撃つ → 込め直す。射程の内に来た相手の
---   プレイヤー・将・部隊を撃つ）。本山の鉄砲櫓の隊だけ屋根の下（yane。雨でも撃てる）で、広い射線の種類（TeppoYagura。
+--   プレイヤー・将・部隊を撃つ）。本山の鉄砲櫓の隊だけ、広い射線の種類（TeppoYagura。雨の間はほかの隊と同じく撃たない。#648。
 --   罠の「鉄砲櫓の一斉射撃」。#407）。柵の隊（z -100）は柵の線（z -40）の
 --   少し先までしか届かないので、柵の手前で待つ味方（中の林 z 80）には届かない。味方の隊と将が撃たれるのは、尾根口・
 --   尾根の鉄砲陣を攻める西の筋と、祭壇へ来る隊（下）
@@ -1605,19 +1605,18 @@ local function iga4Ikiki(id: string, jonin: string, ikiki: { string }): Butai
 	return butai
 end
 
--- 伊賀4 の鉄砲頭の隊（部隊 ID・将・守る拠点・屋根の下か・飛び道具の種類）。拠点の防衛で、鉄砲を撃つ（#402 の飛び道具）。
+-- 伊賀4 の鉄砲頭の隊（部隊 ID・将・守る拠点・飛び道具の種類・席を配る四角・撃ち口）。拠点の防衛で、鉄砲を撃つ（#402 の飛び道具）。
 -- 種類を省くと鉄砲（Teppo）
 local function iga4Teppo(
 	id: string,
 	jonin: string,
 	kyoten: string,
-	yane: boolean?,
 	shurui: string?,
 	shikaku: { SekiShikaku }?,
 	uchiguchi: { UchiguchiTen }?
 ): Butai
 	local butai = iga4Boei(id, "Tekigun", jonin, kyoten)
-	butai.tobidogu = { shurui = shurui or "Teppo", yane = yane, shikaku = shikaku, uchiguchi = uchiguchi }
+	butai.tobidogu = { shurui = shurui or "Teppo", shikaku = shikaku, uchiguchi = uchiguchi }
 	return butai
 end
 
@@ -1842,14 +1841,14 @@ definitions.Iga4 = {
 			saikiNashi = true,
 		},
 		-- 鉄砲頭 7 人（柵 3・尾根 2 = 尾根口と尾根の鉄砲陣・本山 1 = 鉄砲櫓・狐白の陣 1。#501 で祝詞の陣の祝詞頭を外した）。拠点の防衛
-		-- 鉄砲隊（#402 の飛び道具）。本山の鉄砲櫓の隊は屋根の下（雨でも撃てる）で、櫓の上からの広い射線（罠の「鉄砲櫓の
+		-- 鉄砲隊（#402 の飛び道具）。本山の鉄砲櫓の隊は、櫓の上からの広い射線（罠の「鉄砲櫓の
 		-- 一斉射撃」。#407。種類の行 TeppoYagura。本山の木戸が閉じている間は、味方は射程に入れない）
 		iga4Teppo("TekiTeppo1", "KariTeppo1", "SakuNishi"),
 		iga4Teppo("TekiTeppo2", "KariTeppo2", "SakuNaka"),
 		iga4Teppo("TekiTeppo3", "KariTeppo3", "SakuHigashi"),
 		iga4Teppo("TekiTeppo4", "KariTeppo4", "OneGuchi"),
 		iga4Teppo("TekiTeppo5", "KariTeppo5", "OneTeppo"),
-		iga4Teppo("TekiTeppo6", "KariTeppo6", "Yagura", true, "TeppoYagura", IGA4_YAGURA_YANE, IGA4_YAGURA_SAMA),
+		iga4Teppo("TekiTeppo6", "KariTeppo6", "Yagura", "TeppoYagura", IGA4_YAGURA_YANE, IGA4_YAGURA_SAMA),
 		iga4Teppo("TekiTeppo8", "KariTeppo8", "KohakuJin"),
 		-- 雨乞いの祭壇の灯を壊しに来る隊（#405。4 段が済んだ時に出る。出る場所は区画の中心から）。影分身は東の沢から
 		-- 祭壇への道の上、イチヤが呼ぶ鉄砲隊と尾根の鉄砲隊の別働は本陣から祭壇への道の上、伏せ鉄砲は東の沢から祭壇への道の上の

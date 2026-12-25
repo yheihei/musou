@@ -106,7 +106,7 @@
 | `Serifu.Iga4AmagoiShippai1` | 孫市 | 雨乞いなんざ止めてやったぜ。雑賀の鉄砲、三段撃ちだオラァ！ | Your little rain dance is busted. Saika guns, three-rank volley! Let 'em have it! | #509（口調の直し）。三段撃ちは three-rank volley |
 | `Serifu.Iga4AmagoiShippai2` | 令 | 雨は来ない…。このまま押し通るしかない！ | No rain is coming... We must push through as we are! |  |
 | `Serifu.Iga4BentenKohaku` | 弁天 | 狐白殿の陣は、なんで動かないのかねぇ | Now why won't Kohaku's camp move, I wonder? | 花魁の口調に直した（#502）。#501 で 6 段の始め（最後の祈りが済んで柵が開いた時）へ移した |
-| `Serifu.Iga4Benten` | 令 | 祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ | The chanting has stopped! The Saika guns should slow. | 祝詞は chanting |
+| `Serifu.Iga4Benten` | 令 | 祝詞が止んだわ！ 雑賀の鉄砲が鈍るはずよ | The chanting has stopped! The Saika guns should slow. | 祝詞は chanting。雨乞いに失敗した回だけ出る（#648） |
 | `Serifu.Iga4Uchu1` | 孫市 | 柵なんざくれてやる。山まで退け！ 尾根と麓でシメてやる | Forget the fences. Fall back to the mountain! We'll crush 'em at the ridge and foothill. | #509（口調の直し） |
 | `Serifu.Iga4Uchu2` | 令 | 柵を抜けたわ！ 尾根の砦と東の麓を落とせば、本山へ登れる | We are through the fences! Take the Ridge Fort and East Foothill, and we can climb the main peak. | Ridge Fort・East Foothill は names.md |
 | `Serifu.Iga4Yamazeme` | 餡音 | 木戸が開いたよ！ 鉄砲櫓まで、一気に登っちゃお！ | The gate's open! Let's race up to the gun tower! | #501 で祝詞の陣をなくし、鉄砲櫓だけにした |
