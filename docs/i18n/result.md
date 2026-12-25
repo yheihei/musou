@@ -1,6 +1,6 @@
 # リザルトの文言
 
-ステージの決着の後のリザルト画面（`ResultController.luau`・`ResultMessage.luau`）の文。
+ステージの決着の後の結果の画面（`ResultController.luau`・`KekkaGamen.luau`・`ResultMessage.luau`・`MojiHyoResult.luau`）の文。
 キャラクター・秘計・ステージの名前は [names.md](names.md) と [hikei-tokugi.md](hikei-tokugi.md) にある。
 出典の行は `210076b` の時点のもの（`19b5547` で足した `Result.Reason.SoloShibo` は `5172960` の時点のもの。ずれた行は README の「差分の追跡」）。
 列と状態の意味は [README](README.md) にある。
@@ -31,15 +31,16 @@
 
 ## 欄とボタン
 
-#127 の `599dc17`（PM判断 2026-10-21 の敗北の後の導線）から、リーダーに出すボタンを勝敗で決める（`ResultMessage.buttonsOf`）。
-勝利は今までどおり「もう一度挑む」と「ロビーへ戻る」を左右に、敗北は「ロビーへ戻る」だけを帯の中央に出す。
-サーバーの Retry は選んだステージを残してロビーへ戻るだけ（#62）なので、敗北の画面で表示が約束する行動と行き先をそろえた。
-ボタンの文と大きさは変わらない（出典の行は README の「差分の追跡」）。
+ボタンは勝敗どちらも「ロビーへ戻る」だけ（「もう一度挑む」は本人の指示で 2026-12-17 に外した）。
+#636 で画面を作り直し、撃破数・敵将・時間・傷・評価の印を順に出すようにした。評価の印の天・地・人は英語でも同じ字で、文言の表には無い。
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Result.Elapsed` | 経過時間の行 | 経過時間　{time} | Time  {time} | `{time}` 経過時間（分:秒、`ResultMessage.formatElapsed`） | `src/client/Controllers/ResultController.luau:424` | 訳案 |  |
-| `Result.Section.Gekihasu` | 欄の見出し | 撃破数 | KOs | なし | `src/client/Controllers/ResultController.luau:198` | 訳案 | 用語 撃破 |
+| `Result.Elapsed` | 経過時間の行 | 経過時間　{time} | Time  {time} | `{time}` 経過時間（分:秒、`ResultMessage.formatElapsed`） | `src/client/Controllers/ResultController.luau:424` | 訳案 | #636 から画面に出ない |
+| `Result.Section.Gekihasu` | 欄の見出し | 撃破数 | KOs | なし | `src/client/Controllers/ResultController.luau:198` | 訳案 | 用語 撃破。#636 から画面に出ない |
+| `Result.Komoku.Sho` | 数の名前 | 敵将 | Enemy Jonin | なし | `src/shared/MojiHyoResult.luau` | 訳案 | #636 |
+| `Result.Komoku.Toki` | 数の名前 | 時間 | Time | なし | `src/shared/MojiHyoResult.luau` | 訳案 | #636 |
+| `Result.Komoku.Kizu` | 数の名前 | 傷 | Damage Taken | なし | `src/shared/MojiHyoResult.luau` | 訳案 | #636 |
 | `Result.Section.Makimono` | 欄の見出し | 得た巻物 | Scrolls Earned | なし | `src/client/Controllers/ResultController.luau:199` | 訳案 |  |
 | `Result.Section.Jukurendo` | 欄の見出し | 秘計の熟練度 | Stratagem Mastery | なし | `src/client/Controllers/ResultController.luau:200` | 訳案 | 用語 秘計・熟練度 |
 | `Result.Section.Unsaved` | 得た巻物・秘計の熟練度・新しく開放したステージの見出しの後ろ（保存できていないとき） | {title}（未保存） | {title} (Unsaved) | `{title}` 欄の見出し | `src/shared/ResultMessage.luau:62` | 訳案 | `9fde378`（#150）から、新しく開放したステージの見出しにも進行の未保存で添える。`4687ae1` から、進行を読めていない間のクリアの見出しは下の `Result.Section.UnlockedMikakunin`・`UnlockedMikakuninUnsaved` の固定の文 |
@@ -47,8 +48,8 @@
 | `Result.Section.NewlyUnlocked` | 欄の見出し | 新しく開放したステージ | Newly Unlocked Stages | なし | `src/shared/ResultMessage.luau:71`（`4687ae1` から。`9fde378` の時点は `ResultController.luau:48` の定数 `UNLOCKED_TITLE`） | 訳案 |  |
 | `Result.Section.UnlockedMikakunin` | 欄の見出し（`4687ae1`（#150）から。保存済みの進行を読めていない間のクリアで、前から開放していたかが分からないとき） | 開放したステージ（未確認） | Unlocked Stages (Unconfirmed) | なし | `src/shared/ResultMessage.luau:69` | 訳案 | 「新しく」を言わない。未確認は用語集に無く開発の訳案 |
 | `Result.Section.UnlockedMikakuninUnsaved` | 欄の見出し（`4687ae1`（#150）から。上と同じで、進行を保存できていないとき） | 開放したステージ（未保存） | Unlocked Stages (Unsaved) | なし | `src/shared/ResultMessage.luau:69` | 訳案 | 未確認より未保存を優先して1つだけ添える |
-| `Result.Retry` | リーダーのボタン（`599dc17` から勝利のリザルトだけ） | もう一度挑む | Try Again | なし | `src/client/Controllers/ResultController.luau:217` | 訳案 | 200×52px・24px |
-| `Result.ReturnToLobby` | リーダーのボタン（`599dc17` から、敗北のリザルトでは帯の中央に1つだけ） | ロビーへ戻る | Back to Lobby | なし | `src/client/Controllers/ResultController.luau:225` | 訳案 | 200×52px・24px、英語は約173px |
+| `Result.Retry` | リーダーのボタン（`599dc17` から勝利のリザルトだけ） | もう一度挑む | Try Again | なし | `src/client/Controllers/ResultController.luau:217` | 訳案 | 200×52px・24px。#636 から画面に出ない |
+| `Result.ReturnToLobby` | リーダーのボタン（勝敗どちらも 1 つだけ。画面の右下） | ロビーへ戻る | Back to Lobby | なし | `src/client/Controllers/ResultController.luau:225` | 訳案 | 200×52px・24px、英語は約173px |
 | `Result.WaitingFor` | リーダー以外への待ちの文 | リーダーの {leader} が次の行動を選んでいます | Leader {leader} is choosing what to do next | `{leader}` リーダーの名前（`Player.Name`） | `src/shared/ResultMessage.luau:76` | 訳案 |  |
 | `Result.WaitingForNoName` | リーダー以外への待ちの文（名前が分からない） | リーダーが次の行動を選んでいます | The leader is choosing what to do next | なし | `src/shared/ResultMessage.luau:78` | 訳案 |  |
 
@@ -56,6 +57,6 @@
 
 | ID（仮） | 画面 | 日本語 | 英訳案 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
-| `Result.StageName` | 新しく開放したステージの行 | 第{order}ステージ　{stage} | Stage {order}: {stage} | `{order}` ストーリーの中の順番、`{stage}` ステージの名前（`Stage.*.Name`） | `src/shared/ResultMessage.luau:49` | 訳案 | 表に無いステージは ID のまま出す |
+| `Result.StageName` | 新しく開放したステージの行 | 第{order}ステージ　{stage} | Stage {order}: {stage} | `{order}` ストーリーの中の順番、`{stage}` ステージの名前（`Stage.*.Name`） | `src/shared/ResultMessage.luau:49` | 訳案 | 表に無いステージは ID のまま出す。#636 から画面に出ない |
 | `Result.Makimono` | 得た巻物の行 | {character}の巻物　+{count} 本 | {character}'s Scrolls  +{count} | `{character}` 決着したときに使っていたキャラクターの名前、`{count}` 得た巻物の数（0 でも出す） | `src/shared/ResultMessage.luau:56` | 訳案 |  |
 | `Result.Jukurendo` | 熟練度の行 | {keito}の熟練度　+{gain}（{countName} {count}） | {keito} Mastery  +{gain} ({countName} {count}) | `{keito}` 系統の名前、`{gain}` 上がった熟練度、`{countName}` 戦い方の数の名前（`Keito.*.Count`）、`{count}` その数（括弧の中は名前のある系統だけ） | `src/shared/ResultMessage.luau:63,64` | 訳案 | 用語 熟練度、堅牢の `{countName}` は Relief KOs（救った人数ではなく救援中の撃破数） |

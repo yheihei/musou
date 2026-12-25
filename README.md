@@ -21,6 +21,7 @@ PC・ゲームパッド・スマホ（横画面）で遊ぶ。割り当ては `s
 - ガードと長押しの通常攻撃は、割り当てのどれか（ガードは左右の Shift・L1・スマホのガード）を押している間続き、全部を離したときに終わる。窓の焦点が外れたとき・Roblox のメニューを開いたとき・チャットの入力欄を選んだとき・ゲームパッドが外れたときは離したことになり、押したまま戻ったら押し直して始める
 - スマホでは、移動は Roblox 標準のサムスティック、ジャンプは標準のジャンプボタンを使う。操作ボタンは戦闘中だけ、右下（秘計の枚は左上）に出る。タブレットの戦闘中は、右下の操作ボタンを標準のジャンプボタンごと詰める
 - Studio のテストプレイでマウスのクリックがタッチとして届く環境では、Z と X で攻撃する
+- 戦闘中は、1 秒ほど走り続けると足が速くなる（疾走。#639）。攻撃・ガード・緊急回避をするか、攻撃を受けるか、止まると元の速さに戻る
 - 地上の攻撃（通常攻撃とチャージ攻撃）の最中は走らず、段ごとに決まった分だけ踏み込む。段の始めに方向を入れていればその向きへ向き直り、振る前は ±20 度、振り始めてからさらに ±10 度まで入れた方向へ向きを直す。横に入れると1段に 0.5 スタッドまで横へずれる。手裏剣を投げる段とその場で溜める・回る技はその場で止まる（値は仮。#99）
 - ガード中は動けず、向きも変わらない。正面からの攻撃は被ダメージ 0、背後と側面からは通常どおり受ける。ガードを離した後は、受けた硬直が残っていても正面からも通常どおり受ける（#56）
 - 緊急回避はガード中に方向を入れた向きへ動き、動き出しは無敵。続けて出すほど後隙が伸びる。ガードで受けた硬直の間に入れた方向は、硬直が明けてガードへ戻った直後に1回だけ出る。ガードを押したまま続けて受けて硬直がやり直されても、通常攻撃を押しっぱなしにしていても取り消さず、入れたときの硬直が明ける時刻に出る（ガードを離す・のけぞる・入れてから 0.4 秒たつと取り消す。方向を入れなければ出ない。#56）
@@ -147,7 +148,9 @@ return game:GetService("ServerStorage").DebugCommand:GetAttribute("Response")
 
 拠点の耐久の重なりの比較（#102）は、`SetKyotenJufuku <on|off|default>`（既定 off）で個体の撃破と交戦の計算の重なりを個体側へ寄せ、`DumpGensho` の `dedokoro`（出どころごとの兵数）と `jufuku`（`tsumi`・`kasanari`・`kazoenai`。off でも記録する）で on と off を比べる。
 
-助けた後にリーダーへ付いてくる人物（#159。`src/shared/Tsuiju.luau`、TsuijuService）は、`DumpTsuiju` で人物ごとの状態（`tsuiju`）・位置（`ichi`）・追っている相手（`aite`）・相手の近くへ直接移した回数（`utsushita`）・体力（`health`・`maxHealth`）・倒れたか（`taoreta`）・瀕死の合図を出したか（`hinshi`）・出どころごとの減った量（`hidame`。`TekiHei` 敵軍の下忍・`Sho` 敵軍の上忍と首領・`Madoguchi` 窓口）・今斬りかかっている下忍の数（`seme`）を JSON で返す。 人物が出す型の ID は `DumpTsuijuKata [キャラクター ID]` で 1 行に並べる（`KariRei=ReiKaeshi,ReiMawari,ReiNagi`。#332）。令・結・餡音・紫苑の型の表は `Config.luau` の Kata 節の MikataKojin の 1 つだけで、伊賀2 の付いてくる人物（`Tsuiju.kataListOf`）も伊賀3 の部隊の将（JoninKotaiService）も同じ口（`Kata.kojinOf`・`Kata.listOf`）から読む。伊賀3 では `UseKata KariRei ReiNagi` のように窓口で 1 つずつ出せる。上忍と首領の個体が出し始めた型の数は `DumpKataKazu [reset|キャラクター ID...]` で 1 行に並べる（#332。`src/shared/KataKazoe.luau`。`byo=60.0 KariRei=ReiKaeshi:4,ReiMawari:1,ReiNagi:5 KariYui=- ugokiNashi=0`。判定のある型も見た目だけの型も数える。人物ごとの骨の動きを書かなかった型は回数の後ろに `!` が付き、`ugokiNashi` がその合計。骨の動きの無い型を出しても個体の `UgokiMei` は前の値のまま残るので、共通の型を出していないかは `UgokiMei` でなくこの 1 行で読む）。`DumpKataKazu reset` → `SetJoninAI true` で 60 秒 → `DumpKataKazu KariRei KariYui KariAnne KariShion` で、4 人が人物の型だけを出したかを確かめる。
+疾走（#639）は、`DumpShissou` で、使っているか（`yuko`）・倍率（`bai`）・フェーズ（`phase`）と、プレイヤーごと（`players`）の、疾走中か（`shissou`）・サーバーから見た体の水平の速さ（`hayasa`）・今の歩く速さ（`walkSpeed`）・入る前の続けて走った秒（`hashiri`）・入った回数（`kaisuu`）・疾走していた秒（`byo`）・最後に解けた理由（`riyu`）を返す。`SetShissou <on|off|default>` で切り替える（off は今までの速さ、default は Config の値）。
+
+助けた後にリーダーへ付いてくる人物（#159。`src/shared/Tsuiju.luau`、TsuijuService）は、`DumpTsuiju` で人物ごとの状態（`tsuiju`）・位置（`ichi`）・追っている相手（`aite`）・相手の近くへ直接移した回数（`utsushita`）・体力（`health`・`maxHealth`）・倒れたか（`taoreta`）・瀕死の合図を出したか（`hinshi`）・出どころごとの減った量（`hidame`。`TekiHei` 敵軍の下忍・`Sho` 敵軍の上忍と首領・`Madoguchi` 窓口）・今斬りかかっている下忍の数（`seme`）を JSON で返す。 人物が出す型の ID は `DumpTsuijuKata [キャラクター ID]` で 1 行に並べる（`KariRei=ReiKaeshi,ReiMawari,ReiNagi`。#332）。令・結・餡音・紫苑の型の表は `Config.luau` の Kata 節の MikataKojin の 1 つだけで、伊賀2 の付いてくる人物（`Tsuiju.kataListOf`）も伊賀3 の部隊の将（JoninKotaiService）も同じ口（`Kata.kojinOf`・`Kata.listOf`）から読む。伊賀3 では `UseKata KariRei ReiNagi` のように窓口で 1 つずつ出せる。上忍と首領の個体が出し始めた型の数は `DumpKataKazu [reset|キャラクター ID...]` で 1 行に並べる（#332。`src/shared/KataKazoe.luau`。`byo=60.0 KariRei=ReiKaeshi:4,ReiMawari:1,ReiNagi:5 KariYui=- ugokiNashi=0`。判定のある型も見た目だけの型も数える。人物ごとの骨の動きを書かなかった型は回数の後ろに `!` が付き、`ugokiNashi` がその合計。骨の動きの無い型を出しても個体の `UgokiMei` は前の値のまま残るので、共通の型を出していないかは `UgokiMei` でなくこの 1 行で読む）。`DumpKataKazu reset` → `SetJoninAI true` で 60 秒 → `DumpKataKazu KariRei KariYui KariAnne KariShion` で、4 人が人物の型だけを出したかを確かめる。`DumpTsuiju` の `speed` は、体の今の歩く速さ（小数 1 桁）。
 体力（#159 の PM判断 2026-11-21）は `Config.luau` の `Tsuiju.Tairyoku`。誰か 1 人が 0 になると、守る人物の敗北（`GoeiShibo`）で決着する。囲まれている人物（段の表の `kakomare`。#199）は、助けられる前は体力が時間で減り（`hidame.Kakomare`）、時間の減りでも `DamageTsuiju` でも下限（`DumpTsuiju` の `kagen`）で止まって負けにならない。減る速さは人ごと（`DumpTsuiju` の `heruByo`。`Tsuiju.Kakomare` の `HeruByo`・`HitoHeruByo`）。助けた時（`SetTsuiju <キャラクターID> true` か段・制圧）に体力が上限の `TasukeModoshiRate`（5 割）より少なければそこまで戻し（`DumpTsuiju` の `tasuketaMae`・`tasuketaAto`。0 にすると戻さない）、助けた後は 0 まで減る。`DamageTsuiju <キャラクター ID> <量>` は敵の攻撃と同じ入口から減らし（`DamageTsuiju KariRei 100`）、`SetTsuijuTairyoku <キャラクター ID> <体力>` は倒れていない人の体力を決まった値にする。
 `SetTsuiju <キャラクター ID> <true|false>` で、付いてくる状態を手で切り替える（`SetTsuiju KariRei true`）。
 `WarpTsuiju <キャラクター ID|all> <x> <z>` で、人物の体とその部隊をワールドの位置（道の障壁の範囲の中へ寄せる）へ移す（#334 の確認用。`all` は体の出ている倒れていない全員と、同行する首領のとどまる範囲の中心・データの位置・直属の部隊。個体として出ている首領の体は動かさない。返り値は `ok KariRei,KariYui x=60 z=-4600` か `none`）。`DumpTsuijuIchi` は、位置だけを短い 1 行で返す（`iwa=<味方軍を止める落石の岩の並びの鍵。無ければ ->` に続けて、人物ごとに `<ID> <x>,<z> mok=<目指す拠点か将> butai=<部隊の位置>`、首領は `c=<中心> p=<データの位置> butai=<直属の部隊の位置>`）。付いてくる人物と同行する首領は、落とされた落石の岩にかかる道筋を、岩を除いた迂回路で歩く（#334。`MichiShohekiService.nextPointUkai` と `ButaiService.setMokutekichi` の `ukai`。岩が無い・道筋が岩にかからない間は前と同じ）。
@@ -248,6 +251,7 @@ src/
       ZoenService  増援（#181）。部隊を率いる上忍の兵が定員より少ないとき、同じ軍団の予備兵から増援の部隊を将の後方寄りの道に出し、将まで走らせて合流させる（GundanService が帳簿を進める間隔ごとに呼ぶ）
       HonjinBunriService  本陣の守備と首領を離す比較（#134 の B 案）と、B を土台にした比べる設定（守備の追跡と戻り・首領の迎え撃ち）の一時の設定と、首領戦の記録（首領に当たった攻撃・体力の推移・巻き添え・本陣の耐久・本陣の中と外の時間・空待ち・首領の初反応・守備の追跡・首領のそばの守備）
       ActionService  行動の状態遷移（入力、先行入力、被弾による中断）
+      ShissouService  疾走（#639）。走り続けているプレイヤーの歩く速さを上げ、行動の始まり・立ち止まり・足止めで解く
       DamageService  プレイヤーの被ダメージの窓口
       CameraViewService  クライアントが送るカメラ（視界）の検証と保持。下忍を出撃メンバーの視界の外に出すために引く
       EnemyService  両軍の下忍の個体と窓口で出した敵（下忍と上忍）の体（Humanoid）・動き・モーション・攻撃トークン・被ダメージ。体ごとに軍を持ち、攻撃判定の対象は軍で絞る。交戦中の部隊の個体を、相手の部隊の近くの個体へ歩かせて斬り合わせる（個体戦）。使い終えた体はひな形ごとのプールへ返して使い回し、出撃したときにそのステージの両軍の体を先に作っておく。描き方が変わったらここを差し替える
@@ -260,7 +264,9 @@ src/
     Dialogue    イベントシーンの会話窓
     GekihaHyoji  HUD の撃破数の表示と撃破の演出（加算・節目の墨帯を出す判断・撃破の音）
     SumiobiHyoji  撃破の節目と自分の秘計の発動の、画面の上寄りを横切る墨帯のカットイン
-    DaiEnshutsuKanri  HUD の大演出（節目の墨帯・自分の秘計の枚の光と墨帯・拠点の制圧の知らせの払い）を同時に1件にし、危機の間は端に縮める順番
+    OugiObi     自分の奥義の発動の墨帯のカットイン（いつ出すかは Controllers/OugiMisebaController）
+    OugiAizu    奥義がたまった合図（左下のストックの丸とゲージ・タッチの奥義のボタン。音は HokokuOto の Ougi）
+    DaiEnshutsuKanri  HUD の大演出（節目の墨帯・自分の秘計の枚の光と墨帯・自分の奥義の墨帯・拠点の制圧の知らせの払い・敵将の討ち取り）を同時に1件にし、危機の間は端に縮める順番
     HudIsho     戦闘の HUD の共通の意匠（暗い半透明の帯・薄い金属の縁・斜めの切り込み・白から薄い金への太字）
     AntenClient  戦場へ出るときの暗転（組み上がる途中の戦場を幕で隠し、組み上がったら明ける。出撃は障子が開き、再出撃は黒のフェード。#352・#605）
     KuroMaku    画面を覆う幕の部品（見出しと状態の 1 行と 3 つの点。地は黒か障子。移動の覆いと暗転が同じ形で使う）
