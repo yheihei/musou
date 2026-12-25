@@ -63,12 +63,17 @@ local EARLY = 1 / 30
 local LENGTH_WAIT = 5
 -- 折れ線を流し始めるときの、次のフレームまでの秒の見積もり（2フレーム目からは PreAnimation の秒を使う）
 local FIRST_FRAME = 1 / 60
+-- 当たりの止めの遅れを置き直す間、1 コマで先へ進めてよい秒の上限
+local SAKI_JOGEN = 1 / 30
 
 -- トラックごとの再生の番号。流し直すたびに増やし、前の再生の予定を捨てる
 local plays: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 -- 終わりの姿で止めた再生の番号（トラックごと）。当たりの止めの遅れを置き直すのをやめる印
 local owatta: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- 当たりの止めの遅れを置き直している最中のトラック
+local okureteiru: { [AnimationTrack]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 -- 差し替えの Attribute の、前に読んだ文字列と中身
 local testRaw: string? = nil
@@ -164,12 +169,14 @@ local function okureOf(
 	if not zure then
 		return nil, 0
 	end
-	local ima, saki = zure(0), zure(dt)
+	-- dt は前のコマの長さ。重いコマの後にその分だけ先の姿へ進めると、次のコマで後ろへ戻るので、先を見るのは SAKI_JOGEN 秒まで
+	local hodo = math.min(dt, SAKI_JOGEN)
+	local ima, saki = zure(0), zure(hodo)
 	if ima <= 0 and saki <= 0 then
 		return nil, 0
 	end
 	local position = math.min(Motions.segmentPosition(segment, elapsed - ima), target)
-	local tsugi = math.min(Motions.segmentPosition(segment, elapsed + dt - saki), target)
+	local tsugi = math.min(Motions.segmentPosition(segment, elapsed + hodo - saki), target)
 	return position, if dt > 0 then math.max(tsugi - position, 0) / dt else 0
 end
 
@@ -193,11 +200,13 @@ local function okuraseru(
 	local connection: RBXScriptConnection
 	connection = RunService.PreAnimation:Connect(function(dt: number)
 		if plays[track] ~= token or owatta[track] == token or not track.IsPlaying then
+			okureteiru[track] = nil
 			connection:Disconnect()
 			return
 		end
 		local elapsed = clock()
 		local position, hayasa = okureOf(segment, options, elapsed, dt, target)
+		okureteiru[track] = if position then true else nil
 		if position then
 			kaiteiru = true
 			track.TimePosition = position
@@ -241,6 +250,7 @@ local function follow(
 			local okure, okureHayasa = okureOf(segment, options, elapsed, dt, holdPosition(track, segment))
 			track.TimePosition = okure or position
 			track:AdjustSpeed(if okure then okureHayasa else speed)
+			okureteiru[track] = if okure then true else nil
 			if last then
 				done = true
 				scheduleEnd(track, token, segment, options, speed, position)
@@ -322,8 +332,19 @@ local function apply(track: AnimationTrack, token: number, options: Options, pla
 	end
 end
 
+-- 行動が替わったトラックを fade 秒で消す。当たりの止めの遅れを追い付かせている最中は、速めた動きのまま消すと終わりを過ぎて頭の姿まで
+-- 進むので、今の姿で止めてから消す
+function MotionPlayer.tomeru(track: AnimationTrack, fade: number)
+	if okureteiru[track] then
+		okureteiru[track] = nil
+		track:AdjustSpeed(0)
+	end
+	track:Stop(fade)
+end
+
 -- トラック track を、区間と行動の長さに合わせて流す（options）。トラックの Priority は呼び出し側で決めておく
 function MotionPlayer.play(track: AnimationTrack, options: Options)
+	okureteiru[track] = nil
 	local token = (plays[track] or 0) + 1
 	plays[track] = token
 	-- 終わりの姿で残すトラックは、止める位置の前に終わりに着いても止まって姿が戻らないよう、くり返しにしておく

@@ -155,7 +155,7 @@ local function playRenzoku(
 		local fade = item.fade or RENZOKU_FADE
 		local previous = rig.current
 		if previous then
-			previous:Stop(fade)
+			MotionPlayer.tomeru(previous, fade)
 		end
 		local hajime = item.hajime * scale
 		local times: { number }? = nil
@@ -219,7 +219,7 @@ local function play(rig: Rig)
 		-- 骨の表（Ugoki.SOSA）で動かす行動は、前の行動のトラックだけ止めて UgokiController に任せる（#596）
 		if body == "Bone" and Ugoki.actionClipOf(characterId, action, step) then
 			if previous then
-				previous:Stop(FADE_TIME)
+				MotionPlayer.tomeru(previous, FADE_TIME)
 			end
 			return
 		end
@@ -228,7 +228,7 @@ local function play(rig: Rig)
 	end
 	local fade = Motions.fadeOf(source, times, elapsed, FADE_TIME)
 	if previous then
-		previous:Stop(fade)
+		MotionPlayer.tomeru(previous, fade)
 	end
 	if type(action) ~= "string" or not content then
 		return
@@ -266,7 +266,7 @@ local function playDeath(rig: Rig)
 		Appearance.motionBodyOf(character)
 	)
 	if previous then
-		previous:Stop(FADE_TIME)
+		MotionPlayer.tomeru(previous, FADE_TIME)
 	end
 	if not content then
 		return
