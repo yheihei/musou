@@ -1,9 +1,10 @@
 --!strict
--- 筆の一筆の帯の描き方。操作キャラの技の描き手（WazaEgaku/KataWaza。#596・#629）が、層の種類（Shu）の Fude・Obi・Kami をここで描く。
--- 型の描き手からも呼べるように、道具（dogu）は引数で受け取る（#614）。描くだけで、判定・ダメージには触らない。
+-- 筆の一筆の帯の描き方。層の種類（Shu）の Fude・Obi・Kami をここで描く。操作キャラの技の描き手（WazaEgaku/KataWaza。#596・#629）と、
+-- 将や付いてくる人物の型の描き手（KataEgaku/FudeSo。#614）が、同じ関数を呼ぶ。道具（dogu）は引数で受け取る。描くだけで、判定・
+-- ダメージには触らない。
 --
 -- - Fude 筆の跡の弧。横（Yoko）は右が正、縦（Tate）は上が正の角度で、Kara から Made へ走る。体の周りの大きい弧は数本に分ける。
---   前の面（Mae。#600）は、Zenpo だけ前に立てた面に、上を 0 度・右を正として描く
+--   前の面（Mae。#600）は、Zenpo だけ前に立てた面に、上を 0 度・右を正として描く。Tsume があれば、細い筆をその本数並べた爪の跡
 -- - Obi 前へまっすぐ伸びる紙の帯。真ん中の太い帯と、左右へふくらむ細い帯。Zenpo から始め、Ue 度だけ上へ向ける
 -- - Kami 体の周りへ広がる紙の輪。Mae があれば、当たりまで頭の上で小さく回す
 
@@ -33,6 +34,9 @@ local SAKI_HABA = 0.4
 local SOE_HANKEI = 0.88
 local SOE_HABA = 0.42
 local SOE_OKURE = 0.2
+-- 爪の跡（Tsume）: 爪の間（Aida を省いた時。スタッド）と、1 本ごとの遅れ（SOE_OKURE と同じ単位）
+local TSUME_AIDA = 0.9
+local TSUME_OKURE = 0.08
 -- 弧の終わりを走りきる少し前に見せ切る倍率
 local HASHIRI = 1.2
 -- 帯の先の閃光: 消えるまでの秒・奥へずらす長さ・粒の数
@@ -71,6 +75,15 @@ local function mukiCf(root: BasePart, ashimoto: number, takasa: number, yaw: num
 	end
 	local ichi = Vector3.new(root.Position.X, ashimoto + takasa, root.Position.Z)
 	return CFrame.lookAt(ichi, ichi + mae)
+end
+
+-- 帯のいちばん濃い時の透明度。層に Toumei があればその値で、下敷きは省いた時と同じ差だけ薄くする
+local function koiOf(so: So, shitaji: boolean?): number
+	local toumei = so.Toumei
+	if not toumei then
+		return if shitaji then SHITAJI_TOUMEI else TOUMEI
+	end
+	return if shitaji then math.min(toumei + (SHITAJI_TOUMEI - TOUMEI), 1) else toumei
 end
 
 local function sakiNoSenko(dogu: Dogu, so: So, ichi: Vector3, iro: Color3, tsubuIro: Color3)
@@ -114,6 +127,17 @@ local function hashiraseru(dogu: Dogu, so: So, list: { Suji }, owari: (() -> ())
 	})
 end
 
+-- 1 本の弧に重ねる帯。zure は弧の面と垂直の向きへずらす長さ（スタッド）
+type Kasane = {
+	hankei: number,
+	haba: number,
+	okure: number,
+	kara: Color3,
+	made: Color3,
+	shitaji: boolean?,
+	zure: number?,
+}
+
 -- 筆の跡の弧
 local function fude(dogu: Dogu, so: So, kami: Color3, momo: Color3): Egaki
 	local function atari(root: BasePart, ashimoto: number)
@@ -134,33 +158,36 @@ local function fude(dogu: Dogu, so: So, kami: Color3, momo: Color3): Egaki
 		local function hosoruOf(a: number): number
 			return 1 + (SAKI_HABA - 1) * a
 		end
+		local narabi: { Kasane } = {
+			{ hankei = hankei, haba = haba, okure = 0, kara = kami, made = momo },
+			{ hankei = hankei, haba = haba * SHITAJI_HABA, okure = 0, kara = kami, made = kami, shitaji = true },
+			{ hankei = hankei * SOE_HANKEI, haba = haba * SOE_HABA, okure = SOE_OKURE, kara = momo, made = momo },
+		}
+		local tsume = so.Tsume
+		if tsume then
+			-- 爪の跡。太い筆・下敷き・添えの代わりに、同じ太さの筆を上から（縦の弧は左から）Aida ずつ離して並べる。
+			-- 右へ・上へ走る弧は面を裏返してあるので、ずらす向きも返す
+			narabi = {}
+			for ban = 1, tsume do
+				local zure = ((tsume + 1) / 2 - ban) * (so.Aida or TSUME_AIDA)
+				narabi[ban] = {
+					hankei = hankei,
+					haba = haba,
+					okure = TSUME_OKURE * (ban - 1),
+					kara = kami,
+					made = momo,
+					zure = if fueru then -zure else zure,
+				}
+			end
+		end
 		for ban = 1, hon do
 			local a, b = (ban - 1) / hon, ban / hon
 			local naka = hajime + hiraki * (a + b) / 2
 			local mannaka = (base * CFrame.Angles(0, naka, 0) * CFrame.new(0, 0, -hankei)).Position
-			for index, item in
-				{
-					{ hankei = hankei, haba = haba, okure = 0, kara = kami, made = momo },
-					{
-						hankei = hankei,
-						haba = haba * SHITAJI_HABA,
-						okure = 0,
-						kara = kami,
-						made = kami,
-						shitaji = true,
-					},
-					{
-						hankei = hankei * SOE_HANKEI,
-						haba = haba * SOE_HABA,
-						okure = SOE_OKURE,
-						kara = momo,
-						made = momo,
-					},
-				} :: { { hankei: number, haba: number, okure: number, kara: Color3, made: Color3, shitaji: boolean? } }
-			do
+			for index, item in narabi do
 				local obi = KataKazari.koObi(
 					dogu,
-					base,
+					base * CFrame.new(0, item.zure or 0, 0),
 					item.hankei,
 					naka,
 					hiraki / hon,
@@ -171,7 +198,7 @@ local function fude(dogu: Dogu, so: So, kami: Color3, momo: Color3): Egaki
 					so.Hikari or if item.shitaji then SHITAJI_HIKARI else HIKARI
 				)
 				obi.beam.FaceCamera = true
-				if index == 1 then
+				if index == 1 or tsume then
 					obi.beam.Color = ColorSequence.new(kami:Lerp(momo, a), kami:Lerp(momo, b))
 				end
 				table.insert(list, {
@@ -180,7 +207,7 @@ local function fude(dogu: Dogu, so: So, kami: Color3, momo: Color3): Egaki
 					b = b,
 					okure = item.okure,
 					mannaka = mannaka,
-					toumei = if item.shitaji then SHITAJI_TOUMEI else TOUMEI,
+					toumei = koiOf(so, item.shitaji),
 				})
 			end
 		end
@@ -253,7 +280,7 @@ local function obiSo(dogu: Dogu, so: So, kami: Color3, momo: Color3): Egaki
 					b = 1,
 					okure = machi + (if futoi then 0 else SOE_OKURE),
 					mannaka = mannaka,
-					toumei = if shitaji then SHITAJI_TOUMEI else TOUMEI,
+					toumei = koiOf(so, shitaji),
 				})
 			end
 		end
@@ -277,6 +304,7 @@ local function kamiSo(dogu: Dogu, so: So, at: number, kami: Color3, momo: Color3
 		KataKazari.wa(dogu, haba * WA_UCHI_HABA, KataKazari.E.KASURE, momo, so.Hikari or HIKARI),
 	}
 	local def = so :: any
+	local koi = koiOf(so)
 	local mae = so.Mae
 	local function oku(base: CFrame, r: number, toumei: number)
 		for index, item in wa do
@@ -294,7 +322,7 @@ local function kamiSo(dogu: Dogu, so: So, at: number, kami: Color3, momo: Color3
 					local hiraku = math.clamp(t / WA_MAE_BYO, 0, 1)
 					local base = CFrame.new(here.X, ashimoto + WA_MAE_TAKASA, here.Z)
 						* CFrame.Angles(0, t * WA_MAE_MAWARU, 0)
-					oku(base, mae * hiraku, TOUMEI + (1 - hiraku) * 0.5)
+					oku(base, mae * hiraku, koi + (1 - hiraku) * 0.5)
 				end
 				return
 			end
@@ -303,7 +331,7 @@ local function kamiSo(dogu: Dogu, so: So, at: number, kami: Color3, momo: Color3
 			local hirogari = WA_HAJIME + (1 - WA_HAJIME) * (1 - (1 - a) ^ 2)
 			local base = CFrame.new(here.X, ashimoto + (so.Takasa or 2), here.Z)
 				* CFrame.Angles(0, at * WA_MAE_MAWARU + ato * WA_MAWARU, 0)
-			oku(base, (hankei - haba / 2) * hirogari, if kosa then dogu.toumeiOf(TOUMEI, kosa) else 1)
+			oku(base, (hankei - haba / 2) * hirogari, if kosa then dogu.toumeiOf(koi, kosa) else 1)
 		end,
 		kesu = function()
 			for _, item in wa do

@@ -384,6 +384,12 @@ export type WazaMitameSoDef = {
 	Yure: number?,
 	-- 帯の光の足し込み（Fude・Obi・Kami。省くと描き手の値。墨は 0 にする。足し込むと黒が透けて薄く見える）
 	Hikari: number?,
+	-- 帯のいちばん濃い時の透明度（Fude・Obi・Kami。省くと描き手の値の 0.1。帯の下に敷く色の面は、これより 0.3 薄い。#614）
+	Toumei: number?,
+	-- 爪の本数（Fude の Yoko と Tate。#614）。太い筆と添えの代わりに、太さ Haba の細い筆をこの本数、弧の面と垂直の向きへ Aida
+	-- （スタッド。省くと描き手の値の 0.9）ずつ離して並べる
+	Tsume: number?,
+	Aida: number?,
 	-- 前へ走る波（Narabu・Sakinami。#623）の、横の幅（スタッド）と、横に並べる花の数（Sakinami）。Hankei を Nobi 秒で走り切る一定の
 	-- 速さなので、合わせる判定（Line）の Length と Speed にそろえる。Neru は絵を地面に寝かせて飛ばす時の、坂から前を起こす角度（度）
 	Yoko: number?,
@@ -1693,6 +1699,9 @@ export type KataEnshutsuDef = {
 	O: OMitameDef?,
 	-- 光る部品の輪と線の代わりに、筆と巻物の絵で描く（操作キャラの奥義だけ。今は於兎の陣と紙の輪。#634）
 	Fude: boolean?,
+	-- 筆の層の並び（Kind が FudeSo の時。#614）。操作キャラの技（WazaMitame 節）と同じ層で、使える種類 Shu は Fude・Obi・Kami。
+	-- 秒・数は層ごとに書き、上の Kazu・Nobi・Nokori は使わない。色は、層に無ければ上の Iro・Iro2
+	So: { WazaMitameSoDef }?,
 }
 
 export type KataDef = {
@@ -16089,10 +16098,42 @@ local Config: Config = {
 			-- Tsuiju 節の Kata の KogekiKitei（10。威力 1 で下忍は 3 回）を掛け、敵軍の将へは型の威力を渡さず小さい威力のまま
 			-- （Tsuiju.shoHeDamageOf。とどめはプレイヤー）。部隊の将（伊賀3。JoninKotaiService）は、ほかの上忍の個体と同じく将の
 			-- Stats の Attack を掛ける。値はどれも仮
+			-- 令・餡音・紫苑の見た目（Enshutsu。#614）は、操作キャラの技と同じ筆の層で描く（KataEgaku/FudeSo）。弧の角度・高さと描き始めは
+			-- 骨の動きの刃の通り道に合わせ、判定の形の中に収める。太い筆の透明度は、味方の技が自分の技より目立たないように、操作キャラの
+			-- 0.1 より薄い 0.2。細い爪は 0.1 のまま。結は花吹雪（判定の Mitame）
 			-- 令: 逆手の匕首。横に薙いで返し、チャージは回って周りを払う
 			KariRei = {
 				ReiNagi = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。匕首の銀の一筆。右の上から左の下へ
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 224, 232, 245 },
+						Iro2 = { 112, 124, 160 },
+						Kazu = 1,
+						Nobi = 0.09,
+						Nokori = 0.14,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = 42,
+								Made = -42,
+								Katamuki = -26,
+								Takasa = 3.2,
+								Hankei = 5.8,
+								Haba = 1.2,
+								Toumei = 0.2,
+								Hayame = 0.04,
+								Nobi = 0.09,
+								Nokori = 0.14,
+							},
+						},
+					},
 					Maai = 8,
 					Weight = 5,
 					YobiDosa = 0.3,
@@ -16110,6 +16151,35 @@ local Config: Config = {
 				},
 				ReiKaeshi = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。左の下から右の上へ斬り返す
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 224, 232, 245 },
+						Iro2 = { 112, 124, 160 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.15,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = -44,
+								Made = 44,
+								Katamuki = 30,
+								Takasa = 3.2,
+								Hankei = 6,
+								Haba = 1.2,
+								Toumei = 0.2,
+								Hayame = 0.07,
+								Nobi = 0.12,
+								Nokori = 0.15,
+							},
+						},
+					},
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.25,
@@ -16126,6 +16196,35 @@ local Config: Config = {
 				},
 				ReiMawari = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。左回りに一周する
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 224, 232, 245 },
+						Iro2 = { 112, 124, 160 },
+						Kazu = 1,
+						Nobi = 0.33,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = 50,
+								Made = -310,
+								Katamuki = -8,
+								Takasa = 3.4,
+								Hankei = 9,
+								Haba = 1.4,
+								Toumei = 0.2,
+								Hayame = 0.1,
+								Nobi = 0.33,
+								Nokori = 0.2,
+							},
+						},
+					},
 					Charge = true,
 					Maai = 8,
 					Weight = 3,
@@ -16209,6 +16308,32 @@ local Config: Config = {
 			KariAnne = {
 				AnneTsuki = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。串の突きの筋。団子の白と緑
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 242, 242, 230 },
+						Iro2 = { 107, 173, 84 },
+						Kazu = 1,
+						Nobi = 0.08,
+						Nokori = 0.14,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Obi",
+								Zenpo = 2.5,
+								Takasa = 3,
+								Hankei = 10.4,
+								Haba = 1.3,
+								Toumei = 0.2,
+								Hayame = 0.03,
+								Nobi = 0.08,
+								Nokori = 0.14,
+							},
+						},
+					},
 					Maai = 9,
 					Weight = 5,
 					YobiDosa = 0.3,
@@ -16226,6 +16351,35 @@ local Config: Config = {
 				},
 				AnneHarai = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。左の下から右の上へ払う
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 242, 242, 230 },
+						Iro2 = { 107, 173, 84 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.16,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = -50,
+								Made = 50,
+								Katamuki = 26,
+								Takasa = 3.3,
+								Hankei = 6.2,
+								Haba = 1.5,
+								Toumei = 0.2,
+								Hayame = 0.06,
+								Nobi = 0.12,
+								Nokori = 0.16,
+							},
+						},
+					},
 					Maai = 10,
 					Weight = 0,
 					YobiDosa = 0.25,
@@ -16242,6 +16396,36 @@ local Config: Config = {
 				},
 				AnneKagenui = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。頭の上から、串の刺さる前の地面へ。終わりの色は、足もとに広がる影の輪（Ugoki.KAGE_WA）の縁の紫
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 242, 242, 230 },
+						Iro2 = { 120, 80, 190 },
+						Kazu = 1,
+						Nobi = 0.13,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Tate",
+								Kara = 100,
+								Made = -24,
+								Katamuki = 30,
+								Yaw = 12,
+								Takasa = 2.2,
+								Hankei = 5,
+								Haba = 1.4,
+								Toumei = 0.2,
+								Hayame = 0.11,
+								Nobi = 0.13,
+								Nokori = 0.2,
+							},
+						},
+					},
 					Charge = true,
 					Maai = 12,
 					Weight = 3,
@@ -16267,6 +16451,36 @@ local Config: Config = {
 			KariShion = {
 				ShionKaki = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。右の爪の 3 本の跡。右から左へ
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 224, 232, 245 },
+						Iro2 = { 107, 64, 153 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.14,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = 42,
+								Made = -42,
+								Katamuki = -16,
+								Takasa = 3.1,
+								Hankei = 5.4,
+								Haba = 0.55,
+								Tsume = 3,
+								Aida = 0.9,
+								Hayame = 0.04,
+								Nobi = 0.12,
+								Nokori = 0.14,
+							},
+						},
+					},
 					Maai = 7,
 					Weight = 5,
 					YobiDosa = 0.3,
@@ -16285,6 +16499,36 @@ local Config: Config = {
 				},
 				ShionKaeshi = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。左の爪の 3 本の跡。左から右へ
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 224, 232, 245 },
+						Iro2 = { 107, 64, 153 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.14,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = -42,
+								Made = 42,
+								Katamuki = 12,
+								Takasa = 3,
+								Hankei = 5.4,
+								Haba = 0.55,
+								Tsume = 3,
+								Aida = 0.9,
+								Hayame = 0.04,
+								Nobi = 0.12,
+								Nokori = 0.14,
+							},
+						},
+					},
 					Maai = 9,
 					Weight = 0,
 					YobiDosa = 0.3,
@@ -16303,6 +16547,52 @@ local Config: Config = {
 				},
 				ShionKosa = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。前で交わった両の爪を、左右の上へ開く
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 224, 232, 245 },
+						Iro2 = { 107, 64, 153 },
+						Kazu = 1,
+						Nobi = 0.11,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = -12,
+								Made = 60,
+								Katamuki = 18,
+								Takasa = 3.1,
+								Hankei = 5.4,
+								Haba = 0.55,
+								Tsume = 3,
+								Aida = 0.9,
+								Hayame = 0.05,
+								Nobi = 0.11,
+								Nokori = 0.18,
+							},
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = 12,
+								Made = -60,
+								Katamuki = 18,
+								Takasa = 3.1,
+								Hankei = 5.4,
+								Haba = 0.55,
+								Tsume = 3,
+								Aida = 0.9,
+								Hayame = 0.05,
+								Nobi = 0.11,
+								Nokori = 0.18,
+							},
+						},
+					},
 					Maai = 9,
 					Weight = 0,
 					YobiDosa = 0.4,
@@ -16320,6 +16610,64 @@ local Config: Config = {
 				},
 				ShionAzami = {
 					Tosoku = true,
+					-- 見た目（#614。筆の層）。両の爪を頭の上から前の地面へ掻き下ろす跡と、当たりの届く所まで広がる輪
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 224, 232, 245 },
+						Iro2 = { 107, 64, 153 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Tate",
+								Kara = 95,
+								Made = -24,
+								Katamuki = 14,
+								Yaw = 22,
+								Takasa = 2,
+								Hankei = 4.6,
+								Haba = 0.5,
+								Tsume = 3,
+								Aida = 0.8,
+								Hayame = 0.1,
+								Nobi = 0.12,
+								Nokori = 0.18,
+							},
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Tate",
+								Kara = 95,
+								Made = -24,
+								Katamuki = -14,
+								Yaw = -22,
+								Takasa = 2,
+								Hankei = 4.6,
+								Haba = 0.5,
+								Tsume = 3,
+								Aida = 0.8,
+								Hayame = 0.1,
+								Nobi = 0.12,
+								Nokori = 0.18,
+							},
+							{
+								Hit = 1,
+								Shu = "Kami",
+								Takasa = 1.2,
+								Hankei = 10,
+								Haba = 1.2,
+								Toumei = 0.2,
+								Nobi = 0.16,
+								Nokori = 0.22,
+							},
+						},
+					},
 					Charge = true,
 					Maai = 8,
 					Weight = 3,
