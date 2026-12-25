@@ -938,6 +938,7 @@ export type TemaeTomeiSection = {
 	Tomeido: number,
 	Hayasa: number,
 	Kankaku: number,
+	Kie: number,
 }
 
 export type JibunFuchiSection = {
@@ -10621,6 +10622,7 @@ local Config: Config = {
 		Tomeido = 0.8,
 		Hayasa = 4,
 		Kankaku = 0.1,
+		Kie = 0.35, -- 倒れた体を、サーバーが消すこの秒だけ前から薄れさせる
 	},
 
 	-- 自分の体の細い縁の光（JibunFuchiController。#637 の PM判断 2026-12-25）。塗りは付けない。Iro は縁の色、Toumei は縁の透け具合、

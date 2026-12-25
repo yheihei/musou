@@ -264,6 +264,9 @@ function Appearance.setHealthBar(model: Model, rate: number)
 	local fill = bar and bar:FindFirstChild(HEALTH_FILL) :: Frame?
 	if fill then
 		fill.Size = UDim2.fromScale(TairyokuBar.nakamiOf(rate), 1)
+		-- 倒れた体の上に、空のバーを残さない（#635）
+		local waku = bar :: Frame
+		waku.Visible = rate > 0
 	end
 end
 
