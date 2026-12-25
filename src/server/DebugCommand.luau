@@ -150,12 +150,12 @@ function DebugCommand.start()
 			return `{Furinuki.HADE_ATTRIBUTE} は {tostring(hade)}（{mitame}。次の行動から）`
 		end
 	)
-	-- 派手な見た目の C4 の煙玉と C4 の締めの火花を、重なりを抑えた版（#49 の PM判断 2026-10-31 11:45）と抑える前の版（ac4ff88）で
+	-- 派手な見た目の C4 の煙玉を、重なりを抑えた版（#49 の PM判断 2026-10-31 11:45）と抑える前の版（ac4ff88）で
 	-- 切り替えて比べる（workspace の Attribute。サーバーが判定ごとに読む。HibanaHade.luau）。KisekiHade が false の間は今までの見た目
 	DebugCommand.register(
 		"SetKemuriChosei",
 		"[true|false]",
-		"派手な見た目の C4 の煙玉と締めの火花を、重なりを抑えた版（true）か抑える前の版（false）にする。省くと今の値を返す",
+		"派手な見た目の C4 の煙玉を、重なりを抑えた版（true）か抑える前の版（false）にする。省くと今の値を返す",
 		function(value)
 			if value ~= nil then
 				if value == true or value == "true" then

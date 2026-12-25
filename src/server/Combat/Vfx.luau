@@ -10,13 +10,14 @@
 -- クライアントの MutoDoriController が描くので描かない。命中には火花（Vfx.hibana）を添える。
 -- 命中の火花・C4 の煙玉・C6 の締めの衝撃には、派手な版（#49 の PM判断 2026-10-30 23:32。値は Config.luau の HibanaHade 節、
 -- 決め方は HibanaHade.luau）がある。workspace の Attribute の KisekiHade が false なら今までの見た目（hibanaMae・kemuriMae・
--- shogekiMae）、nil か true なら派手な版を出す。派手な版の C4 の煙玉と C4 の締めの火花は、Attribute の KemuriChosei が false なら
--- 重なりを抑える前の版（#49 の PM判断 2026-10-31 11:45 の比較。Config の KemuriKyu）にする。派手な版の命中は光と波紋で見せ、
+-- shogekiMae）、nil か true なら派手な版を出す。派手な版の C4 の煙玉は、Attribute の KemuriChosei が false なら重なりを抑える
+-- 前の版（#49 の PM判断 2026-10-31 11:45 の比較。Config の KemuriKyu）にする。派手な版の命中は筆の飛沫と筆の輪の印で見せ（#632）、
 -- 棒の線（命中の筋・一閃、C4 の芯から散る筋、C6 の一閃）は出さない（#49 の PM判断 2026-11-01 09:40）。締めは同じ技の1回の
--- 締めで最初の1体だけ強く光らせる。波紋は火花と煙玉の Model に種類（Hamon）と位置（Ichi）を書き、クライアントの HibanaController が
--- 描く。出した数は workspace の Folder の KogekiMitame の Attribute に書く（kazoeru）
+-- 締めで最初の1体だけ強く見せる。印は、種類（Hamon）と位置（Ichi）と向き（Muki）と武器種（Bukishu）を書いた空の Model
+-- （shirushi）を置くだけで、描くのはクライアントの HibanaController。踏ん張りと敵のガードの印も同じ口。
+-- 出した数は workspace の Folder の KogekiMitame の Attribute に書く（kazoeru）
 -- ガードカウンターの閃きの案（#56 の PM判断 2026-11-10。GuardCounterEnshutsu）は、丸い効果を出さない。命中は当てた体を武器種の色で
--- 一瞬光らせるだけ（判定の hikari。Vfx.hit が色を替え、Vfx.hibana は芯・暈・波紋を出さずに数える）で、判定の時刻に前へ出す効果は
+-- 一瞬光らせるだけ（判定の hikari。Vfx.hit が色を替え、Vfx.hibana は印を出さずに数える）で、判定の時刻に前へ出す効果は
 -- 刃の鋭い炸裂（Vfx.sakuretsu。先の尖った光の筋）と金鬼の地面の短い破片（Vfx.hahen。小さい石の欠片）
 
 local CollectionService = game:GetService("CollectionService")
@@ -41,7 +42,7 @@ local Vfx = {}
 
 -- 当てたと決めた判定（命中の火花の強さを決める。表は判定ごとに1つで、当たった体で同じものを使う）。
 -- shime は締めの判定か（HibanaHade.isShime）、waza は記録に書く技（「ChargeKogeki 6」の形）、mitame は判定の見た目
--- （C4 の煙玉 Kemuri の締めの火花の芯と暈を替える。HibanaHade.hibanaOf）、kumi は締めの強い当たりを1つにまとめる組
+-- （煙玉と爆煙は、当たった体に強い印を出さない。HibanaHade.akusentoOf）、kumi は締めの強い当たりを1つにまとめる組
 -- （同じプレイヤーの同じ技の1回の締め。C5 の3回目の8方向は8つの判定でも1組。無ければ判定ごと）
 export type Hantei = {
 	shape: HitShape.Shape,
@@ -50,9 +51,12 @@ export type Hantei = {
 	waza: string,
 	mitame: Config.Mitame?,
 	kumi: string?,
-	-- 酉花の毒の武器種の技か（命中の光を毒の色にする。#141）
+	-- 酉花の毒の武器種の技か（煙玉を毒の色にする。#141）
 	doku: boolean?,
-	-- 当てた体を光らせる色と秒の差し替え（ガードカウンターの閃きの案。#56）。あれば、命中の芯・暈・波紋を出さない
+	-- 攻め手の武器種（命中の印の色を、軌跡の色にそろえる）と、判定が決める印の色（判定の欄 AtariIro。炎の技）
+	bukishu: string?,
+	iro: { number }?,
+	-- 当てた体を光らせる色と秒の差し替え（ガードカウンターの閃きの案。#56）。あれば、命中の印を出さない
 	hikari: Config.GuardCounterMeichuDef?,
 	-- 手応えの重さ（Tegotae.omosaOf）。当てた体の震えと留め（AtariFurue）を選ぶ
 	omosa: string?,
@@ -95,24 +99,11 @@ local SLASH_WIDTH = 0.25
 local SLASH_FORWARD = 2
 local SLASH_TILT = 40
 local SLASH_LIFETIME = 0.15
--- 踏ん張りの色・足元の輪の厚みと広げる幅（スタッド）・火花の板の長さと太さ（スタッド）・体の縁から攻撃元の側へ出す距離
--- （スタッド）・残す秒数（のけぞらない状態の上忍・首領が、地上で通常の当たりを受けて耐えたときの見た目。#99）
-local FUNBARI_COLOR = Color3.fromRGB(255, 205, 90)
-local FUNBARI_RING_THICKNESS = 0.2
-local FUNBARI_RING_SPREAD = 1.5
--- 受け止めの波紋の芯を出す、体の縁から攻撃元の側へ出す距離・芯の光の大きさと秒。波紋を描くクライアントへ渡す Model の名前
-local FUNBARI_HAMON_OUT = 0.3
-local FUNBARI_SHIN = 1.2
-local FUNBARI_SHIN_NOKORI = 0.06
+-- 踏ん張り（のけぞらない状態の上忍・首領が、地上で通常の当たりを受けて耐えたとき。#99）と、敵のガード（#108）の印の Model の
+-- 名前と、体の縁から攻撃元の側へ出す距離（スタッド）。色と大きさは Config の HibanaHade.Hamon の Funbari・TekiGuard
 local FUNBARI_NAME = "Funbari"
-local FUNBARI_LIFETIME = 0.2
--- 敵のガードで防いだ見た目（#108）。攻撃元を向いた輪の色と厚み、始めと広がった後の直径、体の縁から外へ出す距離、秒
-local TEKI_GUARD_COLOR = Color3.fromRGB(185, 225, 255)
-local TEKI_GUARD_THICKNESS = 0.15
-local TEKI_GUARD_HAJIME = 2
-local TEKI_GUARD_HIROGARI = 5
-local TEKI_GUARD_OUT = 0.3
-local TEKI_GUARD_LIFETIME = 0.18
+local TEKI_GUARD_NAME = "TekiGuard"
+local UKE_OUT = 0.3
 -- 投げた手裏剣（#49）。クライアントが写す武器のモデルの ID
 local SHURIKEN_BUKI = "Shuriken"
 -- 炎の塊の数と色
@@ -1029,7 +1020,7 @@ end
 -- 締めの最初の1体の強い当たり）・Mae（今までの見た目の火花）・Osaeta（Hibana 節の上限で出さなかった当たり）・ShimeAtari（締めの判定で
 -- 当てた数。上限で火花を出さなかった分も含む）・Kemuri と KemuriShin と KemuriChosei（C4 の煙玉と、そのうち派手な版の炸裂の芯と、
 -- そのうち重なりを抑えた版）・Shogeki（C6 の締めの衝撃）と、最後の火花の版（Hade）・技（Waza）・種類（Shurui。Tsujo・Shime・
--- Mae・Hikari）。Hikari は芯・暈・波紋を出さずに体を光らせただけの当たり、Sakuretsu と Hahen は前への鋭い炸裂と地面の破片
+-- Mae・Hikari）。Hikari は印を出さずに体を光らせただけの当たり、Sakuretsu と Hahen は前への鋭い炸裂と地面の破片
 -- （どれもガードカウンターの閃きの案。#56）、Tsumeato は刃の正面の爪痕（#428）
 local kirokuFolder: Folder? = nil
 local kirokuKazu: { [string]: number } = {
@@ -1095,109 +1086,60 @@ local function hikari(
 	return part
 end
 
--- 派手な版の命中の光。当たった体 model の攻撃元 moto の側の縁（今までと同じ所）に、明るい芯の閃光を一瞬出す。締めの判定
--- （hantei.shime）は、強い当たり（akusento。同じ技の1回の締めの最初の1体）なら大きな芯に金の暈を重ね、ほかの体は少し大きい
--- 芯だけにする。
--- C4 の煙玉の締めは、重なりを抑えた版（chosei）なら芯を小さく短くして暈を出さない（HibanaHade.hibanaOf）。波紋の種類（Hamon）と
--- 芯の位置（Ichi）を Attribute に書き、クライアントの HibanaController が波紋を描く。入れ物の Model は波紋の秒まで残す（光の
--- 0.05 秒ほどで消すと、送るのが詰まったサーバーではクライアントへ届く前に消え、波紋が出ないことがある。光は hikari がそれぞれ消す）
-local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, chosei: boolean, akusento: boolean)
-	local def = HibanaHade.hibanaOf(hantei.shime, hantei.mitame, chosei, akusento)
-	local position: Vector3 = Hibana.ichiOf(model:GetPivot().Position, moto, HIBANA_OUT)
-	local hamon = HibanaHade.hamonKeyOf(hantei.shime, akusento)
-	local hamonDef = HibanaHade.hamonDefOf(hamon)
+-- 命中の印（#632）を、種類 hamon（Config の HibanaHade.Hamon）で位置 ichi に出す。サーバーは何も描かず、名前 name の空の Model に
+-- 種類・位置・飛沫が跳ねる向き（攻撃元から遠ざかる水平の向き）を書いて置き、クライアントの HibanaController が筆の絵を描く。
+-- Model は印の秒だけ残す（すぐ消すと、送るのが詰まったサーバーではクライアントへ届く前に消え、印が出ないことがある）
+local function shirushi(name: string, hamon: string, ichi: Vector3, muki: Vector3?): Model
+	local def = HibanaHade.hamonDefOf(hamon)
+	local container = matome(name, if def then def.Nokori else 0)
+	container:SetAttribute("Hamon", hamon)
+	container:SetAttribute("Ichi", ichi)
+	container:SetAttribute("Muki", muki)
+	return container
+end
+
+-- 派手な版の命中の印。当たった体 model の攻撃元 moto の側の縁（今までと同じ所）に出す。締めの判定（hantei.shime）は、強い当たり
+-- （akusento。同じ技の1回の締めの最初の1体）なら大きな飛沫と筆の輪、ほかの体は少し大きい飛沫にする
+local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, akusento: boolean)
+	local ichi: Vector3, toward: Vector3? = Hibana.ichiOf(model:GetPivot().Position, moto, HIBANA_OUT)
 	local container =
-		matome(HIBANA_NAME, math.max(def.ShinNokori, def.KasaNokori, if hamonDef then hamonDef.Nokori else 0))
+		shirushi(HIBANA_NAME, HibanaHade.hamonKeyOf(hantei.shime, akusento), ichi, if toward then -toward else nil)
+	container:SetAttribute("Bukishu", hantei.bukishu)
+	local iro = hantei.iro
+	container:SetAttribute("Iro", if iro then Color3.fromRGB(iro[1], iro[2], iro[3]) else nil)
 	container:SetAttribute("Ate", model.Name)
 	container:SetAttribute("Shurui", if hantei.shime then "Shime" else "Tsujo")
 	container:SetAttribute("Waza", hantei.waza)
-	container:SetAttribute("Shin", def.Shin)
 	container:SetAttribute("Akusento", akusento)
-	container:SetAttribute("Hamon", hamon)
-	container:SetAttribute("Ichi", position)
-	-- 酉花の技は、芯を毒の緑にし、紫の暈を添える（#141）
-	local doku = if hantei.doku then Config.HibanaHade.Doku else nil
-	local shinIro = if doku then doku.ShinIro else def.ShinIro
-	hikari(container, Enum.PartType.Ball, Vector3.one * def.Shin, CFrame.new(position), shinIro, 0, def.ShinNokori)
-	if def.Kasa > 0 then
-		local size = Vector3.one * def.Kasa
-		local kasaIro = if doku then doku.KasaIro else def.KasaIro
-		local kasaToumei = if doku then doku.KasaToumei else def.KasaToumei
-		hikari(container, Enum.PartType.Ball, size, CFrame.new(position), kasaIro, kasaToumei, def.KasaNokori)
-	elseif doku and hantei.mitame ~= "Kemuri" and hantei.mitame ~= "Bakuen" then
-		-- C4 の煙玉と爆煙は当たる数が多く、暈を出さない版のまま（煙が毒の色なので足さない）
-		local size = Vector3.one * doku.Kasa
-		hikari(
-			container,
-			Enum.PartType.Ball,
-			size,
-			CFrame.new(position),
-			doku.KasaIro,
-			doku.KasaToumei,
-			doku.KasaNokori
-		)
-	end
 	container.Parent = workspace
+end
+
+-- 受けた側の印（踏ん張り・敵のガード）を、胸 chest から攻撃元の側 toward（水平の単位ベクトル）の体の縁に出す。radius は体の半径
+local function ukeNoShirushi(name: string, chest: Vector3, toward: Vector3, radius: number)
+	local flat = Vector3.new(toward.X, 0, toward.Z)
+	if flat.Magnitude < 1e-6 then
+		return
+	end
+	shirushi(name, name, chest + flat.Unit * (radius + UKE_OUT), nil).Parent = workspace
 end
 
 -- 踏ん張りの見た目（#99 の PM判断 2026-10-23。のけぞらない状態の上忍・首領と、のけぞりの窓（Hirumi）で踏ん張る間の
--- 上忍・首領が、地上で通常の当たりを受けて押し戻されずに耐えたとき。#99 の PM判断 2026-10-30）。足元 feet に体の半径 radius の輪を
--- 出して外へ広げながら消し、胸 chest から攻撃元の側 toward（水平の単位ベクトル）の体の縁に、琥珀の芯の光を一瞬出して、
--- 受け止めの波紋（Config の HibanaHade.Hamon.Funbari）をクライアントの HibanaController に描かせる（命中の光と波紋と同じ描き方）。
--- 前は交差した2枚の短い板（黄色い×）を出していた（#49 の PM判断 2026-11-01 10:17「黄色い×だけ残っている」で替えた）。
--- 体の Highlight は使わない（上忍と首領の型の予備動作の光を隠さないため）。見た目だけで、当たり判定は持たない
-function Vfx.funbari(feet: Vector3, chest: Vector3, toward: Vector3, radius: number)
-	local ring = Instance.new("Part")
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(FUNBARI_RING_THICKNESS, radius * 2, radius * 2)
-	ring.CFrame = CFrame.new(feet + Vector3.new(0, FUNBARI_RING_THICKNESS, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Color = FUNBARI_COLOR
-	ring.CastShadow = false
-	flash(ring, FUNBARI_LIFETIME)
-	local spread = (radius + FUNBARI_RING_SPREAD) * 2
-	TweenService:Create(ring, TweenInfo.new(FUNBARI_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(FUNBARI_RING_THICKNESS, spread, spread),
-		Transparency = 1,
-	}):Play()
-	local flat = Vector3.new(toward.X, 0, toward.Z)
-	if flat.Magnitude < 1e-6 then
-		return
-	end
-	local position = chest + flat.Unit * (radius + FUNBARI_HAMON_OUT)
-	local hamonDef = HibanaHade.hamonDefOf("Funbari")
-	local container = matome(FUNBARI_NAME, math.max(FUNBARI_SHIN_NOKORI, if hamonDef then hamonDef.Nokori else 0))
-	container:SetAttribute("Hamon", "Funbari")
-	container:SetAttribute("Ichi", position)
-	local iro = { FUNBARI_COLOR.R * 255, FUNBARI_COLOR.G * 255, FUNBARI_COLOR.B * 255 }
-	hikari(container, Enum.PartType.Ball, Vector3.one * FUNBARI_SHIN, CFrame.new(position), iro, 0, FUNBARI_SHIN_NOKORI)
-	container.Parent = workspace
+-- 上忍・首領が、地上で通常の当たりを受けて押し戻されずに耐えたとき。#99 の PM判断 2026-10-30）。琥珀の筆の輪を出す。
+-- 前は交差した2枚の短い板（黄色い×）、その後は足元に広がる光る円盤と光の玉だった。体の Highlight は使わない（上忍と首領の
+-- 型の予備動作の光を隠さないため）
+function Vfx.funbari(chest: Vector3, toward: Vector3, radius: number)
+	ukeNoShirushi(FUNBARI_NAME, chest, toward, radius)
 end
 
--- 敵のガードで防いだ見た目（#108 の PM判断 2026-11-04 20:48）。胸 chest から攻撃元の側 toward（水平の単位ベクトル）の体の縁に、攻撃元を向いた青白い輪を
--- 広げながら消す（踏ん張りの足元の琥珀の輪と見分ける。当たった白い光と命中の火花は出さない）。見た目だけで、当たり判定は持たない
+-- 敵のガードで防いだ見た目（#108 の PM判断 2026-11-04 20:48）。青白い筆の輪を出す（踏ん張りの琥珀の輪と見分ける。当たった
+-- 白い光と命中の印は出さない）
 function Vfx.tekiGuard(chest: Vector3, toward: Vector3, radius: number)
-	local flat = Vector3.new(toward.X, 0, toward.Z)
-	if flat.Magnitude < 1e-6 then
-		return
-	end
-	local position = chest + flat.Unit * (radius + TEKI_GUARD_OUT)
-	local ring = Instance.new("Part")
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(TEKI_GUARD_THICKNESS, TEKI_GUARD_HAJIME, TEKI_GUARD_HAJIME)
-	-- 円柱の軸（X）を攻撃元の方へ向ける
-	ring.CFrame = CFrame.lookAt(position, position + flat.Unit) * CFrame.Angles(0, math.rad(90), 0)
-	ring.Color = TEKI_GUARD_COLOR
-	ring.CastShadow = false
-	flash(ring, TEKI_GUARD_LIFETIME)
-	TweenService:Create(ring, TweenInfo.new(TEKI_GUARD_LIFETIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(TEKI_GUARD_THICKNESS, TEKI_GUARD_HIROGARI, TEKI_GUARD_HIROGARI),
-		Transparency = 1,
-	}):Play()
+	ukeNoShirushi(TEKI_GUARD_NAME, chest, toward, radius)
 end
 
 -- 派手な版の煙玉の炸裂（C4）。今までより濃い灰色の外の玉を判定の半径の手前まで広げ、内に暗い玉を足して煙に厚みを付け、
--- 足もとの上に炸裂の芯（閃光が膨らんで消える）を一瞬出し、芯から刃の周りへ大きな波紋を広げる（クライアントが描く）。外の玉は
--- 今までと同じ秒で消し、敵を長く隠さない。外の玉の縁・芯・波紋は判定の半径の中（HibanaHade.kemuriOf・Config の Hamon.Kemuri）。値は chosei で、重なりを抑えた版（刃の体の周りに玉の縁を入れず、
+-- 足もとの上に炸裂の芯（閃光が膨らんで消える）を一瞬出し、芯から刃の周りへ大きな筆の輪を広げる（クライアントが描く）。外の玉は
+-- 今までと同じ秒で消し、敵を長く隠さない。外の玉の縁・芯・輪は判定の半径の中（HibanaHade.kemuriOf・Config の Hamon.Kemuri）。値は chosei で、重なりを抑えた版（刃の体の周りに玉の縁を入れず、
 -- 玉を薄く、内の玉と芯を早く消す）か抑える前の版（HibanaHade.kemuriDefOf）。球でなければ何も出さずに false を返す
 local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei: boolean, doku: boolean?): boolean
 	if shape.kind ~= "Sphere" then
@@ -1287,7 +1229,7 @@ local function kemuriHade(shape: HitShape.Shape, origin: HitShape.Origin, chosei
 			Transparency = 1,
 		})
 	)
-	-- 芯から刃の周りへ大きな波紋（クライアントの HibanaController が描く）
+	-- 芯から刃の周りへ大きな筆の輪（クライアントの HibanaController が描く）
 	model:SetAttribute("Hamon", "Kemuri")
 	model:SetAttribute("Ichi", kiten)
 	model.Parent = workspace
@@ -1765,7 +1707,7 @@ function Vfx.hibana(model: Model, moto: Vector3, hantei: Hantei)
 	local hade = Vfx.hade()
 	local shurui
 	if hantei.hikari then
-		-- 当てた体を光らせるだけ（Vfx.hit）。芯・暈・波紋・筋は出さない
+		-- 当てた体を光らせるだけ（Vfx.hit）。印は出さない
 		shurui = "Hikari"
 		kazoeru(shurui)
 	elseif hade then
@@ -1773,7 +1715,7 @@ function Vfx.hibana(model: Model, moto: Vector3, hantei: Hantei)
 		if akusento then
 			akusentoOboeru(hantei)
 		end
-		hibanaHade(model, moto, hantei, Vfx.chosei(), akusento)
+		hibanaHade(model, moto, hantei, akusento)
 		shurui = if hantei.shime then "Shime" else "Tsujo"
 		kazoeru(shurui)
 		if akusento then

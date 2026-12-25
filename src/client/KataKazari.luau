@@ -45,6 +45,9 @@ KataKazari.E = {
 	KAMI = "rbxassetid://108677757096748",
 	-- 筆で描いた、炎の舌のある狐の尾（下が付け根、上が先。縦:横 = 2:1。上下はつながらない。宇迦の奥義の尾と狐火。#634）
 	KITSUNE_O = "rbxassetid://136334732392533",
+	-- 命中の印（#632。HibanaController）。筆を叩きつけた飛沫（右上へ長く跳ねる）と、筆の輪（円相）
+	SHIBUKI = "rbxassetid://122264424449819",
+	ENSO = "rbxassetid://130107472086802",
 }
 
 local WHITE = Color3.new(1, 1, 1)

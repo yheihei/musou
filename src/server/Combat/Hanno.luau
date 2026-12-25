@@ -19,7 +19,7 @@
 -- - 敵のガードの構えで防いだ当たり（#108 の PM判断 2026-11-04 20:48）は guardOshi で押し戻す。反応の状態は変えず（のけぞらない）、移動だけ。距離と秒はプレイヤーの
 --   ガードと共通（ReplicatedStorage.Shared.GuardOshi）で、壁と足元の床の端の手前で距離だけを打ち切る（FumikomiDosa.reach）
 -- - のけぞらない状態（noFlinch。秘計の鬼神化の上忍と首領）は、地上でのけぞりの攻撃を受けても押し戻さずに踏ん張り、
---   足元の輪と攻撃元の側の琥珀の光と受け止めの波紋（Vfx.funbari）で、当たったが耐えたことを見せる
+--   攻撃元の側の琥珀の筆の輪（Vfx.funbari）で、当たったが耐えたことを見せる
 -- - 吹き飛びと打ち上げは、物理演算に任せず、初速と重力から決めた軌道で動かす。初速には個体ごとの倍率（scale）を掛ける。
 --   飛んでいる間は HumanoidRootPart を固定し、フレームごとに軌道の位置へ置く
 -- - 空中で攻撃を受けたら、その位置から軌道をやり直す（追撃で再び浮く）。空中でののけぞりは浮かせ直す。
@@ -1029,7 +1029,7 @@ function Hanno.guardOshi(body: Body, origin: Vector3, now: number, kyori: number
 	ensureHeartbeat()
 end
 
--- のけぞらない個体が、地上でのけぞりの攻撃を受けて踏ん張る。押し戻さずに、足元の輪と攻撃元の側の光と波紋で
+-- のけぞらない個体が、地上でのけぞりの攻撃を受けて踏ん張る。押し戻さずに、攻撃元の側の筆の輪で
 -- 当たったが耐えたことを見せる（多段の当たりでは FUNBARI_INTERVAL 秒に1回だけ出す）
 local function funbari(body: Body, origin: Vector3, now: number)
 	body.oshiKiroku = { kyori = 0, ugoki = 0, funbari = true, at = now }
@@ -1040,7 +1040,7 @@ local function funbari(body: Body, origin: Vector3, now: number)
 	local root = body.root
 	local position = root.Position
 	local toward = Oshimodoshi.direction(position, origin, root.CFrame.LookVector)
-	Vfx.funbari(position - Vector3.new(0, body.standHeight, 0), position, toward, body.radius)
+	Vfx.funbari(position, toward, body.radius)
 end
 
 -- 攻撃を受けた反応を始める。noFlinch なら、のけぞりの反応だけ起こさない（吹き飛びと打ち上げは受ける）。
