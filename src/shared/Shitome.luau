@@ -37,6 +37,10 @@ function Shitome.shosokuOf(
 ): vector
 	local p = params or Config.EnemyReaction.Shitome
 	local yoko, ue = p.Nokezori.Yoko, p.Nokezori.Ue
+	if sho then
+		-- 将は、下忍の下限を使わない（重いので、弱い当たりでは近くに落ちる）
+		yoko, ue = p.Sho.Yoko[1], p.Sho.Ue[1]
+	end
 	if reaction == "Knockback" then
 		yoko = math.clamp(force * p.Fukitobi.YokoBai, yoko, p.Fukitobi.YokoJogen)
 		ue = math.clamp(force * p.Fukitobi.UeBai, ue, p.Fukitobi.UeJogen)

@@ -54,6 +54,8 @@ test("将は、弱い当たりでも強い当たりでも、将の幅の中で�
 	local yowai = Shitome.shosokuOf("Launch", EAST, 5, PARAMS, true)
 	expect(yowai.x).toBe(25)
 	expect(yowai.y).toBe(28)
+	expect(Shitome.shosokuOf("Flinch", EAST, 5, PARAMS, true).x).toBe(25)
+	expect(Shitome.shosokuOf("Knockback", EAST, 27, PARAMS, true).x).toBe(27)
 	expect(Shitome.shosokuOf("Knockback", EAST, 90, PARAMS, true).x).toBe(40)
 	expect(Shitome.okureOf(0, false, PARAMS, true)).toBeNear(0.12)
 end)
