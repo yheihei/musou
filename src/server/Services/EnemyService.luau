@@ -2799,6 +2799,31 @@ local function recycle(enemy: Enemy)
 	putBack(enemy.model)
 end
 
+-- 倒れた姿を CorpseLifetime 秒だけ見せてから、プールへ返す（片付けや奈落で先に返していたら何もしない）。
+-- 倒す前に倒れた体の表へ入れる（寝かせたときの反応の知らせ onHannoChanged は、表に無い体には流さない。#142）
+local function nokosu(enemy: Enemy)
+	corpses[enemy.model] = enemy
+	-- Humanoid を自分で力を出さない状態にして、その場に倒す（Dead の状態にしない体を、Dead のときと同じように倒す）。
+	-- 待機と移動と攻撃のモーションは止める（被弾の反応のモーションは、倒れたまま残す間も続ける）。
+	-- 骨の体は物理では倒れ込まない（char1 が地面に沈んで立ったまま残る）ので、先にその場で固定する（#142）。
+	-- 固定すると倒れるモーションが流れる（のけぞっていない体を倒したときも、両腕を広げた姿にしない）
+	local rig = rigs[enemy.model]
+	if rig and isIntact(enemy.model, rig) then
+		stopActing(rig)
+		enemy.ikisaki = nil
+		if rig.part and not enemy.tobasu then
+			Hanno.nekasu(enemy.body, os.clock())
+		end
+		enemy.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+	end
+	task.delay(Config.EnemyAI.CorpseLifetime, function()
+		if corpses[enemy.model] == enemy then
+			corpses[enemy.model] = nil
+			recycle(enemy)
+		end
+	end)
+end
+
 local function onEnemyDied(enemy: Enemy)
 	-- 片付けで先に表から外した敵と、倒れたときの処理を終えた敵は数え直さない
 	if enemies[enemy.model] ~= enemy then
@@ -2852,28 +2877,7 @@ local function onEnemyDied(enemy: Enemy)
 		zensenDefeatedEvent:Fire(enemy.model, enemy.butai, enemy.gun, position)
 	end
 
-	-- 倒れた姿を CorpseLifetime 秒だけ見せてから、プールへ返す（片付けや奈落で先に返していたら何もしない）。
-	-- 倒す前に倒れた体の表へ入れる（寝かせたときの反応の知らせ onHannoChanged は、表に無い体には流さない。#142）
-	corpses[enemy.model] = enemy
-	-- Humanoid を自分で力を出さない状態にして、その場に倒す（Dead の状態にしない体を、Dead のときと同じように倒す）。
-	-- 待機と移動と攻撃のモーションは止める（被弾の反応のモーションは、倒れたまま残す間も続ける）。
-	-- 骨の体は物理では倒れ込まない（char1 が地面に沈んで立ったまま残る）ので、先にその場で固定する（#142）。
-	-- 固定すると倒れるモーションが流れる（のけぞっていない体を倒したときも、両腕を広げた姿にしない）
-	local rig = rigs[enemy.model]
-	if rig and isIntact(enemy.model, rig) then
-		stopActing(rig)
-		enemy.ikisaki = nil
-		if rig.part and not enemy.tobasu then
-			Hanno.nekasu(enemy.body, os.clock())
-		end
-		enemy.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
-	end
-	task.delay(Config.EnemyAI.CorpseLifetime, function()
-		if corpses[enemy.model] == enemy then
-			corpses[enemy.model] = nil
-			recycle(enemy)
-		end
-	end)
+	nokosu(enemy)
 end
 
 -- 奈落に落ちた体（飛んでいる体は Hanno が、歩いて落ちた体は sweepFallen が呼ぶ）。倒れたことにして
@@ -3157,6 +3161,34 @@ function EnemyService.remove(model: Model): boolean
 		return false
 	end
 	removeEnemy(enemy)
+	return true
+end
+
+-- 生きている敵を、origin から外へ吹き飛ばして消す（制圧した拠点に残っていた兵。#637）。remove と同じで、倒れたことにしない
+-- （撃破数・兵数・知らせは動かない）。飛び方はとどめの吹き飛び（Hanno.shitome）で、飛ばさない体（獣・R15 の体）はすぐ消す。
+-- 消したら true
+function EnemyService.chirasu(model: Model, origin: Vector3): boolean
+	local enemy = enemies[model]
+	if not enemy or enemy.humanoid.Health <= 0 then
+		return false
+	end
+	local rig = rigs[model]
+	if not rig or not isIntact(model, rig) or not Hanno.shitomeKa(enemy.body) then
+		removeEnemy(enemy)
+		return true
+	end
+	-- 先に表から外す（体力 0 の知らせ onEnemyDied が、倒れた兵として数えない）
+	enemies[model] = nil
+	aliveCount -= 1
+	KogekiToken.forget(tokens, model.Name)
+	enemy.poison = nil
+	removePoisonLook(enemy)
+	CollectionService:RemoveTag(model, HeitanSetsudan.TAG)
+	enemy.tobasu = true
+	enemy.humanoid.Health = 0
+	nokosu(enemy)
+	local seiatsu = Config.EnemyReaction.Shitome.Seiatsu
+	Hanno.shitome(enemy.body, { reaction = seiatsu.Reaction, origin = origin, force = seiatsu.Tsuyosa }, os.clock())
 	return true
 end
 

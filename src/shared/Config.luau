@@ -1341,6 +1341,7 @@ export type ShitomeSection = {
 	Suberi: { Kyori: number, Byo: number },
 	Ne: { Takasa: number, Katamuki: number },
 	Kemuri: { Kankaku: number, Kazu: number, Saitei: number, Todoku: number },
+	Seiatsu: { Reaction: Reaction, Tsuyosa: number },
 }
 
 export type EnemyReactionSection = {
@@ -11631,6 +11632,8 @@ local Config: Config = {
 			Ne = { Takasa = 0.52, Katamuki = 10 },
 			-- 着地の土けむり。Kankaku 秒ごとに Kazu 体まで、落ちる速さが Saitei 以上の着地だけ、カメラから Todoku スタッドまで
 			Kemuri = { Kankaku = 0.1, Kazu = 6, Saitei = 15, Todoku = 110 },
+			-- 制圧された拠点に残っていた兵を、拠点の中心から外へ飛ばす時の反応と技の強さ（EnemyService.chirasu。#637）
+			Seiatsu = { Reaction = "Knockback", Tsuyosa = 46 },
 		},
 	},
 

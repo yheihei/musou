@@ -906,6 +906,31 @@ local function returnKotai(model: Model, riyu: ModoshiRiyu): boolean
 	return true
 end
 
+-- 制圧された拠点 kyotenId で敗走した部隊の個体を、中心から外へ吹き飛ばして消す（EnemyService.chirasu）
+local function haisoTobasu(kyotenId: string)
+	local center, range = KyotenService.positionOf(kyotenId), KyotenService.rangeOf(kyotenId)
+	if not center or not range or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local todoku = math.max(range.sizeX, range.sizeZ)
+	for id, list in kotai do
+		local butai = ButaiService.get(id)
+		if butai and butai.gun == kotaiGun[id] then
+			continue
+		end
+		for _, model in table.clone(list) do
+			local position = EnemyService.positionOf(model)
+			if
+				position
+				and Vector3.new(position.X - center.X, 0, position.Z - center.Z).Magnitude <= todoku
+				and EnemyService.chirasu(model, Vector3.new(center.X, position.Y, center.Z))
+			then
+				modoshiBy.Kieta += 1
+			end
+		end
+	end
+end
+
 -- 部隊の個体を count 体まで部隊へ戻す。戦場を見ているメンバー（watchers）から遠い個体から戻す。
 -- force なら視界によらず戻す（兵数が個体の数より少なくなったとき、部隊がいなくなったとき）。riyu は戻した理由（数えるだけ）。
 -- 戻した数と、視界にかかって残した数を返す
@@ -3791,6 +3816,9 @@ function GeninKotaiService.start()
 			end
 		end
 	)
+	-- 制圧で敗走した部隊の個体は、黙って消さずに拠点の中心から外へ吹き飛ばして消す（#637 の PM判断 2026-12-25。倒れたことにしない
+	-- のは今までどおり）。知らせが来た時には敗走した部隊はもういないので、いない部隊の個体のうち拠点の近くの体を飛ばす
+	KyotenService.seiatsu:Connect(haisoTobasu)
 	-- 交戦を始めたら、交戦していなかった部隊（相手がこの組の1つだけの部隊）の倒れさせた記録を数え直す（部隊 ID を使い直した
 	-- 部隊が同じ相手と交戦しても前の数が混ざらない。交戦の損害は次の部隊の間隔から出るので、知らせが後の再開に回っても間に合う）。
 	-- 交戦中の部隊に相手が加わったときは、その部隊の記録を続ける（#89 の PM判断 2026-10-22 18:41。相手は同時にいくつもある）
