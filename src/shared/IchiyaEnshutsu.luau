@@ -11,7 +11,8 @@
 --   当たりで飛ぶ字（判定の Mitame の Moji。NageShurikenController）に替わる（tobu）。書く所と大きさは飛ぶ字と同じ
 -- - 乱舞（いろは歌。#470）は、当たりごとに周りの宙へ七色の字（Ji の「い」「ろ」「は」を順に）を 1 つずつ書き散らす。字は外を向いて
 --   立ち（周りから読める）、置く向きは黄金角ずつずれ、距離は判定の半径の 35〜75%。締めは前に大きな字
--- - どの画も判定の形の中に収める（箱は幅と前の長さ、扇は半径と開き、直線は幅と長さ。IchiyaEnshutsu.spec.luau）
+-- - 通常 3 段の画は筆の絵の帯（#649。haba はその幅）。乱舞の画は光る棒（太さは FUTOSA）
+-- - どの画も判定の形の中に収める（箱は幅と前の長さ、扇は半径と開き、直線は幅と長さ）
 
 local Config = require("./Config")
 local MojiKaku = require("./MojiKaku")
@@ -21,22 +22,36 @@ local IchiyaEnshutsu = {}
 export type Def = Config.KataEnshutsuDef
 
 -- 型ごとの形（種類 = 型の Enshutsu の Kind → 形）。kaku は書く画の番号（字の表の順。無ければ全部）、okisa は字の大きさ、
--- mae は字の面の前への距離、takasa は画の真ん中の高さ（足もとから）、kakuMae は予備動作の間に書くか、hashiru は当たりで
+-- mae は字の面の前への距離、takasa は画の真ん中の高さ（足もとから）、haba は筆の帯の幅（通常 3 段。#649）、yoko は読む人から見て
+-- 右へ寄せる長さ、kakuMae は予備動作の間に書くか、hashiru は当たりで
 -- 判定の直線に沿って前へ走るか、chirasu は当たりごとに周りの宙へ字を書き散らすか（乱舞）、tobu は当たりで飛ぶ字（判定の Mitame の Moji。NageShurikenController）に替わるか
 export type Katachi = {
 	kaku: { number }?,
 	okisa: number,
 	mae: number,
 	takasa: number,
+	haba: number?,
+	yoko: number?,
 	kakuMae: boolean,
 	hashiru: boolean,
 	tobu: boolean?,
 	chirasu: boolean?,
 }
 IchiyaEnshutsu.KATACHI = {
-	IchiyaHarai = { kaku = { 1 }, okisa = 6, mae = 4, takasa = 4.6, kakuMae = false, hashiru = false },
-	IchiyaHane = { kaku = { 2, 3 }, okisa = 4.5, mae = 5, takasa = 4.6, kakuMae = false, hashiru = false },
-	IchiyaHitofude = { okisa = 3.2, mae = 2.5, takasa = 4.6, kakuMae = true, hashiru = true },
+	-- 操作キャラの後ろのカメラから見て、横の画は将の目より上、縦の撥ねは将と操作キャラの頭の右に出る。一筆書きは 4 画が潰れず、
+	-- 判定の幅 4 に墨の縁まで収まる細さ（#649）
+	IchiyaHarai = { kaku = { 1 }, okisa = 5.8, mae = 4, takasa = 5.4, haba = 1.25, kakuMae = false, hashiru = false },
+	IchiyaHane = {
+		kaku = { 2, 3 },
+		okisa = 5,
+		mae = 5,
+		takasa = 4.8,
+		haba = 1.15,
+		yoko = 2,
+		kakuMae = false,
+		hashiru = false,
+	},
+	IchiyaHitofude = { okisa = 3.65, mae = 2.5, takasa = 5.2, haba = 0.8, kakuMae = true, hashiru = true },
 	-- チャージ（#487）。書く所と大きさは飛ぶ字と同じ Kata 節の Moji（体の真ん中から前へ Mae・上へ Ue。takasa は使わない）
 	IchiyaOmoji = {
 		okisa = Config.Kata.Moji.Okisa,
@@ -50,7 +65,7 @@ IchiyaEnshutsu.KATACHI = {
 	IchiyaRanbu = { okisa = 3.2, mae = 0, takasa = 4.6, kakuMae = false, hashiru = false, chirasu = true },
 } :: { [string]: Katachi }
 
--- 画の太さ（スタッド）と、現れた画の透明度
+-- 乱舞の画の太さ（スタッド）と、現れた画の透明度
 IchiyaEnshutsu.FUTOSA = 0.4
 IchiyaEnshutsu.TOMEI = 0.1
 -- 予備動作のうち、字を書き終えるまでの割合（残りは書いた字が止まって見える）
@@ -171,20 +186,6 @@ function IchiyaEnshutsu.hashiruByoOf(katachi: Katachi, kata: Config.KataDef): nu
 		return 0
 	end
 	return math.max(shape.Length - HASHI_TEMAE - katachi.mae, 0) / shape.Speed
-end
-
--- 形 katachi で字 ji を書いた時の、画の横の広がりの半分（太さ込み）と、上下の端の高さ（足もとから。太さ込み）
-function IchiyaEnshutsu.hirogariOf(katachi: Katachi, ji: string): (number, number, number)
-	local list = IchiyaEnshutsu.kakuOf(katachi, ji) or {}
-	local yoko, shita, ue = 0, math.huge, -math.huge
-	local han = IchiyaEnshutsu.FUTOSA / 2
-	for _, kaku in list do
-		local ax, ay, bx, by = MojiKaku.hashiOf(kaku, katachi.okisa, true)
-		yoko = math.max(yoko, math.abs(ax) + han, math.abs(bx) + han)
-		shita = math.min(shita, ay - han, by - han)
-		ue = math.max(ue, ay + han, by + han)
-	end
-	return yoko, katachi.takasa + shita, katachi.takasa + ue
 end
 
 return IchiyaEnshutsu

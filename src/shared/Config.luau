@@ -14818,8 +14818,9 @@ local Config: Config = {
 			-- 人物の動き（Ugoki。UgokiIchiya.luau。#463）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku。
 			-- 忍びいろはは前から行の秒で割らない）。当たりの形・威力・秒は開発の仮の値。
 			-- 見た目（Enshutsu。#486）は、筆で宙に書く字の画（字 Ji の画を IroNami の七色で。形は MojiKaku.luau の表、置き場所は
-			-- IchiyaEnshutsu.luau、描くのは src/client/KataEgaku/Ichiya.luau）。Iro は飛び散る墨、Iro2 は書き終えた所のきらめき、
-			-- Kazu は墨の粒の数、Nobi は画を書く秒（3 段目は走る字の着くまで）、Nokori は薄れる秒。判定・威力・秒・動きは変えていない
+			-- IchiyaEnshutsu.luau、描くのは src/client/KataEgaku/Ichiya.luau）。通常の画は筆の絵の帯、チャージは字の奥の墨の飛沫（#649）。
+			-- Iro は墨（筆の下敷き・切れ端・飛沫。乱舞は散る粒）、Iro2 は乱舞のきらめき、Kazu は墨の切れ端の枚数（乱舞は粒の数）、
+			-- Nobi は画を書く秒（3 段目は走る字の着くまで）、Nokori は薄れる秒。判定・威力・秒・動きは変えていない
 			KariIchiya = {
 				-- 1 段目（筆払い）。筆を振りかぶって、踏み込んで前へ払う。前の箱 8×6 なので、正面から外れて避ける
 				IchiyaHarai = {
@@ -14828,7 +14829,7 @@ local Config: Config = {
 						Kind = "IchiyaHarai",
 						Iro = { 30, 24, 36 },
 						Iro2 = { 255, 245, 220 },
-						Kazu = 6,
+						Kazu = 4,
 						Nobi = 0.08,
 						Nokori = 0.35,
 						Gamen = 0,
@@ -14862,7 +14863,7 @@ local Config: Config = {
 						Kind = "IchiyaHane",
 						Iro = { 30, 24, 36 },
 						Iro2 = { 255, 245, 220 },
-						Kazu = 6,
+						Kazu = 4,
 						Nobi = 0.08,
 						Nokori = 0.35,
 						Gamen = 0,
@@ -14897,7 +14898,7 @@ local Config: Config = {
 						Kind = "IchiyaHitofude",
 						Iro = { 30, 24, 36 },
 						Iro2 = { 255, 245, 220 },
-						Kazu = 8,
+						Kazu = 4,
 						Nobi = 0.13,
 						Nokori = 0.35,
 						Gamen = 0,
@@ -14932,7 +14933,7 @@ local Config: Config = {
 						Kind = "IchiyaOmoji",
 						Iro = { 30, 24, 36 },
 						Iro2 = { 255, 245, 220 },
-						Kazu = 10,
+						Kazu = 6,
 						Nobi = 0.1,
 						Nokori = 0.3,
 						Gamen = 0,
