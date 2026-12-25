@@ -15007,22 +15007,24 @@ local Config: Config = {
 			-- Wana 節の Noroi の Kugi の行を、判定の欄 Noroi で読み、同じ WanaService の口で掛ける）。大技は丑三つの乱れ打ち。
 			-- ミタマ（瀬織の横に浮かぶ霊）は乱舞の見た目だけに出す（描くのは #408 の体と一緒）。人物の動き（Ugoki。UgokiSeori.luau。
 			-- #463）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku）。当たりの形・威力・秒は開発の仮の値。
-			-- 見た目（Enshutsu。#471）は、木槌の振りの弧と打った所の衝撃の光（Iro）と土煙（Iro2）。木槌打ち・杭打ち・祓え打ちは頭上から
-			-- 前の地面へ縦に振る弧と衝撃の輪（祓え打ちは箱の先へ走る土煙も）、横薙ぎは扇の内の弧。呪いの釘は胸の前で釘を打つ火花と、
-			-- 当たりで輪の内へ飛ぶ釘（Iro が釘の色。呪いの紫は WanaService のまま）、乱舞は輪の内へ打ち込まれる釘（Iro2 が釘の色）と
-			-- 締めの衝撃の輪。描き手は src/client/KataEgaku/Seori.luau、形の計算は SeoriEnshutsu.luau。Kazu は弧の節の数（呪いの釘は
-			-- 飛ぶ釘の数、乱舞は土煙の粒の数）。判定・威力・秒・動きは変えていない
+			-- 見た目（Enshutsu。#471・#649）は、呪符と濃い紫の墨。木槌打ち・杭打ち・祓え打ちは打った所の墨の飛沫と、箱・円の内の地面に
+			-- 突き立つ札（祓え打ちは溜めの間に頭上で扇を開き、箱の先まで順に刺さる）、横薙ぎは扇の内を走る太い筆の弧。この 4 つの
+			-- Iro は上の墨、Iro2 は下に敷く濃い墨、Kazu は札の枚数（横薙ぎは使わない）、Nobi は最後の札が刺さるまで（横薙ぎは
+			-- 弧が走りきるまで）、Nokori はそれから消えるまで。呪いの釘は胸の前で釘を打つ火花と、当たりで輪の内へ飛ぶ釘
+			-- （Iro が釘の色。呪いの紫は WanaService のまま）、乱舞は輪の内へ打ち込まれる釘（Iro2 が釘の色）と締めの衝撃の輪。
+			-- 呪いの釘の Kazu は飛ぶ釘の数、乱舞は土煙の粒の数。描き手は src/client/KataEgaku/Seori.luau、形の計算は
+			-- SeoriEnshutsu.luau。判定・威力・秒・動きは変えていない
 			KariSeori = {
 				-- 1 段目（木槌打ち）。木槌を振りかぶって、踏み込んで前へ打ち下ろす。前の箱 7×6 なので、正面から外れて避ける
 				SeoriUchi = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "SeoriUchi",
-						Iro = { 255, 236, 200 },
-						Iro2 = { 200, 185, 160 },
-						Kazu = 6,
-						Nobi = 0.08,
-						Nokori = 0.2,
+						Iro = { 112, 44, 172 },
+						Iro2 = { 26, 8, 44 },
+						Kazu = 3,
+						Nobi = 0.12,
+						Nokori = 0.36,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0.1,
@@ -15049,11 +15051,11 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "SeoriNagi",
-						Iro = { 255, 236, 200 },
-						Iro2 = { 200, 185, 160 },
-						Kazu = 9,
+						Iro = { 112, 44, 172 },
+						Iro2 = { 26, 8, 44 },
+						Kazu = 1,
 						Nobi = 0.1,
-						Nokori = 0.2,
+						Nokori = 0.28,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0,
@@ -15082,11 +15084,11 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "SeoriKuiuchi",
-						Iro = { 255, 236, 200 },
-						Iro2 = { 200, 185, 160 },
-						Kazu = 6,
-						Nobi = 0.12,
-						Nokori = 0.3,
+						Iro = { 112, 44, 172 },
+						Iro2 = { 26, 8, 44 },
+						Kazu = 4,
+						Nobi = 0.15,
+						Nokori = 0.6,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0.2,
@@ -15112,11 +15114,11 @@ local Config: Config = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "SeoriHarae",
-						Iro = { 255, 236, 200 },
-						Iro2 = { 200, 185, 160 },
+						Iro = { 112, 44, 172 },
+						Iro2 = { 26, 8, 44 },
 						Kazu = 8,
-						Nobi = 0.12,
-						Nokori = 0.3,
+						Nobi = 0.14,
+						Nokori = 0.78,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0.25,

@@ -1,12 +1,12 @@
 --!strict
 -- 瀬織（KariSeori。雑賀の呪い師、武器は木槌）の型の見た目の計算（#471。わいへい 2026-12-10「主要敵キャラの攻撃時の
--- エフェクトがまだなさそう」）。型の定義の Enshutsu（Config.luau の KataEnshutsuDef）と判定の形から、木槌の振りの弧・打った所の
--- 衝撃の輪・土煙の並び・飛ぶ釘・降る釘の位置を決める。描くのはクライアントの描き手（KataEgaku/Seori.luau）。判定には関わらない
+-- エフェクトがまだなさそう」）。型の定義の Enshutsu（Config.luau の KataEnshutsuDef）と判定の形から、打った所・札の突き立つ所・
+-- 横薙ぎの弧・飛ぶ釘・降る釘の位置を決める。描くのはクライアントの描き手（KataEgaku/Seori.luau）。判定には関わらない
 -- （サーバーは読まない）。位置はどれも、足もとを原点に体の向きを前にした（前 mae・右 migi・高さ takasa）で返す。
 --
--- - 振り下ろす型（木槌打ち・杭打ち・祓え打ち）: 頭上から前の地面へ縦に振る弧（furiOf）と、打った所の衝撃の輪（uchiOf）。
---   輪は判定の形の中（箱は打った所を中心に箱の内、輪は体を中心に判定の半径）。祓え打ちは衝撃が箱の先へ走る土煙（hashiruOf）
--- - 横薙ぎ（SeoriNagi）: 扇の内側を左から右へ薙ぐ弧（nagiOf。開きは扇の開きの内）
+-- - 振り下ろす型（木槌打ち・杭打ち・祓え打ち）: 打った所（uchiOf）と、札の突き立つ所（ochiOf。#649）。箱の型は箱の左右の縁の
+--   内側に手前から先まで、輪の型は円の内の斜めの向き
+-- - 横薙ぎ（SeoriNagi）: 扇の縁の内側を左から右へ薙ぐ弧（nagiOf。開きは扇の開きの内）
 -- - 呪いの釘（SeoriKugi）: 予備動作の間、胸の前で釘を打つ火花を 3 度（kugiUchiOf）、当たりで釘が判定の輪の内へ飛ぶ（kugiTobuOf）。
 --   呪いの紫（足を鈍らせる見た目）は WanaService のまま
 -- - 乱舞（SeoriRanbu。#549）: 判定の輪の内いっぱいに、上から大釘が次々と打ち込まれる（ranbuOf が並びと時刻、uchikugiOf が
@@ -22,42 +22,21 @@ export type Def = Config.KataEnshutsuDef
 -- 足もとを原点に、体の向きを前にした位置
 export type Ten = { mae: number, migi: number, takasa: number }
 
-SeoriEnshutsu.UCHI = "SeoriUchi"
-SeoriEnshutsu.NAGI = "SeoriNagi"
-SeoriEnshutsu.KUIUCHI = "SeoriKuiuchi"
-SeoriEnshutsu.HARAE = "SeoriHarae"
-SeoriEnshutsu.KUGI = "SeoriKugi"
-SeoriEnshutsu.RANBU = "SeoriRanbu"
-SeoriEnshutsu.SHURUI = {
-	SeoriEnshutsu.UCHI,
-	SeoriEnshutsu.NAGI,
-	SeoriEnshutsu.KUIUCHI,
-	SeoriEnshutsu.HARAE,
-	SeoriEnshutsu.KUGI,
-	SeoriEnshutsu.RANBU,
-}
--- 頭上から振り下ろす型
-SeoriEnshutsu.FURU = {
-	[SeoriEnshutsu.UCHI] = true,
-	[SeoriEnshutsu.KUIUCHI] = true,
-	[SeoriEnshutsu.HARAE] = true,
-} :: { [string]: boolean }
-
--- 振りの弧の、始め（頭上）と終わり（前の下）の角度（前の水平から下へ。ラジアン）と、弧の半径（判定の届く長さに対する割合と上限）
-SeoriEnshutsu.FURI_UE = math.rad(-90)
-SeoriEnshutsu.FURI_SHITA = math.rad(55)
+-- 箱の型で木槌が地面を打つ所: 振りの半径（判定の届く長さに対する割合と上限）と、振り終わりの角度（前の水平から下へ）
 local FURI_WARIAI = 0.5
 local FURI_JOGEN = 5
--- 振りの弧の下の端の、地面からの高さ
-local FURI_UKI = 0.3
--- 箱の型の衝撃の輪の、箱の内に収まる半径に対する割合
-local UCHI_WARIAI = 0.9
--- 祓え打ちの土煙の、前の位置（箱の前の長さに対する割合）
-local HASHIRU = { 0.35, 0.6, 0.85 }
+local FURI_SHITA = math.rad(55)
+-- 箱の型の札が突き立つ所: いちばん手前の、足もとからの距離、箱の先から内へ空ける幅、内側へ寄せる札の割合（左右の列をそろえない）
+local OCHI_MAE = 2.6
+local OCHI_FUCHI = 0.8
+local OCHI_YORU = 0.82
+-- 輪の型の札が突き立つ所: 判定の半径に対する割合と、前を 0 とした向き（度。真正面と真後ろは、体と相手に重なるので空ける）
+local OCHI_HANKEI = 0.68
+local OCHI_MUKI = { 56, -56, 142, -142 }
 -- 横薙ぎの弧の半径（扇の半径に対する割合）・開き（扇の開きに対する割合）・高さ
-local NAGI_HANKEI = 0.75
-local NAGI_HIRAKI = 0.85
-local NAGI_TAKASA = 4
+local NAGI_HANKEI = 0.84
+local NAGI_HIRAKI = 0.9
+local NAGI_TAKASA = 3
 -- 呪いの釘を打つ所（胸の前）と、打つ時刻（予備動作に対する割合）、飛んだ釘の届く所（判定の半径に対する割合）と高さ
 SeoriEnshutsu.MUNE = { mae = 1, migi = 0, takasa = 3.6 } :: Ten
 SeoriEnshutsu.KUGI_UCHI = { 0.3, 0.6, 0.9 }
@@ -90,131 +69,54 @@ local RANBU_NOKORU = 0.8
 local RANBU_KIERU = 0.45
 -- 土煙と火花の元の数
 SeoriEnshutsu.RANBU_KEMURI = 12
--- 地面に広がる輪（dogu.hirogaruWa）の部品の数（KataEnshutsuController の WA_KAZU）
-SeoriEnshutsu.WA_BUHIN = 24
-
 local function shapeOf(kata: Config.KataDef): any
 	local hit = kata.Hits[1]
 	return if hit then hit.Shape :: any else nil
 end
 
--- 判定の形の前へ届く長さ（箱は Range、輪と扇は Radius）。無ければ 0
-local function todokuOf(shape: any): number
-	if not shape then
-		return 0
-	end
-	local nagasa = shape.Range or shape.Radius or shape.Length
-	return if type(nagasa) == "number" then nagasa else 0
-end
+export type Uchi = { ten: Ten, haba: number }
 
-export type Furi = { hankei: number, takasa: number, ue: number, shita: number }
-
--- 振り下ろす弧。体の真ん中の上（高さ takasa）を中心に、体の前を通る縦の円の上を、角度 ue（頭上）から shita（前の下）まで。
--- 半径は判定の届く長さの FURI_WARIAI 倍（FURI_JOGEN まで）。下の端は地面の少し上
-function SeoriEnshutsu.furiOf(kata: Config.KataDef): Furi?
-	local todoku = todokuOf(shapeOf(kata))
-	if todoku <= 0 then
-		return nil
-	end
-	local hankei = math.min(todoku * FURI_WARIAI, FURI_JOGEN)
-	return {
-		hankei = hankei,
-		takasa = hankei * math.sin(SeoriEnshutsu.FURI_SHITA) + FURI_UKI,
-		ue = SeoriEnshutsu.FURI_UE,
-		shita = SeoriEnshutsu.FURI_SHITA,
-	}
-end
-
--- 振りの弧の、角度 kakudo の点
-function SeoriEnshutsu.furiTenOf(furi: Furi, kakudo: number): Ten
-	return {
-		mae = furi.hankei * math.cos(kakudo),
-		migi = 0,
-		takasa = furi.takasa - furi.hankei * math.sin(kakudo),
-	}
-end
-
-export type Uchi = { chushin: Ten, hankei: number }
-
--- 打った所の衝撃の輪（地面）。箱の型は振りの弧の下の端を中心に箱の内に収まる半径、輪の型は体を中心に判定の半径
+-- 木槌が打つ所（地面）と、判定の横の大きさ（箱は幅、輪は半径）。箱の型は体の前、輪の型は足もと。どちらでもない型は nil
 function SeoriEnshutsu.uchiOf(kata: Config.KataDef): Uchi?
 	local shape = shapeOf(kata)
-	local furi = SeoriEnshutsu.furiOf(kata)
-	if not shape or not furi then
+	if not shape then
 		return nil
 	end
 	if shape.Kind == "Ring" and type(shape.Radius) == "number" then
-		return { chushin = { mae = 0, migi = 0, takasa = 0 }, hankei = shape.Radius }
+		return { ten = { mae = 0, migi = 0, takasa = 0 }, haba = shape.Radius }
 	elseif shape.Kind == "Box" and type(shape.Range) == "number" and type(shape.Width) == "number" then
-		local mae = furi.hankei * math.cos(furi.shita)
-		local hankei = math.min(shape.Width / 2, mae, shape.Range - mae) * UCHI_WARIAI
-		return { chushin = { mae = mae, migi = 0, takasa = 0 }, hankei = math.max(hankei, 0) }
+		local mae = math.min(shape.Range * FURI_WARIAI, FURI_JOGEN) * math.cos(FURI_SHITA)
+		return { ten = { mae = mae, migi = 0, takasa = 0 }, haba = shape.Width }
 	end
 	return nil
 end
 
--- 祓え打ちの、衝撃が箱の先へ走る土煙の位置（地面）。箱でない型は空
-function SeoriEnshutsu.hashiruOf(kata: Config.KataDef): { Ten }
+-- kazu 枚の札が突き立つ所（地面。近い順）。hankei は札の幅の半分で、札の端まで判定の内に収める。箱でも輪でもない型は空
+function SeoriEnshutsu.ochiOf(kata: Config.KataDef, kazu: number, hankei: number): { Ten }
 	local shape = shapeOf(kata)
 	local result: { Ten } = {}
-	if not shape or shape.Kind ~= "Box" or type(shape.Range) ~= "number" then
+	if not shape then
 		return result
 	end
-	for _, wariai in HASHIRU do
-		table.insert(result, { mae = shape.Range * wariai, migi = 0, takasa = 0 })
-	end
-	return result
-end
-
--- 地割れ（#555）。打った所から走る割れ目（a が太い始め、b が細い先。haba0・haba1 は a・b の側の幅）。箱の型は前へ走り
--- （長い箱の祓え打ちは 5 本が箱いっぱいに、短い箱の木槌打ちは 3 本が短く）、輪の型（杭打ち）は足もとから周りへ 6 本
-export type Hibi = { a: Ten, b: Ten, haba0: number, haba1: number }
-local HIBI_NAGAI = 10
-function SeoriEnshutsu.hibiOf(kata: Config.KataDef): { Hibi }
-	local shape = shapeOf(kata)
-	local uchi = SeoriEnshutsu.uchiOf(kata)
-	local result: { Hibi } = {}
-	if not shape or not uchi then
-		return result
-	end
-	if shape.Kind == "Ring" then
-		for index = 1, 6 do
-			local kakudo = math.rad(60 * index + 20)
-			local s, c = math.sin(kakudo), math.cos(kakudo)
-			local saki = uchi.hankei * (if index % 2 == 0 then 0.9 else 0.72)
-			table.insert(result, {
-				a = { mae = c * 0.9, migi = s * 0.9, takasa = 0 },
-				b = { mae = c * saki, migi = s * saki, takasa = 0 },
-				haba0 = 3,
-				haba1 = 1.6,
-			})
+	local maisu = math.max(math.floor(kazu), 1)
+	if shape.Kind == "Ring" and type(shape.Radius) == "number" then
+		for index = 1, math.min(maisu, #OCHI_MUKI) do
+			local kakudo = math.rad(OCHI_MUKI[index])
+			local r = shape.Radius * OCHI_HANKEI
+			table.insert(result, { mae = math.cos(kakudo) * r, migi = math.sin(kakudo) * r, takasa = 0 })
 		end
 	elseif shape.Kind == "Box" and type(shape.Range) == "number" and type(shape.Width) == "number" then
-		local mae = uchi.chushin.mae
-		if shape.Range >= HIBI_NAGAI then
-			for index = -2, 2 do
-				table.insert(result, {
-					a = { mae = mae, migi = index * 0.25, takasa = 0 },
-					b = {
-						mae = shape.Range * 0.98 - math.abs(index) * 0.7,
-						migi = index * shape.Width * 0.2,
-						takasa = 0,
-					},
-					haba0 = 4.4,
-					haba1 = 2.4,
-				})
-			end
-		else
-			local nagasa = math.max(math.min(shape.Range - mae, 3.4), 1)
-			for index = -1, 1 do
-				local kakudo = math.rad(38 * index)
-				table.insert(result, {
-					a = { mae = mae, migi = 0, takasa = 0 },
-					b = { mae = mae + math.cos(kakudo) * nagasa, migi = math.sin(kakudo) * nagasa, takasa = 0 },
-					haba0 = 2.2,
-					haba1 = 1.2,
-				})
-			end
+		local soto = math.max(shape.Width / 2 - hankei, 0)
+		local saki = math.max(shape.Range - OCHI_FUCHI, OCHI_MAE)
+		for index = 1, maisu do
+			local wari = if maisu > 1 then (index - 1) / (maisu - 1) else 1
+			-- 右左交互。左右の列とも、縁・内・縁の順に少しずらす
+			local yoko = soto * (if index % 4 < 2 then 1 else OCHI_YORU)
+			table.insert(result, {
+				mae = OCHI_MAE + (saki - OCHI_MAE) * wari,
+				migi = if index % 2 == 1 then yoko else -yoko,
+				takasa = 0,
+			})
 		end
 	end
 	return result
@@ -354,29 +256,6 @@ function SeoriEnshutsu.uchikugiOf(kugi: Uchikugi, jikoku: { number }, t: number)
 		uttaAt = uttaAt,
 		ugoku = kie > 0 or t - uttaAt < 0.2,
 	}
-end
-
--- 描き手が 1 つの型で作る部品（dogu.buhin）の数（型の始めから終わりまでの合計）。粒を散らす元は 1 つ、広がる輪は WA_BUHIN
--- （描き手 KataEgaku/Seori.luau を変えたら合わせる。Studio の実測は workspace.KataOmosa）。kazu は Enshutsu の Kazu（弧の節・
--- 釘の数）、atariKazu は判定の回数
-function SeoriEnshutsu.buhinKazuOf(kind: string, kazu: number, atariKazu: number): number
-	local n = math.max(math.floor(kazu), 3)
-	if SeoriEnshutsu.FURU[kind] then
-		-- 振りの弧・衝撃の輪・土煙の元（祓え打ちは走る土煙の元も）
-		local hashiru = if kind == SeoriEnshutsu.HARAE then #HASHIRU else 0
-		return n + SeoriEnshutsu.WA_BUHIN + 1 + hashiru
-	elseif kind == SeoriEnshutsu.NAGI then
-		-- 薙ぎの弧・土煙の元
-		return n + 1
-	elseif kind == SeoriEnshutsu.KUGI then
-		-- 打つ火花の元 3 つ・飛ぶ釘
-		return #SeoriEnshutsu.KUGI_UCHI + math.max(math.floor(kazu), 1)
-	elseif kind == SeoriEnshutsu.RANBU then
-		-- 大釘、土煙と火花の元、1 回おきの輪と締めの輪、締めの土煙の元
-		local kugi = RANBU_KAZU[1] + RANBU_KAZU[2] * math.max(atariKazu - 2, 0) + RANBU_SHIME
-		return kugi + SeoriEnshutsu.RANBU_KEMURI + SeoriEnshutsu.WA_BUHIN * (math.ceil((atariKazu - 1) / 2) + 1) + 1
-	end
-	return 0
 end
 
 return SeoriEnshutsu
