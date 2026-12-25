@@ -13,13 +13,13 @@ local function timelineOf(hits: { any }): ActionState.Timeline
 	return { Startup = 0.5, Active = 1, Recovery = 0.3, CancelFrom = 1.8, Advance = 0, Hits = hits } :: any
 end
 
-test("続けて出した時と、危機・軽減・上の大演出の間は沈めない", function()
-	expect(OugiMiseba.shizumeruKa(nil, false, false, false)).toBe(true)
-	expect(OugiMiseba.shizumeruKa(P.Aida, false, false, false)).toBe(true)
-	expect(OugiMiseba.shizumeruKa(P.Aida - 0.01, false, false, false)).toBe(false)
-	expect(OugiMiseba.shizumeruKa(nil, true, false, false)).toBe(false)
-	expect(OugiMiseba.shizumeruKa(nil, false, true, false)).toBe(false)
-	expect(OugiMiseba.shizumeruKa(nil, false, false, true)).toBe(false)
+test("続けて出した時と、危機・軽減・上の大演出の間は見せ場を出さない", function()
+	expect(OugiMiseba.miseruKa(nil, false, false, false)).toBe(true)
+	expect(OugiMiseba.miseruKa(P.Aida, false, false, false)).toBe(true)
+	expect(OugiMiseba.miseruKa(P.Aida - 0.01, false, false, false)).toBe(false)
+	expect(OugiMiseba.miseruKa(nil, true, false, false)).toBe(false)
+	expect(OugiMiseba.miseruKa(nil, false, true, false)).toBe(false)
+	expect(OugiMiseba.miseruKa(nil, false, false, true)).toBe(false)
 end)
 
 test("当たりの時刻は最初と最後の判定から読み、判定の無い技では決めない", function()

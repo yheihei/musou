@@ -1,22 +1,28 @@
 --!strict
 -- 自分の奥義の発動の見せ場をまとめる（#634 #642。本人 2026-12-25「奥義は頻繁に出すので帯にしない方がいいかも」「特別感を出すのは賛成」）。
--- 自分のキャラクターの行動の Attribute（Action・ActionDuration・ActionStartedAt）で奥義の始まりを知り、画面の色（GamenIro）・自分に当てる
--- 光（JibunAkari）・画角（Gakaku）・曲（BgmOnryo）に配る。画面の上に重ねる物（帯・立ち絵・名前）は出さない。当たる時刻は奥義の
--- タイムライン（KogekiYotei）から読み、人物やステージで分けない。判定と命中はサーバーが決め、ここは出した本人の画面と曲だけを動かす。
+-- 自分のキャラクターの行動の Attribute（Action・ActionDuration・ActionStartedAt）で奥義の始まりを知り、画面の色（GamenIro）・画角
+-- （Gakaku）・曲（BgmOnryo）に配る。画面の上に重ねる物（帯・立ち絵・名前）も、自分に当てる光も出さない。当たる時刻は奥義のタイムライン
+-- （KogekiYotei）から読み、人物やステージで分けない。判定と命中はサーバーが決め、ここは出した本人の画面と曲だけを動かす。
 -- 決め方は ReplicatedStorage.Shared.OugiMiseba、値は Config.luau の OugiMiseba 節。
 --
--- - 溜めの間は、画面を薄く沈め（夜の場面は弱める）、自分にだけ上から光を当てて、少し寄る。どれも最初の当たりで開く。曲は最後の一撃の
---   少し後まで下げる。続けて出した奥義・危機・演出の軽減・上の大演出の間は、どれもしない
--- - 最後の一撃が当たった合図で、沈めたかによらず、1 回の奥義に 1 回だけ光らせ、圧と風の音（OugiShime。#638）を重ねる。合図は、サーバーが
---   Player に書く Tegotae（#633）の「奥義の最後の一段」。1 体にも当てていない奥義では書かれない。同じ合図で、画角は TegotaeController が開く
--- - 途中で止まった・倒れた・戦闘の外に出た（イベントシーンと決着も。GekihaHyoji.isActive）ら、色・光・画角・曲を戻す
--- - 確かめるための値を workspace の OugiKiroku に書く。SaigoShizumi は最後の発動で画面を沈めたか、SaigoYose は溜めの画角を寄せた秒
---   （寄らなければ 0）、SaigoYoru は夜の場面にしたか、HikariKaisu は最後の一撃で光らせた回数、ChudanKaisu は途中で止めた回数
+-- - 発動で少し寄り、最初の当たりで開く。曲は最後の一撃の少し後まで下げる。技の間、画面の色は変えない（技の絵を本来の色で見せる）
+-- - 最後の一撃の直前だけ、画面を沈めて曲をさらに引き、当たった合図で一気に開く。その奥義でまだ 1 体にも当てていなければ沈めない
+--   （外した技が決まったように見える）
+-- - 続けて出した奥義・危機・演出の軽減・上の大演出の間は、寄り・曲・直前の間のどれもしない。危機と上の大演出は、沈める直前にも見直す
+-- - 最後の一撃が当たった合図で、直前に沈めたかによらず、1 回の奥義に 1 回だけ光らせ、圧と風の音（OugiShime。#638）を重ねる。合図は、
+--   サーバーが Player に書く Tegotae（#633）の「奥義の最後の一段」。1 体にも当てていない奥義では書かれない。同じ合図で、画角は
+--   TegotaeController が開く
+-- - 途中で止まった・倒れた・戦闘の外に出た（イベントシーンと決着も。GekihaHyoji.isActive）ら、色・画角・曲を戻す
+-- - 確かめるための値を workspace の OugiKiroku に書く。SaigoMiseba は最後の発動で寄りと間を許したか、SaigoYose は寄せた秒（寄らなければ
+--   0）、MaKaisu は最後の一撃の直前に沈めた回数、SaigoYoru はその時に夜の場面にしたか、HikariKaisu は最後の一撃で光らせた回数、
+--   ChudanKaisu は途中で止めた回数
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AtariFurue = require(ReplicatedStorage.Shared.AtariFurue)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local KogekiYotei = require(ReplicatedStorage.Shared.KogekiYotei)
@@ -28,29 +34,32 @@ local DaiEnshutsuKanri = require(script.Parent.Parent.DaiEnshutsuKanri)
 local Gakaku = require(script.Parent.Parent.Gakaku)
 local GamenIro = require(script.Parent.Parent.GamenIro)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
-local JibunAkari = require(script.Parent.Parent.JibunAkari)
 local YamiController = require(script.Parent.YamiController)
 
 local OugiMisebaController = {}
 
 local player = Players.LocalPlayer
 local P = Config.OugiMiseba
--- 大演出の順番を尋ねる時と、画面の色・画角・曲へ渡す名前。最後の一撃の光は、溜めの色が戻りきる前に重なるので別の名前にする
+-- 大演出の順番を尋ねる時と、画面の色・画角・曲へ渡す名前。最後の一撃の光は直前の沈みが戻りきる前に、直前に引く曲は発動で下げた曲に
+-- 重なるので、別の名前にする
 local NAMAE = "Ougi"
 local HIKARI = "OugiHikari"
+local KYOKU_MA = "OugiMa"
 
--- 追っている奥義 1 回。hajime は始めた時刻（サーバーの時計）、shizumeta は溜めで画面を沈めたか、hikatta は最後の一撃で光らせたか
+-- 追っている奥義 1 回。hajime は始めた時刻（サーバーの時計）、ateta は 1 体にでも当てたか、shizunda は最後の一撃の直前に沈めたか、
+-- hikatta は最後の一撃の合図を受けたか
 type Kai = {
 	hajime: number,
 	yotei: OugiMiseba.Yotei,
-	shizumeta: boolean,
+	ateta: boolean,
+	shizunda: boolean,
 	hikatta: boolean,
 }
 
 local kai: Kai? = nil
 -- 前の奥義を始めた時刻（サーバーの時計）
 local maeHajime: number? = nil
-local hikariKaisu, chudanKaisu = 0, 0
+local maKaisu, hikariKaisu, chudanKaisu = 0, 0, 0
 -- 確かめるための値を書く所
 local kiroku = Instance.new("Folder")
 
@@ -65,38 +74,37 @@ local function characterIdOf(list: { Instance }): string
 	return Characters.DEFAULT_ID
 end
 
--- 奥義を途中でやめた。色・光・画角・曲を戻す。何も出していなければ何もしない
+-- 奥義を途中でやめた。色・画角・曲を戻す。何も出していなければ何もしない
 local function yameru()
-	local k = kai
 	kai = nil
 	GamenIro.modosu(NAMAE, P.Yameru)
-	JibunAkari.kesu(P.Yameru)
 	Gakaku.oku(NAMAE, 0, P.Yameru)
-	-- 曲は、まだ下げている間だけ戻し始める（戻り終えた後に押すと、逆に下がる）
-	if k and k.shizumeta and workspace:GetServerTimeNow() < k.hajime + k.yotei.saigo + P.Kyoku.Ato then
-		BgmOnryo.sageru(NAMAE, P.Kyoku.Bai, 0, 0, P.Kyoku.Modoshi)
-	end
+	BgmOnryo.modosu(NAMAE, P.Kyoku.Modoshi)
+	BgmOnryo.modosu(KYOKU_MA, P.Yameru)
 end
 
--- 溜めの画面の色・自分に当てる光・画角と、最後の一撃までの曲。okure は発動の知らせが届くまでに過ぎた秒
-local function shizumeru(yotei: OugiMiseba.Yotei, okure: number)
-	local iro = P.Iro
-	-- 最初の当たりで開くように、それまで沈めておく
-	local tame = math.max(yotei.saisho - okure - iro.Iri, 0)
+-- 最後の一撃の直前の間。画面を沈め、曲をさらに引く。当たりの合図（tegotaeGaKita）で開き、来なければひとりでに戻る
+local function shizumeru(k: Kai)
+	local ma = P.Ma
 	local yoru = OugiMiseba.yoruKa(Lighting.ClockTime, YamiController.omo())
-	local bai = if yoru then iro.Yoru else 1
-	GamenIro.osu(
-		NAMAE,
-		{ Akarusa = iro.Akarusa * bai, Kontorasuto = iro.Kontorasuto * bai, Saido = iro.Saido * bai },
-		iro.Iri,
-		tame,
-		iro.Modoshi
-	)
-	JibunAkari.tomosu(iro.Iri, tame, iro.Modoshi)
+	local bai = if yoru then ma.Yoru else 1
+	local tamotsu = ma.Mae - ma.Iri + ma.Ato
+	GamenIro.osu(NAMAE, { Akarusa = ma.Akarusa * bai, Kontorasuto = ma.Kontorasuto * bai }, ma.Iri, tamotsu, ma.Modoshi)
+	BgmOnryo.sageru(KYOKU_MA, ma.KyokuBai, ma.Iri, tamotsu, ma.Modoshi)
+	k.shizunda = true
+	maKaisu += 1
+	kiroku:SetAttribute("MaKaisu", maKaisu)
+	kiroku:SetAttribute("SaigoYoru", yoru)
+end
+
+-- 発動の寄りと曲を出し、最後の一撃の直前の間を予約する。okure は発動の知らせが届くまでに過ぎた秒
+local function miseru(k: Kai, okure: number)
+	local yotei = k.yotei
 	local iri, tamotsu = OugiMiseba.yoseOf(yotei.saisho, okure)
 	if iri then
 		Gakaku.osu(NAMAE, P.Gakaku.Do, iri, tamotsu, P.Gakaku.Modoshi)
 	end
+	kiroku:SetAttribute("SaigoYose", iri or 0)
 	local kyoku = P.Kyoku
 	BgmOnryo.sageru(
 		NAMAE,
@@ -105,8 +113,18 @@ local function shizumeru(yotei: OugiMiseba.Yotei, okure: number)
 		math.max(yotei.saigo + kyoku.Ato - kyoku.Iri - okure, 0),
 		kyoku.Modoshi
 	)
-	kiroku:SetAttribute("SaigoYoru", yoru)
-	kiroku:SetAttribute("SaigoYose", iri or 0)
+	-- 当たりの合図も発動の知らせと同じだけ遅れて届くので、間の始まりから okure は引かない（引くと、遅れの分だけ暗い間が延びる）
+	task.delay(math.max(yotei.saigo - P.Ma.Mae, 0), function()
+		if
+			kai == k
+			and k.ateta
+			and not k.hikatta
+			and not DaiEnshutsuKanri.isKiki()
+			and not DaiEnshutsuKanri.ueGaDeteiru(NAMAE)
+		then
+			shizumeru(k)
+		end
+	end)
 end
 
 -- 自分のキャラクターが、時刻 hajime に奥義を始めた
@@ -125,17 +143,18 @@ local function hajimeru(character: Model, hajime: number)
 	if okure >= yotei.saigo then
 		return
 	end
-	local shizumeta = OugiMiseba.shizumeruKa(
+	local yurusu = OugiMiseba.miseruKa(
 		if maeHajime then hajime - maeHajime else nil,
 		DaiEnshutsuKanri.isKiki(),
 		GekihaHyoji.isKeigen(),
 		DaiEnshutsuKanri.ueGaDeteiru(NAMAE)
 	)
 	maeHajime = hajime
-	kai = { hajime = hajime, yotei = yotei, shizumeta = shizumeta, hikatta = false }
-	kiroku:SetAttribute("SaigoShizumi", shizumeta)
-	if shizumeta then
-		shizumeru(yotei, okure)
+	local k: Kai = { hajime = hajime, yotei = yotei, ateta = false, shizunda = false, hikatta = false }
+	kai = k
+	kiroku:SetAttribute("SaigoMiseba", yurusu)
+	if yurusu then
+		miseru(k, okure)
 	end
 end
 
@@ -156,8 +175,8 @@ local function kawatta(character: Model)
 	end
 end
 
--- 自分の攻撃の当たりの合図が届いた。奥義の最後の一段なら、追っている奥義に 1 回だけ光らせる。体を止めない合図（届くのが遅れる
--- 飛び道具・途中の当たりで全員を倒した時）は始めた時刻を持たないので、時刻では照らさない
+-- 自分の攻撃の当たりの合図が届いた。奥義の最後の一段なら、追っている奥義に 1 回だけ、沈めた画面と曲を開いて光らせる。体を止めない合図
+-- （届くのが遅れる飛び道具・途中の当たりで全員を倒した時）は始めた時刻を持たないので、時刻では照らさない
 local function tegotaeGaKita()
 	local k = kai
 	if not k or k.hikatta then
@@ -169,12 +188,22 @@ local function tegotaeGaKita()
 	end
 	k.hikatta = true
 	SoundPlayer.playUi("OugiShime")
+	GamenIro.modosu(NAMAE, P.Ma.Hiraku)
+	BgmOnryo.modosu(KYOKU_MA, P.Ma.KyokuHiraku)
 	if GekihaHyoji.isKeigen() then
 		return
 	end
-	GamenIro.hikari(HIKARI, P.Hikari.Tsuyosa, P.Hikari.Byo)
+	GamenIro.hikari(HIKARI, if k.shizunda then P.Hikari.Ma else P.Hikari.Tsuyosa, P.Hikari.Byo)
 	hikariKaisu += 1
 	kiroku:SetAttribute("HikariKaisu", hikariKaisu)
+end
+
+-- 自分の当たりの光が付いた（サーバーの Vfx.hit）。追っている奥義で 1 体にでも当てたことにする
+local function ateta(hikari: Instance)
+	local k = kai
+	if k and hikari:GetAttribute(AtariFurue.DARE) == player.UserId then
+		k.ateta = true
+	end
 end
 
 local setsuzoku: { RBXScriptConnection } = {}
@@ -198,11 +227,13 @@ end
 
 function OugiMisebaController.start()
 	kiroku.Name = "OugiKiroku"
+	kiroku:SetAttribute("MaKaisu", 0)
 	kiroku:SetAttribute("HikariKaisu", 0)
 	kiroku:SetAttribute("ChudanKaisu", 0)
 	kiroku.Parent = workspace
 	GekihaHyoji.onHazureru(yameru)
 	player:GetAttributeChangedSignal(Tegotae.ATTRIBUTE):Connect(tegotaeGaKita)
+	CollectionService:GetInstanceAddedSignal(AtariFurue.TAG):Connect(ateta)
 	player.CharacterAdded:Connect(mimamoru)
 	player.CharacterRemoving:Connect(yameru)
 	local character = player.Character

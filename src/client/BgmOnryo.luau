@@ -4,7 +4,7 @@
 -- どちらが先でもぶつからない。
 --
 -- - sageru は名前ごとに 1 つで、同じ名前で呼び直すと今の値から始める。重なったら、一番低い値にする
--- - 済んだら元（1）へ戻す
+-- - 済んだら元（1）へ戻す。途中で戻す時は modosu
 
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -71,6 +71,13 @@ function BgmOnryo.sageru(name: string, bai: number, iri: number, tamotsu: number
 	}
 	if not connection then
 		connection = RunService.Heartbeat:Connect(step)
+	end
+end
+
+-- 下げている曲を、今の値から modoshi 秒で戻す。下げていなければ何もしない
+function BgmOnryo.modosu(name: string, modoshi: number)
+	if list[name] then
+		BgmOnryo.sageru(name, 1, modoshi, 0, 0)
 	end
 end
 

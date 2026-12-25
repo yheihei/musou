@@ -20636,28 +20636,30 @@ local Config: Config = {
 	-- 本人の画面だけの見た目で、判定・威力・技の長さは変えない。決め方は OugiMiseba.luau、まとめるのは OugiMisebaController、ゲージの合図は
 	-- OugiAizu（クライアント）。時刻は奥義を始めてからの秒。どれも遊んで確かめた値ではない
 	OugiMiseba = {
-		Aida = 8, -- 前の奥義からこの秒の中に出した奥義では、画面を沈めない
+		Aida = 8, -- 前の奥義からこの秒の中に出した奥義では、寄らず、曲も下げず、直前の間も置かない
 		Yameru = 0.12, -- 奥義が途中で止まった時に、画面の色と画角を戻す秒
-		-- 溜めの間の画面の色（GamenIro）。Iri 秒で沈め、最初の当たりから Modoshi 秒で戻す。Yoru は夜の場面で掛ける倍率（暗い場面で敵の
-		-- 予兆を隠さない）。鮮やかさはほとんど抜かない。灰色の画面は、自分がダウン・気絶した時の合図（Uketa）と紛れ、溜めの間に出る技の
-		-- 絵（宇迦の尾など）もくすむ。明るさ -0.2・コントラスト 0.18 では、伊賀4 の曇りの景色で地面と黒い服がつぶれた
-		Iro = {
-			Akarusa = -0.14,
-			Saido = -0.1,
-			Kontorasuto = 0.06,
+		-- 最後の一撃の直前の間（ま）。最後の一撃の Mae 秒前に、画面を Iri 秒で沈め（GamenIro の Akarusa と Kontorasuto）、曲を KyokuBai 倍まで
+		-- 引く。当たったら画面を Hiraku 秒・曲を KyokuHiraku 秒で開き、当たらなければ Ato 秒待って Modoshi 秒で戻す。明るさの倍の
+		-- コントラストを引くと、画面全体が同じ割合で暗くなり（この値で 0.68 倍）、黒い服と暗い地面がつぶれない（明るさだけを下げると、
+		-- 伊賀4 で刃の体が真っ黒になった）。Yoru は夜の場面で掛ける倍率（敵の予兆を隠さない）
+		Ma = {
+			Mae = 0.18,
 			Iri = 0.06,
-			Modoshi = 0.25,
+			Hiraku = 0.02,
+			Ato = 0.15,
+			Modoshi = 0.12,
+			Akarusa = -0.16,
+			Kontorasuto = -0.32,
 			Yoru = 0.5,
+			KyokuBai = 0.25,
+			KyokuHiraku = 0.1,
 		},
-		-- 溜めの間、自分にだけ上から当てる光（JibunAkari。SpotLight）。Akarusa は明るさ、Kaku は広がる角度、Takasa と Temae は体からの高さと
-		-- カメラの側への離れ（スタッド）、Todoku は届く長さ、Iro は色。Akarusa を 9 にすると白い服が飛んだ。5 で昼も夜も体の色が沈まない
-		Akari = { Akarusa = 5, Kaku = 40, Takasa = 13, Temae = 5, Todoku = 30, Iro = { 255, 240, 205 } },
 		-- 夜とみなす、画面の時刻（Lighting の ClockTime）の境（Asa より前か Ban から後）と、岩爺の闇の濃さ（0〜1。これより濃い間）
 		Yoru = { Asa = 6.3, Ban = 17.3, Yami = 0.3 },
 		-- 溜めの画角（度。負で寄る）。最初の当たりの Mae 秒前に戻し始める。寄せる秒が IriMin も取れない（通信が遅い）なら寄らない
 		Gakaku = { Do = -6, Iri = 0.12, IriMin = 0.06, Mae = 0.05, Modoshi = 0.16 },
-		-- 最後の一撃が当たった時の光（GamenIro.hikari。1 回の奥義に 1 回だけ）
-		Hikari = { Tsuyosa = 0.12, Byo = 0.05 },
+		-- 最後の一撃が当たった時の光（GamenIro.hikari。1 回の奥義に 1 回だけ）。Ma は、直前に沈めていた時の強さ（沈みから跳ぶ分だけ弱くする）
+		Hikari = { Tsuyosa = 0.12, Ma = 0.08, Byo = 0.05 },
 		-- 曲の下げ（BgmOnryo）。Bai 倍まで Iri 秒で下げ、最後の一撃の Ato 秒後まで保ち、Modoshi 秒で戻す
 		Kyoku = { Bai = 0.5, Iri = 0.06, Ato = 0.2, Modoshi = 0.5 },
 		-- 奥義がたまった合図（音も文字も出さない）。1 本たまったら、その丸を MaruBai 倍から MaruByo 秒で戻し、金の輪を WaBai 倍（タッチの

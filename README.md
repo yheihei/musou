@@ -264,7 +264,6 @@ src/
     Dialogue    イベントシーンの会話窓
     GekihaHyoji  HUD の撃破数の表示と撃破の演出（加算・節目の墨帯を出す判断・撃破の音）
     SumiobiHyoji  撃破の節目と自分の秘計の発動の、画面の上寄りを横切る墨帯のカットイン
-    JibunAkari  奥義の溜めの間、自分にだけ上から当てる光（いつ灯すかは Controllers/OugiMisebaController）
     UchitoriEnshutsu  敵将の討ち取りのカットインと、敵の首領の最後の一撃（判定と置き場所は src/shared/UchitoriMiseba）
     OugiAizu    奥義がたまった合図（左下のストックの丸とゲージ・タッチの奥義のボタン。音は HokokuOto の Ougi）
     DaiEnshutsuKanri  HUD の大演出（節目の墨帯・自分の秘計の枚の光と墨帯・拠点の制圧の知らせの払い・敵将の討ち取り）を同時に1件にし、危機の間は端に縮める順番
