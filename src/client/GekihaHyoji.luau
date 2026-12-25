@@ -437,6 +437,10 @@ local function showKasan(count: number, landing: number, keigen: boolean)
 	local dx, dy = params.KasanIdo, params.KasanIdo / 2
 	-- 縮めた画面でも読める下限を下回らない大きさまで上げる（PC の倍率では KASAN_SIZE のまま）
 	local size = math.max(KASAN_SIZE, math.ceil(Config.SmallScreen.MinTextSize / wakuBairitsu))
+	-- 1 回で大勢を倒した時は大きく出す（体数だけで決める。続けて倒した数は数えない）
+	if count >= params.MatomeFull then
+		size = math.round(size * params.KasanOo)
+	end
 	local text = GekihaEnshutsu.kasanText(count)
 	-- 数字の伸びる側（左）の端の上から、KasanIdo ほど斜めに動いて数字へ入る。枠が画面の左に寄っていて（タッチの配置の左上）
 	-- 数字が枠の左端まで伸びているときは、画面の左へはみ出さない位置まで寄せる（GekihaEnshutsu.kasanXOf）

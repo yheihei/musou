@@ -3426,6 +3426,7 @@ export type GekihaEnshutsuSection = {
 	FushimePunch: { number },
 	KasanIdo: number,
 	KasanSaidai: number,
+	KasanOo: number,
 	DaiEnshutsuMax: number,
 	KasanMax: number,
 	SoshokuMax: number,
@@ -19814,7 +19815,7 @@ local Config: Config = {
 	GekihaEnshutsu = {
 		Matome = 0.08, -- 撃破数の増加を1つの加算の飾りにまとめる窓（秒）
 		Punch = 1.12, -- 1体の加算で数字を広げる倍率
-		MatomePunch = 1.25, -- 2体以上のまとまり（「+N」）で数字を広げる倍率の上限
+		MatomePunch = 1.36, -- 2体以上のまとまり（「+N」）で数字を広げる倍率の上限（#633 の PM判断 2026-12-25。前は 1.25）
 		-- まとまりの倍率と着地までの秒数が上限になる体数（2体からこの体数まで、1体の値から上限へ伸ばす）。1 回の加算が
 		-- この体数以上なら、数字の斬線を 3 本にして数字の残像を添える（#354。GekihaEnshutsu.zansenOf）
 		MatomeFull = 10,
@@ -19830,6 +19831,7 @@ local Config: Config = {
 		-- 「+N」が数字へ吸い込まれるまでに動く距離（ピクセル）と、出しておく秒数の上限（同じ PM判断の約 16px・約 0.5 秒）
 		KasanIdo = 16,
 		KasanSaidai = 0.5,
+		KasanOo = 1.6, -- MatomeFull 体以上のまとまりで「+N」の文字を大きくする倍率（#633 の PM判断 2026-12-25）
 		-- 負荷の上限。同時に出す大演出（節目の大見出し）・加算のまとまり（「+N」）・短命の飾り（斬線・残像）の数。
 		-- 部品はこの数だけ作り置きして使い回し、撃破1体ごとに作らない
 		DaiEnshutsuMax = 1,
