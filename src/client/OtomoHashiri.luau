@@ -166,7 +166,9 @@ function OtomoHashiri.koshin(jotai: Jotai, def: Config.OtomoHashiruDef, aruji: A
 	if jotai.omomi < 0.02 then
 		jotai.ho = 0
 	else
-		jotai.ho += dt * (def.HoSukunai + (def.HoOoi - def.HoSukunai) * wariai)
+		-- 姿が一番大きくなる速さより速い間は、歩幅が伸びて足が滑らないよう、歩数を速さに合わせて増やす（主の疾走。#639）
+		local hosuu = def.HoSukunai + (def.HoOoi - def.HoSukunai) * wariai
+		jotai.ho += dt * math.min(hosuu * math.max(hayasa / def.Hayasa, 1), def.HoSaidai)
 	end
 	local ue = def.Haneru * math.abs(math.sin(math.pi * jotai.ho)) * jotai.omomi
 	return CFrame.new(ashi + Vector3.yAxis * ue) * CFrame.Angles(0, jotai.muki, 0), sugataOf(def, jotai.ho, jotai.omomi)

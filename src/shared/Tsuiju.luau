@@ -614,6 +614,13 @@ function Tsuiju.speedOf(hitoId: string): number
 	return hitoSpeedOf(hitoId) or Config.Tsuiju.WalkSpeed
 end
 
+-- リーダーの後ろを追う間の、人物 hitoId の歩く速さ。リーダーが疾走していれば（shissou）、疾走と同じ倍率を掛ける（#639）。
+-- 30 のままだと疾走（33〜40.5）に 1 秒に 3〜10.5 スタッドずつ離され、走り続ける間は 7〜14 秒ごとに直接移すことになる。
+-- 標準の速さが決まっている人物（本人の依頼 2026-12-17）は、いつもその値
+function Tsuiju.oiSpeedOf(hitoId: string, shissou: boolean): number
+	return hitoSpeedOf(hitoId) or Config.Tsuiju.WalkSpeed * (if shissou then Config.Shissou.Bai else 1)
+end
+
 function Tsuiju.butaiSpeedOf(hitoId: string): number
 	return hitoSpeedOf(hitoId) or Config.Tsuiju.Butai.Speed
 end

@@ -5,6 +5,10 @@ local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+-- 着いた所の読み込みを待つ間（StreamingIntegrityMode が体を止める間）に、出撃の暗転の上へ出る Roblox 標準の英語の窓
+-- 「Gameplay Paused」を出さない（#639）。止まること自体は変わらない
+game:GetService("GuiService"):SetGameplayPausedNotificationEnabled(false)
+
 -- 開発確認用の欄（試験用ステージ）を出すかを、ほかのモジュールが読む前に決める（#185。本番では出さない）
 local Stages = require(ReplicatedStorage.Shared.Stages)
 Stages.kimeruShikenEntry(RunService:IsStudio())
@@ -186,6 +190,8 @@ NafudaZurashiController.start()
 NarukamiController.start()
 -- 操作キャラクターに付いてくる相棒（ネムのピヨチとウサピ）を、自分の画面でだけ描く（#598）
 OtomoController.start()
+-- 疾走の画角の広がりと、足もとの薄い土煙（#639。速さと判定はサーバー）。ローカル変数を増やさないよう、その場で読む
+require(Controllers:WaitForChild("ShissouController")).start()
 -- 同じパーティーで出撃しているほかのプレイヤーの名札の下に、細い体力バーを自分の画面でだけ出す（自分の頭上には出さない。#183）
 NakamaTairyokuController.start()
 HikeiNoticeController.start()

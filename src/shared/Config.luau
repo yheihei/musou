@@ -672,6 +672,26 @@ export type JumpSection = {
 	AirMargin: number,
 }
 
+-- 疾走（#639）。Hairu は入る条件、Toku は解ける条件（Shissou.luau）、Gakaku は自分の画面の画角、Kemuri は足もとの土煙
+export type ShissouSection = {
+	Yuko: boolean,
+	Bai: number,
+	Kankaku: number,
+	Hairu: { Wariai: number, Byo: number },
+	Toku: { Wariai: number, Byo: number, Ashidome: number },
+	Gakaku: { Do: number, Iri: number, Modoshi: number },
+	Kemuri: {
+		Kankaku: number,
+		Kazu: number,
+		Todoku: number,
+		Byo: number,
+		Hayasa: { number },
+		Ookisa: { { number } },
+		Toumei: { { number } },
+		Iro: { number },
+	},
+}
+
 export type DamageSection = {
 	FlinchImmunity: number,
 	KizetsuImmunity: number,
@@ -3782,6 +3802,7 @@ export type NarukamiHabatakiDef = {
 -- Hajimeru はそこからこれより離れたら走り出す距離、Tomaru は止まる距離、Yose は寄る速さ（1/秒）、Saidai は走る速さの上限（スタッド/秒）、
 -- Yokeru は主の体から離しておく半径、MukiYose は向きの寄る速さ（1/秒）。姿は Hayasa（スタッド/秒）で一番大きくなり、HoSukunai〜HoOoi は
 -- 1 秒の歩数、Haneru は 1 歩で跳ねる高さ、Ashi・Ude は足と腕を前後へ振る角度、Furu は体を左右へ振る角度、Maenomeri は前への傾き（度）
+-- Hayasa より速い間（主の疾走。#639）は、足が滑らないよう、歩数を速さに合わせて HoSaidai まで増やす（姿の大きさは変えない）
 -- Hanare は、これより離れたら走らずに主の横へ移す距離（スタッド。遠くへ出た技の後も、走って戻る）
 export type OtomoHashiruDef = {
 	Migi: number,
@@ -3796,6 +3817,7 @@ export type OtomoHashiruDef = {
 	Hayasa: number,
 	HoSukunai: number,
 	HoOoi: number,
+	HoSaidai: number,
 	Haneru: number,
 	Ashi: number,
 	Ude: number,
@@ -4256,6 +4278,7 @@ export type Config = {
 	Poison: PoisonSection,
 	Action: ActionSection,
 	Jump: JumpSection,
+	Shissou: ShissouSection,
 	Guard: GuardSection,
 	GuardCounter: GuardCounterSection,
 	KinkyuKaihi: KinkyuKaihiSection,
@@ -9922,6 +9945,37 @@ local Config: Config = {
 		Height = 7.2, -- ジャンプの高さ（スタッド）。攻撃・ガード・奥義・被弾の最中は 0 にして跳べなくする
 		-- 足の下のこの距離（スタッド）に地面があれば、落ちている途中でも地上とみなす（ActionService.isAirborne。下り坂の一瞬と着地の直前）
 		AirMargin = 1,
+	},
+
+	-- 疾走（#639 の PM判断 2026-12-25。出撃から最初の敵までの長い道を同じ速さで走らせない）。走り続けると歩く速さが Bai 倍になり、
+	-- 攻める・守る・当てられる・止まるで解ける。操作は足さない。計算は Shissou.luau、判定は ShissouService（サーバー）、見た目は
+	-- ShissouController（クライアント）。どれも仮の値で、遊んで決める
+	Shissou = {
+		Yuko = true, -- false なら今までの速さ（窓口の SetShissou で切り替えて比べる）
+		-- 歩く速さに掛ける倍率。兵站切断（0.8）・罠の呪い（0.5）・特技（1.03。#150 から付かない）とは掛け合わせになる。刃は 24 → 36、
+		-- 一番遅い金鬼は 22 → 33、一番速いネムは 27 → 40.5
+		Bai = 1.5,
+		Kankaku = 0.1, -- 体の速さを見回る間隔（秒）
+		-- 今の歩く速さの Wariai 倍以上で Byo 秒続けて走ると入る
+		Hairu = { Wariai = 0.8, Byo = 1 },
+		-- 今の歩く速さの Wariai 倍より遅いのが Byo 秒続くと解ける。入った直後は、上がった歩く速さが本人の画面へ届くまで体が前の
+		-- 速さのまま（上がった後の 0.53 倍 = Hairu.Wariai / Bai まである）なので、Wariai はそれより小さくする。Ashidome は、
+		-- 疾走の間に歩く速さそのものがこの割合より下がったら足止めとみなす境（兵站切断の 0.8 では続き、罠の呪いの 0.5 で解ける）
+		Toku = { Wariai = 0.45, Byo = 0.15, Ashidome = 0.7 },
+		-- 自分の画面の画角を広げる度と、広げる秒・戻す秒（Gakaku.oku。小さい画面の倍率は Gakaku 節の Chiisai）
+		Gakaku = { Do = 7, Iri = 0.35, Modoshi = 0.2 },
+		-- 足もとの土煙。Kankaku 秒ごとに Kazu 個（重い端末と低い画質では半分）、カメラから Todoku スタッドまでの体だけに出す。Byo は
+		-- 消えるまでの秒、Hayasa は出た時の速さの幅、Ookisa と Toumei は {時（0〜1）, 値} の並び。敵を隠さない薄さにする（#629）
+		Kemuri = {
+			Kankaku = 0.25,
+			Kazu = 1,
+			Todoku = 90,
+			Byo = 0.5,
+			Hayasa = { 2, 4 },
+			Ookisa = { { 0, 0.8 }, { 0.35, 1.7 }, { 1, 2.3 } },
+			Toumei = { { 0, 0.55 }, { 0.4, 0.7 }, { 1, 1 } },
+			Iro = { 206, 194, 170 },
+		},
 	},
 
 	-- ガード（Shift / L1）。押している間は動けず、向きも変わらない。正面の判定は Guard.luau が計算する
@@ -17682,6 +17736,7 @@ local Config: Config = {
 						Hayasa = 25,
 						HoSukunai = 3.5,
 						HoOoi = 5.5,
+						HoSaidai = 8.5,
 						Haneru = 0.45,
 						Ashi = 62,
 						Ude = 45,
@@ -20523,8 +20578,8 @@ local Config: Config = {
 	Tsuiju = {
 		-- 追う相手と向かう位置を決め直す間隔（秒）
 		Kankaku = 0.3,
-		-- 歩く速さ（スタッド/秒）。プレイヤーの走り（Stats 節の Characters の WalkSpeed の最大 26 に特技の 1.03 倍で約 26.8）に
-		-- 置いていかれない値
+		-- 歩く速さ（スタッド/秒）。プレイヤーの走り（Stats 節の Characters の WalkSpeed の最大 27 に特技の 1.03 倍で約 27.8）に
+		-- 置いていかれない値。リーダーが疾走している間は Shissou 節の Bai を掛ける（45。一番速い疾走は 40.5。Tsuiju.oiSpeedOf。#639）
 		WalkSpeed = 30,
 		-- 付いてくる前に拠点の中心の近くに立つとき、同じ拠点の人物どうしを離す間隔（スタッド）
 		TachiKankaku = 5,

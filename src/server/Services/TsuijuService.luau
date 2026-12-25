@@ -124,6 +124,7 @@ local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
+local Shissou = require(ReplicatedStorage.Shared.Shissou)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Kata = require(ReplicatedStorage.Shared.Kata)
@@ -806,6 +807,22 @@ local function utsusu(kiroku: Kiroku, karada: Karada, aite: BasePart, saki: Vect
 	karada.humanoid:MoveTo(karada.root.Position)
 	kiroku.utsushita += 1
 	kiroku.okureSince = nil
+end
+
+-- 歩く速さを、リーダーを追っている間（oiKa）で、リーダーが疾走していれば（体の Attribute。#639）上げ、そうでなければ元へ戻す。
+-- 攻撃や反応の最中と、追うのをやめた後も見直すので、上げたままにならない。走りのモーションを流す速さも合わせる
+local function oiSpeedAteru(kiroku: Kiroku, karada: Karada, aite: BasePart?, oiKa: boolean)
+	local character = if oiKa and aite then aite.Parent else nil
+	local shissou = character ~= nil and character:GetAttribute(Shissou.ATTRIBUTE) == true
+	local speed = Tsuiju.oiSpeedOf(kiroku.hito.id, shissou)
+	if math.abs(karada.humanoid.WalkSpeed - speed) < 0.01 then
+		return
+	end
+	karada.humanoid.WalkSpeed = speed
+	local track = karada.idoTrack
+	if track and karada.ido == "Run" then
+		track:AdjustSpeed(Motions.geninRunPlaybackOf(speed, Config.Appearance.BoneKotaiIdo.RunSpeed))
+	end
 end
 
 -- 付いてくる人物を 1 回進める。相手の後ろの位置へ歩くか、直接移す
@@ -2173,6 +2190,12 @@ local function minaosu(now: number)
 		if butaiAri then
 			butaiSusumeru(kiroku, points, kabe, aite, now)
 		end
+		-- 独立した軍団として動く人物は、決着の後（部隊を進めない間）もリーダーを追わず、その場に残る（2026-11-24 の Studio で、
+		-- プレイヤーが倒れた後に 4 人がプレイヤーの横へ直接移った）
+		local oiKa = not butaiAri and kiroku.tsuiju and not jiritsuKa(kiroku)
+		if karada then
+			oiSpeedAteru(kiroku, karada, aite, oiKa)
+		end
 		-- 型を出している間（予備動作から後隙まで。kataGakari）と、攻撃を受けた反応の最中（のけぞり・飛んでいる・倒れている・
 		-- 起き上がる間）と、ガードの構えの間は歩かず、直接も移さない
 		if
@@ -2184,9 +2207,7 @@ local function minaosu(now: number)
 		then
 			if butaiAri then
 				hitoSusumeru(kiroku, karada, aite, aiteName, kabe, now)
-			elseif kiroku.tsuiju and not jiritsuKa(kiroku) then
-				-- 独立した軍団として動く人物は、決着の後（部隊を進めない間）もリーダーを追わず、その場に残る（2026-11-24 の
-				-- Studio で、プレイヤーが倒れた後に 4 人がプレイヤーの横へ直接移った）
+			elseif oiKa then
 				ou(kiroku, karada, aite, aiteName, now)
 			end
 		end
@@ -2689,7 +2710,7 @@ local function registerDebugCommands()
 					mokuhyo = kiroku.mokuhyo,
 					-- 進路の種類（Sho・Kyoten・Mon）、歩く速さ、敵軍の将の個体に当てた回数と与えたダメージ
 					shinro = kiroku.shinro,
-					speed = Tsuiju.speedOf(kiroku.hito.id),
+					speed = if karada then maru(karada.humanoid.WalkSpeed) else Tsuiju.speedOf(kiroku.hito.id),
 					shoAtari = kiroku.shoAtari,
 					shoDamage = maru(kiroku.shoDamage),
 					-- 近づいている相手が敵軍の将の個体のときの理由（#361。Dochu・AiteNashi。上忍と首領の個体の engun の nerai と同じ）
