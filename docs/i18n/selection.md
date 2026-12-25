@@ -210,7 +210,7 @@
 
 #647（本人 2026-12-25 の採用案）から、出撃前の画面は「人数 → シナリオ → ステージ → キャラ」を 1 画面ずつ選ぶ形である（`SelectionZenmenController.luau` と `src/client/Selection` の `Maki` で始まるモジュール）。
 前の巻物の画面（#603）の `Selection.Maki.Teki`・`Selection.Maki.NazoNoGun` と、その前の全画面の配置（#185）の `SelectionV2.*`・`Selection.Ninzu.Title`・`Selection.Stage.Title`・`Selection.Stage.LeaderFallback`・`Selection.Stage.Closed.StageLocked`・`Selection.Stage.Closed.StageNotReady`・`Selection.Character.Title`・`Selection.Shutsugeki.Waiting` は、文字の表から消した。
-英語は Studio のテストプレイの PC の幅で表示し、字の切れが無いことを確かめた（2026-12-25）。
+英語は Studio のテストプレイの PC とスマホ（iphone_14 の模擬）の幅で表示し、字の切れが無いことを確かめた（2026-12-25。人数の画面の英語は見ていない）。
 
 | ID | 画面 | 日本語 | 英訳 | 差込変数 | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
