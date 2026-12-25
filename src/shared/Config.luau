@@ -865,7 +865,21 @@ export type GamenIroSection = {
 
 -- 大きい攻撃を受けた時の画面の手応え（UketaController）。Yure はカメラの揺れの強さ、Iro は画面の色の動き、Iri・Tamotsu・Modoshi は
 -- その入り・保ち・戻しの秒
-export type UketaDef = {
+export type SeiatsuHikariSection = {
+	Kyori: number,
+	Waku: { Haba: number, Shiro: number, Toumei: number, Uki: number, Hirogaru: number },
+	Fuchi: number,
+	Tsubu: {
+		PerStud: number,
+		Jogen: number,
+		Ookisa: number,
+		Hiroge: number,
+		Teikou: number,
+		Hayasa: { Min: number, Max: number },
+		Byo: { Min: number, Max: number },
+	},
+}
+type UketaDef = {
 	Yure: number,
 	Iro: { Akarusa: number, Kontorasuto: number, Saido: number },
 	Iri: number,
@@ -4124,6 +4138,8 @@ export type Config = {
 	Gakaku: { Haba: { number }, Chiisai: number },
 	GamenIro: GamenIroSection,
 	Uketa: { [string]: UketaDef },
+	Shindo: { [string]: { { Ms: number, Tsuyosa: number } } },
+	SeiatsuHikari: SeiatsuHikariSection,
 	KataHade: KataHadeSection,
 	MutoDoriMitame: MutoDoriMitameSection,
 	KintonMitame: KintonMitameSection,
@@ -11134,6 +11150,33 @@ local Config: Config = {
 			Iri = 0.04,
 			Tamotsu = 0.25,
 			Modoshi = 0.6,
+		},
+	},
+
+	-- 手元の振動の波形（ゲームパッドとスマホ。Shindo.luau。#633 の PM判断 2026-12-25）。Ms はミリ秒、Tsuyosa は 0〜1。打った瞬間を一番
+	-- 強くして短く切る。体の止め（Tegotae 節の Tome）と同じ長さで主な震えが終わる
+	Shindo = {
+		Shime = { { Ms = 0, Tsuyosa = 0.55 }, { Ms = 50, Tsuyosa = 0.35 }, { Ms = 90, Tsuyosa = 0 } },
+		Ougi = { { Ms = 0, Tsuyosa = 0.9 }, { Ms = 80, Tsuyosa = 0.6 }, { Ms = 190, Tsuyosa = 0 } },
+		Down = { { Ms = 0, Tsuyosa = 0.8 }, { Ms = 60, Tsuyosa = 0.5 }, { Ms = 170, Tsuyosa = 0 } },
+		Kizetsu = { { Ms = 0, Tsuyosa = 0.6 }, { Ms = 120, Tsuyosa = 0.35 }, { Ms = 260, Tsuyosa = 0 } },
+	},
+
+	-- 拠点の所属が替わった瞬間に床を走る光（SeiatsuHikariController。#637 の PM判断 2026-12-25）。Kyori はカメラからこの距離（スタッド）
+	-- より遠い拠点では出さない。Waku は中心から広がる枠（Haba は枠の太さ、Shiro は白へ寄せる割合、Hirogaru は四辺へ届く秒）、Fuchi は
+	-- 四辺の線が白から軍の色へ戻る秒、Tsubu は線から立つ粒（PerStud は線 1 スタッドあたりの数、Jogen は 1 本の線の上限）
+	SeiatsuHikari = {
+		Kyori = 220,
+		Waku = { Haba = 2.4, Shiro = 0.3, Toumei = 0.35, Uki = 0.05, Hirogaru = 0.36 },
+		Fuchi = 0.9,
+		Tsubu = {
+			PerStud = 0.3,
+			Jogen = 16,
+			Ookisa = 1.1,
+			Hiroge = 12,
+			Teikou = 2,
+			Hayasa = { Min = 9, Max = 17 },
+			Byo = { Min = 0.5, Max = 0.85 },
 		},
 	},
 

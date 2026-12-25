@@ -1,6 +1,6 @@
 --!strict
 -- 自分の攻撃が当たった手応え（#633 の PM判断 2026-12-25）。サーバーの CombatService が本人の Player に書く合図（Tegotae.luau）を読み、
--- 体の動きの止め（MitameDokei）・カメラの揺れ（KameraYureController）・画角の一押し（Gakaku）に 1 度に配る。
+-- 体の動きの止め（MitameDokei）・カメラの揺れ（KameraYureController）・画角の一押し（Gakaku）・手元の振動（Shindo）に 1 度に配る。
 -- 判定と命中はサーバーが決め、ここは本人の画面の見た目だけを動かす。
 --
 -- - 合図は判定から通信の片道だけ遅れて届く。届いた時の姿で止めるので、打つ姿を少し過ぎた所で止まる（当たった体の白い光・
@@ -21,6 +21,7 @@ local KameraYure = require(ReplicatedStorage.Shared.KameraYure)
 local Tegotae = require(ReplicatedStorage.Shared.Tegotae)
 local Gakaku = require(script.Parent.Parent.Gakaku)
 local MitameDokei = require(script.Parent.Parent.MitameDokei)
+local Shindo = require(script.Parent.Parent.Shindo)
 local KameraYureController = require(script.Parent.KameraYureController)
 
 local TegotaeController = {}
@@ -91,6 +92,7 @@ local function uketoru(aizu: Tegotae.Aizu)
 		local oshi = if aizu.omosa == "Ougi" then Config.Tegotae.Gakaku.Ougi else Config.Tegotae.Gakaku.Shime
 		Gakaku.osu("Tegotae", oshi.Do * baiOf(Tegotae.BAI.Gakaku), oshi.Iri, oshi.Tamotsu, oshi.Modoshi)
 		kazoeru("Gakaku")
+		Shindo.narasu(aizu.omosa)
 	end
 end
 

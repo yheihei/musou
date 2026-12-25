@@ -1,6 +1,6 @@
 --!strict
 -- 大きい攻撃を受けて倒された・気絶した瞬間の、自分の画面の手応え（#633 の PM判断 2026-12-25。桜井氏の動画 #140「被弾は大げさに」）。
--- 自分のキャラクターの行動（Attribute の Action）が Down か Kizetsu に替わった時に、画面の色を短く沈め、カメラを 1 回揺らす。
+-- 自分のキャラクターの行動（Attribute の Action）が Down か Kizetsu に替わった時に、画面の色を短く沈め、カメラと手元を 1 回揺らす。
 -- 小さいのけぞりでは何もしない（群れの中で受け続けるので、毎回動かすと疲れる）。被弾の判定・音・体の動きはサーバーと今までの
 -- 演出のまま。値は Config.luau の Uketa 節。
 --
@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local GamenIro = require(script.Parent.Parent.GamenIro)
+local Shindo = require(script.Parent.Parent.Shindo)
 local KameraYureController = require(script.Parent.KameraYureController)
 
 local UketaController = {}
@@ -26,6 +27,7 @@ local function tsunagu(character: Model)
 		if def and action ~= mae then
 			GamenIro.osu("Uketa", def.Iro, def.Iri, def.Tamotsu, def.Modoshi)
 			KameraYureController.kasaneru(def.Yure)
+			Shindo.narasu(action :: string)
 		end
 		mae = action
 	end)
