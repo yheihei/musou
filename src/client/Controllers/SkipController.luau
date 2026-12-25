@@ -131,9 +131,11 @@ local function onStopped()
 end
 
 function SkipController.start()
-	-- 位置と大きさは place が入力に合わせて決める
+	-- 位置と大きさは place が入力に合わせて決める。ゲームパッドでは選ばせない（R1 で飛ばす。選ばれたまま消えると、
+	-- 次の画面と戦闘の A を取られる。#640）
 	button = Ui.button({
 		Name = "Skip",
+		Selectable = false,
 	})
 	screen = Ui.screenGui("SkipCount", Ui.Layer.SkipCount, { button })
 	screen.Enabled = false

@@ -298,7 +298,7 @@ function MakiNinkei.build(
 		saisho = function(): GuiObject?
 			local hajime: GuiObject? = nil
 			for _, card in cards do
-				if card.id == mine[1] then
+				if card.id == mine[1] and card.button.Selectable then
 					return card.button
 				end
 				if card.button.Selectable then

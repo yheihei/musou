@@ -294,9 +294,8 @@ function Ui.onInputKindChanged(callback: (InputKind) -> ()): RBXScriptConnection
 	return kindChanged.Event:Connect(callback)
 end
 
--- ゲームパッドで画面のボタンを選べるようになる、入室からの秒数（time()）と、キャラクターの Humanoid を待つ秒数の上限
+-- ゲームパッドで画面のボタンを選べるようになる、入室からの秒数（time()）
 local SELECT_AFTER_START = 3
-local HUMANOID_TIMEOUT = 10
 -- 決定のボタン（A）を離すのを待つ秒数の上限
 local RELEASE_TIMEOUT = 3
 
@@ -305,7 +304,7 @@ local RELEASE_TIMEOUT = 3
 Ui.MENU_SWITCH_GUARD = 0.4
 
 -- どれかのゲームパッドで決定のボタン（A）を押しているか
-local function isKetteiHeld(): boolean
+function Ui.isKetteiHeld(): boolean
 	for _, gamepad in UserInputService:GetConnectedGamepads() do
 		if UserInputService:IsGamepadButtonDown(gamepad, Enum.KeyCode.ButtonA) then
 			return true
@@ -314,34 +313,32 @@ local function isKetteiHeld(): boolean
 	return false
 end
 
--- ゲームパッドで画面のボタンを選んでよくなる（GuiService.SelectedObject を設定してよくなる）まで待つ。
--- 入室直後に選ぶと、ゲームパッドをつないだままテストプレイを始めたときに Studio が落ちる。
--- そのため、入室から SELECT_AFTER_START 秒たち、キャラクターが出るまで待つ。
--- notBefore（time() の時刻）を渡すと、その時刻になるまでも待つ。
--- 決定のボタン（A）を押したままなら、離すまで待つ（長押しした A が、選んだボタンを押さないように）。
--- 待った後に、画面を閉じていないかなどを呼び出し元で確かめてから選ぶ
-function Ui.waitForSelectable(notBefore: number?)
-	if not game:IsLoaded() then
-		game.Loaded:Wait()
+-- 一度でも、画面のボタンを選んでよくなったか
+local erabeta = false
+
+-- 今 GuiService.SelectedObject を設定してよいか。入室直後に選ぶと、ゲームパッドをつないだままテストプレイを始めたときに
+-- Studio が落ちる。そのため、入室から SELECT_AFTER_START 秒たち、キャラクターが出るまでは選ばない。
+-- 一度よくなったら、その後は体が無い間（倒れて出直す間など）も選んでよい
+function Ui.canSelectNow(): boolean
+	if not erabeta then
+		local character = Players.LocalPlayer.Character
+		erabeta = time() >= SELECT_AFTER_START
+			and character ~= nil
+			and character:FindFirstChildOfClass("Humanoid") ~= nil
 	end
-	local player = Players.LocalPlayer
-	local character = player.Character or player.CharacterAdded:Wait()
-	character:WaitForChild("Humanoid", HUMANOID_TIMEOUT)
-	local rest = math.max(SELECT_AFTER_START, notBefore or 0) - time()
-	if rest > 0 then
-		task.wait(rest)
-	end
-	local deadline = os.clock() + RELEASE_TIMEOUT
-	while isKetteiHeld() and os.clock() < deadline do
-		task.wait()
-	end
+	return erabeta
 end
 
--- 今すぐ GuiService.SelectedObject を設定してよいか（入室から SELECT_AFTER_START 秒たち、キャラクターがいる）。
--- 押した操作に合わせてすぐ選ぶとき（戻るなど）に使う。待てるときは Ui.waitForSelectable で待つ
-function Ui.canSelectNow(): boolean
-	local character = Players.LocalPlayer.Character
-	return time() >= SELECT_AFTER_START and character ~= nil and character:FindFirstChildOfClass("Humanoid") ~= nil
+-- 画面のボタンを選んでよくなり、決定のボタン（A）を離すまで待つ（押している A が、次に選ぶボタンを押さないように）。
+-- 待った後に、画面を閉じていないかなどを呼び出し元で確かめてから選ぶ
+function Ui.waitForSelectable()
+	while not Ui.canSelectNow() do
+		task.wait()
+	end
+	local deadline = os.clock() + RELEASE_TIMEOUT
+	while Ui.isKetteiHeld() and os.clock() < deadline do
+		task.wait()
+	end
 end
 
 -- ゲームパッドのボタンの絵（Roblox が今つないでいるゲームパッドに合わせて返す。Xbox と PlayStation の絵がある）。

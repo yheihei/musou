@@ -210,7 +210,15 @@ function MakiMado.build(context: SectionKit.Context, onMen: (number) -> ()): Mad
 		end,
 		saisho = function(dan: number): GuiObject?
 			-- 巻物を隠している間（出撃を中止した後）に選べるのは、「公開ロビーへ戻る」だけ
-			return if makimono.Visible then bubun[dan].saisho() else kikan.firstButton()
+			if not makimono.Visible then
+				return kikan.firstButton()
+			end
+			-- 選べる札が無い段では決定
+			local botan = bubun[dan].saisho()
+			if botan and botan.Selectable then
+				return botan
+			end
+			return if obi.kettei.Visible and obi.kettei.Selectable then obi.kettei else nil
 		end,
 		nerau = function(dan: number)
 			obi.nerau(bubun[dan].saisho())

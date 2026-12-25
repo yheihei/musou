@@ -325,7 +325,7 @@ function MakiChara.build(
 		saisho = function(): GuiObject?
 			local hajime: GuiObject? = nil
 			for _, card in cards do
-				if card.id == mineId then
+				if card.id == mineId and card.button.Selectable then
 					return card.button
 				end
 				if card.button.Selectable then

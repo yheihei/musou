@@ -140,6 +140,8 @@ InputController.start()
 InputLog.start(function()
 	return TitleController.isOpen(), InputController.isActive()
 end)
+-- ゲームパッドの選択が外れたら、開いている画面のボタンを選び直す（#640）。ローカル変数を増やさないよう、その場で読む
+require(script:WaitForChild("SentakuMamori")).start()
 HUDController.start()
 BattleStatusController.start()
 MinimapController.start()

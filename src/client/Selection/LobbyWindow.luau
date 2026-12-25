@@ -23,6 +23,7 @@ local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local InputLog = require(script.Parent.Parent.InputLog)
 local MenuHint = require(script.Parent.Parent.MenuHint)
+local SentakuMamori = require(script.Parent.Parent.SentakuMamori)
 local Ui = require(script.Parent.Parent.Ui)
 
 local LobbyWindow = {}
@@ -316,6 +317,15 @@ function LobbyWindow.build(options: Options): Window
 			keepSelectionInside()
 		end
 	end)
+	SentakuMamori.toroku({
+		screen = screen,
+		hiraku = function(): boolean
+			return opened
+		end,
+		saisho = function(): GuiObject?
+			return options.firstButton() or closeButton
+		end,
+	})
 
 	return {
 		screen = screen,

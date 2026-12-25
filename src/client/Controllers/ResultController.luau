@@ -17,9 +17,10 @@
 -- - 押したらボタンを止めて二重に送らない。PENDING_TIME 秒たってもリザルトのままなら（受け付けられなかったら）戻す。
 --   戦闘のサーバーからの帰還は、押した直後からサーバーを移る間の読み込み表示（IdoClient）が出る。その間は戻さず、
 --   読み込み表示が移らずに終わったら戻す（#187）
--- - ゲームパッドのときは、出し終わったらボタンを選ぶ。押したら選択を外し、ロビーに戻ったときに出撃前の画面が最初のボタンを
---   選べるようにする
--- - 押した音は Confirm。ゲームパッドやキーの操作で選んでいるボタンが移ったら Cursor を鳴らす
+-- - ゲームパッドの選択は SentakuMamori に任せる。出し終わったらボタンを選び、外れても選び直す（#640）。押したら選択を外し、
+--   ロビーに戻ったときに出撃前の画面が最初のボタンを選べるようにする
+-- - ゲームパッドの決定（A）は、ボタンを選んでいなくても押せるように、この画面でも直に受ける（#640）
+-- - 押した音は Confirm
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -35,16 +36,18 @@ local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local IdoClient = require(script.Parent.Parent.IdoClient)
 local KekkaGamen = require(script.Parent.Parent.KekkaGamen)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local SentakuMamori = require(script.Parent.Parent.SentakuMamori)
 local Ui = require(script.Parent.Parent.Ui)
 
 local ResultController = {}
 
--- 残りを飛ばす操作の名前
+-- 残りを飛ばす操作と、出し終わった後の決定（ゲームパッドの A）の名前
 local TOBASU = "KekkaTobasu"
+local KETTEI = "KekkaKettei"
 -- 押した後、フェーズが変わらなければボタンを戻すまでの秒数
 local PENDING_TIME = 3
--- ゲームパッドで最初のボタンを選ぶまでの、画面を開いてからの秒数（戦闘中に押していた A で押してしまわないように）
-local SELECT_AFTER_OPEN = 1
+-- ゲームパッドで押せるようになるまでの、画面を開いてからの秒数（戦闘中に押していた A で押してしまわないように）
+local PAD_AFTER_OPEN = 1
 
 -- PartyState の中のリーダーの名前。リーダーがいないか、メンバーに見つからなければ nil
 local function leaderNameOf(state: RemoteSchema.PartyState): string?
@@ -95,22 +98,33 @@ function ResultController.start()
 	local openedAt = 0
 	local oseruAt = 0
 	local wasVisible = false
-	local selectToken = 0
 	local ukeToken = 0
 
-	-- 出し終わった時の動き（下で決める）
+	-- 出し終わった時の動きと、ボタンを押した時の動き（下で決める）
 	local owatta: (tobashita: boolean) -> () = function() end
+	local press: () -> () = function() end
 	local gamen = KekkaGamen.build(function(tobashita: boolean)
 		owatta(tobashita)
 	end)
 	local keys = tobasuKeys()
 
+	-- ゲームパッドで押してよくなったか
+	local function padOseru(): boolean
+		return time() >= math.max(openedAt + PAD_AFTER_OPEN, oseruAt)
+	end
+
+	-- 覆いと入力の割り当てを外す
+	local function hodoku()
+		ukeToken += 1
+		gamen.ooi.Visible = false
+		ContextActionService:UnbindAction(TOBASU)
+		ContextActionService:UnbindAction(KETTEI)
+	end
+
 	-- 流している間、どこを押しても残りをすぐ出すように受ける
 	local function ukeru()
-		ukeToken += 1
+		hodoku()
 		gamen.ooi.Visible = true
-		-- 受けている間に次の結果が届いた時に、割り当てを重ねない
-		ContextActionService:UnbindAction(TOBASU)
 		ContextActionService:BindActionAtPriority(TOBASU, function(_, state: Enum.UserInputState)
 			if state == Enum.UserInputState.Begin then
 				gamen.tobasu()
@@ -119,11 +133,15 @@ function ResultController.start()
 		end, false, Enum.ContextActionPriority.High.Value + 1, table.unpack(keys))
 	end
 
-	-- 受けるのをやめ、下のボタンを押せるようにする
+	-- 受けるのをやめ、下のボタンを押せるようにする。ゲームパッドの決定は、選んでいるボタンが無い時だけここへ届く
 	local function hanasu()
-		ukeToken += 1
-		gamen.ooi.Visible = false
-		ContextActionService:UnbindAction(TOBASU)
+		hodoku()
+		ContextActionService:BindActionAtPriority(KETTEI, function(_, state: Enum.UserInputState)
+			if state == Enum.UserInputState.Begin and padOseru() then
+				press()
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value + 1, Enum.KeyCode.ButtonA)
 	end
 
 	-- 選んでいるのがこの画面のボタンなら選択を外す
@@ -131,39 +149,6 @@ function ResultController.start()
 		local selected = GuiService.SelectedObject
 		if selected and selected:IsDescendantOf(gamen.screen) then
 			GuiService.SelectedObject = nil
-		end
-	end
-
-	-- ゲームパッドのとき、ボタンを選ぶ。流している途中は選ばない（出し終わったら owatta が選ぶ）。
-	-- 入室直後に選ぶと、ゲームパッドをつないだままテストプレイを始めたときに Studio が落ちる（出撃前の画面と同じ）。
-	-- そのため、Ui.waitForSelectable で入室から決まった秒数たち、キャラクターが出て、A を離すまで待ってから選ぶ。
-	-- 待つ間に画面を閉じたか、ボタンを押したら選ばない
-	local function selectButton()
-		selectToken += 1
-		if gamen.nagareteiru() then
-			return
-		end
-		local token = selectToken
-		task.spawn(function()
-			Ui.waitForSelectable(math.max(openedAt + SELECT_AFTER_OPEN, oseruAt))
-			if
-				token ~= selectToken
-				or not gamen.screen.Enabled
-				or not isLeader
-				or pending
-				or Ui.inputKind() ~= "Gamepad"
-			then
-				return
-			end
-			if not GuiService.SelectedObject then
-				GuiService.SelectedObject = gamen.botan
-			end
-		end)
-	end
-
-	local function selectIfGamepad()
-		if Ui.inputKind() == "Gamepad" and isLeader and not pending and not GuiService.SelectedObject then
-			selectButton()
 		end
 	end
 
@@ -181,7 +166,7 @@ function ResultController.start()
 		end
 	end
 
-	local function press()
+	press = function()
 		if pending or not gamen.screen.Enabled or not isLeader or gamen.nagareteiru() or time() < oseruAt then
 			return
 		end
@@ -195,7 +180,6 @@ function ResultController.start()
 		local token = pendingToken
 		SoundPlayer.playUi("Confirm")
 		-- 選択を外しておき、ロビーに戻ったときに出撃前の画面が最初のボタンを選べるようにする
-		selectToken += 1
 		clearSelection()
 		paint()
 		returnRemote:FireServer()
@@ -207,9 +191,6 @@ function ResultController.start()
 			-- フェーズが変わらなかった（受け付けられなかった）ので、押し直せるようにする
 			pending = false
 			paint()
-			if gamen.screen.Enabled then
-				selectIfGamepad()
-			end
 		end)
 	end
 
@@ -228,7 +209,6 @@ function ResultController.start()
 		openedAt = time()
 		oseruAt = math.huge
 		cancelPending()
-		selectToken += 1
 		clearSelection()
 		ukeru()
 		gamen.nagasu()
@@ -249,13 +229,11 @@ function ResultController.start()
 		else
 			hanasu()
 		end
-		selectIfGamepad()
 	end
 
 	local function refresh()
 		local state = PartyClient.get()
 		local visible = result ~= nil and state ~= nil and state.phase == "Result"
-		local wasLeader = isLeader
 		isLeader = state ~= nil and state.leader == player.UserId
 		machi = ResultMessage.waitingFor(if state then leaderNameOf(state) else nil)
 		if not visible or not wasVisible then
@@ -272,17 +250,13 @@ function ResultController.start()
 			gamen.screen.Enabled = true
 		elseif visible then
 			if not isLeader then
-				selectToken += 1
 				clearSelection()
-			elseif not wasLeader then
-				selectIfGamepad()
 			end
 		elseif wasVisible then
 			wasVisible = false
 			gamen.screen.Enabled = false
 			gamen.tomeru()
-			hanasu()
-			selectToken += 1
+			hodoku()
 			clearSelection()
 		end
 	end
@@ -330,26 +304,26 @@ function ResultController.start()
 	IdoClient.changed:Connect(function()
 		if pending and not IdoClient.busy() then
 			cancelPending()
-			if gamen.screen.Enabled then
-				selectIfGamepad()
-			end
 		end
 	end)
-	gamen.botan.Activated:Connect(press)
+	gamen.botan.Activated:Connect(function()
+		press()
+	end)
 	gamen.ooi.InputBegan:Connect(function(input: InputObject)
 		local shurui = input.UserInputType
 		if shurui == Enum.UserInputType.MouseButton1 or shurui == Enum.UserInputType.Touch then
 			gamen.tobasu()
 		end
 	end)
-	Ui.onInputKindChanged(function()
-		if gamen.screen.Enabled then
-			selectIfGamepad()
-		end
-	end)
-	Ui.onSelectionMoved(gamen.screen, function()
-		SoundPlayer.playUi("Cursor")
-	end)
+	SentakuMamori.toroku({
+		screen = gamen.screen,
+		hiraku = function(): boolean
+			return gamen.screen.Enabled and isLeader and not pending and not gamen.nagareteiru() and padOseru()
+		end,
+		saisho = function(): GuiObject?
+			return gamen.botan
+		end,
+	})
 	refresh()
 end
 

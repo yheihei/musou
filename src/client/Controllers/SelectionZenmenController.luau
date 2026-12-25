@@ -22,7 +22,7 @@
 -- - ゲームパッドのときは、画面が開いたら最初のボタンを選ぶ（スティックと十字キーで移動、A で押す）。選べるのは今の段のボタンと、
 --   下の帯の決定。Y（ShutsugekiHe）は決定、B（Modoru）は戻る。出撃の段では Y で出撃の面を選ぶ（押すのは A）。段が移ったら、
 --   その段のボタンを選び直す。タイトル画面を閉じた直後は Ui.MENU_SWITCH_GUARD 秒あけ、A を離してから選ぶ
---   （連打と長押しで最初のボタンを押さないように）
+--   （連打と長押しで最初のボタンを押さないように）。開いた時に選ぶのと、外れた選択を戻すのは SentakuMamori（#640）
 -- - 人数・ステージ・キャラクターを本人が選んだら、その選択が届いたところで決定へフォーカスを移す（OKURU。本人 2026-12-23。#608）。
 --   マウスで選んだ人も Enter で決定できる。断られた時・段が移った時・待つ間に別のボタンへ動かした時は移さない。
 --   ゲームパッドのほかは札へフォーカスを移さず、段が移って決定を押せなければ外す。タッチは枠の動きだけを見せる
@@ -53,6 +53,7 @@ local InputLog = require(script.Parent.Parent.InputLog)
 local MenuHint = require(script.Parent.Parent.MenuHint)
 local IdoClient = require(script.Parent.Parent.IdoClient)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local SentakuMamori = require(script.Parent.Parent.SentakuMamori)
 local Ui = require(script.Parent.Parent.Ui)
 local TitleController = require(script.Parent.TitleController)
 local SelectionFolder = script.Parent.Parent:WaitForChild("Selection")
@@ -202,26 +203,21 @@ function SelectionZenmenController.start()
 		end)
 	end)
 
-	-- ゲームパッドで選ぶボタンを移す。ゲームパッドで、この画面のボタンを選んでいるか何も選んでいないときだけ。
-	-- 入室直後（Ui.canSelectNow でない間）は選ばない（Studio が落ちるのを避ける）
+	-- 今の段の最初のボタンを選び直す（面が開く途中でまだ見えないボタンは、見えた時に選ぶ。#640）。
 	-- ゲームパッドのほかは札を選ばず、押せる決定を選んでいる時だけ残す（マウスで選んだ人の Enter）
-	local function focusTo(button: GuiObject?)
+	local function erabinaosu()
+		if Ui.inputKind() == "Gamepad" then
+			SentakuMamori.saishoHe()
+			return
+		end
 		local selected = GuiService.SelectedObject
-		if selected and not selected:IsDescendantOf(gamen.screen) then
-			return
+		if
+			selected
+			and selected:IsDescendantOf(gamen.screen)
+			and not (selected == gamen.kettei and SentakuMamori.eraberu(selected))
+		then
+			GuiService.SelectedObject = nil
 		end
-		if Ui.inputKind() ~= "Gamepad" then
-			if
-				selected and not (selected == gamen.kettei and selected.Selectable and SectionKit.isVisible(selected))
-			then
-				GuiService.SelectedObject = nil
-			end
-			return
-		end
-		if not button or not gamen.screen.Enabled or not Ui.canSelectNow() then
-			return
-		end
-		GuiService.SelectedObject = button
 	end
 
 	-- 本人が押して、届くのを待っている選択。moto は押した時にフォーカスのあったボタン
@@ -241,11 +237,7 @@ function SelectionZenmenController.start()
 			end
 			okuri = nil
 			local kettei = gamen.kettei
-			if
-				not dan
-				or not (kettei.Selectable and SectionKit.isVisible(kettei))
-				or GuiService.SelectedObject ~= machi.moto
-			then
+			if not dan or not SentakuMamori.eraberu(kettei) or GuiService.SelectedObject ~= machi.moto then
 				return
 			end
 			if Ui.inputKind() ~= "Touch" then
@@ -273,7 +265,7 @@ function SelectionZenmenController.start()
 		okuri = nil
 		gamen.kesu()
 		egaku(true)
-		focusTo(gamen.saisho(tsugi.ima))
+		erabinaosu()
 	end
 
 	-- 畳んだ面を押した
@@ -299,7 +291,7 @@ function SelectionZenmenController.start()
 			return
 		end
 		if dan.ima == SentakuMaki.SHUTSUGEKI or gamen.kakushi() then
-			focusTo(gamen.saisho(dan.ima))
+			erabinaosu()
 			return
 		end
 		local saki = SentakuMaki.tsugiOf(dan, MakiMado.yosuOf(state))
@@ -395,24 +387,8 @@ function SelectionZenmenController.start()
 		end, false, Enum.ContextActionPriority.High.Value, key)
 	end
 
-	-- ゲームパッドのとき、最初のボタンを選ぶ。
-	-- 入室直後に選ぶと、ゲームパッドをつないだままテストプレイを始めたときに Studio が落ちる。
-	-- そのため、Ui.waitForSelectable で入室から決まった秒数たち、キャラクターが出るまで待ってから選ぶ。
-	-- notBefore（time() の時刻）を渡すと、その時刻まで待つ（タイトル画面を閉じた直後）。待つ間に画面を閉じたら選ばない
-	local selectToken = 0
-	local function selectFirstButton(notBefore: number?)
-		selectToken += 1
-		local token = selectToken
-		task.spawn(function()
-			Ui.waitForSelectable(notBefore)
-			if token ~= selectToken or not gamen.screen.Enabled or Ui.inputKind() ~= "Gamepad" then
-				return
-			end
-			if not GuiService.SelectedObject and dan then
-				GuiService.SelectedObject = gamen.saisho(dan.ima)
-			end
-		end)
-	end
+	-- ゲームパッドで選んでよくなる時刻（time()）。タイトル画面を閉じた直後は、連打した A を受けないように少しあける
+	local erabuAt = 0
 
 	-- 画面を出す元の条件（ロビーのフェーズの待機中でない人で、タイトル画面を出しておらず、切符からの出撃を待つ間でもない）。
 	-- 最新の PartyState の写しで決める。本人が閉じている間は、この条件でも画面を出さずに入口を出す（SentakuHiraki）
@@ -456,6 +432,7 @@ function SelectionZenmenController.start()
 		if visible and not wasVisible then
 			dan = nil
 			osita = false
+			erabuAt = if titleWasOpen then time() + Ui.MENU_SWITCH_GUARD else 0
 			-- ファネルの記録（#441）。出撃の準備の画面が出た
 			FunnelShirase.shiraseru("Junbi")
 		end
@@ -466,21 +443,16 @@ function SelectionZenmenController.start()
 				okuri = nil
 			end
 			okuruKettei()
-			-- 段が変わったか、選んでいたボタンが消えたか選べなくなったら、今の段のボタンを選び直す
+			-- 段が変わったら、今の段のボタンを選び直す。選んでいたボタンが消えた時は SentakuMamori が選び直す
 			local selected = GuiService.SelectedObject
 			if
 				wasVisible
-				and dan
 				and (
 					utsutta
-					or selected == nil
-					or (
-						selected:IsDescendantOf(gamen.screen)
-						and not (selected.Selectable and SectionKit.isVisible(selected))
-					)
+					or (selected and selected:IsDescendantOf(gamen.screen) and not SentakuMamori.eraberu(selected))
 				)
 			then
-				focusTo(gamen.saisho(dan.ima))
+				erabinaosu()
 			end
 			local bun, ban, nokori = IdoClient.shippai()
 			if bun and ban ~= shippaiBan then
@@ -497,11 +469,7 @@ function SelectionZenmenController.start()
 				end
 			end
 		end
-		if visible and not wasVisible and Ui.inputKind() == "Gamepad" then
-			-- タイトル画面を閉じた直後は、連打した A を受けないように少しあけてから選ぶ
-			selectFirstButton(if titleWasOpen then time() + Ui.MENU_SWITCH_GUARD else nil)
-		elseif not visible then
-			selectToken += 1
+		if not visible then
 			dan = nil
 			okuri = nil
 			local selected = GuiService.SelectedObject
@@ -539,12 +507,18 @@ function SelectionZenmenController.start()
 	Ui.onInputKindChanged(function(kind)
 		egaku(false)
 		if kind == "Touch" then
-			focusTo(nil)
-		end
-		if kind == "Gamepad" and gamen.screen.Enabled and not GuiService.SelectedObject then
-			selectFirstButton()
+			erabinaosu()
 		end
 	end)
+	SentakuMamori.toroku({
+		screen = gamen.screen,
+		hiraku = function(): boolean
+			return gamen.screen.Enabled and dan ~= nil and time() >= erabuAt
+		end,
+		saisho = function(): GuiObject?
+			return if dan then gamen.saisho(dan.ima) else nil
+		end,
+	})
 	Ui.onSelectionMoved(gamen.screen, function()
 		SoundPlayer.playUi("Cursor")
 	end)

@@ -26,4 +26,9 @@
   - 下の帯は、左が戻る（最初の段は閉じる。B も同じ。募集の組は退出、主のパーティーは閉じるだけで入口 `SelectionIriguchi.Hiraku`）、中が組の席、右が決定（Y。出撃の段では出さず、出撃の面そのものがボタン）。席は選んだ人数ぶんの枠（`NinzuHyoji.wakuOf`。いる人の顔と空き）を見せるだけで、押せない（人数を変えるのは人数の段だけ。本人 2026-12-22。#607）。1 人の時は出さない。断りの知らせ（`Selection.Maki.Obi.Shirase`）は席の場所に 4 秒出し、その間は席を隠す
   - 「公開ロビーへ戻る」は下の帯の決定の左に出し、席を左へ寄せる。着いたサーバーが出撃を中止した後は、巻物と決定を隠して真ん中に常設する。試験用ステージは `shikenSentaku` のものだけ Studio で並べ、絵の無いステージは麻の葉の地で見せる
   - 確認用に、`Selection.Maki` の Attribute の `Kata`（Pc か Tab）・`Bairitsu`（倍率）・`Dan`（今の段 1〜5。1 が人数で、人数の段が無ければ 2 から）・`Todoku`（着いたいちばん先の段）、面 `Men.<Ninzu|Senjo|Chara|Ninkei|Shutsugeki>` の `Mitame`・`Oseru`、人数の札 `Men.Ninzu.Naka.Fudas.Ninzu<n>` の `Sentaku`、席 `Obi.Seki.Seki<n>` の `Jotai`、決定 `Obi.Kettei` の `Dekiru`、出撃の面のボタンの `Dekiru`・`NinzuFusoku`・`Tome` で読める
+- ゲームパッドで選んでいる部品（`GuiService.SelectedObject`）の守り（#640。本人 2026-12-25「コントローラーはいつでも復帰できるように」）は `src/client/SentakuMamori.luau` の 1 か所が持つ。ボタンを押させる画面を作ったら必ず `SentakuMamori.toroku({ screen, hiraku, saisho })` で登録する（今は出撃前の画面・結果の画面・`LobbyWindow`）。開いている画面のうち一番上（`DisplayOrder` が大きい方）で、見えて選べる部品を選んでいなければ、直前に選んでいた部品（無ければ `saisho` の部品）へ戻す。見るのは 0.1 秒ごと・選択が変わった時・ゲームパッドの入力が来た時で、決まりは `src/shared/SentakuFukki.luau`。戻したら `GamepadLog` とコンソールに 1 行残る
+  - `GuiService.SelectedObject` を直に入れる前に `SentakuMamori.eraberu` を確かめる。見えない・選べない部品を入れると、Roblox が警告を出して別の画面の部品を選ぶことがある。画面を消しても、消えた画面の部品に選択が残る（どちらも 2026-12-25 に Studio で確かめた）
+  - SELECT で選択を付け外しする Roblox の仕組み（`AutoSelectGuiEnabled`）は切ってある。戦闘中に出る画面のボタン（スキップなど）は `Selectable = false` にして、専用のボタンで受ける
+  - 結果の画面は、選んでいる部品が無くても A で戻れるように、A を画面でも直に受ける（`KekkaKettei`）
+  - 画面を作るか直したら、ゲームパッドだけで通して確かめる。Studio の Controller Emulator の絵のボタンを押すと、本物のゲームパッドの入力として届く
 - ゲームパッドの入力の記録（InputLog）は、届いたボタンの KeyCode とそのときに選んでいた部品と、画面の操作が受けた入力を新しい順に、LocalPlayer の Attribute の `GamepadLog` に書く。Roblox がボタンの絵に使うゲームパッドの種類は `GamepadType`。どちらもテストプレイ中のコマンドバー（クライアント表示）で `print(game.Players.LocalPlayer:GetAttribute("GamepadLog"))` のように読む
