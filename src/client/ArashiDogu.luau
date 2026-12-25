@@ -63,6 +63,8 @@ ArashiDogu.KEMURI_SUJI = yotsuSeisai("93242978778241")
 ArashiDogu.KEMURI_FUDE = yotsuSeisai("138382463604359")
 ArashiDogu.KATON = yotsuSeisai("120045323162167")
 ArashiDogu.BAKUHATSU = yotsuSeisai("119655489985336")
+-- 凪紗の影縫いの、地面から噴き上がる影の穂（#649。色を付けた絵。1 真っ直ぐ・2 右へしなる・3 左へしなる・4 低い冠）
+ArashiDogu.KAGE = yotsuSeisai("76078005183714")
 -- 酉花の毒の C4（#581）と毒手裏剣（#580）の絵（1 コマ 512 px の白黒。色は粒・札の側で掛ける）。毒液の飛沫、右へ飛ぶ粘液の筋
 -- （右が進む向き）、弾ける毒の泡
 ArashiDogu.DOKU_SHIBUKI = yotsuSeisai("75742302779367")
@@ -322,6 +324,7 @@ function ArashiDogu.yomu()
 			ArashiDogu.KEMURI_FUDE,
 			ArashiDogu.KATON,
 			ArashiDogu.BAKUHATSU,
+			ArashiDogu.KAGE,
 			ArashiDogu.DOKU_SHIBUKI,
 			ArashiDogu.DOKU_EKI,
 			ArashiDogu.DOKU_AWA,

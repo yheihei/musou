@@ -102,7 +102,7 @@ local function hatsudo(
 	local tama = dogu.buhin(Vector3.one, color:Lerp(WHITE, 0.45), if eDe then 1 else 0.1)
 	tama.Shape = Enum.PartType.Ball
 	tama.Position = senkoIchi
-	if dan.SenkoOku then
+	if dan.SenkoOku and dan.Senko > 0 then
 		KataKazari.senko(
 			dogu,
 			senkoIchi,
@@ -151,7 +151,9 @@ local function hatsudo(
 	wa.InnerRadius = 0.2
 	wa.Transparency = 0.2
 	wa.Parent = dai
+	-- Wa・Tsuchi が 0 の人物（自分の輪を持つ。#649）は、輪・土煙を出さない
 	local made = math.max(hankei * dan.Wa, 1)
+	wa.Visible = dan.Wa > 0
 	local kemuri = tsubu(dogu.KEMURI, ColorSequence.new(iroWo(dogu, section.TsuchiIro)), dai)
 	kemuri.LightEmission = 0
 	kemuri.LightInfluence = 1
@@ -167,7 +169,9 @@ local function hatsudo(
 		NumberSequenceKeypoint.new(1, 5 * tsuyosa),
 	})
 	kemuri.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
-	kemuri:Emit(math.max(math.floor(dan.Tsuchi * tsuyosa + 0.5), 1))
+	if dan.Tsuchi > 0 then
+		kemuri:Emit(math.max(math.floor(dan.Tsuchi * tsuyosa + 0.5), 1))
+	end
 	dogu.tasu({
 		hajime = os.clock(),
 		-- 土煙の粒が消えるまで台を残す
@@ -209,7 +213,7 @@ function KataHadeKaki.hajime(
 	end
 	local section = Config.KataHade
 	local danMei = KataHade.danOf(kata)
-	local dan = KataHade.danDefOf(danMei)
+	local dan = KataHade.danWo(row, danMei)
 	local oto = KataHade.otoAru(row, danMei)
 	local tsuyosa = row.Tsuyosa
 	local colors = narabiOf(dogu, row)
@@ -333,7 +337,7 @@ local function atari(dogu: KataEgakuDogu.Dogu, shirushi: Instance)
 	end
 	local section = Config.KataHade
 	local danMei = KataHade.danOf(entry.def)
-	local dan = KataHade.danDefOf(danMei)
+	local dan = KataHade.danWo(row, danMei)
 	local tsuyosa = row.Tsuyosa
 	atariBan += 1
 	local color = iroWo(dogu, KataHade.iroOf(row, atariBan))
