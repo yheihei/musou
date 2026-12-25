@@ -34,9 +34,10 @@ local SAKI_HABA = 0.4
 local SOE_HANKEI = 0.88
 local SOE_HABA = 0.42
 local SOE_OKURE = 0.2
--- 爪の跡（Tsume）: 爪の間（Aida を省いた時。スタッド）と、1 本ごとの遅れ（SOE_OKURE と同じ単位）
-local TSUME_AIDA = 0.9
+-- 爪の跡（Tsume）: 爪の間（スタッド）・1 本ごとの遅れ（SOE_OKURE と同じ単位）・下に敷く帯の幅の割合
+local TSUME_AIDA = 1.05
 local TSUME_OKURE = 0.08
+local TSUME_SHITAJI_HABA = 0.5
 -- 弧の終わりを走りきる少し前に見せ切る倍率
 local HASHIRI = 1.2
 -- 帯の先の閃光: 消えるまでの秒・奥へずらす長さ・粒の数
@@ -75,15 +76,6 @@ local function mukiCf(root: BasePart, ashimoto: number, takasa: number, yaw: num
 	end
 	local ichi = Vector3.new(root.Position.X, ashimoto + takasa, root.Position.Z)
 	return CFrame.lookAt(ichi, ichi + mae)
-end
-
--- 帯のいちばん濃い時の透明度。層に Toumei があればその値で、下敷きは省いた時と同じ差だけ薄くする
-local function koiOf(so: So, shitaji: boolean?): number
-	local toumei = so.Toumei
-	if not toumei then
-		return if shitaji then SHITAJI_TOUMEI else TOUMEI
-	end
-	return if shitaji then math.min(toumei + (SHITAJI_TOUMEI - TOUMEI), 1) else toumei
 end
 
 local function sakiNoSenko(dogu: Dogu, so: So, ichi: Vector3, iro: Color3, tsubuIro: Color3)
@@ -165,19 +157,23 @@ local function fude(dogu: Dogu, so: So, kami: Color3, momo: Color3): Egaki
 		}
 		local tsume = so.Tsume
 		if tsume then
-			-- 爪の跡。太い筆・下敷き・添えの代わりに、同じ太さの筆を上から（縦の弧は左から）Aida ずつ離して並べる。
-			-- 右へ・上へ走る弧は面を裏返してあるので、ずらす向きも返す
+			-- 爪の跡。太い筆・下敷き・添えの代わりに、細い払い（絵の無い帯とかすれの 2 枚）を上から（縦の弧は左から）離して
+			-- 並べる。かすれだけだと、細い筆は人混みの前で読めない（#614 の実画面）。右へ・上へ走る弧は面を裏返してあるので、
+			-- ずらす向きも返す
 			narabi = {}
 			for ban = 1, tsume do
-				local zure = ((tsume + 1) / 2 - ban) * (so.Aida or TSUME_AIDA)
-				narabi[ban] = {
-					hankei = hankei,
-					haba = haba,
-					okure = TSUME_OKURE * (ban - 1),
-					kara = kami,
-					made = momo,
-					zure = if fueru then -zure else zure,
-				}
+				local zure = ((tsume + 1) / 2 - ban) * TSUME_AIDA * (if fueru then -1 else 1)
+				for _, shitaji in { true, false } do
+					table.insert(narabi, {
+						hankei = hankei,
+						haba = haba * (if shitaji then TSUME_SHITAJI_HABA else 1),
+						okure = TSUME_OKURE * (ban - 1),
+						kara = kami,
+						made = momo,
+						shitaji = shitaji,
+						zure = zure,
+					})
+				end
 			end
 		end
 		for ban = 1, hon do
@@ -207,7 +203,7 @@ local function fude(dogu: Dogu, so: So, kami: Color3, momo: Color3): Egaki
 					b = b,
 					okure = item.okure,
 					mannaka = mannaka,
-					toumei = koiOf(so, item.shitaji),
+					toumei = if item.shitaji then SHITAJI_TOUMEI else TOUMEI,
 				})
 			end
 		end
@@ -280,7 +276,7 @@ local function obiSo(dogu: Dogu, so: So, kami: Color3, momo: Color3): Egaki
 					b = 1,
 					okure = machi + (if futoi then 0 else SOE_OKURE),
 					mannaka = mannaka,
-					toumei = koiOf(so, shitaji),
+					toumei = if shitaji then SHITAJI_TOUMEI else TOUMEI,
 				})
 			end
 		end
@@ -304,7 +300,6 @@ local function kamiSo(dogu: Dogu, so: So, at: number, kami: Color3, momo: Color3
 		KataKazari.wa(dogu, haba * WA_UCHI_HABA, KataKazari.E.KASURE, momo, so.Hikari or HIKARI),
 	}
 	local def = so :: any
-	local koi = koiOf(so)
 	local mae = so.Mae
 	local function oku(base: CFrame, r: number, toumei: number)
 		for index, item in wa do
@@ -322,7 +317,7 @@ local function kamiSo(dogu: Dogu, so: So, at: number, kami: Color3, momo: Color3
 					local hiraku = math.clamp(t / WA_MAE_BYO, 0, 1)
 					local base = CFrame.new(here.X, ashimoto + WA_MAE_TAKASA, here.Z)
 						* CFrame.Angles(0, t * WA_MAE_MAWARU, 0)
-					oku(base, mae * hiraku, koi + (1 - hiraku) * 0.5)
+					oku(base, mae * hiraku, TOUMEI + (1 - hiraku) * 0.5)
 				end
 				return
 			end
@@ -331,7 +326,7 @@ local function kamiSo(dogu: Dogu, so: So, at: number, kami: Color3, momo: Color3
 			local hirogari = WA_HAJIME + (1 - WA_HAJIME) * (1 - (1 - a) ^ 2)
 			local base = CFrame.new(here.X, ashimoto + (so.Takasa or 2), here.Z)
 				* CFrame.Angles(0, at * WA_MAE_MAWARU + ato * WA_MAWARU, 0)
-			oku(base, (hankei - haba / 2) * hirogari, if kosa then dogu.toumeiOf(koi, kosa) else 1)
+			oku(base, (hankei - haba / 2) * hirogari, if kosa then dogu.toumeiOf(TOUMEI, kosa) else 1)
 		end,
 		kesu = function()
 			for _, item in wa do
