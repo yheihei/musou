@@ -1342,6 +1342,8 @@ export type ShitomeSection = {
 	Ne: { Takasa: number, Katamuki: number },
 	Kemuri: { Kankaku: number, Kazu: number, Saitei: number, Todoku: number },
 	Seiatsu: { Reaction: Reaction, Tsuyosa: number },
+	-- 将の体の、水平と上向きの初速の幅（下限と上限）と、当たった姿で止める秒
+	Sho: { Yoko: { number }, Ue: { number }, Tome: number },
 }
 
 export type EnemyReactionSection = {
@@ -11634,6 +11636,10 @@ local Config: Config = {
 			Kemuri = { Kankaku = 0.1, Kazu = 6, Saitei = 15, Todoku = 110 },
 			-- 制圧された拠点に残っていた兵を、拠点の中心から外へ飛ばす時の反応と技の強さ（EnemyService.chirasu。#637）
 			Seiatsu = { Reaction = "Knockback", Tsuyosa = 46 },
+			-- 将の最期（#635 の PM判断 2026-12-25。それまでは、通常の当たりで倒すとその場に静かに寝た）。技の強さは JoninScale を掛けてから
+			-- この幅に収める。平らな地面で、通常の当たりが約 14・高さ 4、無双の最終段が約 26 スタッド（下忍より近くに落として、誰を
+			-- 討ち取ったかが見えるようにする）。止める秒は下忍より長くして、討ち取った当たりの姿を見せる
+			Sho = { Yoko = { 18, 36 }, Ue = { 32, 38 }, Tome = 0.12 },
 		},
 	},
 

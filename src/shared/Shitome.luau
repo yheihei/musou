@@ -1,5 +1,5 @@
 --!strict
--- とどめの吹き飛び（#633）。プレイヤーか将の攻撃で下忍を倒した時だけ、その場に倒れる代わりに、当たった向きへ飛ばす。
+-- とどめの吹き飛び（#633・#635）。プレイヤーか将の攻撃で下忍か将を倒した時だけ、その場に倒れる代わりに、当たった向きへ飛ばす。
 -- Roblox の API は使わない。体を動かすのは Combat/Hanno（shitome）、値は Config.luau の EnemyReaction 節の Shitome。
 --
 -- - 初速は、倒した当たりの反応（のけぞり・吹き飛び・打ち上げ）ごとに決める（shosokuOf）。生きている敵の飛び方は変えない
@@ -27,8 +27,14 @@ export type Tobi = {
 	taiku: number,
 }
 
--- 反応 reaction、攻撃元から受ける側への向き muki（水平の成分だけ使う）、技の吹き飛ばす強さ force で倒した時の初速
-function Shitome.shosokuOf(reaction: Config.Reaction, muki: vector, force: number, params: Params?): vector
+-- 反応 reaction、攻撃元から受ける側への向き muki（水平の成分だけ使う）、技の吹き飛ばす強さ force で倒した時の初速。sho は将の体か
+function Shitome.shosokuOf(
+	reaction: Config.Reaction,
+	muki: vector,
+	force: number,
+	params: Params?,
+	sho: boolean?
+): vector
 	local p = params or Config.EnemyReaction.Shitome
 	local yoko, ue = p.Nokezori.Yoko, p.Nokezori.Ue
 	if reaction == "Knockback" then
@@ -38,36 +44,42 @@ function Shitome.shosokuOf(reaction: Config.Reaction, muki: vector, force: numbe
 		yoko = math.min(math.max(force * p.Uchiage.YokoBai, p.Uchiage.YokoKagen), yoko)
 		ue = math.clamp(force * p.Uchiage.UeBai, ue, p.Uchiage.UeJogen)
 	end
+	if sho then
+		yoko = math.clamp(yoko, p.Sho.Yoko[1], p.Sho.Yoko[2])
+		ue = math.clamp(ue, p.Sho.Ue[1], p.Sho.Ue[2])
+	end
 	local flat = vector.create(muki.x, 0, muki.z)
 	local mukau = if vector.magnitude(flat) < 1e-6 then vector.zero else vector.normalize(flat)
 	return mukau * yoko + vector.create(0, ue, 0)
 end
 
--- 当たった姿で止める秒。攻撃元からの水平の離れ kyori が遠いほど遅く飛ばす。空中の体は止めない
-function Shitome.okureOf(kyori: number, airborne: boolean, params: Params?): number
+-- 当たった姿で止める秒。攻撃元からの水平の離れ kyori が遠いほど遅く飛ばす。空中の体と寝ている体は止めない。将は長く止める
+function Shitome.okureOf(kyori: number, tomenai: boolean, params: Params?, sho: boolean?): number
 	local p = params or Config.EnemyReaction.Shitome
-	if airborne then
+	if tomenai then
 		return 0
 	end
-	return math.min(p.Tome + kyori / p.Nami, p.OkureJogen)
+	return math.min((if sho then p.Sho.Tome else p.Tome) + kyori / p.Nami, p.OkureJogen)
 end
 
--- 1 体の飛び方を決める。takasa は立っている時の地面から体の中心までの高さ、ransu は 0〜1 の乱数を返す関数
+-- 1 体の飛び方を決める。tomenai は当たった姿で止めない体（空中・寝ている）か、takasa は立っている時の地面から体の中心までの高さ、
+-- ransu は 0〜1 の乱数を返す関数、sho は将の体か
 function Shitome.kimeru(
 	reaction: Config.Reaction,
 	muki: vector,
 	force: number,
 	kyori: number,
-	airborne: boolean,
+	tomenai: boolean,
 	takasa: number,
 	ransu: () -> number,
-	params: Params?
+	params: Params?,
+	sho: boolean?
 ): Tobi
 	local p = params or Config.EnemyReaction.Shitome
 	local function haba(range: number): number
 		return (ransu() * 2 - 1) * range
 	end
-	local moto = Shitome.shosokuOf(reaction, muki, force, p)
+	local moto = Shitome.shosokuOf(reaction, muki, force, p, sho)
 	local bai = 1 + haba(p.Barake.Hayasa)
 	local kaku = math.rad(haba(p.Barake.Muki))
 	local c, s = math.cos(kaku), math.sin(kaku)
@@ -85,7 +97,7 @@ function Shitome.kimeru(
 	) or 0
 	return {
 		shosoku = shosoku,
-		okure = Shitome.okureOf(kyori, airborne, p),
+		okure = Shitome.okureOf(kyori, tomenai, p, sho),
 		sori = sori,
 		hineri = haba(p.Hineri),
 		katamuki = haba(p.Katamuki),

@@ -271,6 +271,8 @@ local BELOW_MARGIN = 0.1
 local LIE_HEIGHT = 1
 -- 踏ん張りの仮エフェクトを続けて出さない秒数（多段の当たりで部品を重ねない）
 local FUNBARI_INTERVAL = 0.1
+-- 寝ている体をとどめの吹き飛びで飛ばす時、始めから反り切った姿にするために進めておく秒
+local SORIKIRI = 1
 
 -- 飛んでいるか、倒れているか、起き上がっている個体。フレームごとに動かす（倒された個体も着地するまで入る）
 local reacting: { [Body]: boolean } = {}
@@ -450,6 +452,16 @@ local function updateSeni(body: Body, state: State, now: number)
 	end
 end
 
+-- とどめの吹き飛びの寝姿の、地面から中心までの高さと、仰向けの 90 度に足す度。将は型紙ごとの寝姿（体の比率で違う）、
+-- 型紙の値が無い将と下忍は Shitome 節の値
+local function shitomeNeOf(body: Body): (number, number)
+	if body.hirumi and body.lieHeight ~= LIE_HEIGHT then
+		return body.lieHeight, body.liePitch
+	end
+	local ne = Config.EnemyReaction.Shitome.Ne
+	return ne.Takasa, ne.Katamuki
+end
+
 -- とどめの吹き飛びで、飛び始めの向きから後ろへ sori 度反らせ、縦の軸で hineri 度ひねり、横へ katamuki 度傾けた向き
 local function shitomeMukiOf(body: Body, sori: number, hineri: number, katamuki: number): CFrame
 	return body.facing
@@ -467,7 +479,8 @@ local function flightRotationOf(body: Body, state: State, now: number): CFrame
 		if haneMuki then
 			local params = Config.EnemyReaction.Shitome
 			local yose = 1 - math.exp(-3 * math.max(now - state.startedAt, 0) / params.SoriByo)
-			return haneMuki:Lerp(shitomeMukiOf(body, 90 + params.Ne.Katamuki, tobi.hineri, 0), yose)
+			local _, neKatamuki = shitomeNeOf(body)
+			return haneMuki:Lerp(shitomeMukiOf(body, 90 + neKatamuki, tobi.hineri, 0), yose)
 		end
 		return shitomeMukiOf(body, Shitome.katachiOf(tobi, now - (state.shitomeHajime or state.startedAt)))
 	end
@@ -527,13 +540,14 @@ local function shitomeChakuchi(body: Body, state: State, x: number, groundY: num
 	local params = Config.EnemyReaction.Shitome
 	local tobi = state.shitome :: Shitome.Tobi
 	local velocity = Trajectory.velocityAt(state.trajectory :: Trajectory.Trajectory, now - state.startedAt)
+	local neTakasa, neKatamuki = shitomeNeOf(body)
 	if not state.haneMuki then
 		Chakuchi.shiraseru(Vector3.new(x, groundY, z), -velocity.y)
 	end
 	local hane = Shitome.haneOf(velocity, if state.haneMuki then 1 else 0)
 	if hane then
 		-- 状態は入れ替えない（入れ替えると、飛んでいる間のモーションが頭から流れ直す）
-		local moto = Vector3.new(x, math.max(body.root.Position.Y, groundY + params.Ne.Takasa), z)
+		local moto = Vector3.new(x, math.max(body.root.Position.Y, groundY + neTakasa), z)
 		state.trajectory = Trajectory.new(moto, hane)
 		state.startedAt = now
 		state.haneMuki = body.root.CFrame.Rotation
@@ -562,8 +576,8 @@ local function shitomeChakuchi(body: Body, state: State, x: number, groundY: num
 		shitome = tobi,
 		seni = {
 			kara = body.root.CFrame,
-			made = CFrame.new(saki + Vector3.new(0, params.Ne.Takasa, 0))
-				* shitomeMukiOf(body, 90 + params.Ne.Katamuki, tobi.hineri, 0),
+			made = CFrame.new(saki + Vector3.new(0, neTakasa, 0))
+				* shitomeMukiOf(body, 90 + neKatamuki, tobi.hineri, 0),
 			startedAt = now,
 			byo = params.Suberi.Byo,
 		},
@@ -616,9 +630,8 @@ local function ashiOf(body: Body, state: State?, now: number): number
 	if not state or not tobi then
 		return body.standHeight
 	end
-	local params = Config.EnemyReaction.Shitome
 	local sori = if state.haneMuki then 90 else Shitome.katachiOf(tobi, now - (state.shitomeHajime or state.startedAt))
-	return Shitome.ashiOf(body.standHeight, params.Ne.Takasa, sori)
+	return Shitome.ashiOf(body.standHeight, shitomeNeOf(body), sori)
 end
 
 -- 足の下（HumanoidRootPart の中心から立っているときの高さまで。とどめの吹き飛びは反った体の下の端まで）に床（上を向いた面）が
@@ -1133,33 +1146,41 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 	return kekka
 end
 
--- とどめの吹き飛びで飛ばす体か。今は骨の体の下忍だけ（上忍・首領と、倒れる姿の作りが違う獣の体・R15 の体は今までどおり）
+-- とどめの吹き飛びで飛ばす体か。骨の体の下忍と将だけ（倒れる姿の作りが違う獣の体・R15 の体は今までどおり）
 function Hanno.shitomeKa(body: Body): boolean
-	return body.taore and not body.seni and body.hirumi == nil
+	return body.taore
 end
 
--- 倒した当たり hit で飛ばす（とどめの吹き飛び。#633）。shitomeKa の体だけに呼ぶ
+-- 倒した当たり hit で飛ばす（とどめの吹き飛び。#633・#635）。shitomeKa の体だけに呼ぶ。のけぞりの窓のある体（将）は将の値で飛ばす。
+-- 寝ている体は、立たせずに、その高さから反った姿のまま飛ばす（立ったまま倒し始めたばかりの体 taore は、まだ立っている）
 function Hanno.shitome(body: Body, hit: Hit, now: number)
 	local state = body.state
 	local position = body.root.Position
 	local muki = hit.muki or (position - hit.origin)
 	local airborne = state ~= nil and state.kind == "Air"
-	local lying = state ~= nil and (state.kind == "Down" or state.kind == "GetUp")
-	local from = if lying
-		then Vector3.new(position.X, (body.groundY or position.Y) + body.standHeight, position.Z)
-		else position
+	local neteiru = state ~= nil and state.taore == nil and (state.kind == "Down" or state.kind == "GetUp")
 	local force = hit.force * if hit.futtobi then Futtobi.bairitsuOf(body.futtobi) else body.scale
 	local kyori = Vector3.new(position.X - hit.origin.X, 0, position.Z - hit.origin.Z).Magnitude
-	local tobi = Shitome.kimeru(hit.reaction, muki, force, kyori, airborne, body.standHeight, math.random)
+	local tobi = Shitome.kimeru(
+		hit.reaction,
+		muki,
+		force,
+		kyori,
+		airborne or neteiru,
+		body.standHeight,
+		math.random,
+		nil,
+		body.hirumi ~= nil
+	)
 	local maeKiroku = state and state.kiroku
 	if maeKiroku then
-		Futtobi.owaru(maeKiroku, now, from, "Yarinaoshi")
+		Futtobi.owaru(maeKiroku, now, position, "Yarinaoshi")
 	end
-	startFlight(body, tobi.shosoku, from, hit.origin, now, hit.reaction)
+	startFlight(body, tobi.shosoku, position, hit.origin, now, hit.reaction)
 	local tobiState = body.state :: State
 	tobiState.shitome = tobi
 	tobiState.startedAt = now + tobi.okure
-	tobiState.shitomeHajime = now + tobi.okure
+	tobiState.shitomeHajime = if neteiru then now - SORIKIRI else now + tobi.okure
 	tobiState.kiroku = Futtobi.hajime(
 		body.model.Name,
 		body.futtobi,
@@ -1168,7 +1189,7 @@ function Hanno.shitome(body: Body, hit: Hit, now: number)
 		hit.force,
 		1,
 		tobi.shosoku,
-		from,
+		position,
 		now
 	)
 end

@@ -4064,7 +4064,12 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 			hit = nil
 		end
 	end
-	-- 止めの一撃（倒れた後に届く）でも飛ばす。倒れた個体は着地して倒れたまま残る（Combat/Hanno）
+	-- 止めの一撃（倒れた後に届く）は、下忍と同じとどめの吹き飛びで飛ばす（#635。兵の斬りは上で外れ、毒と交戦の計算の損害は当たりを
+	-- 持たないので、その場に倒れたまま）。着地して倒れたまま残る（Combat/Hanno）
+	if hit and kotai.dying and Hanno.shitomeKa(kotai.body) then
+		Hanno.shitome(kotai.body, hit, now)
+		return
+	end
 	if hit then
 		local run = kotai.run
 		local taeruMade = if run then run.taeruMade else nil

@@ -23,6 +23,8 @@ local PARAMS: Shitome.Params = {
 	Suberi = { Kyori = 1.5, Byo = 0.2 },
 	Ne = { Takasa = 0.6, Katamuki = 10 },
 	Kemuri = { Kankaku = 0.1, Kazu = 6, Saitei = 15, Todoku = 100 },
+	Seiatsu = { Reaction = "Knockback", Tsuyosa = 40 },
+	Sho = { Yoko = { 25, 40 }, Ue = { 28, 35 }, Tome = 0.12 },
 }
 local EAST = vector.create(1, 0, 0)
 
@@ -47,6 +49,14 @@ test(
 		expect(Shitome.shosokuOf("Launch", EAST, 45, PARAMS).y).toBe(45)
 	end
 )
+
+test("将は、弱い当たりでも強い当たりでも、将の幅の中で飛ぶ", function()
+	local yowai = Shitome.shosokuOf("Launch", EAST, 5, PARAMS, true)
+	expect(yowai.x).toBe(25)
+	expect(yowai.y).toBe(28)
+	expect(Shitome.shosokuOf("Knockback", EAST, 90, PARAMS, true).x).toBe(40)
+	expect(Shitome.okureOf(0, false, PARAMS, true)).toBeNear(0.12)
+end)
 
 test("攻撃元に近い体から順に飛び、空中の体は止めない", function()
 	expect(Shitome.okureOf(0, false, PARAMS)).toBeNear(0.05)
