@@ -35,7 +35,7 @@ local OugiMisebaController = {}
 
 local player = Players.LocalPlayer
 local P = Config.OugiMiseba
--- 大演出の順番・画面の色・画角・曲へ渡す名前。最後の一撃の光は、溜めの色が戻りきる前に重なるので別の名前にする
+-- 大演出の順番を尋ねる時と、画面の色・画角・曲へ渡す名前。最後の一撃の光は、溜めの色が戻りきる前に重なるので別の名前にする
 local NAMAE = "Ougi"
 local HIKARI = "OugiHikari"
 
@@ -69,7 +69,6 @@ end
 local function yameru()
 	local k = kai
 	kai = nil
-	DaiEnshutsuKanri.owaru(NAMAE)
 	GamenIro.modosu(NAMAE, P.Yameru)
 	JibunAkari.kesu(P.Yameru)
 	Gakaku.oku(NAMAE, 0, P.Yameru)
@@ -84,7 +83,6 @@ local function shizumeru(yotei: OugiMiseba.Yotei, okure: number)
 	local iro = P.Iro
 	-- 最初の当たりで開くように、それまで沈めておく
 	local tame = math.max(yotei.saisho - okure - iro.Iri, 0)
-	DaiEnshutsuKanri.hajimeru(NAMAE, iro.Iri + tame)
 	local yoru = OugiMiseba.yoruKa(Lighting.ClockTime, YamiController.omo())
 	local bai = if yoru then iro.Yoru else 1
 	GamenIro.osu(
@@ -203,12 +201,6 @@ function OugiMisebaController.start()
 	kiroku:SetAttribute("HikariKaisu", 0)
 	kiroku:SetAttribute("ChudanKaisu", 0)
 	kiroku.Parent = workspace
-	-- 上の大演出か危機に譲る。曲は、最後の一撃まで下げたままにする
-	DaiEnshutsuKanri.onUchikiri(NAMAE, function()
-		GamenIro.modosu(NAMAE, Config.Sumiobi.Uchikiri)
-		JibunAkari.kesu(Config.Sumiobi.Uchikiri)
-		Gakaku.oku(NAMAE, 0, Config.Sumiobi.Uchikiri)
-	end)
 	GekihaHyoji.onHazureru(yameru)
 	player:GetAttributeChangedSignal(Tegotae.ATTRIBUTE):Connect(tegotaeGaKita)
 	player.CharacterAdded:Connect(mimamoru)
