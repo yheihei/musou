@@ -14,7 +14,8 @@
 --   部隊の孤立・撤退は兵站線で決め、自軍の落石だけが理由なら起こさない（#114 の PM判断 2026-10-24 15:45「道を通れない」と
 --   「兵站が切れた」を分ける。iwaListOf の岩に兵站線を切る軍 heitansen を添え、Hoshin の兵站の見方で見る）
 --
--- - 近くに落石地点が無ければ発動できず（NoTarget）、枚は未使用のまま残る
+-- - 近くに落石地点が無ければ発動できず（NoTarget）、枚は未使用のまま残る。罠だけの地点（目印の WanaDake。#665）は選ばず、窮地が
+--   名指し（Context の meizashi）で使う
 -- - 一番近い落石地点に岩があれば、重ねて使えない（AlreadyActive）
 -- - 効果時間は Config.luau の Hikei 節の Duration.Rakuseki。過ぎるかステージが終わったら、岩を消して区間を戻す。
 --   同じ区間でほかの岩が同じ軍の兵站線を切っていれば、その軍の兵站線は切ったままにする
@@ -119,6 +120,8 @@ type Active = {
 	-- 試合の終わりまで残すか（期限なしの効果にしたか）と、残さない理由（Rakuseki.kimeru）
 	nokosu: boolean,
 	riyu: Rakuseki.Riyu?,
+	-- 名指しで落とした岩か（窮地。#665。呼んだ側が崩すまで残し、残すかを決め直さない）
+	meizashi: boolean?,
 }
 
 -- 落石地点 ID から引く、岩を落とした落石地点
@@ -615,7 +618,11 @@ local function removeRocks(chitenId: string)
 end
 
 local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
-	local chiten = HaichiService.nearestRakusekiChiten(context.position)
+	-- 名指しの地点（窮地。#665）は、距離を見ずにそこへ落とす
+	local meizashi = context.meizashi
+	local chiten = if meizashi
+		then HaichiService.rakusekiChitenOf(meizashi)
+		else HaichiService.nearestRakusekiChiten(context.position)
 	if not chiten then
 		return false, "NoTarget"
 	end
@@ -632,6 +639,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	table.insert(iwa, iwaOf(chiten.id, chiten.kyotenA, chiten.kyotenB, kouka))
 	local hazusu = hazusuNow()
 	local kekka = Rakuseki.kimeru(iwa, isEizoku(), hazusu, tsunagariNow())[#iwa]
+	local nokosu = kekka.nokosu or meizashi ~= nil
 	local effect = HikeiService.addEffect({
 		hikei = HIKEI_ID,
 		user = context.user,
@@ -640,7 +648,8 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		targetGun = nil,
 		now = context.now,
 		-- 残す岩は期限なし。残さない岩は Hikei 節の Duration.Rakuseki
-		duration = if kekka.nokosu then math.huge else nil,
+		-- （名指しの地点の岩は、呼んだ側（窮地。#665）が崩すまで残す）
+		duration = if nokosu then math.huge else nil,
 	})
 	if not effect then
 		return false, "NoTarget"
@@ -654,8 +663,9 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		tomeru = kouka.tomeru,
 		userName = context.userName,
 		jun = lastJun,
-		nokosu = kekka.nokosu,
-		riyu = kekka.riyu,
+		nokosu = nokosu,
+		riyu = if nokosu then nil else kekka.riyu,
+		meizashi = if meizashi then true else nil,
 	}
 	HeitansenService.block(
 		chiten.kyotenA,
@@ -676,8 +686,8 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		kukan = `{chiten.kyotenA}-{chiten.kyotenB}`,
 		heitansen = kouka.heitansen,
 		user = context.userName,
-		nokosu = kekka.nokosu,
-		riyu = kekka.riyu,
+		nokosu = nokosu,
+		riyu = if nokosu then nil else kekka.riyu,
 		hanare = if hanare > 0 then hanare else nil,
 	})
 	return true, nil
@@ -736,6 +746,11 @@ local function kimenaosu(): { string }
 	for index, item in list do
 		local entry = item.entry
 		local result = kekka[index]
+		if entry.meizashi then
+			-- 窮地の岩（#665）は、呼んだ側が崩すまで残す
+			table.insert(lines, iwaText(item.id, entry, now))
+			continue
+		end
 		entry.nokosu = result.nokosu
 		entry.riyu = result.riyu
 		local effect = entry.effect

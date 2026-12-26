@@ -479,6 +479,12 @@ local definitions: { [string]: string } = {
 	KyuchiOreiUka = "借りができたわね。…急ぎましょう",
 	KyuchiFukakuFukuheiOto = "わっ、囲まれてる！？ いつの間に…！",
 	KyuchiFukakuFukuheiUka = "…不覚ね。狐たちにも気付かせないなんて",
+	-- 甲賀2 の作り直し（#665）の災難ごとの一言とコンガのお礼。親 #656 の表の文（KyuchiFukakuFukuheiKonga だけ PM の仮の文）
+	KyuchiFukakuRakusekiUka = "道が塞がれた…！ 囲まれているわ！",
+	KyuchiFukakuHinoteOto = "あつっ！ 火だよ、火！ 誰か来てー！",
+	KyuchiFukakuBunshinKonga = "狐白が、ふたり…！？ どっちが本物なの！？",
+	KyuchiFukakuFukuheiKonga = "うわっ、後ろからも…！ 囲まれちゃったよ！",
+	KyuchiOreiKonga = "ありがとう…！ 橋で、みんなを待ってるね",
 	TaihiFuma1 = "くそっ、一度引く！",
 	TaihiFuma2 = "ここは退く。風魔はまだ折れん",
 	TaihiFuma3 = "隊をまとめて出直す",
@@ -722,6 +728,10 @@ local sakidashiIds: { [string]: true } = {
 	KyuchiFukakuFukuheiKarma = true,
 	KyuchiFukakuFukuheiOto = true,
 	KyuchiFukakuFukuheiUka = true,
+	KyuchiFukakuRakusekiUka = true,
+	KyuchiFukakuHinoteOto = true,
+	KyuchiFukakuBunshinKonga = true,
+	KyuchiFukakuFukuheiKonga = true,
 	-- 甲賀2 の罠が開いた時の 2 行と、3 隊が渡り切った時の 2 行（#660）。目標の札や囲まれた将の一言より先に出す
 	Koga2Wana1 = true,
 	Koga2Wana2 = true,

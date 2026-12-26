@@ -83,6 +83,9 @@ export type Context = {
 	-- 地域で使う時の大火計地域の ID（敵の罠。#275。HikeiService.useAt）。渡すと、registerChiiki した地域の形の処理で効き、
 	-- 予兆は Config.luau の Wana 節の YochoByo 秒（地域の枠の点滅）
 	chiiki: string?,
+	-- 名指しの落石地点か大火計地域の ID（窮地。#665。HikeiService.useAt）。渡すと、一番近い場所を選ぶ代わりにその場所で、ふだんの
+	-- 処理のまま使う（落石は道を塞ぐ岩、大火計は敵軍の予兆のまま）。罠だけの場所（wanaDake）も使え、距離は見ない
+	meizashi: string?,
 }
 
 export type Eikyo = HikeiNoticeBunrui.Hokoku
@@ -527,14 +530,17 @@ end
 
 -- 持ち込み・使用記録を通さずに、軍 gun の秘計 hikeiId を位置 position で発動する（敵の罠。#270。WanaService）。userId は
 -- 効果と知らせの発動者の ID（罠ごとに別）、name は知らせの名前（罠の名前の符号。#420）。予兆（敵軍の大火計）・発動の知らせは秘計の入口と同じ。
--- 使用記録・士気の「秘計を使った」は付けない（罠の士気は WanaService が決める）。発動できれば true、できなければ false と理由
+-- 使用記録・士気の「秘計を使った」は付けない（罠の士気は WanaService が決める）。発動できれば true、できなければ false と理由。
+-- chiiki は地域の形の処理（道を塞がない石など）で効かせる地域、meizashi は、ふだんの処理のまま使う落石地点か大火計地域の名指し
+-- （#665。Context の meizashi）
 function HikeiService.useAt(
 	userId: string,
 	name: string,
 	gun: Gun.Gun,
 	hikeiId: string,
 	position: Vector3,
-	chiiki: string?
+	chiiki: string?,
+	meizashi: string?
 ): (boolean, Hikei.UseFailure?)
 	local handler = if chiiki then chiikiHandlers[hikeiId] or handlers[hikeiId] else handlers[hikeiId]
 	if StageService.getPhase() ~= "Battle" or not handler then
@@ -551,6 +557,7 @@ function HikeiService.useAt(
 		now = HikeiService.now(),
 		eikyo = { hokoku = false, uketa = {} },
 		chiiki = chiiki,
+		meizashi = meizashi,
 	}
 	-- 地域の予兆のある発動は、地域の近くにいる受け手の知らせに当たりまでの秒（予兆 + 秘計ごとの当たりの遅れ。Wana.atariByoOf。
 	-- #292）を載せる（#287。受け手の帯はその秒まで押し出されない）

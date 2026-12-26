@@ -418,6 +418,39 @@ function Kosen.joninDataNerai(nerai: { Pair }, mieruKa: (id: string) -> boolean)
 	return result
 end
 
+-- 片方向の攻撃 nerai に、部隊の交戦が無くても斬り合う 2 人の組 kumi（伏兵の頭 → 囲まれた将。#665 の窮地の行の欄 kashiraDake）を
+-- 足した並び。頭と将それぞれの、まだ攻撃を向ける相手のいない側だけに、互いへの攻撃を 1 つ足す（部隊の交戦で相手を選んだ側は、その
+-- 相手のまま）。何人もの頭が同じ将を囲んでいれば、頭は全員が将を攻め、将は ID の小さい頭を 1 人だけ攻める。tatakaeru が false の
+-- 上忍（倒れた・部隊から離れた）の組は足さない。引数の表は書き換えない
+function Kosen.kumiTasu(nerai: { Pair }, kumi: { [string]: string }, tatakaeru: (id: string) -> boolean): { Pair }
+	if next(kumi) == nil then
+		return nerai
+	end
+	local result = table.clone(nerai)
+	local semeru: { [string]: boolean } = {}
+	for _, pair in nerai do
+		semeru[pair.a] = true
+	end
+	local kashira: { string } = {}
+	for id in kumi do
+		table.insert(kashira, id)
+	end
+	table.sort(kashira)
+	for _, id in kashira do
+		local sho = kumi[id]
+		if not tatakaeru(id) or not tatakaeru(sho) then
+			continue
+		end
+		for _, pair in { { a = id, b = sho }, { a = sho, b = id } } do
+			if not semeru[pair.a] then
+				semeru[pair.a] = true
+				table.insert(result, pair)
+			end
+		end
+	end
+	return result
+end
+
 -- 上忍同士の戦いで、片方向の攻撃 nerai（a が b を攻撃する。joninNerai）を dt 秒続けた後の、攻撃された上忍の体力を返す
 -- （キャラクター ID から体力。攻撃されなかった上忍は入らない）。与ダメージは sides の今の体力・攻撃・防御・士気で一度に求め
 -- （攻撃の順で結果が変わらない）、攻撃1つにつき1回だけ数え、同じ上忍への攻撃は足し合わせる。sides に無い上忍の攻撃と、
