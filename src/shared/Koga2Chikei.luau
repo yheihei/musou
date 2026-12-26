@@ -328,8 +328,9 @@ local function oneKa(ax: number, z: number): boolean
 	return ax < yoko
 end
 
--- 尾根の南と北の先を、道の間が狭くなりきる手前で断つ所（z。外の値で 0、内の値で 1）。くさび形の先を残すと、背を伝って登れる
-Koga2Chikei.ONE_SAKI = { minami = { soto = 306, uchi = 298 }, kita = { soto = -486, uchi = -478 } }
+-- 尾根の南と北の先を、道の間が狭くなりきる手前で断つ所（z。外の値で 0、内の値で 1）。くさび形の先を残すと、背を伝って登れる。
+-- 南は地形を描く点の列（4 刻みの 2・6・10…）2 つで立てきる（間に点が入ると、低い東の尾根に跳んで乗れる段ができる）
+Koga2Chikei.ONE_SAKI = { minami = { soto = 290, uchi = 286 }, kita = { soto = -486, uchi = -478 } }
 
 function Koga2Chikei.yamaHaba(x: number, z: number): number
 	local s, e = U.narasu(Koga2Chikei.DAN_BAIRITSU, x, z)
