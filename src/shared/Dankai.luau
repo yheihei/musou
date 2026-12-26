@@ -932,7 +932,8 @@ local definitions: { [string]: Teigi } = {
 					{
 						shurui = "JoninHanareru",
 						jonin = { "KariKongaKo" },
-						ichi = { kyoten = "HashiMukou", zure = { x = 230, z = 40 } },
+						-- 川べりを東の山ぎわまで
+						ichi = { kyoten = "HashiMukou", zure = { x = 122, z = 70 } },
 						okure = 14,
 					},
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
