@@ -18,7 +18,7 @@ local YamaChikei = require("./YamaChikei")
 
 local Koga2Chikei = {}
 
-Koga2Chikei.VERSION = "2026-12-27.1"
+Koga2Chikei.VERSION = "2026-12-27.2"
 Koga2Chikei.STAGE = "Koga2"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Koga2Chikei.MARK = "Koga2KeshikiChikei"
@@ -48,6 +48,19 @@ Koga2Chikei.YAMA_KATAMUKI = 2
 Koga2Chikei.YAMA_HANARE = {}
 -- 見えない壁の下と上の端（y）
 Koga2Chikei.MIENAI_KABE = { shita = -10, ue = 340 }
+-- 尾根の背の見えない壁（谷から谷へ山を越えさせない。急な崖でも、跳び続けると少しずつ登れる）。横道で切れた尾根ごとに、背の
+-- 線 x を、南の足もと z0 から北の足もと z1 まで塞ぐ。地形の形を変えたら、足もとの z も測り直す（平らな道へ出さない）
+local function oneKabe(name: string, x: number, z0: number, z1: number): YamaChikei.TasuKabe
+	return { name = name, x = x, z = (z0 + z1) / 2, sizeX = 4, sizeZ = z0 - z1 }
+end
+Koga2Chikei.TASU_KABE = {
+	oneKabe("OneNishi1", -96, 289, 58),
+	oneKabe("OneNishi2", -96, -26, -147),
+	oneKabe("OneNishi3", -96, -238, -478),
+	oneKabe("OneHigashi1", 96, 289, 60),
+	oneKabe("OneHigashi2", 96, -33, -154),
+	oneKabe("OneHigashi3", 96, -238, -478),
+}
 -- 門の壁の厚み・高さ・沈み（Config.Mon と同じ。甲賀2 に門は無い）
 Koga2Chikei.KABE = { atsusa = 4, takasa = 24, shizumi = 3 }
 

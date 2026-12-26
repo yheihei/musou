@@ -54,6 +54,9 @@ export type Sawa = {
 export type TomeTen = { x: number, z: number, takasa: number? }
 export type Hani = { minX: number, maxX: number, minZ: number, maxZ: number, soko: number }
 
+-- 見えない壁を足す四角（真ん中と大きさ。省ける表 TASU_KABE の 1 行。置くのは KeshikiDogu.buildKabe）
+export type TasuKabe = { name: string, x: number, z: number, sizeX: number, sizeZ: number }
+
 -- ステージの設定。値の意味は Iga4Chikei.luau の同じ名前の欄
 export type Settei = {
 	VERSION: string,
@@ -72,6 +75,7 @@ export type Settei = {
 	YAMA_KATAMUKI: number,
 	YAMA_HANARE: { { x0: number, x1: number, z0: number, z1: number, hashi: number, kara: number, katamuki: number } },
 	KABE: { atsusa: number, takasa: number, shizumi: number },
+	TASU_KABE: { TasuKabe }?,
 	KYOTEN: { Dai },
 	MON: { MonDan },
 	OBI_NOBASU: number,

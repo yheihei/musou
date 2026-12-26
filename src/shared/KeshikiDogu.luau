@@ -395,8 +395,8 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 		return parts
 	end
 
-	-- 見えない壁を親 folder の下に組む（フォルダにタグ NotGround。門の壁の四角と外周の壁の四角を y shita〜ue で塞ぐ）。
-	-- 部品の数を返す
+	-- 見えない壁を親 folder の下に組む（フォルダにタグ NotGround。門の壁の四角と外周の壁の四角と、ステージが足す四角
+	-- （TASU_KABE。省ける）を y shita〜ue で塞ぐ）。部品の数を返す
 	function D.buildKabe(env: Env, folder: any, dan: number): number
 		local Yama = env.yama
 		local center = Yama.CENTER
@@ -428,6 +428,9 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 		for _, kabe in Yama.kabeOf(dan) do
 			kazu[kabe.mon] = (kazu[kabe.mon] or 0) + 1
 			oku(`{kabe.mon}{kazu[kabe.mon]}`, kabe.x, kabe.z, kabe.sizeX, kabe.sizeZ)
+		end
+		for _, kabe in Yama.TASU_KABE or {} do
+			oku(kabe.name, kabe.x, kabe.z, kabe.sizeX, kabe.sizeZ)
 		end
 		group.Parent = folder
 		return parts
