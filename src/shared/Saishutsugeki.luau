@@ -81,7 +81,7 @@ export type Kind = "Kyoten" | "Taihi" | "Kiken" | "None"
 
 export type Decision = {
 	kind: Kind,
-	-- 出す拠点の ID（Taihi は本陣）。None は nil
+	-- 出す拠点の ID（Taihi は本陣か、指定の拠点）。None は nil
 	kyoten: string?,
 	-- 候補のうち危険として外した拠点と理由（一覧の順）
 	excluded: { { id: string, reason: KikenReason } },
@@ -411,7 +411,7 @@ export type Jogai = { id: string, reason: JogaiReason }
 -- 退避地点の目印（プレースの <区画>.Mejirushi.TaihiChiten。ADR 0006）
 export type TaihiChitenInput = {
 	id: string,
-	-- 退避先にする本陣の拠点 ID（Attribute の Kyoten）
+	-- 退避先にする拠点 ID（Attribute の Kyoten。本陣か、段の欄 saishutsugeki で再出撃を絞る拠点。#666）
 	kyoten: string,
 	x: number,
 	z: number,
@@ -434,6 +434,8 @@ export type IkisakiInput = {
 	-- 相手の本陣の中心（近くに敵がいないとき、退避側をその反対にする）
 	teki: { x: number, z: number }?,
 	taihiChiten: { TaihiChitenInput }?,
+	-- 再出撃をこの拠点だけにする（段の欄 saishutsugeki。#666）。一覧に無い拠点なら、無いのと同じ
+	shitei: string?,
 	-- (x, z) の面を上から順に返す。省くと足場を調べない（どこでも目印の高さに立てる）
 	probe: ((x: number, z: number) -> { Men })?,
 	params: Params?,
@@ -441,7 +443,7 @@ export type IkisakiInput = {
 
 export type Ikisaki = {
 	kind: Kind,
-	-- 出す拠点の ID（Taihi は本陣）。None は nil
+	-- 出す拠点の ID（Taihi は本陣か、指定の拠点）。None は nil
 	kyoten: string?,
 	-- 使った退避地点の ID。本陣の退避側か中心なら nil
 	taihi: string?,
@@ -542,8 +544,14 @@ local function byDistance(list: { KyotenInput }, x: number, z: number): { Kyoten
 	return sorted
 end
 
--- 本陣 honjin の退避地点のうち、安全で立てる地点（一番近い敵から一番遠いもの）。外した地点は taihiExcluded に足す
-local function taihiChitenOf(input: IkisakiInput, honjin: KyotenInput, taihiExcluded: { Jogai }): (string?, Spot?)
+-- 本陣 honjin の退避地点のうち、安全で立てる地点（一番近い敵から一番遠いもの）。外した地点は taihiExcluded に足す。
+-- kikenMo なら、敵の近い地点も外さない（指定の拠点。#666）
+local function taihiChitenOf(
+	input: IkisakiInput,
+	honjin: KyotenInput,
+	taihiExcluded: { Jogai },
+	kikenMo: boolean?
+): (string?, Spot?)
 	local bestId: string? = nil
 	local bestSpot: Spot? = nil
 	local bestMargin = -math.huge
@@ -552,7 +560,7 @@ local function taihiChitenOf(input: IkisakiInput, honjin: KyotenInput, taihiExcl
 			continue
 		end
 		local kiken = Saishutsugeki.kikenAt(chiten.x, chiten.z, input.kiken, input.params)
-		if kiken then
+		if kiken and not kikenMo then
 			table.insert(taihiExcluded, { id = chiten.id, reason = kiken })
 			continue
 		end
@@ -573,7 +581,8 @@ local function taihiChitenOf(input: IkisakiInput, honjin: KyotenInput, taihiExcl
 end
 
 -- gun の軍のプレイヤーが (x, z) で倒れたときの再出撃の行き先と、立つ場所。
--- 安全な拠点（立てるもの、近い順）、本陣の退避地点、本陣の退避側、本陣の中心、危険な拠点の順に探す
+-- 安全な拠点（立てるもの、近い順）、本陣の退避地点、本陣の退避側、本陣の中心、危険な拠点の順に探す。
+-- 指定の拠点（shitei。#666）があれば、拠点の軍・兵站線・敵の近さによらず、その拠点の退避地点、退避側、中心の順に探す
 function Saishutsugeki.ikisaki(input: IkisakiInput): Ikisaki
 	local excluded: { Jogai } = {}
 	local taihiExcluded: { Jogai } = {}
@@ -605,6 +614,33 @@ function Saishutsugeki.ikisaki(input: IkisakiInput): Ikisaki
 			taihiExcluded = taihiExcluded,
 		}
 	end
+	-- 拠点の退避地点、退避側、中心の順に探す
+	local function taihiKara(kyoten: KyotenInput, kikenMo: boolean): Ikisaki
+		local taihiId, taihiSpot = taihiChitenOf(input, kyoten, taihiExcluded, kikenMo)
+		if taihiSpot then
+			return result("Taihi", kyoten.id, taihiId, taihiSpot)
+		end
+		local side = Saishutsugeki.taihiOf(kyoten, input.kiken, input.index, input.teki, input.params)
+		local point, y, reason =
+			firstStand(input, { { x = side.x, z = side.z }, { x = kyoten.x, z = kyoten.z } }, kyoten.y or 0)
+		if point and y then
+			return result(
+				"Taihi",
+				kyoten.id,
+				nil,
+				{ x = point.x, y = y, z = point.z, facingX = side.facingX, facingZ = side.facingZ }
+			)
+		end
+		table.insert(taihiExcluded, { id = kyoten.id, reason = reason or "NoGround" })
+		return result("Taihi", kyoten.id, nil, nil)
+	end
+	if input.shitei then
+		for _, kyoten in input.kyoten do
+			if kyoten.id == input.shitei then
+				return taihiKara(kyoten, true)
+			end
+		end
+	end
 	if #safe == 0 and #dangerous == 0 then
 		return result("None", nil, nil, nil)
 	end
@@ -616,23 +652,7 @@ function Saishutsugeki.ikisaki(input: IkisakiInput): Ikisaki
 		table.insert(excluded, { id = kyoten.id, reason = reason or "NoGround" })
 	end
 	if honjin then
-		local taihiId, taihiSpot = taihiChitenOf(input, honjin, taihiExcluded)
-		if taihiSpot then
-			return result("Taihi", honjin.id, taihiId, taihiSpot)
-		end
-		local side = Saishutsugeki.taihiOf(honjin, input.kiken, input.index, input.teki, input.params)
-		local point, y, reason =
-			firstStand(input, { { x = side.x, z = side.z }, { x = honjin.x, z = honjin.z } }, honjin.y or 0)
-		if point and y then
-			return result(
-				"Taihi",
-				honjin.id,
-				nil,
-				{ x = point.x, y = y, z = point.z, facingX = side.facingX, facingZ = side.facingZ }
-			)
-		end
-		table.insert(taihiExcluded, { id = honjin.id, reason = reason or "NoGround" })
-		return result("Taihi", honjin.id, nil, nil)
+		return taihiKara(honjin, false)
 	end
 	local sorted = byDistance(dangerous, input.x, input.z)
 	for _, kyoten in sorted do

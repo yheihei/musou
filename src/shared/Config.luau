@@ -1641,6 +1641,19 @@ export type EventSceneDoguSection = {
 	},
 }
 
+-- 戦闘中に橋が落ちる段の効果（#666。HashiOchi.luau・HashiService・HashiOchiController）
+export type HashiOchiSection = {
+	Yokoku: number,
+	Kuzureru: number,
+	OkuKyori: number,
+	PlayerWa: number,
+	ShoWa: number,
+	TaiWa: number,
+	KishiYohaku: number,
+	Oto: string,
+	Hibana: { Kazu: number, Rate: number, Hayasa: { number }, Okisa: number, Byo: { number } },
+}
+
 export type EventSceneMachiSection = {
 	Jogen: number,
 	Koma: number,
@@ -4492,6 +4505,7 @@ export type Config = {
 	ShubiChuo: ShubiChuoSection,
 	EventSceneMachi: EventSceneMachiSection,
 	EventSceneDogu: EventSceneDoguSection,
+	HashiOchi: HashiOchiSection,
 	EventSceneYori: EventSceneYoriSection,
 	Jittaikaken: JittaikakenSection,
 	Kogun: KogunSection,
@@ -12557,6 +12571,20 @@ local Config: Config = {
 			HerasuBai = 0.8,
 			Akari = { Iro = { 255, 238, 218 }, Hikari = 0.9, Todoku = 16 },
 		},
+	},
+
+	-- 戦闘中に橋が落ちる段の効果 HashiOchi（#666）。落ち方と爆発の輪は、イベントシーンと同じ EventSceneDogu.Kuzusu
+	HashiOchi = {
+		Yokoku = 2, -- 爆ぜる何秒前から、橋に火花を出すか
+		Kuzureru = 1.8, -- 落とす手順の秒（勝った後のシーンの Kuzusu の time と同じ）
+		OkuKyori = 25, -- 敵を移す所の、橋向こうの陣の範囲の縁から奥への距離（スタッド）
+		PlayerWa = 9, -- 陣へ移すプレイヤーを並べる輪の半径
+		ShoWa = 18, -- 陣へ移す隊（将と兵）を並べる輪の半径
+		TaiWa = 30, -- 陣の奥へ移す敵の隊を並べる輪の半径
+		KishiYohaku = 12, -- 増援の道筋を切る所の、川の縁からの距離（兵が出る輪が川へ掛からない）
+		Oto = "OugiKaton", -- 爆ぜる音（Sounds.luau の名前）
+		-- 火花の予兆。Kazu は火花を出す所の数、Rate は 1 か所の 1 秒の粒の数、Hayasa は飛ぶ速さ、Okisa は粒の大きさ、Byo は残る秒
+		Hibana = { Kazu = 6, Rate = 45, Hayasa = { 10, 22 }, Okisa = 0.55, Byo = { 0.35, 0.8 } },
 	},
 
 	-- イベントシーンの寄せたショット（#415 の PM判断 2026-12-09 17:10 の side④。シーンの欄 yori。EventScenes.yoriOf）。

@@ -20,7 +20,7 @@
 | つながりの道筋 | `<区画>.Mejirushi.Tsunagari` の下のフォルダ | `1`、`2` と進む順の経由点 | 経由点の位置 | フォルダに `KyotenA`・`KyotenB` |
 | 落石地点 | `<区画>.Mejirushi.RakusekiChiten` | 地点 ID | 岩を落とす位置 | `KyotenA`・`KyotenB` |
 | 大火計地域 | `<区画>.Mejirushi.DaikakeiChiiki` | 地域 ID | 範囲の中心・大きさ・向き | なし |
-| 再出撃の退避地点 | `<区画>.Mejirushi.TaihiChiten` | 地点 ID | 立つ位置と向き（下の面を地面に合わせる） | `Kyoten`（退避先の本陣の拠点 ID） |
+| 再出撃の退避地点 | `<区画>.Mejirushi.TaihiChiten` | 地点 ID | 立つ位置と向き（下の面を地面に合わせる） | `Kyoten`（退避先の拠点 ID） |
 | 門 | `<区画>.Mejirushi.Mon` | 門 ID | 口の中心と幅（X の大きさ）。壁は口の左右へ、区画の端まで延ばす | `KyotenA`・`KyotenB`（くぐるつながりの両端）、`Aki`（開始時に開いているか） |
 | イベントシーンのカメラ | `<区画>.Mejirushi.EventScene.<シーン ID>.Camera` | ショットの名前 | カメラの位置と向き | なし |
 | イベントシーンの役者 | `<区画>.Mejirushi.EventScene.<シーン ID>.Yakusha` | NPC はキャラクター ID、出撃したプレイヤーは `Player1`〜`Player4` | 立ち位置と向き | なし |

@@ -1048,6 +1048,46 @@ local function pickSpot(
 	return saisho
 end
 
+-- 橋が落ちた時（#666）に、出ている個体を部隊の今の位置の周りへ移す。zenbu の部隊は全部の個体を、ほかの部隊は、川（つないだ
+-- 1 枚。KukakuService.kawaOf）の上にいるか、部隊との間を川が隔てる個体だけを移す。立てる位置が無いか、吹き飛んでいて移せない
+-- 個体は、部隊へ戻す。移した数と戻した数を返す
+function GeninKotaiService.kishiNaosu(zenbu: { [string]: boolean }): (number, number)
+	local stageId = StageService.getStage()
+	local kawa = KukakuService.kawaOf(stageId)
+	local stage = Stages.get(stageId)
+	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
+	local utsushita, modoshita = 0, 0
+	for id, list in kotai do
+		local butai = ButaiService.get(id)
+		if not butai or butai.gun ~= kotaiGun[id] then
+			continue
+		end
+		for _, model in table.clone(list) do
+			local position = EnemyService.positionOf(model)
+			if
+				not position
+				or not (
+					zenbu[id]
+					or Kawa.naka(kawa, position.X, position.Z)
+					or Kawa.kakaru(kawa, butai.position, { x = position.X, z = position.Z })
+				)
+			then
+				continue
+			end
+			local spot = if bounds
+				then pickSpot(butai.position, butai.gun, bounds, 0, Config.GeninKotai.Spread)
+				else nil
+			if spot and EnemyService.utsusu(model, spot.X, spot.Z) then
+				utsushita += 1
+			elseif returnKotai(model, "Mukou") then
+				modoshita += 1
+			end
+		end
+		prune(id)
+	end
+	return utsushita, modoshita
+end
+
 -- 戦場を見ているメンバー（watchers）全員から KaramachiMinDistance より離れているか（空待ちで視界の中に出すとき、目の前に出さない）
 local function awayFromAll(position: Vector3, watchers: { KotaiHaibun.Member }): boolean
 	local minDistance = Config.GeninKotai.KaramachiMinDistance

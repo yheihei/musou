@@ -41,6 +41,19 @@ local function tomeru()
 	end
 end
 
+-- 区画 kukaku の直下の置物 mono。無ければ nil
+local function monoOf(kukaku: string, mono: string): Instance?
+	local stages = workspace:FindFirstChild("Stages")
+	local basho = stages and stages:FindFirstChild(kukaku)
+	return basho and basho:FindFirstChild(mono)
+end
+
+-- 置物 mono が、戦闘中にもう落ちているか（サーバーの HashiService が付ける Attribute Ochita。#666）
+function ShiinDogu.ochitaKa(kukaku: string, mono: string): boolean
+	local model = monoOf(kukaku, mono)
+	return model ~= nil and model:GetAttribute("Ochita") == true
+end
+
 -- 落とした部品を元の位置へ戻す（何も落としていなければ何もしない）
 function ShiinDogu.modosu()
 	tomeru()
@@ -55,9 +68,7 @@ end
 
 -- 区画 kukaku の直下の置物 mono を、byo 秒で落とす（下まで探すと、同じ名前のカメラの目印を拾うことがある）。落とす物の真ん中（地面の爆発を出す所）を返す。区画に置物が無ければ nil
 function ShiinDogu.kuzusu(kukaku: string, mono: string, byo: number): Vector3?
-	local stages = workspace:FindFirstChild("Stages")
-	local basho = stages and stages:FindFirstChild(kukaku)
-	local model = basho and basho:FindFirstChild(mono)
+	local model = monoOf(kukaku, mono)
 	if not model then
 		return nil
 	end

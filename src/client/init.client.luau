@@ -77,6 +77,7 @@ local HikeiNoticeController = require(Controllers:WaitForChild("HikeiNoticeContr
 local MokuhyoHikariController = require(Controllers:WaitForChild("MokuhyoHikariController"))
 local HikeiHakkaController = require(Controllers:WaitForChild("HikeiHakkaController"))
 local BakuhatsuController = require(Controllers:WaitForChild("BakuhatsuController"))
+local HashiOchiController = require(Controllers:WaitForChild("HashiOchiController"))
 local TouchControlsController = require(Controllers:WaitForChild("TouchControlsController"))
 local BgmController = require(Controllers:WaitForChild("BgmController"))
 local CameraViewController = require(Controllers:WaitForChild("CameraViewController"))
@@ -205,6 +206,8 @@ MokuhyoHikariController.start()
 HikeiHakkaController.start()
 -- 爆破罠の爆発の現地の演出（爆発の中心の閃光・広がる輪・墨の煙）。爆発した瞬間に出撃メンバー全員に届き、戦場の中にだけ描く
 BakuhatsuController.start()
+-- 戦闘中に落ちる橋（#666）の火花・崩れ方・爆発。爆発の輪を BakuhatsuController に頼むので、その後に始める
+HashiOchiController.start()
 -- スマホの戦闘の操作ボタン。出している間と、画面が小さい人の戦闘の画面はタッチの配置にする（Ui.setTouchLayout）
 TouchControlsController.start()
 -- BGM は PartyState と StageResult から場面を決めて流す。曲の読み込みは BgmController が別スレッドで行う

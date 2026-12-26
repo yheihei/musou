@@ -85,6 +85,18 @@ function ShuryoIdoService.hajimeru(gun: string, kyotenId: string): boolean
 	return true
 end
 
+-- 首領 id を、歩かせずに拠点 kyotenId の点 point へ移す（橋が落ちた時。#666）。とどまる範囲の中心も移すので、そのままそこに
+-- とどまる。体は JoninKotaiService.utsusu が移す（範囲を先に替えないと、データの位置が元の範囲へ寄せられる）。
+-- 首領でないか、いないか、倒れていれば false
+function ShuryoIdoService.utsusu(id: string, kyotenId: string, point: Butai.Point): boolean
+	local ichi = { x = point.x, z = point.z }
+	if not JoninService.setDoko(id, ichi, Config.Tsuiju.Doko.Hani) then
+		return false
+	end
+	idoOf[id] = { kyoten = kyotenId, michi = {}, ichi = ichi, at = os.clock() }
+	return JoninKotaiService.utsusu(id, point.x, point.z)
+end
+
 -- 首領 id の体が、範囲の中心 ichi から離れすぎているか（体が出ていなければ false）
 local function karadaOkureKa(id: string, ichi: Butai.Point): boolean
 	local karada = if JoninService.isKotai(id) then JoninKotaiService.modelOf(id) else nil

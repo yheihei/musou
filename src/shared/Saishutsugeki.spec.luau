@@ -242,6 +242,24 @@ end
 
 local BATTLE_FALL: Saishutsugeki.Fall = { phase = "Battle" }
 
+test(
+	"指定の拠点からは、相手の軍の物でも敵が近くても出す。退避地点が無ければ退避側から",
+	function()
+		local input = ikisakiInput({ { x = 0, z = 5, kind = "Kotai" } }, 0, 200)
+		input.shitei = "Chuo"
+		local ikisaki = Saishutsugeki.ikisaki(input)
+		expect({ ikisaki.kind, ikisaki.kyoten, ikisaki.taihi }).toEqual({ "Taihi", "Chuo" })
+		expect(ikisaki.spot ~= nil and ikisaki.spot.z < 5).toBe(true)
+		local chiten = table.clone((input.taihiChiten :: { Saishutsugeki.TaihiChitenInput })[1])
+		chiten.id, chiten.kyoten, chiten.x, chiten.z = "C1", "Chuo", 0, 20
+		input.taihiChiten = { chiten }
+		expect(Saishutsugeki.ikisaki(input).taihi).toBe("C1")
+		-- 指定した拠点が無ければ、今までの決まり
+		input.shitei = "Nai"
+		expect(Saishutsugeki.ikisaki(input).kyoten == "Chuo").toBe(false)
+	end
+)
+
 test("立たせられたら兵力を1使い、倒れた記録を消す", function()
 	local senjo = newSenjo(3)
 	local kekka = Saishutsugeki.fukki(depsOf(senjo, BATTLE_FALL, function()

@@ -2843,13 +2843,14 @@ function Haichi.checkRakusekiChiten(haichi: Haichi, chiten: { RakusekiMejirushi 
 end
 
 -- 退避地点の目印を確かめ、使える地点の ID と、問題を日本語の文で返す。
--- ID の重複（2つ目からは使わない）、Attribute の Kyoten の欠け、構成に無い拠点、本陣でない拠点を見つける
+-- ID の重複（2つ目からは使わない）、Attribute の Kyoten の欠け、構成に無い拠点を見つける。本陣でない拠点にも置ける
+-- （段の欄 saishutsugeki で再出撃をその拠点に絞る時に使う。ほかの時は本陣の地点だけを使う。#666）
 function Haichi.checkTaihiChiten(haichi: Haichi, chiten: { TaihiMejirushi }): ({ [string]: boolean }, { string })
 	local usable: { [string]: boolean } = {}
 	local problems: { string } = {}
-	local kyotenById: { [string]: Kyoten } = {}
+	local kyotenIds: { [string]: boolean } = {}
 	for _, kyoten in haichi.kyoten do
-		kyotenById[kyoten.id] = kyoten
+		kyotenIds[kyoten.id] = true
 	end
 	local seen: { [string]: boolean } = {}
 	for _, item in chiten do
@@ -2863,11 +2864,8 @@ function Haichi.checkTaihiChiten(haichi: Haichi, chiten: { TaihiMejirushi }): ({
 			table.insert(problems, `退避地点 {item.id} に Attribute の Kyoten が無い`)
 			continue
 		end
-		local kyoten = kyotenById[id]
-		if not kyoten then
+		if not kyotenIds[id] then
 			table.insert(problems, `退避地点 {item.id} の拠点 {id} が無い`)
-		elseif not kyoten.honjin then
-			table.insert(problems, `退避地点 {item.id} の拠点 {id} は本陣でない`)
 		else
 			usable[item.id] = true
 		end

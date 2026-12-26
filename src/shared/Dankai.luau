@@ -88,6 +88,9 @@
 --   |        | 道の途中では交戦せずに通り抜ける。okure を書くと、その秒だけ待って出発する。後の TaiIdo で行き先を替えられる |
 --   | ShuryoIdo | 軍 gun の首領を拠点 kyoten へ歩かせ、着いたらそこにとどまらせる（#657。ShuryoIdoService が setKokaUke で受ける）。 |
 --   |           | 負けの決まりは変えない |
+--   | HashiOchi | 区画の橋を okure 秒の後に爆ぜさせて落とす（#666。HashiService が setKokaUke で受ける）。橋の上と手前の岸に |
+--   |           | いる味方を拠点 kyoten（省くと、今の段の欄 saishutsugeki、それも無ければ橋の向こうの端の拠点）へ、敵をその奥へ |
+--   |           | 移し、川の壁を 1 枚につなぐ。待機中に戻るまで落ちたまま |
 -- - 量の名前（効果の欄 ryo・komenaoshi・nerai。#405）は、Config.luau の Dankai 節の Ryo の、そのステージの行の名前（ryoOf）。
 --   数値は表に書かず、名前で引く。ShikiAgeru は、欄 ryo を書けばその値、省けば今までどおり ShikiAge のその段の値
 -- - 条件つきの効果（効果の欄 moshi。#405）: moshi = { dan, shippai } を書いた効果は、段 dan（同じ段か前の段）が、shippai が
@@ -230,7 +233,7 @@ export type Koka = {
 		-- 甲賀2 の作り直し（#656）。どれもほかのサービスが setKokaUke で受ける
 		-- JoninKaifuku: 将 jonin の体力を割合 wariai まで戻す（#665。KyuchiService）
 		| "JoninKaifuku"
-		-- HashiOchi: 区画の橋を落とす（#666。HashiService）。okure 秒の後に爆ぜる
+		-- HashiOchi: 区画の橋を落とす（#666。HashiService）。okure 秒の後に爆ぜ、橋の上と手前の岸の味方を拠点 kyoten へ移す
 		| "HashiOchi"
 		-- JoninHanareru: 将 jonin を ichi の方へ走らせて、倒さずに戦場から外す（#668。FuneService）
 		| "JoninHanareru"
@@ -244,6 +247,7 @@ export type Koka = {
 	mon: string?,
 	-- Seiatsu: 軍 gun に取らせる拠点 ID（#525。範囲の中の相手の軍の部隊は敗走して消える。もう gun の拠点なら何もしない）
 	-- TaiIdo: 隊を向かわせる拠点 ID。ShuryoIdo: 首領を進めて、とどまらせる拠点 ID（#657）
+	-- HashiOchi: 味方を移す拠点 ID（#666。省ける）
 	kyoten: string?,
 	-- Seiatsu: true なら、取られる時に範囲の中にいた、上忍の率いる隊を消さない（#657）。省くと全部の部隊が敗走して消える
 	joninNokosu: boolean?,
@@ -3249,6 +3253,12 @@ function Dankai.check(
 						table.insert(
 							problems,
 							`{stageId} の段 {dan.id} の橋の遅れ（okure）は 0 以上にする`
+						)
+					end
+					if koka.kyoten ~= nil and not kyoten[koka.kyoten] then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の橋が落ちた後の拠点 {koka.kyoten} が配置に無い`
 						)
 					end
 				elseif
