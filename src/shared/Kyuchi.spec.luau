@@ -60,6 +60,7 @@ test("頭だけの行は、囲む兵が尽きても頭が生きていれば救�
 	end
 	expect(kekka({}, true, 0)).toBe("Tasuketa:Zenmetsu")
 	expect(kekka({ kashiraDake = true }, true, 0)).toBe("tsuzuku")
+	expect(kekka({ fukuhei2 = "F2" }, true, 0)).toBe("tsuzuku")
 	expect(kekka({ kashiraDake = true }, false, 5)).toBe("Tasuketa:Kashira")
 end)
 

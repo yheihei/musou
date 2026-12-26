@@ -466,7 +466,7 @@ local function kakomuTai(teigi: Dankai.Kyuchi, tai: string, ban: number, shoId: 
 			kashiraHosei[tai] = butai.jonin
 		end
 		-- 頭だけの行（#665）は、頭も出た場所にとどめる（兵が尽きても将のそばを離れない）
-		if teigi.kashiraDake then
+		if Kyuchi.kashiraDakeKa(teigi) then
 			JoninService.overrideMokutekichi(butai.jonin, function()
 				return deru
 			end, true)
@@ -533,7 +533,7 @@ local function kosenHajimeru(teigi: Dankai.Kyuchi, sho: string?)
 		if kashira then
 			JoninService.setNeraiSho(kashira, sho)
 			-- 頭だけの行（#665）は、どちらかの隊が尽きても頭と将が斬り合い続ける
-			if teigi.kashiraDake then
+			if Kyuchi.kashiraDakeKa(teigi) then
 				JoninService.setKakomiKumi(kashira, sho)
 			end
 		end
@@ -568,7 +568,7 @@ local function hazusuRan(teigi: Dankai.Kyuchi)
 		local kashira = kashiraOf[tai]
 		if kashira then
 			JoninService.setNeraiSho(kashira, nil)
-			if teigi.kashiraDake then
+			if Kyuchi.kashiraDakeKa(teigi) then
 				JoninService.setKakomiKumi(kashira, nil)
 				if detaTai[tai] then
 					JoninService.releaseMokutekichi(kashira)
@@ -1007,7 +1007,7 @@ local function registerDebugCommands()
 					tai = taiList,
 					hikei = if hikei then { shurui = hikei.shurui, id = hikei.id, iwa = iwa } else nil,
 					kemuri = if teigi.kemuri then kemuriTomeru[teigi.id] ~= nil else nil,
-					kashiraDake = teigi.kashiraDake,
+					kashiraDake = if Kyuchi.kashiraDakeKa(teigi) then true else nil,
 					kaifuku = teigi.kaifuku,
 					oreiNashi = teigi.oreiNashi,
 					ikiteru = if fukuhei then fukuhei.kashira else nil,
