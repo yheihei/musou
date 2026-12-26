@@ -675,8 +675,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga2Kakomi",
-		"於兎と宇迦の隊が、まだ囲まれてる…！ 置いていけないよ！",
-		"Oto's and Uka's squads are still surrounded...! We can't leave them behind!",
+		"まだ囲まれてる隊がいる…！ 置いていけないよ！",
+		"Some of our squads are still surrounded...! We can't leave them behind!",
 	},
 	{
 		"Serifu.Koga2Shinra",

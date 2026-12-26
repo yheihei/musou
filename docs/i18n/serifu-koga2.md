@@ -54,7 +54,7 @@
 | `Serifu.Koga2Goko` | ゴコウ | また遊びに来てくれたのか、甲賀！ 咲耶ならこの奥だぜ！ | Came to play again, Koga!? Sakuya's just up ahead! |  |
 | `Serifu.Koga2Wana1` | コンガ | 橋が取られてる…！ 前からも、すごい数が来るよ！ | They've taken the bridge...! And there's a huge army coming from the front, too! |  |
 | `Serifu.Koga2Wana2` | 岩爺 | 罠じゃ！ 皆、橋まで退けい！ | It is a trap! Everyone, fall back to the bridge! |  |
-| `Serifu.Koga2Kakomi` | コンガ | 於兎と宇迦の隊が、まだ囲まれてる…！ 置いていけないよ！ | Oto's and Uka's squads are still surrounded...! We can't leave them behind! |  |
+| `Serifu.Koga2Kakomi` | コンガ | まだ囲まれてる隊がいる…！ 置いていけないよ！ | Some of our squads are still surrounded...! We can't leave them behind! |  |
 | `Serifu.Koga2Shinra` | シンラ | この橋には仕掛けをした。火を入れれば、一瞬で落ちる | I have rigged this bridge. Light it, and it falls in an instant. |  |
 | `Serifu.Koga2Hashi` | コンガ | 橋が空いたよ！ みんな、渡って！ | The bridge is clear! Everyone, get across! |  |
 | `Serifu.Koga2Sakuya1` | 於兎 | 咲耶だ！ …ねえ、なんで返事してくれないの？ | It's Sakuya! ...Hey, why won't you answer me? |  |
