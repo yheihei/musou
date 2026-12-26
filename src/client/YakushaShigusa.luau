@@ -219,6 +219,9 @@ local function mukeru(hone: Bone, saki: Vector3, omomi: number)
 	end
 end
 
+-- 下ろし続けている腕の付け根の骨。同じ腕を相手に取られた時（tsukamu）は、下ろした姿を書いた後に、取られる手を書く
+local oroshiteiru: { [Bone]: boolean } = {}
+
 -- 体 model の右腕（武器の手）を、time 秒で体の横の斜め下へ下ろし、止めるまで続ける（構えの武器が顔に重なる人物の顔を見せる。
 -- #611）。止める関数を返す
 function YakushaShigusa.udeOrosu(model: Model, time: number): () -> ()
@@ -234,6 +237,7 @@ function YakushaShigusa.udeOrosu(model: Model, time: number): () -> ()
 			item:Disconnect()
 		end
 		table.clear(connection)
+		oroshiteiru[ude] = nil
 	end
 	local function kaku()
 		if #connection == 0 then
@@ -259,6 +263,7 @@ function YakushaShigusa.udeOrosu(model: Model, time: number): () -> ()
 		end)
 	)
 	table.insert(connection, RunService.PreRender:Connect(kaku))
+	oroshiteiru[ude] = true
 	return yameru
 end
 
@@ -281,7 +286,10 @@ function YakushaShigusa.tsukamu(model: Model, aite: Model, time: number): () -> 
 			connection = nil
 		end
 	end
-	connection = RunService.PreRender:Connect(function()
+	local function kaku()
+		if not connection then
+			return
+		end
 		if not model:IsDescendantOf(workspace) or not aite:IsDescendantOf(workspace) then
 			yameru()
 			return
@@ -292,6 +300,13 @@ function YakushaShigusa.tsukamu(model: Model, aite: Model, time: number): () -> 
 			- Vector3.yAxis * TE_SAGE
 		for _, hone in { udeA, hijiA, udeB, hijiB } do
 			mukeru(hone, saki, omomi)
+		end
+	end
+	connection = RunService.PreRender:Connect(function()
+		if oroshiteiru[udeB] then
+			task.defer(kaku)
+		else
+			kaku()
 		end
 	end)
 	return yameru

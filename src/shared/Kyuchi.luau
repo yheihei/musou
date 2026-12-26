@@ -99,6 +99,9 @@ export type State = {
 	-- 段の ID → 表の順
 	danJun: { [string]: number },
 	list: { Wana },
+	-- 今の番の段の ID と、その番を最初に見た時刻（行の欄 matsuByo を数える）
+	banDan: string?,
+	banAt: number?,
 }
 
 -- 味方の部隊を率いる将（生きている将だけを並べる。butai は率いる部隊で、部隊を失っていれば nil。heisu はその部隊の兵数）
@@ -528,6 +531,9 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 		end
 	end
 	local imaJun = if input.dan then state.danJun[input.dan] else nil
+	if input.dan ~= state.banDan then
+		state.banDan, state.banAt = input.dan, now
+	end
 	-- 発動できる罠（囲む相手が地域にいる）を、相手が入ったのが早い順に並べる（同じ時刻は表の順）
 	local koho: { { wana: Wana, chushin: Point, at: number, jun: number } } = {}
 	for index, wana in state.list do
@@ -547,6 +553,10 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 		end
 		local chushin = input.chushin[wana.teigi.id]
 		if imaJun == nil or imaJun ~= jun or not chushin then
+			continue
+		end
+		-- 段の番が来てから待つ秒（行の欄 matsuByo。#660）の間は、まだ仕掛からない
+		if now - (state.banAt or now) < (wana.teigi.matsuByo or 0) then
 			continue
 		end
 		local sho = erabu(state, wana, input, chushin)
@@ -923,6 +933,10 @@ function Kyuchi.kensa(
 		else
 			if teigi.nushiSoba then
 				table.insert(mondai, `窮地 {id} の nushiSoba は、罠の主 nushi が要る`)
+			end
+			local matsu = teigi.matsuByo
+			if matsu ~= nil and not (matsu > 0) then
+				table.insert(mondai, `窮地 {id} の待つ秒（matsuByo）は 0 より大きい数にする`)
 			end
 			if teigi.nushiDanOwari then
 				table.insert(mondai, `窮地 {id} の nushiDanOwari は、罠の主 nushi が要る`)

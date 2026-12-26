@@ -29,6 +29,15 @@ test("保険の秒が過ぎたら、残りの隊が全部着いたことにな�
 	expect(Dankai.tochakuHandan(TAI, { Ni = true }, imaOf({}), true)).toEqual({ "Ichi", "San" })
 end)
 
+test("到達の条件の待つ秒の間は、着いても数えない", function()
+	local joken: Dankai.Joken = { shurui = "Totatsu", kyoten = "A", matsuByo = 9 }
+	expect(Dankai.totatsuMachiKa(joken, 100, 100)).toBe(true)
+	expect(Dankai.totatsuMachiKa(joken, 100, 108.9)).toBe(true)
+	expect(Dankai.totatsuMachiKa(joken, 100, 109)).toBe(false)
+	expect(Dankai.totatsuMachiKa(joken, 100, nil)).toBe(false)
+	expect(Dankai.totatsuMachiKa({ shurui = "Totatsu", kyoten = "A" }, 100, 100)).toBe(false)
+end)
+
 test("残りの隊の数の文は、1 以上の数の時だけ作る", function()
 	expect(Dankai.nokoriTaiFugoOf(0)).toBe(nil)
 	expect(Dankai.nokoriTaiFugoOf(nil)).toBe(nil)

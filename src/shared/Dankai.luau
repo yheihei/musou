@@ -175,6 +175,9 @@ export type Joken = {
 	-- TaiTochaku: 番が来てからこの秒が過ぎたら、まだ着いていない隊も着いたことにする（隊がどこかで止まっても段が詰まらない
 	-- ための保険。0 より大きい数。省くと待ち続ける）
 	byo: number?,
+	-- Totatsu: 番が来てからこの秒は、着いても数えない（もう拠点にいる人がいる時に、段が一瞬で済んで目標と台詞が出ないまま
+	-- 終わらないように。0 より大きい数。省くとすぐ数える。#660）
+	matsuByo: number?,
 	-- TaiTochaku: 全部が拠点 kyoten に着けば済む隊の軍団 ID（配置の部隊 ID。1 つ以上。#657）。番の間に 1 度着いた隊は、離れても
 	-- 着いたまま。率いる将が倒れている隊も、着いたと数える
 	gundanList: { string }?,
@@ -433,6 +436,8 @@ export type Kyuchi = {
 	dan: string,
 	-- 罠の地域。拠点の中心から zure ずれた所が中心で、size は東西（x）と南北（z）の大きさ（スタッド。x は東、z は南が +）
 	chiiki: { kyoten: string, zure: { x: number, z: number }, size: { x: number, z: number } },
+	-- 段 dan の番が来てから、この秒は発動しない（段の始まりの台詞と目標が出てから囲む。0 より大きい数。省くとすぐ。#660）
+	matsuByo: number?,
 	-- 囲む伏兵。伏兵の頭（名の無い上忍の将）が率いる待つ部隊の ID（配置の machi。兵数は Butai 節の Heisu のその部隊の行）
 	fukuhei: string,
 	-- 囲む相手の決め方。kimekata の Saisho は、仕掛かっている間に最初に地域に入った味方の将（もう中にいれば、その将）。
@@ -816,21 +821,22 @@ local definitions: { [string]: Teigi } = {
 					byo = 180,
 				},
 			},
-			-- 5 脱出: 橋を渡って甲賀の岸に着く → 勝ち
+			-- 5 脱出: 橋を渡って甲賀の岸に着く → 勝ち。もう岸にいる人がいても、コンガと岩爺の言葉が出るまでは済まない
 			{
 				id = "Dasshutsu",
 				mokuhyo = "DankaiKoga2Dasshutsu",
-				joken = { shurui = "Totatsu", kyoten = "KogaKishi" },
+				joken = { shurui = "Totatsu", kyoten = "KogaKishi", matsuByo = 9 },
 			},
 		},
 		shori = "Dasshutsu",
 		-- 3 段の間、退く途中の於兎と宇迦の隊が囲まれる。橋へ急ぐか、戻って救うかを選ぶ。地域は平野の全部（2 人がどこにいても
-		-- 起きる）で、橋向こうの陣の手前（z 150 より南）は外す
+		-- 起きる）で、橋向こうの陣の手前（z 150 より南）は外す。罠の台詞（コンガと岩爺）が先に出るまで待つ
 		kyuchi = {
 			{
 				id = "OtoKakomi",
 				dan = "Tairo",
 				chiiki = { kyoten = "NakaJin", zure = { x = 0, z = -210 }, size = { x = 960, z = 720 } },
+				matsuByo = 8,
 				fukuhei = "TekiFuse1",
 				aite = { kimekata = "Saisho", kouho = { "KariOtoKo" } },
 				tsuyosa = "Futsu",
@@ -841,6 +847,7 @@ local definitions: { [string]: Teigi } = {
 				id = "UkaKakomi",
 				dan = "Tairo",
 				chiiki = { kyoten = "NakaJin", zure = { x = 0, z = -210 }, size = { x = 960, z = 720 } },
+				matsuByo = 8,
 				fukuhei = "TekiFuse2",
 				aite = { kimekata = "Saisho", kouho = { "KariUkaKo" } },
 				tsuyosa = "Futsu",
@@ -2442,7 +2449,13 @@ function Dankai.susumu(state: State, totatsu: boolean, now: number?, taoreteiru:
 			elseif not (byo and now and banAt and now - banAt >= byo) then
 				break
 			end
-		elseif not sundaKa(state, dan, totatsu and state.ima == hajime) then
+		elseif
+			not sundaKa(
+				state,
+				dan,
+				totatsu and state.ima == hajime and not Dankai.totatsuMachiKa(dan.joken, state.banAt, now)
+			)
+		then
 			local seigenByo, banAt = dan.seigenByo, state.banAt
 			if seigenByo and now and banAt then
 				jikanGire = now - banAt >= seigenByo
@@ -2635,6 +2648,12 @@ function Dankai.tobasu(state: State, shippai: boolean?): Kekka
 		tsugi = ima
 	end
 	return { sunda = sunda, tsugi = tsugi, owari = state.ima > #teigi.dan, kyuchiOkosu = {}, shippai = shippaiList }
+end
+
+-- 到達の条件 joken で、着いてもまだ数えない秒（matsuByo）の間か。banAt は番が来た時刻。時刻の無い呼び出しは待たない
+function Dankai.totatsuMachiKa(joken: Joken, banAt: number?, now: number?): boolean
+	local matsu = joken.matsuByo
+	return matsu ~= nil and now ~= nil and banAt ~= nil and now - banAt < matsu
 end
 
 -- 点 (x, z) が、到達の段の拠点の中心 (cx, cz) から TotatsuHankei 以内か（縁を含む）
@@ -2899,6 +2918,13 @@ function Dankai.check(
 				table.insert(
 					problems,
 					`{stageId} の段 {dan.id} の隊の欄（gundanList・shimesu）は、隊の到着の条件にだけ書く`
+				)
+			end
+			local matsu = joken.matsuByo
+			if matsu ~= nil and (joken.shurui ~= "Totatsu" or not (matsu > 0)) then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の待つ秒（matsuByo）は、到達の条件にだけ、0 より大きい数で書く`
 				)
 			end
 			if joken.tomeru ~= nil and joken.shurui ~= "Taeru" then

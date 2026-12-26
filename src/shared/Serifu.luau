@@ -722,6 +722,11 @@ local sakidashiIds: { [string]: true } = {
 	KyuchiFukakuFukuheiKarma = true,
 	KyuchiFukakuFukuheiOto = true,
 	KyuchiFukakuFukuheiUka = true,
+	-- 甲賀2 の罠が開いた時の 2 行と、3 隊が渡り切った時の 2 行（#660）。目標の札や囲まれた将の一言より先に出す
+	Koga2Wana1 = true,
+	Koga2Wana2 = true,
+	Koga2Watari1 = true,
+	Koga2Watari2 = true,
 }
 
 Serifu.sakidashiIds = sakidashiIds

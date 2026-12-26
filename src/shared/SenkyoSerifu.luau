@@ -662,16 +662,31 @@ local definitions: { [string]: { Entry } } = {
 	},
 	-- 甲賀2「岩爺の追撃」（#660。文は親 #656 の「台詞」の表のまま。Serifu.luau）
 	-- - 段の始まりの行は、前の段が済んだ時（Dankai）に置く
-	-- - ゴコウが倒れた時の一言（罠が開く合図）は本人の台詞なので TaihiSerifu.luau の組 GokoKoga2。続くコンガと岩爺は撃破の行で、
-	--   討ち取りの台詞が出る撃破でも省かない（habukanai）
+	-- - ゴコウが倒れた時の一言（罠が開く合図）は本人の台詞なので TaihiSerifu.luau の組 GokoKoga2。続くコンガと岩爺は、段2 が
+	--   済んで罠が本当に開いた時に出す（橋向こうの陣を落とす前にゴコウを倒しても、罠は開かない）。その順で段1 と段2 が
+	--   一緒に済んだら、敵が逃げていく 2 行（Toka1・Toka2）は出さない（zaisen）
 	-- - 囲まれた時のコンガは、「囲まれた！」の知らせの後（きっかけ Kyuchi）。救った時のお礼は Kyuchi.luau の OREI
 	-- - 岩爺が捕まったことは、味方の誰も言わない（甲賀3 につながる。#656）
 	Koga2 = {
 		{ id = "Koga2Kaishi1", kikkake = "Kaishi", speaker = "KariUkaKo", hyojo = "Kumon" },
 		{ id = "Koga2Kaishi2", kikkake = "Kaishi", speaker = "KariGanziKo", hyojo = "Tsujo" },
 		{ id = "Koga2Kaishi3", kikkake = "Kaishi", speaker = "KariKongaKo", hyojo = "Tsujo" },
-		{ id = "Koga2Toka1", dan = "Toka", kikkake = "Dankai", speaker = "KariOtoKo", hyojo = "Yorokobi" },
-		{ id = "Koga2Toka2", dan = "Toka", kikkake = "Dankai", speaker = "KariUkaKo", hyojo = "Kumon" },
+		{
+			id = "Koga2Toka1",
+			dan = "Toka",
+			zaisen = "KariGoko",
+			kikkake = "Dankai",
+			speaker = "KariOtoKo",
+			hyojo = "Yorokobi",
+		},
+		{
+			id = "Koga2Toka2",
+			dan = "Toka",
+			zaisen = "KariGoko",
+			kikkake = "Dankai",
+			speaker = "KariUkaKo",
+			hyojo = "Kumon",
+		},
 		{
 			id = "Koga2Goko",
 			toujo = true,
@@ -680,22 +695,8 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariGoko",
 			hyojo = "Yorokobi",
 		},
-		{
-			id = "Koga2Wana1",
-			jonin = "KariGoko",
-			habukanai = true,
-			kikkake = "Gekiha",
-			speaker = "KariKongaKo",
-			hyojo = "Odoroki",
-		},
-		{
-			id = "Koga2Wana2",
-			jonin = "KariGoko",
-			habukanai = true,
-			kikkake = "Gekiha",
-			speaker = "KariGanziKo",
-			hyojo = "Ikari",
-		},
+		{ id = "Koga2Wana1", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Odoroki" },
+		{ id = "Koga2Wana2", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
 		{ id = "Koga2Kakomi", kikkake = "Kyuchi", speaker = "KariKongaKo", hyojo = "Kumon" },
 		{
 			id = "Koga2Shinra",
