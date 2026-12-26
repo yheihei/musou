@@ -1,4 +1,5 @@
 --!strict
+local Config = require("./Config")
 local Dankai = require("./Dankai")
 local testkit = require("@testkit")
 
@@ -36,6 +37,15 @@ test("到達の条件の待つ秒の間は、着いても数えない", function
 	expect(Dankai.totatsuMachiKa(joken, 100, 109)).toBe(false)
 	expect(Dankai.totatsuMachiKa(joken, 100, nil)).toBe(false)
 	expect(Dankai.totatsuMachiKa({ shurui = "Totatsu", kyoten = "A" }, 100, 100)).toBe(false)
+end)
+
+test("到達の条件の欄 zure の分だけ、着く所が拠点の中心からずれる", function()
+	local center = { x = 100, z = 440 }
+	local ten = Dankai.totatsuTenOf({ shurui = "Totatsu", kyoten = "A", zure = { x = 75, z = -20 } }, center)
+	expect(ten).toEqual({ x = 175, z = 420 })
+	expect(Dankai.totatsuTenOf({ shurui = "Totatsu", kyoten = "A" }, center)).toEqual(center)
+	expect(Dankai.totatsuNai(175 + Config.Dankai.TotatsuHankei, 420, ten.x, ten.z)).toBe(true)
+	expect(Dankai.totatsuNai(center.x, center.z + Config.Dankai.TotatsuHankei, ten.x, ten.z)).toBe(false)
 end)
 
 test("残りの隊の数の文は、1 以上の数の時だけ作る", function()

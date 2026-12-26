@@ -37,6 +37,7 @@ local ShohaiService = require(Services:WaitForChild("ShohaiService"))
 local DankaiService = require(Services:WaitForChild("DankaiService"))
 local TsuijuService = require(Services:WaitForChild("TsuijuService"))
 local ShuryoIdoService = require(Services:WaitForChild("ShuryoIdoService"))
+local FuneService = require(Services:WaitForChild("FuneService"))
 local KowasemonoService = require(Services:WaitForChild("KowasemonoService"))
 local HeikiService = require(Services:WaitForChild("HeikiService"))
 local IkikiService = require(Services:WaitForChild("IkikiService"))
@@ -132,6 +133,8 @@ DankaiService.start()
 TsuijuService.start()
 -- 首領を別の拠点へ進める段の効果（#657）。効果を DankaiService から受けるので、その後に始める
 ShuryoIdoService.start()
+-- 渡し船と、将の離脱・乗船の段の効果（#668）。効果を DankaiService から受けるので、その後に始める
+FuneService.start()
 -- 壊せる物を攻撃の的にする口（#564。兵器・灯・罠の置物が登録する）
 KowasemonoService.start()
 -- 攻城兵器（#244）。段の番を DankaiService から読み、働いたら段へ知らせるので、その後に始める

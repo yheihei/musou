@@ -250,9 +250,14 @@ local function shiraberu()
 		end
 		hikariOf[id] = hikari
 		if hikari.shurui == "Kyoten" then
-			hikari.ichi = kyotenIchiOf(id)
+			-- 拠点からずれた所へ向かう目標（#668）は、その所の地面に出す
+			local zure = if tashita[id] then nil else MokuhyoKanri.taishoIchi()
+			local ichi = kyotenIchiOf(id)
+			if zure and ichi then
+				ichi = Vector3.new(zure.X, jimenOf(zure.X, zure.Y) or ichi.Y, zure.Y)
+			end
+			hikari.ichi = ichi
 			local en = hikari.en
-			local ichi = hikari.ichi
 			if en and ichi then
 				-- 円柱の軸を上へ向けて、地面のすぐ上に寝かせる
 				HikariHashira.okuYuka(en, ichi)

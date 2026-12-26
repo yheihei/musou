@@ -565,7 +565,13 @@ local function kohoOf(butai: Butai.Butai, mitooshi: Tobidogu.Mitooshi, saki: str
 		end
 	end
 	for _, jonin in JoninService.list() do
-		if jonin.gun == aite and not Jonin.isDefeated(jonin) and not JoninService.isKieta(jonin.id) then
+		if
+			jonin.gun == aite
+			and not Jonin.isDefeated(jonin)
+			and not JoninService.isKieta(jonin.id)
+			-- 船に乗る・戦場を離れる将（#668）は狙わない
+			and not JoninService.isRidatsu(jonin.id)
+		then
 			tasu(jonin.position.x, jonin.position.z, if jonin.id == saki then 0 else 2)
 		end
 	end
@@ -840,6 +846,7 @@ local function utsu(butai: Butai.Butai, setsu: Setsu, tai: Tai)
 				and not sumi[jonin.id]
 				and not Jonin.isDefeated(jonin)
 				and not JoninService.isKieta(jonin.id)
+				and not JoninService.isRidatsu(jonin.id)
 				and Tobidogu.obiNoNaka(sen, jonin.position.x, jonin.position.z, params.ShoHankei)
 			then
 				sumi[jonin.id] = true

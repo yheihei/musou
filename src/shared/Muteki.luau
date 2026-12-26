@@ -9,13 +9,14 @@
 -- - Musou: 無双（MusouHatsudo の型）の判定の終わりまで（#108。JoninKotaiService。型をやめた時に外す）
 -- - Kyoteki: 倒せない強敵の、倒せない間（#249・#309。KyotekiService。秒は Kyoteki.mutekiByoOf。倒せるようになった時・
 --   去る時・撃破で終えた時に外す）
+-- - Ridatsu: 戦場を離れる・船に乗る将（#668。JoninService.setRidatsu。出撃が終わるまで切れない）
 
 -- 理由 → 無敵が切れる時刻（呼ぶ側の時計。JoninService は os.clock）。切れない理由は math.huge
 export type Jotai = { [string]: number }
 
 local Muteki = {}
 
-Muteki.riyuList = { "Musou", "Kyoteki" }
+Muteki.riyuList = { "Musou", "Kyoteki", "Ridatsu" }
 
 -- 理由 riyu の無敵を made（時刻）まで掛ける。nil で、その理由だけを外す。ほかの理由の期限は変えない
 function Muteki.kakeru(jotai: Jotai, riyu: string, made: number?)

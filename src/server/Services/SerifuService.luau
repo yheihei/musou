@@ -54,7 +54,8 @@ local PLAYER_GUN: Gun.Gun = "Mikatagun"
 -- 話者の名前の符号（Remotes.PlaySerifu の 4 つ目）。今の戦場の上忍か首領は話者の欄の名前（Characters.washaFugoOf。
 -- 日本語は戦場の名前、英語の首領は名前だけ。#393）、ほかはキャラクターの名前
 local function nameFugoOf(characterId: string): string
-	local jonin = JoninService.get(characterId)
+	-- 戦場を離れている将（#668）も、離れる前と同じ名前で話す
+	local jonin = JoninService.get(characterId) or JoninService.hanareta[characterId]
 	return Serifu.speakerFugoOf(
 		characterId,
 		if jonin then Characters.washaFugoOf(jonin.id, jonin.gun, jonin.shuryo) else nil

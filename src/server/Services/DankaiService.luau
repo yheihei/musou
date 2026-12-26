@@ -310,6 +310,14 @@ local function sakuFudaKaku()
 	workspace:SetAttribute(SakuFuda.ATTRIBUTE, if state then SakuFuda.textOf(state) else "")
 end
 
+-- 今の番が到達の段なら、たどり着く所（拠点の中心から欄 zure だけずらす。#668）。ほかの段か、拠点が無ければ nil
+local function totatsuTen(current: Dankai.State): { x: number, z: number }?
+	local dan = Dankai.imaOf(current)
+	local kyoten = Dankai.totatsuOf(current)
+	local center = if kyoten then KyotenService.centerOf(kyoten) else nil
+	return if dan and center then Dankai.totatsuTenOf(dan.joken, center) else nil
+end
+
 -- 今の段の ID・目標の文・対象を Attribute に書く。兵器が拠点を待っている間は、文と対象を拠点を取りに行く指示に替える（#300）。
 -- 味方の将が伏兵に囲まれている間は、文と対象を将を救う指示に替える（#339。拠点を取りに行く指示より先）。
 -- 替えていた指示から元の目標へ戻った時は、今の段の指示の送り直しを予約する（modoshiMachi。送るのは torikaesuMinaosu）。
@@ -344,6 +352,7 @@ local function publish()
 		workspace:SetAttribute(MOKUHYO_ATTRIBUTE, bun)
 		-- 差し替えた目標の文には、段の見返りの 1 行を添えない（#474）
 		workspace:SetAttribute(Dankai.MIKAERI_ATTRIBUTE, "")
+		workspace:SetAttribute(Dankai.TAISHO_ICHI_ATTRIBUTE, nil)
 		workspace:SetAttribute(TAISHO_ATTRIBUTE, taisho)
 		if mae ~= taisho or kyuchiIma ~= (kyuchiBun ~= nil) then
 			torikaesuIma = taisho
@@ -369,6 +378,9 @@ local function publish()
 	workspace:SetAttribute(MOKUHYO_ATTRIBUTE, if dan then Serifu.fugoOf(dan.mokuhyo) or "" else "")
 	-- 段の見返りの 1 行（#474。欄の無い段・段の無いステージは空）
 	workspace:SetAttribute(Dankai.MIKAERI_ATTRIBUTE, Dankai.mikaeriFugoOf(dan))
+	-- 到達の段の欄 zure（#668）の所。拠点の中心のままなら書かない
+	local ten = if dan and dan.joken.zure and current then totatsuTen(current) else nil
+	workspace:SetAttribute(Dankai.TAISHO_ICHI_ATTRIBUTE, if ten then Vector2.new(ten.x, ten.z) else nil)
 	workspace:SetAttribute(TAISHO_ATTRIBUTE, if current then Dankai.taishoText(Dankai.taishoListOf(current)) else "")
 	if mae then
 		torikaesuIma = nil
@@ -390,10 +402,9 @@ local function ichiOf(player: Player): Vector3?
 	return root.Position
 end
 
--- 今の番が到達の段で、出撃メンバーの誰かが拠点の中心から半径の中にいるか
+-- 今の番が到達の段で、出撃メンバーの誰かがたどり着く所（totatsuTen）から半径の中にいるか
 local function totatsu(current: Dankai.State): boolean
-	local kyoten = Dankai.totatsuOf(current)
-	local center = if kyoten then KyotenService.centerOf(kyoten) else nil
+	local center = totatsuTen(current)
 	if not center then
 		return false
 	end
@@ -986,7 +997,7 @@ local function registerDebugCommands()
 			local nokoriByo = Dankai.nokoriByoOf(current, os.clock())
 			local seigenNokori = if nokoriByo then math.round(nokoriByo * 10) / 10 else nil
 			local kyoten = Dankai.totatsuOf(current)
-			local center = if kyoten then KyotenService.centerOf(kyoten) else nil
+			local center = totatsuTen(current)
 			local kyori = {}
 			if center then
 				for _, member in StageService.getMembers() do
@@ -1086,6 +1097,7 @@ local function registerDebugCommands()
 				kai = kai,
 				machi = ButaiService.machiList(),
 				totatsuKyoten = kyoten,
+				totatsuIchi = if center then { math.round(center.x), math.round(center.z) } else nil,
 				hankei = Config.Dankai.TotatsuHankei,
 				kyori = kyori,
 				kiroku = list,
