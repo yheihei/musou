@@ -914,6 +914,10 @@ local function onDefeated(id: string, attacker: Player?)
 	publishNow()
 end
 
+-- 再起先に選ばせない拠点 → 拠点の ID（#666。落ちた橋の手前の岸に戻すと、川を渡れず取り残される。HashiService が書く）。ほかに
+-- 使える拠点が無ければ、倒れたまま待つ
+GundanService.saikiDame = {} :: { [string]: boolean }
+
 -- 再起先を選ぶときの、軍 gun から見た拠点の中身
 local function kouhoOf(gun: Gun.Gun): { Gundan.Kouho }
 	local list = KyotenService.list()
@@ -933,7 +937,7 @@ local function kouhoOf(gun: Gun.Gun): { Gundan.Kouho }
 			id = kyoten.id,
 			gun = kyoten.gun,
 			honjin = kyoten.honjin,
-			anzen = KyotenService.kogekiOf(kyoten.id) == 0,
+			anzen = KyotenService.kogekiOf(kyoten.id) == 0 and not GundanService.saikiDame[kyoten.id],
 			renketsu = not KyotenService.isKoritsu(kyoten.id),
 			kyori = if honjin then Butai.distance(center, honjin) else 0,
 		})

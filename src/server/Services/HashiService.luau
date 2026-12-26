@@ -7,7 +7,8 @@
 --   1. 川を、橋の所の空きをつないだ 1 枚にする（KukakuService.setHashiOchita）
 --   2. 橋の上と、味方の本陣の側の岸にいる人を移す。プレイヤー・味方の将と隊は橋向こうの陣へ、敵はその奥へ。手前の岸を守る隊は残す
 --   3. 川の壁を置き直す（ShogaiService.kawaNaosu）。橋の部品の当たりを消す
---   4. 川を渡るつながりを、両軍とも通れなくする（RakusekiService.setHashiOchi。落石の岩と同じ見方で、兵站線は切らない）
+--   4. 川を渡るつながりを、両軍とも通れなくする（RakusekiService.setHashiOchi。落石の岩と同じ見方で、兵站線は切らない）。倒れた
+--      将の再起先からも、手前の岸の拠点を外す（GundanService.saikiDame）
 -- - 橋向こうの陣は、効果の欄 kyoten、段の欄 saishutsugeki、川を渡るつながりの向こうの端の拠点、の順に決める
 -- - 落ちる様子は、クライアントの HashiOchiController が、workspace の Attribute（区画の名前 HashiOchiKukaku と、爆ぜる時刻
 --   HashiOchiAt。サーバーの時計）を見て、爆ぜる前の火花から出す。落ち切る頃に、サーバーでも橋を透明にする（後から読み込んだ人の
@@ -34,6 +35,7 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
+local GundanService = require(script.Parent.GundanService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
@@ -369,6 +371,13 @@ local function hazeru(stageId: string, jin: string)
 		table.insert(narabi, Kawa.narabiOf(shikaku))
 	end
 	RakusekiService.setHashiOchi(narabi, kukan)
+	-- 倒れた将を、もう渡れない手前の岸へ戻さない
+	for _, kyoten in KyotenService.list() do
+		local center = KyotenService.centerOf(kyoten.id)
+		if center and Kawa.doko(kawa, kijun, center.x, center.z) ~= "Mukou" then
+			GundanService.saikiDame[kyoten.id] = true
+		end
+	end
 	print(
 		`[HashiOchi] 橋が落ちた。{jin} へ プレイヤー {#r.player} 人。個体 {r.kotai} 体を移し、{r.modoshi} 体を部隊へ戻した。`
 			.. `移せなかった {if #r.shippai > 0 then table.concat(r.shippai, "、") else "なし"}`
@@ -428,6 +437,7 @@ function HashiService.modosu()
 	table.clear(motoList)
 	KukakuService.setHashiOchita(nil)
 	RakusekiService.setHashiOchi(nil)
+	table.clear(GundanService.saikiDame)
 	workspace:SetAttribute(AT_ATTRIBUTE, nil)
 	workspace:SetAttribute(KUKAKU_ATTRIBUTE, nil)
 end
