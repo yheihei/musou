@@ -239,6 +239,10 @@ Ugoki.HITO = {
 	KariKongaKo = "Konga",
 	KariKohakuKo = "Kohaku",
 	KariKohakuBun = "Kohaku",
+	-- 甲賀2 の岩爺と、敵として出る咲耶・狐白（同じ人物の別の出会い。#658）
+	KariGanziKo = "Ganzi",
+	KariSakuyaNe = "Sakuya",
+	KariKohakuNe = "Kohaku",
 	-- 伊賀4 の雑賀の敵将（#463）
 	KariNagisa = "Nagisa",
 	KariIchiya = "Ichiya",

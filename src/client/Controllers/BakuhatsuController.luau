@@ -166,6 +166,11 @@ local function onBakuhatsu(value: unknown)
 	container:SetAttribute("Kaisu", kaisu)
 end
 
+-- 自分の画面だけに爆発を 1 つ出す（イベントシーンで橋を落とす時など。#660）。ichi は地面の位置、hankei は輪が広がる半径
+function BakuhatsuController.dasu(ichi: Vector3, hankei: number)
+	dasu({ kyoten = "Shiin", x = ichi.X, y = ichi.Y, z = ichi.Z, hankei = hankei })
+end
+
 function BakuhatsuController.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "BakuhatsuEnshutsu"

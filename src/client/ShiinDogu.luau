@@ -1,0 +1,176 @@
+--!strict
+-- イベントシーンの場の仕掛け（#660）。橋などの置物を落とす手順（EventScenes.luau の Kuzusu）と、画面を闇に包む・晴らす手順（Yami）を
+-- 自分の画面だけで動かす。EventSceneController が呼ぶ。どのシーンにも使える。値は Config.luau の EventSceneDogu 節。
+--
+-- - 落とす物は、ステージの区画（workspace.Stages.<区画>）の中の、名前 mono の置物（Model か部品）。部品を真ん中から順に落とし、
+--   落ちきったら見えなくする。サーバーの部品は変えないので、当たり判定は残る（シーンの間は操作を止めている）。
+--   落とした部品は、待機中に戻るまで（modosu）落ちたままにする（リザルトの後ろで橋が元に戻って見えない）
+-- - 闇は、画面の色の効果 1 つと、出ている役者の明かり（PointLight）。型の間の闇（YamiController）とは別の効果で、混ざらない。
+--   動きを減らす設定の端末では、型の間の闇と同じく弱める（Yami.gamenOf）
+
+local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Yami = require(ReplicatedStorage.Shared.Yami)
+
+local ShiinDogu = {}
+
+local EFFECT_NAME = "EventSceneYami"
+local AKARI_NAME = "EventSceneYamiAkari"
+
+type Buhin = { part: BasePart, moto: CFrame, okure: number, mawari: Vector3 }
+
+-- 落とした部品（元の位置へ戻すまで覚えておく）と、落としている間の処理
+local otoshita: { Buhin } = {}
+local connection: RBXScriptConnection? = nil
+local effect: ColorCorrectionEffect? = nil
+local akariList: { PointLight } = {}
+
+local function iroOf(rgb: { number }): Color3
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+local function tomeru()
+	if connection then
+		connection:Disconnect()
+		connection = nil
+	end
+end
+
+-- 落とした部品を元の位置へ戻す（何も落としていなければ何もしない）
+function ShiinDogu.modosu()
+	tomeru()
+	for _, buhin in otoshita do
+		if buhin.part.Parent then
+			buhin.part.CFrame = buhin.moto
+			buhin.part.LocalTransparencyModifier = 0
+		end
+	end
+	table.clear(otoshita)
+end
+
+-- 区画 kukaku の置物 mono を、byo 秒で落とす。落とす物の真ん中（地面の爆発を出す所）を返す。区画に置物が無ければ nil
+function ShiinDogu.kuzusu(kukaku: string, mono: string, byo: number): Vector3?
+	local stages = workspace:FindFirstChild("Stages")
+	local basho = stages and stages:FindFirstChild(kukaku)
+	local model = basho and basho:FindFirstChild(mono, true)
+	if not model then
+		return nil
+	end
+	ShiinDogu.modosu()
+	local parts: { BasePart } = {}
+	if model:IsA("BasePart") then
+		table.insert(parts, model)
+	end
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			table.insert(parts, item)
+		end
+	end
+	if #parts == 0 then
+		return nil
+	end
+	local wa = Vector3.zero
+	for _, part in parts do
+		wa += part.Position
+	end
+	local naka = wa / #parts
+	local tooi = 1
+	for _, part in parts do
+		local zure = part.Position - naka
+		tooi = math.max(tooi, Vector3.new(zure.X, 0, zure.Z).Magnitude)
+	end
+	local def = Config.EventSceneDogu.Kuzusu
+	local ran = Random.new(1)
+	for _, part in parts do
+		local zure = part.Position - naka
+		local tooku = Vector3.new(zure.X, 0, zure.Z).Magnitude / tooi
+		table.insert(otoshita, {
+			part = part,
+			moto = part.CFrame,
+			-- 真ん中から両端へ順に落ちる
+			okure = tooku * byo * def.Okure,
+			mawari = Vector3.new(ran:NextNumber(-1, 1), ran:NextNumber(-0.4, 0.4), ran:NextNumber(-1, 1))
+				* math.rad(def.Mawari),
+		})
+	end
+	local hajime = os.clock()
+	connection = RunService.Heartbeat:Connect(function()
+		local ima = os.clock() - hajime
+		local nokori = false
+		for _, buhin in otoshita do
+			local t = math.max(ima - buhin.okure, 0)
+			local sageru = 0.5 * def.Omosa * t * t
+			if not buhin.part.Parent then
+				continue
+			elseif sageru >= def.Fukasa then
+				buhin.part.LocalTransparencyModifier = 1
+				continue
+			end
+			nokori = true
+			if t > 0 then
+				local kaku = buhin.mawari * t
+				buhin.part.CFrame = (buhin.moto - Vector3.yAxis * sageru)
+					* CFrame.fromEulerAnglesXYZ(kaku.X, kaku.Y, kaku.Z)
+			end
+		end
+		if not nokori then
+			tomeru()
+		end
+	end)
+	return naka
+end
+
+-- 画面の闇の濃さを、byo 秒で kosa（0 で晴れる、1 でいちばん濃い）へ動かす。karada は明かりを付ける役者の体の中心
+function ShiinDogu.yami(kosa: number, byo: number, karada: { BasePart })
+	local def = Config.EventSceneDogu.Yami
+	local current = effect
+	if not current then
+		local created = Instance.new("ColorCorrectionEffect")
+		created.Name = EFFECT_NAME
+		created.Parent = Lighting
+		effect = created
+		current = created
+	end
+	local info = TweenInfo.new(math.max(byo, 0.01), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local w, akarusa, kontorasuto, azayaka = Yami.gamenOf(def, kosa, GuiService.ReducedMotionEnabled)
+	TweenService:Create(current, info, {
+		TintColor = Color3.new(1, 1, 1):Lerp(iroOf(def.Iro), w),
+		Brightness = akarusa,
+		Contrast = kontorasuto,
+		Saturation = azayaka,
+	}):Play()
+	for _, root in karada do
+		if not root:FindFirstChild(AKARI_NAME) then
+			local akari = Instance.new("PointLight")
+			akari.Name = AKARI_NAME
+			akari.Color = iroOf(def.Akari.Iro)
+			akari.Range = def.Akari.Todoku
+			akari.Brightness = 0
+			akari.Shadows = false
+			akari.Parent = root
+			table.insert(akariList, akari)
+		end
+	end
+	for _, akari in akariList do
+		TweenService:Create(akari, info, { Brightness = def.Akari.Hikari * kosa }):Play()
+	end
+end
+
+-- 闇をすぐに消す（シーンを終えた時。何度呼んでもよい）
+function ShiinDogu.kesu()
+	for _, akari in akariList do
+		akari:Destroy()
+	end
+	table.clear(akariList)
+	if effect then
+		effect:Destroy()
+		effect = nil
+	end
+end
+
+return ShiinDogu

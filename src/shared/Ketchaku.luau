@@ -147,6 +147,14 @@ Ketchaku.stageShime = {
 		SoloShibo = { speaker = "KariKongaKo", id = "Koga1Make", hyojo = "Kumon" },
 		TimeUp = { speaker = "KariKongaKo", id = "Koga1Jikan", hyojo = "Kumon" },
 	},
+	-- 甲賀2（#660）。甲賀1 と同じ持ち方（負けの理由はどれも同じ 1 行、時間切れは別の 1 行、勝ちは勝った後のシーン）
+	Koga2 = {
+		MikatagunShuryoGekiha = { speaker = "KariKongaKo", id = "Koga2Make", hyojo = "Kumon" },
+		MikatagunHonjinKanraku = { speaker = "KariKongaKo", id = "Koga2Make", hyojo = "Kumon" },
+		HeiryokuZero = { speaker = "KariKongaKo", id = "Koga2Make", hyojo = "Kumon" },
+		SoloShibo = { speaker = "KariKongaKo", id = "Koga2Make", hyojo = "Kumon" },
+		TimeUp = { speaker = "KariKongaKo", id = "Koga2Jikan", hyojo = "Kumon" },
+	},
 } :: { [string]: { [RemoteSchema.ResultReason]: StageShime } }
 
 -- 表示の文は符号（Moji.fugo）で組む。サーバーが Remote の今の欄（title・sub）で送り、クライアントが今の言語で解く（#392）

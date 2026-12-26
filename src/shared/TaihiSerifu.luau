@@ -381,6 +381,35 @@ local KUMI: { [string]: Kumi } = {
 		saigo = { { id = "SaigoKoga1Konga", hyojo = "Kumon" } },
 		shibori = true,
 	},
+	-- 甲賀2（#660。ステージの組 STAGE_KUMI_OF で引く）。ゴコウは再出撃しないので、倒れた時に罠が開く合図の一言だけ。岩爺は首領で、
+	-- 倒れたら負け。於兎・宇迦・コンガは、行きでも帰りでも通じる文
+	GokoKoga2 = {
+		taihi = {},
+		saigo = { { id = "SaigoGoko2", hyojo = "Yorokobi" } },
+		shibori = true,
+		ichido = true,
+	},
+	OtoKoga2 = {
+		taihi = { { id = "TaihiKoga2Oto", hyojo = "Ikari" } },
+		saigo = { { id = "SaigoKoga2Oto", hyojo = "Kumon" } },
+		shibori = true,
+	},
+	UkaKoga2 = {
+		taihi = { { id = "TaihiKoga2Uka", hyojo = "Kumon" } },
+		saigo = { { id = "SaigoKoga2Uka", hyojo = "Kumon" } },
+		shibori = true,
+	},
+	KongaKoga2 = {
+		taihi = { { id = "TaihiKoga2Konga", hyojo = "Kumon" } },
+		saigo = { { id = "SaigoKoga2Konga", hyojo = "Kumon" } },
+		shibori = true,
+	},
+	GanziKoga2 = {
+		taihi = {},
+		saigo = { { id = "SaigoKoga2Ganzi", hyojo = "Kumon" } },
+		shibori = true,
+		ichido = true,
+	},
 }
 
 -- 上忍の人物の ID（Characters.honninOf。別の出会いとして ID を分けた役は最初の出会いの ID）から引く組。引くのは kumiNameOf
@@ -477,6 +506,14 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 		KariOto = "OtoKoga1",
 		KariUka = "UkaKoga1",
 		KariKogaBan2 = "KongaKoga1",
+	},
+	-- 甲賀2（#660）。人物（honnin）の ID で書く
+	Koga2 = {
+		KariGanzi = "GanziKoga2",
+		KariOto = "OtoKoga2",
+		KariUka = "UkaKoga2",
+		KariKogaBan2 = "KongaKoga2",
+		KariGoko = "GokoKoga2",
 	},
 }
 

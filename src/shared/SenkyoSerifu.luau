@@ -37,6 +37,7 @@
 -- | Dankai | 段階の目標（Dankai.luau）の段 dan が済んだ（効果を起こした後。最後の段は、すぐ決着に入って戦闘中の台詞が捨てられるので置かない。締めは Ketchaku.luau の stageShime） | dan |
 -- | Heiki | 攻城兵器（Heiki.luau）に出来事 dekigoto（Deta 出た・Hataraita 守り切って働いた・Kowasareta 壊された）が起きた。heiki を置くとその兵器だけ（省くとどの兵器でも）。出し直しの Deta でも合うが、行は 1 出撃 1 回（#252） | dekigoto |
 -- | Sokogeki | 軍 gun が総攻撃（Sokogeki.luau）を始めると決まった（攻め上がりと知らせの札の Config の Sokogeki 節の SerifuMachi 秒前。首領の一言） | gun |
+-- | Kyuchi | 味方の将が伏兵に囲まれた知らせ（「{名前}が伏兵に囲まれた！」。Kyuchi.luau）を出した。まとめて囲まれた組は 1 回（#660） | なし |
 --
 -- - 拠点は、honjin を true にすると軍 gun の本陣、shubi に上忍のキャラクター ID を置くと、配置でその上忍の部隊が始まる拠点
 --   （担当の拠点。令の守る拠点など）、kyoten に拠点 ID を置くとその拠点を指す
@@ -95,6 +96,7 @@ export type Kikkake =
 	| "Dankai"
 	| "Heiki"
 	| "Sokogeki"
+	| "Kyuchi"
 
 -- 発火の表の1行
 export type Entry = {
@@ -226,6 +228,7 @@ SenkyoSerifu.kikkakeList = {
 	"Dankai",
 	"Heiki",
 	"Sokogeki",
+	"Kyuchi",
 } :: { Kikkake }
 
 local definitions: { [string]: { Entry } } = {
@@ -656,6 +659,57 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Koga1Goryu1", kikkake = "Dankai", dan = "Goryu", speaker = "KariSakuyaKo", hyojo = "Yorokobi" },
 		{ id = "Koga1Goryu2", kikkake = "Dankai", dan = "Goryu", speaker = "KariSakuyaKo", hyojo = "Kumon" },
 		{ id = "Koga1Goryu3", kikkake = "Dankai", dan = "Goryu", speaker = "KariKohakuKo", hyojo = "Tsujo" },
+	},
+	-- 甲賀2「岩爺の追撃」（#660。文は親 #656 の「台詞」の表のまま。Serifu.luau）
+	-- - 段の始まりの行は、前の段が済んだ時（Dankai）に置く
+	-- - ゴコウが倒れた時の一言（罠が開く合図）は本人の台詞なので TaihiSerifu.luau の組 GokoKoga2。続くコンガと岩爺は撃破の行で、
+	--   討ち取りの台詞が出る撃破でも省かない（habukanai）
+	-- - 囲まれた時のコンガは、「囲まれた！」の知らせの後（きっかけ Kyuchi）。救った時のお礼は Kyuchi.luau の OREI
+	-- - 岩爺が捕まったことは、味方の誰も言わない（甲賀3 につながる。#656）
+	Koga2 = {
+		{ id = "Koga2Kaishi1", kikkake = "Kaishi", speaker = "KariUkaKo", hyojo = "Kumon" },
+		{ id = "Koga2Kaishi2", kikkake = "Kaishi", speaker = "KariGanziKo", hyojo = "Tsujo" },
+		{ id = "Koga2Kaishi3", kikkake = "Kaishi", speaker = "KariKongaKo", hyojo = "Tsujo" },
+		{ id = "Koga2Toka1", dan = "Toka", kikkake = "Dankai", speaker = "KariOtoKo", hyojo = "Yorokobi" },
+		{ id = "Koga2Toka2", dan = "Toka", kikkake = "Dankai", speaker = "KariUkaKo", hyojo = "Kumon" },
+		{
+			id = "Koga2Goko",
+			toujo = true,
+			jonin = "KariGoko",
+			kikkake = "Soguu",
+			speaker = "KariGoko",
+			hyojo = "Yorokobi",
+		},
+		{
+			id = "Koga2Wana1",
+			jonin = "KariGoko",
+			habukanai = true,
+			kikkake = "Gekiha",
+			speaker = "KariKongaKo",
+			hyojo = "Odoroki",
+		},
+		{
+			id = "Koga2Wana2",
+			jonin = "KariGoko",
+			habukanai = true,
+			kikkake = "Gekiha",
+			speaker = "KariGanziKo",
+			hyojo = "Ikari",
+		},
+		{ id = "Koga2Kakomi", kikkake = "Kyuchi", speaker = "KariKongaKo", hyojo = "Kumon" },
+		{
+			id = "Koga2Shinra",
+			toujo = true,
+			jonin = "KariShinra",
+			kikkake = "Soguu",
+			speaker = "KariShinra",
+			hyojo = "Tsujo",
+		},
+		{ id = "Koga2Hashi", dan = "Tairo", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Yorokobi" },
+		{ id = "Koga2Sakuya1", dan = "Tairo", kikkake = "Dankai", speaker = "KariOtoKo", hyojo = "Odoroki" },
+		{ id = "Koga2Sakuya2", dan = "Tairo", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Kumon" },
+		{ id = "Koga2Watari1", dan = "Shingari", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Kumon" },
+		{ id = "Koga2Watari2", dan = "Shingari", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
 	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）
@@ -1124,6 +1178,8 @@ function SenkyoSerifu.matches(entry: Entry, henka: Henka, params: Params?): bool
 			and (entry.heiki == nil or entry.heiki == henka.heiki)
 	elseif kikkake == "Sokogeki" then
 		return entry.gun ~= nil and entry.gun == henka.gun
+	elseif kikkake == "Kyuchi" then
+		return true
 	end
 	return false
 end
@@ -1231,6 +1287,7 @@ local REQUIRED: { [Kikkake]: { string } } = {
 	Dankai = { "dan" },
 	Heiki = { "dekigoto" },
 	Sokogeki = { "gun" },
+	Kyuchi = {},
 }
 
 -- ステージの、段階の目標の付いてくる人物（Dankai.luau の tsuiju）のキャラクター ID。戦場に仮の姿で出て、台詞の話者になれる

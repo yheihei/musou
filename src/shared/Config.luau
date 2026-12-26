@@ -1629,6 +1629,18 @@ export type ShubiChuoSection = {
 	MemberHanare: number,
 }
 
+export type EventSceneDoguSection = {
+	Kuzusu: { Okure: number, Omosa: number, Fukasa: number, Mawari: number, Hankei: number },
+	Yami: {
+		Iro: { number },
+		Akarusa: number,
+		Kontorasuto: number,
+		Azayaka: number,
+		HerasuBai: number,
+		Akari: { Iro: { number }, Hikari: number, Todoku: number },
+	},
+}
+
 export type EventSceneMachiSection = {
 	Jogen: number,
 	Koma: number,
@@ -4460,6 +4472,7 @@ export type Config = {
 	Tojo: TojoSection,
 	ShubiChuo: ShubiChuoSection,
 	EventSceneMachi: EventSceneMachiSection,
+	EventSceneDogu: EventSceneDoguSection,
 	EventSceneYori: EventSceneYoriSection,
 	Jittaikaken: JittaikakenSection,
 	Kogun: KogunSection,
@@ -4825,6 +4838,8 @@ local Config: Config = {
 			-- 伊賀3 の首領の岩爺（KariGanziJo）は段に入れず、首領と既定の組の速さのまま（本人 2026-12-17「伊賀3だけ今のままに
 			-- しといて。強い感じに」）
 			KariGanziRen = "KariGanzi",
+			KariGanziKo = "KariGanzi",
+			KariSakuyaNe = "KariSakuya",
 		},
 		-- キャラクターごとの、項目ごとの倍率（NpcBairitsu の後に、書いた項目にだけ掛ける。攻撃・移動・攻撃の速さは変えない）。
 		-- 伊賀2 の十一の砦の罠の岩爺 3 人（#202 の本人の依頼 2026-11-27「ガンジー自体もやたら強い（無双乱舞を結構撃ってくるとか、
@@ -12503,6 +12518,23 @@ local Config: Config = {
 		Koma = 3, -- 体の素材を読み終えてから切り替えるまでに描くコマ数
 		Ireru = 0.5, -- 役者を workspace に入れてから、骨の体が描かれるまでに待つ秒（録画で、0.3 秒では空のコマが残り、0.5 秒では無い）
 		Takasa = 600, -- 出番の前の役者を待たせる、立ち位置からの高さ（スタッド。カメラに写らない上空）
+	},
+
+	-- イベントシーンの場の仕掛け（#660。ShiinDogu）。値は見た目の仮（画面で合わせる前）
+	EventSceneDogu = {
+		-- 置物を落とす（手順 Kuzusu）。Okure は端の部品が落ち始めるまでの秒の、手順の秒に対する割合、Omosa は落ちる速さの増え方
+		-- （スタッド/秒²）、Fukasa はこの深さまで落ちたら見えなくするスタッド、Mawari は回る速さの上限（度/秒）、Hankei は爆発の輪の半径
+		Kuzusu = { Okure = 0.5, Omosa = 60, Fukasa = 30, Mawari = 70, Hankei = 26 },
+		-- 画面を包む闇（手順 Yami。漆黒）。型の間の闇（Kata 節の YamiMitame）より暗い。戦わない画なので、つぶれない下限を気にせず、
+		-- 出ている役者だけ明かりで読ませる
+		Yami = {
+			Iro = { 120, 95, 190 },
+			Akarusa = -0.3,
+			Kontorasuto = 0.2,
+			Azayaka = -0.5,
+			HerasuBai = 0.8,
+			Akari = { Iro = { 225, 205, 255 }, Hikari = 2.4, Todoku = 14 },
+		},
 	},
 
 	-- イベントシーンの寄せたショット（#415 の PM判断 2026-12-09 17:10 の side④。シーンの欄 yori。EventScenes.yoriOf）。
@@ -21119,6 +21151,7 @@ local Config: Config = {
 			Iga3 = 0.355,
 			Iga4 = 0.26,
 			Koga1 = 0.295,
+			Koga2 = 0.295,
 		},
 		FadeTime = 1.5, -- 場面が変わったときに、前の曲を下げきって次の曲を上げきるまでの秒数（両方を同時に進める）
 	},
@@ -21607,7 +21640,7 @@ local Config: Config = {
 		-- 置く区画（Workspace.Stages の下の名前）。区画の Keshiki.Mori*（木）・Keshiki.Takezaba（竹束）・Jin の Jin* の
 		-- Maku（陣幕）と SakuNuki（木の柵）・Jin の下の建物（Tatemono）を読む。Jin は区画の直下か Keshiki の下。
 		-- 伊賀1 は 2026-12-15 に足した（本人「当たりを置く」。陣を伊賀4 と同じ作りにしたので、建物をすり抜けないように）
-		Kukaku = { "Iga4", "Iga1", "Koga1" },
+		Kukaku = { "Iga4", "Iga1", "Koga1", "Koga2" },
 		-- 陣幕・木の柵で両軍の個体も止めるか。false ならプレイヤーだけを止める（木と竹束は両方とも止める）
 		KabeKotai = true,
 		-- 当たりの高さ（スタッド。部品の下の端から。跳んでも、打ち上げられて飛んでも越えない高さ。打ち上げの体の中心は地面から
@@ -22449,6 +22482,143 @@ do
 				Jumyo = { 14, 20 },
 				Hayasa = { 0.5, 1.5 },
 				Kaze = { 0, 0, 0.7 },
+				Hikari = 0,
+				Kaiten = 8,
+			},
+		},
+	}
+end
+
+-- 甲賀2「岩爺の追撃」（#658。Stages.luau の Koga2）の値。広さ・兵数・難しさは甲賀1 並みから始める（#656 の PM仮）
+do
+	-- 部隊の兵数（Butai 節の Heisu）。敵軍は下の倍率を掛ける前の値
+	Config.Butai.Heisu.Koga2 = {
+		MikataHonjin = 48,
+		MikataOto = 36,
+		MikataUka = 36,
+		MikataKonga = 36,
+		TekiHashi = 45,
+		TekiNaka = 30,
+		TekiHigashi = 30,
+		TekiNishi = 30,
+		TekiHigashiYaei = 30,
+		TekiNishiYaei = 30,
+		TekiHonjin = 60,
+		TekiHira1 = 36,
+		TekiHira2 = 36,
+		TekiGoko = 45,
+		TekiShinra = 45,
+		TekiJin1 = 45,
+		TekiJin2 = 45,
+		TekiFuse1 = 30,
+		TekiFuse2 = 30,
+		TekiSakuya = 45,
+		TekiKohaku = 45,
+		TekiJin3 = 45,
+		TekiJin4 = 45,
+	}
+	Config.Butai.HeisuBairitsu.Koga2 = { Tekigun = 1.5 }
+	-- 敵の将の予備兵（甲賀1 と同じ 5 倍）。再出撃はしない（Stages.luau の tekiSaikiNashi）が、大軍の隊は減っても兵の補充が続く
+	Config.Gundan.YobiheiRateStage.Koga2 = { Tekigun = 5 }
+	-- 岩爺と守る橋向こうの陣は、味方軍のものの間だけ 160（甲賀1 の奥の砦と同じ仮の値）。敵の本陣は甲賀1 と同じ 160
+	Config.Kyoten.StageTaikyu.Koga2 = {
+		Tekigun = {
+			Kyoten = Config.Kyoten.Taikyu.Tekigun.Kyoten,
+			Honjin = Config.Kyoten.Taikyu.Tekigun.Honjin,
+			ById = { OkuHonjin = 160 },
+		},
+		Mikatagun = {
+			Kyoten = Config.Kyoten.Taikyu.Mikatagun.Kyoten,
+			Honjin = Config.Kyoten.Taikyu.Mikatagun.Honjin,
+			ById = { HashiMukou = 160 },
+		},
+	}
+	-- 罠が開いた時（2 段が済んだ時）に下がる味方軍の士気（Dankai 節の Ryo。仮の値）
+	local ryo = Config.Dankai.Ryo :: { [string]: { [string]: number } }
+	ryo.Koga2 = { WanaShiki = 10 }
+	-- 岩爺・咲耶・狐白は過去のステージと同じ人物なので、人物の型（Kata 節の Kojin）・はめの見張り（Hamari）・試験用の型の役
+	-- （Kari の Yaku）の同じ表を使う（表は写さない。AGENTS.md「キャラの型とモーション」）
+	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
+	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
+	local kari = Config.Kata.Kari :: KariKataSection
+	for ko, moto in { KariGanziKo = "KariGanzi", KariSakuyaNe = "KariSakuya", KariKohakuNe = "KariKohaku" } do
+		kojin[ko] = kojin[moto]
+		hamari[ko] = hamari[moto]
+		kari.Yaku[ko] = kari.Yaku[moto]
+	end
+	(kari.Stage :: { [string]: boolean }).Koga2 = true
+	-- 景色（#659。Keshiki 節の行）。国境の枯れ野の夕暮れ: 敵のいる北の低い空に金色の日があり、大軍はその前に黒い影で並ぶ。段が
+	-- 進むほど日が落ち、勝つと藍の夕闇になる（帰る側が暗くなる絵は甲賀2 だけ）。伊賀3・伊賀4 の赤橙の西日とは色（琥珀）と、日の
+	-- ある向き（進む先の正面）で分ける。値は見た目の仮
+	Config.Keshiki.Koga2 = {
+		-- 逆光で足元が沈むので、敵の型の外周の縁を足す（甲賀1 と同じ）
+		Yocho = { Kara = 0, Made = 0, Futosa = 1, Akarusa = 1, Fuchi = 1 },
+		Hajime = {
+			ClockTime = 12,
+			GeographicLatitude = 100,
+			Brightness = 2.6,
+			ExposureCompensation = 0.25,
+			Ambient = { 132, 118, 104 },
+			OutdoorAmbient = { 172, 152, 128 },
+			EnvironmentDiffuseScale = 0.7,
+			EnvironmentSpecularScale = 0.5,
+			Kiri = {
+				Density = 0.24,
+				Offset = 0.2,
+				Color = { 236, 198, 140 },
+				Decay = { 196, 150, 96 },
+				Glare = 0.4,
+				Haze = 1.8,
+			},
+			Iro = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.08, TintColor = { 255, 238, 208 } },
+			Bloom = { Intensity = 0.4, Size = 28, Threshold = 1.5 },
+			SunRays = { Intensity = 0.1, Spread = 0.7 },
+			Kumo = { Cover = 0.42, Density = 0.4, Color = { 255, 214, 160 } },
+		},
+		Owari = {
+			ClockTime = 12,
+			GeographicLatitude = 112,
+			Brightness = 1.4,
+			ExposureCompensation = 0.3,
+			Ambient = { 92, 98, 128 },
+			OutdoorAmbient = { 118, 124, 158 },
+			EnvironmentDiffuseScale = 0.7,
+			EnvironmentSpecularScale = 0.5,
+			Kiri = {
+				Density = 0.27,
+				Offset = 0.16,
+				Color = { 122, 122, 158 },
+				Decay = { 150, 108, 104 },
+				Glare = 0.1,
+				Haze = 1.8,
+			},
+			Iro = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.02, TintColor = { 226, 230, 255 } },
+			Bloom = { Intensity = 0.45, Size = 28, Threshold = 1.4 },
+			SunRays = { Intensity = 0.02, Spread = 0.6 },
+			Kumo = { Cover = 0.5, Density = 0.5, Color = { 150, 130, 152 } },
+		},
+		JikanSusumi = 0,
+		KattaByo = 12,
+		Kirikae = 1.2,
+		SusumiMoto = "Dan",
+		DanSusumi = { Toka = 0, Tsuigeki = 0.12, Tairo = 0.4, Shingari = 0.6, Dasshutsu = 0.72 },
+		SusumiByo = 30,
+		Tadayoi = {
+			-- 大軍の足が立てる土煙。北から南へ、低く薄く流れる
+			{
+				Name = "Tsuchi",
+				Texture = "rbxasset://textures/particles/smoke_main.dds",
+				Rate = 1.6,
+				RateOwari = 0.6,
+				Haba = 150,
+				Takasa = 8,
+				Ue = -5,
+				Iro = { 214, 184, 140 },
+				Okisa = { 26, 40 },
+				Toumei = { 0.93, 1 },
+				Jumyo = { 12, 18 },
+				Hayasa = { 0.5, 1.5 },
+				Kaze = { 0, 0, 1 },
 				Hikari = 0,
 				Kaiten = 8,
 			},

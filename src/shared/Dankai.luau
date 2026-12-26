@@ -753,6 +753,107 @@ local definitions: { [string]: Teigi } = {
 		},
 		shori = "TekigunShuryoGekiha",
 	},
+	-- 甲賀2「岩爺の追撃」（#656・#658。配置は Haichi.luau の Koga2、図は docs/map/koga-2.md）
+	Koga2 = {
+		dan = {
+			-- 1 渡河: 橋を渡って橋向こうの陣を落とす → 中の陣の番頭 2 人が、戦わずに敵の本陣へ引いていく
+			{
+				id = "Toka",
+				mokuhyo = "DankaiKoga2Toka",
+				joken = { shurui = "Seiatsu", kyotenList = { "HashiMukou" } },
+				koka = { { shurui = "TaiIdo", butai = { "TekiHira1", "TekiHira2" }, kyoten = "OkuHonjin" } },
+			},
+			-- 2 追撃: ゴコウを倒す → 罠が開く。橋向こうの陣を敵に取られ（味方の将の隊は消さない）、シンラがそこに立ち、北の奥から
+			-- 大軍が来る。味方の 3 隊は橋へ退く
+			{
+				id = "Tsuigeki",
+				mokuhyo = "DankaiKoga2Tsuigeki",
+				joken = { shurui = "JoninGekiha", jonin = "KariGoko" },
+				gekihaSugu = true,
+				koka = {
+					{ shurui = "Seiatsu", kyoten = "HashiMukou", gun = "Tekigun", joninNokosu = true },
+					{ shurui = "Shutsugen", butai = { "TekiShinra", "TekiJin1", "TekiJin2" } },
+					{ shurui = "TaiIdo", butai = { "TekiJin1", "TekiJin2" }, kyoten = "HashiMukou" },
+					{ shurui = "ShikiSageru", gun = "Mikatagun", ryo = "WanaShiki" },
+					{
+						shurui = "TaiIdo",
+						butai = { "MikataOto", "MikataUka", "MikataKonga" },
+						kyoten = "HashiMukou",
+					},
+				},
+			},
+			-- 3 退路: シンラを倒す → 橋向こうの陣が味方に戻り、中にいた敵の隊は散る。大軍の先頭に咲耶と狐白が出る。岩爺が橋を
+			-- 渡って橋向こうの陣に立ち、3 隊が 1 隊ずつ甲賀の岸へ向かう
+			{
+				id = "Tairo",
+				mokuhyo = "DankaiKoga2Tairo",
+				joken = { shurui = "JoninGekiha", jonin = "KariShinra" },
+				gekihaSugu = true,
+				koka = {
+					{ shurui = "Seiatsu", kyoten = "HashiMukou", gun = "Mikatagun" },
+					{ shurui = "Shutsugen", butai = { "TekiSakuya", "TekiKohaku", "TekiJin3", "TekiJin4" } },
+					{
+						shurui = "TaiIdo",
+						butai = { "TekiSakuya", "TekiKohaku", "TekiJin3", "TekiJin4" },
+						kyoten = "HashiMukou",
+					},
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "HashiMukou" },
+					{ shurui = "TaiIdo", butai = { "MikataKonga" }, kyoten = "KogaKishi" },
+					{ shurui = "TaiIdo", butai = { "MikataUka" }, kyoten = "KogaKishi", okure = 24 },
+					{ shurui = "TaiIdo", butai = { "MikataOto" }, kyoten = "KogaKishi", okure = 48 },
+				},
+			},
+			-- 4 しんがり: 3 隊が甲賀の岸に着くまで、岩爺と橋向こうの陣で大軍を止める（目標の光は岩爺の立つ橋向こうの陣）。秒は、
+			-- 隊が着けなくなっても段が詰まらないための保険
+			{
+				id = "Shingari",
+				mokuhyo = "DankaiKoga2Shingari",
+				joken = {
+					shurui = "TaiTochaku",
+					gundanList = { "MikataOto", "MikataUka", "MikataKonga" },
+					kyoten = "KogaKishi",
+					shimesu = "HashiMukou",
+					byo = 180,
+				},
+			},
+			-- 5 脱出: 橋を渡って甲賀の岸に着く → 勝ち
+			{
+				id = "Dasshutsu",
+				mokuhyo = "DankaiKoga2Dasshutsu",
+				joken = { shurui = "Totatsu", kyoten = "KogaKishi" },
+			},
+		},
+		shori = "Dasshutsu",
+		-- 3 段の間、退く途中の於兎と宇迦の隊が囲まれる。橋へ急ぐか、戻って救うかを選ぶ。地域は平野の全部（2 人がどこにいても
+		-- 起きる）で、橋向こうの陣の手前（z 150 より南）は外す
+		kyuchi = {
+			{
+				id = "OtoKakomi",
+				dan = "Tairo",
+				chiiki = { kyoten = "NakaJin", zure = { x = 0, z = -210 }, size = { x = 960, z = 720 } },
+				fukuhei = "TekiFuse1",
+				aite = { kimekata = "Saisho", kouho = { "KariOtoKo" } },
+				tsuyosa = "Futsu",
+				shiki = "Karui",
+				mitame = "Fukuhei",
+			},
+			{
+				id = "UkaKakomi",
+				dan = "Tairo",
+				chiiki = { kyoten = "NakaJin", zure = { x = 0, z = -210 }, size = { x = 960, z = 720 } },
+				fukuhei = "TekiFuse2",
+				aite = { kimekata = "Saisho", kouho = { "KariUkaKo" } },
+				tsuyosa = "Futsu",
+				shiki = "Karui",
+				mitame = "Fukuhei",
+			},
+		},
+		-- 大軍の先頭の咲耶と狐白は倒せず、去りもしない（最後まで橋へ迫る）。「強敵 現る」と士気の下げは咲耶の 1 回だけ
+		kyoteki = {
+			{ jonin = "KariSakuyaNe", byoDeSaru = false, aura = "Kyoteki" },
+			{ jonin = "KariKohakuNe", byoDeSaru = false, aura = "Kyoteki", shizukaniDeru = true },
+		},
+	},
 	Iga3 = {
 		dan = {
 			-- 1 開戦: 前線の陣を落とす。済んだ時の効果は無い（#367。前は、西の竹林に於兎、東の沢に宇迦が出た。2 人は開始時から

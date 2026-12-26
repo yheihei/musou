@@ -606,6 +606,61 @@ local definitions: { [string]: Stage } = {
 		kyotenBan = true,
 		gundan = true,
 	},
+	-- 甲賀2「岩爺の追撃」（#656・#658。配置と座標の決め方は docs/map/koga-2.md）。行きは追い詰め、帰りは逃がす撤退戦
+	-- - 甲賀1 と同じく、本編に入れるまでは試験用ステージで、Studio でだけ出撃前の画面から選べる（本編入りは #593）
+	-- - 首領の岩爺は本陣（甲賀の岸）にいて、3 段の後に橋向こうの陣へ進む（段の効果 ShuryoIdo）。倒れると負け
+	-- - 敵軍の首領は置かない。敵の本陣を落としても勝ちにならず、最後の段の脱出で勝つ（Dankai.luau の shori）
+	-- - 2 段の後に橋向こうの陣が敵のものになり、奥の味方の拠点が本陣と切れるので、どの拠点も孤立として扱わない（koritsuNashi）
+	-- - 敵の将は再出撃しない（tekiSaikiNashi。倒したゴコウの後にすぐ罠が開く）。隊の兵は予備兵で補う（Config.luau）
+	Koga2 = {
+		id = "Koga2",
+		displayName = "岩爺の追撃",
+		clan = "Koga",
+		order = 0,
+		next = nil,
+		tekigun = "NeNoKuni",
+		tekigunFuseru = true,
+		shuryo = {
+			mikatagun = "KariGanziKo",
+			tekigun = nil,
+		},
+		npcs = {
+			"KariOtoKo",
+			"KariUkaKo",
+			"KariKongaKo",
+			"KariGoko",
+			"KariShinra",
+			"KariSakuyaNe",
+			"KariKohakuNe",
+			"KariNeHira1",
+			"KariNeHira2",
+			"KariNeJin1",
+			"KariNeJin2",
+			"KariNeJin3",
+			"KariNeJin4",
+			"KariNeFuse1",
+			"KariNeFuse2",
+		},
+		kukaku = "Koga2",
+		eventScenes = { victory = "Koga2Kachi" },
+		shiken = true,
+		shikenSentaku = true,
+		rengo = { tekigun = { "Fuma" } },
+		-- シンラの体は #661。書くまでは根の国の下忍の体
+		karada = {
+			KariGanziKo = "Ganzi",
+			KariOtoKo = "KariOto",
+			KariUkaKo = "KariUka",
+			KariKongaKo = "Konga",
+			KariGoko = "Goko",
+			KariSakuyaNe = "Sakuya",
+			KariKohakuNe = "Kohaku",
+		},
+		koritsuNashi = true,
+		kyotenBan = true,
+		tekiSaikiNashi = true,
+		gundan = true,
+	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する
 	Test = {

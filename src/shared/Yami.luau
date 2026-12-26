@@ -7,6 +7,8 @@
 local Config = require("./Config")
 
 export type Def = Config.YamiMitameDef
+-- 画面の色の効果だけの値（型の間の闇と、イベントシーンの闇。#660）
+export type GamenDef = { Akarusa: number, Kontorasuto: number, Azayaka: number, HerasuBai: number }
 
 local Yami = {}
 
@@ -35,7 +37,7 @@ end
 
 -- 濃さ omo のときの、画面の色の効果の値（色の混ぜ具合・Brightness・Contrast・Saturation）。herasu は動きを減らす設定の端末か
 -- （闇を HerasuBai 倍に弱める）
-function Yami.gamenOf(def: Def, omo: number, herasu: boolean): (number, number, number, number)
+function Yami.gamenOf(def: GamenDef, omo: number, herasu: boolean): (number, number, number, number)
 	local w = math.clamp(omo, 0, 1) * (if herasu then def.HerasuBai else 1)
 	return w, def.Akarusa * w, def.Kontorasuto * w, def.Azayaka * w
 end

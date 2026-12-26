@@ -87,6 +87,10 @@ local StageService = require(script.Parent.StageService)
 
 local KyuchiService = {}
 
+-- 「囲まれた！」の知らせを出した（1 組で 1 回。戦況の台詞のきっかけ Kyuchi。#660）
+local kakomaretaEvent = Instance.new("BindableEvent")
+KyuchiService.kakomareta = kakomaretaEvent.Event
+
 local MIKATA = "Mikatagun"
 local TEKI = "Tekigun"
 local KIROKU_MAX = 80
@@ -416,6 +420,9 @@ local function kakomaretaShirase(current: Kyuchi.State)
 			if okutta then "Shirase" else "ShiraseShippai",
 			`Kyuchi:{table.concat(matome.sho, "+")}{if matome.jakutai then ":" .. matome.jakutai else ""}`
 		)
+		if okutta then
+			kakomaretaEvent:Fire()
+		end
 	end
 end
 

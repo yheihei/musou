@@ -33,6 +33,8 @@
 -- - 倒れた姿・起き上がり・目の光・手を取る・腕を下ろす（Appear の taoreta・Okiru・MeHikari・Tsukamu・UdeOrosu。#590・#611）は
 --   YakushaShigusa が動かす。
 --   倒れた姿は上空で待たせる間に作っておき、起き上がるか、下がると終わる
+-- - 場の仕掛け（橋を落とす Kuzusu・画面を闇に包む Yami。#660）は ShiinDogu が動かす。闇はシーンを片付ける時に消し、落とした物は
+--   待機中に戻った時か、次のシーンを始める時に元へ戻す
 -- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -57,7 +59,9 @@ local PartyClient = require(script.Parent.Parent.PartyClient)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
 local Ui = require(script.Parent.Parent.Ui)
 local YakushaShigusa = require(script.Parent.Parent.YakushaShigusa)
+local ShiinDogu = require(script.Parent.Parent.ShiinDogu)
 local Washa = require(ReplicatedStorage.Shared.Washa)
+local BakuhatsuController = require(script.Parent.BakuhatsuController)
 local HUDController = require(script.Parent.HUDController)
 local InputController = require(script.Parent.InputController)
 
@@ -98,6 +102,8 @@ type Setting = {
 	characters: { [string]: string },
 	-- 流す手順を決める条件（#184）
 	joken: EventScenes.Joken?,
+	-- ステージの区画の名前（手順 Kuzusu で落とす置物を探す）
+	kukaku: string?,
 }
 
 type Actor = {
@@ -706,6 +712,26 @@ local function shigusa(playback: Playback, step: EventScenes.Step)
 	end
 end
 
+-- 場の仕掛け（#660）。落とす物が区画に無ければ、出力に残して先へ進める
+local function shikake(playback: Playback, step: EventScenes.Step)
+	local time = step.time or 0
+	if step.kind == "Yami" then
+		local karada: { BasePart } = {}
+		for _, actor in playback.actors do
+			table.insert(karada, actor.root)
+		end
+		ShiinDogu.yami(step.kosa or 0, time, karada)
+		return
+	end
+	local kukaku = if playback.setting then playback.setting.kukaku else nil
+	local naka = if kukaku and step.mono then ShiinDogu.kuzusu(kukaku, step.mono, time) else nil
+	if naka then
+		BakuhatsuController.dasu(naka, Config.EventSceneDogu.Kuzusu.Hankei)
+	else
+		warn(`EventSceneController: 区画 {tostring(kukaku)} に落とす物 {tostring(step.mono)} が無い`)
+	end
+end
+
 local function execute(playback: Playback, step: EventScenes.Step)
 	if step.kind == "Camera" then
 		moveCamera(playback, step)
@@ -717,6 +743,8 @@ local function execute(playback: Playback, step: EventScenes.Step)
 		move(playback, step)
 	elseif step.kind == "Okiru" or step.kind == "MeHikari" or step.kind == "Tsukamu" or step.kind == "UdeOrosu" then
 		shigusa(playback, step)
+	elseif step.kind == "Kuzusu" or step.kind == "Yami" then
+		shikake(playback, step)
 	elseif step.kind == "Serifu" then
 		say(playback, step)
 	elseif step.kind == "Anten" then
@@ -776,6 +804,7 @@ local function stop(tsuzuku: boolean?)
 	current = nil
 	token += 1
 	narukamiEvent:Fire(nil)
+	ShiinDogu.kesu()
 	Dialogue.close()
 	if playback.cameraTween then
 		playback.cameraTween:Cancel()
@@ -983,6 +1012,7 @@ local function start(sceneId: string, setting: Setting?)
 		kuro = scene.steps ~= nil and setting ~= nil and (kurai or AntenClient.dashiteiru()),
 	}
 	current = playback
+	ShiinDogu.modosu()
 	setControlsEnabled(false)
 	HUDController.setVisible(false)
 	showLetterbox(true)
@@ -1036,6 +1066,9 @@ function EventSceneController.start()
 	PartyClient.changed:Connect(function(state: RemoteSchema.PartyState)
 		if current and state.phase ~= "EventScene" then
 			stop()
+		end
+		if state.phase == "Lobby" then
+			ShiinDogu.modosu()
 		end
 	end)
 end

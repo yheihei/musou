@@ -20,6 +20,8 @@
 -- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text。出す文は hyojiOf が今の言語の表から引く） | 文を送るまで（Serifu.lineTime。どの言語でも台本の文の長さ） |
 -- | Wait | 待つ。sento を true にすると、戦闘の画面で流す開始の会話（KaishiKaiwa.luau の Sento）でも同じ秒数を空ける | time |
 -- | Narukami | 鷹ナルカミを役者（yakusha）の腕に止める（dousa = Tomaru）か、太陽の方へ飛び立たせる（Tobitatsu）。#184 | 0 |
+-- | Kuzusu | 区画の置物（mono。橋など）を爆発と一緒に time 秒で落とす。待機中に戻るまで落ちたまま（#660） | 0 |
+-- | Yami | 画面の闇を time 秒で濃さ kosa（0 で晴れる、1 でいちばん濃い）へ動かす（#660） | 0 |
 -- | Anten | 画面の全面を time 秒で黒へ（暗転。#415）。シーンを終えるまで黒のまま | time |
 --
 -- - 役者の名前は、NPC はキャラクター ID、出撃したプレイヤーは出撃した順に Player1〜Player4（ADR 0006 の目印の名前）
@@ -52,6 +54,8 @@ export type StepKind =
 	| "MeHikari"
 	| "Tsukamu"
 	| "UdeOrosu"
+	| "Kuzusu"
+	| "Yami"
 
 export type Step = {
 	kind: StepKind,
@@ -72,12 +76,17 @@ export type Step = {
 	hashiru: boolean?,
 	-- Tsukamu で手を取る相手の役者の名前
 	aite: string?,
-	-- Camera・Move・Okiru・Tsukamu・UdeOrosu にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数、MeHikari で光る秒数
+	-- Camera・Move・Okiru・Tsukamu・UdeOrosu にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数、MeHikari で光る秒数、
+	-- Kuzusu で落ちきるまでの秒数、Yami で濃さが変わる秒数
 	time: number?,
 	-- Serifu の話者（役者の名前）・表情・文
 	speaker: string?,
 	hyojo: RemoteSchema.Hyojo?,
 	text: string?,
+	-- Kuzusu で落とす置物の名前（区画のフォルダの中の Model か部品）
+	mono: string?,
+	-- Yami の濃さ（0〜1）
+	kosa: number?,
 	-- Narukami の動作
 	dousa: ("Tomaru" | "Tobitatsu")?,
 	-- 台本の ID（docs/story のシーンの表の行。EventScenes.spec が照合する）
@@ -158,10 +167,13 @@ EventScenes.stepKinds = {
 	"Okiru",
 	"MeHikari",
 	"Tsukamu",
+	"UdeOrosu",
+	"Kuzusu",
+	"Yami",
 } :: { StepKind }
 
 -- 秒数（time）が要る、出ている役者の動作の手順（#590）
-local SHIGUSA: { [string]: boolean } = { Okiru = true, MeHikari = true, Tsukamu = true }
+local SHIGUSA: { [string]: boolean } = { Okiru = true, MeHikari = true, Tsukamu = true, UdeOrosu = true }
 
 local definitions: { [string]: EventScene } = {
 	-- 伊賀第1ステージの開始（#184。本人の台本 docs/story/iga-1.md の S 行）。目印と蔵が置かれるまでカメラと役者は拠点のそばに出す
@@ -505,6 +517,71 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Wait", time = 0.5 },
 		},
 	},
+	-- 甲賀2「岩爺の追撃」の勝った後のシーン（#660。文と流れは親 #656 の「勝った後のシーン」のまま）。皆が渡り終え、岩爺が橋を落として
+	-- 向こう岸に残る。闇の中で咲耶を前に手が止まり、狐白に捕まる。晴れると誰もいない。闇の中のことは、甲賀の岸の者には見えていない
+	-- （味方に「捕まった」と言わせない）。位置とカメラは配置の目印（Haichi.luau の Koga2 の eventScene）
+	Koga2Kachi = {
+		id = "Koga2Kachi",
+		sentoBgm = true,
+		steps = {
+			{ kind = "Camera", shot = "Hashi" },
+			{ kind = "Appear", yakusha = "KariGanziKo", muki = 180 },
+			{ kind = "Wait", time = 1 },
+			{ kind = "Kuzusu", mono = "Hashi", time = 1.8 },
+			{ kind = "Wait", time = 2.4 },
+			{ kind = "Yami", kosa = 1, time = 1.2 },
+			{ kind = "Wait", time = 1.2 },
+			{ kind = "Camera", shot = "Yami" },
+			{ kind = "Appear", yakusha = "KariGanziKo", z = 14 },
+			{ kind = "Appear", yakusha = "KariSakuyaNe" },
+			{ kind = "Move", yakusha = "KariSakuyaNe", x = 0, z = 24, time = 3 },
+			{ kind = "Wait", time = 2 },
+			{
+				kind = "Serifu",
+				id = "K01",
+				speaker = "KariGanziKo",
+				hyojo = "Tsujo",
+				text = "咲耶。わしじゃ。帰ろう",
+			},
+			{ kind = "Serifu", id = "K02", speaker = "KariSakuyaNe", hyojo = "Tsujo", text = "…" },
+			-- 術を結ぶ手が止まる
+			{ kind = "UdeOrosu", yakusha = "KariGanziKo", time = 0.8 },
+			{ kind = "Wait", time = 1 },
+			{ kind = "Camera", shot = "Ushiro" },
+			{ kind = "Appear", yakusha = "KariKohakuNe" },
+			{ kind = "Wait", time = 0.7 },
+			{
+				kind = "Serifu",
+				id = "K03",
+				speaker = "KariKohakuNe",
+				hyojo = "Tsujo",
+				text = "…つかまえた",
+			},
+			{ kind = "Tsukamu", yakusha = "KariKohakuNe", aite = "KariGanziKo", time = 0.3 },
+			{ kind = "Wait", time = 0.9 },
+			-- 闇のまま甲賀の岸からの画へ切り替え、晴れると向こう岸には誰もいない
+			{ kind = "Camera", shot = "Taigan" },
+			{ kind = "Exit", yakusha = "KariGanziKo" },
+			{ kind = "Exit", yakusha = "KariSakuyaNe" },
+			{ kind = "Exit", yakusha = "KariKohakuNe" },
+			{ kind = "Yami", kosa = 0, time = 1.6 },
+			{ kind = "Wait", time = 2.6 },
+			{ kind = "Camera", shot = "Kishi" },
+			{ kind = "Appear", yakusha = "KariKongaKo" },
+			{ kind = "Appear", yakusha = "KariOtoKo" },
+			{ kind = "UdeOrosu", yakusha = "KariOtoKo", time = 0.1 },
+			{ kind = "Appear", yakusha = "KariUkaKo" },
+			{ kind = "Wait", time = 0.6 },
+			{
+				kind = "Serifu",
+				id = "K04",
+				speaker = "KariKongaKo",
+				hyojo = "Kumon",
+				text = "誰ひとり欠けるなって、言ったのに…。頭領が、いないよ",
+			},
+			{ kind = "Wait", time = 0.6 },
+		},
+	},
 	-- 試験用のシーン。試験用ステージ（Test）の区画で、カメラの切り替えと移動、役者の出し入れと移動、
 	-- NPC と出撃したプレイヤーの台詞を確かめる。目印の位置は Haichi.luau の試験用ステージにある
 	Shiken = {
@@ -777,6 +854,18 @@ function EventScenes.check(scene: EventScene): { string }
 				if not aite or not appeared[aite] or aite == name then
 					table.insert(problems, `{where} の相手 {tostring(aite)} は出ていない`)
 				end
+			end
+			-- 腕を下ろす（UdeOrosu）は、秒数を省くとすぐ下ろす
+			if (step.time or 0) <= 0 and step.kind ~= "UdeOrosu" then
+				table.insert(problems, `{where} に秒数が無い`)
+			end
+		elseif step.kind == "Kuzusu" or step.kind == "Yami" then
+			if step.kind == "Kuzusu" and not step.mono then
+				table.insert(problems, `{where} に落とす物が無い`)
+			end
+			local kosa = step.kosa
+			if step.kind == "Yami" and not (kosa and kosa >= 0 and kosa <= 1) then
+				table.insert(problems, `{where} の濃さは 0〜1 にする`)
 			end
 			if (step.time or 0) <= 0 then
 				table.insert(problems, `{where} に秒数が無い`)

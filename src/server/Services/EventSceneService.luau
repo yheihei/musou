@@ -48,6 +48,8 @@ export type Setting = {
 	characters: { [string]: string },
 	-- 流す手順を決める条件（出撃しているキャラクターと、最終離脱した上忍。#184）
 	joken: EventScenes.Joken,
+	-- ステージの区画の名前（場の置物を探す。手順 Kuzusu。#660）
+	kukaku: string,
 }
 
 local EventSceneService = {}
@@ -366,6 +368,7 @@ local function settingFor(stageId: string, sceneId: string, members: { Player })
 		yakusha = yakusha,
 		characters = characters,
 		joken = joken,
+		kukaku = stage.kukaku,
 	}
 end
 

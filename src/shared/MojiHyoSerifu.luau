@@ -632,6 +632,112 @@ local gyo: { { string } } = {
 		"時間をかけすぎちゃった…。みんな、いったん退こう",
 		"We took too long... Everyone, let's fall back for now.",
 	},
+	-- 甲賀2「岩爺の追撃」（#660。訳の意図は docs/i18n/serifu-koga2.md）
+	{
+		"Serifu.Koga2Kaishi1",
+		"狐たちが見つけました。咲耶は狐白に連れられて、つい先ほど国境の川を越えたと…！",
+		"My foxes found them. Kohaku took Sakuya across the border river just moments ago...!",
+	},
+	{
+		"Serifu.Koga2Kaishi2",
+		"この先は甲賀の外じゃ。皆、無理はするな。咲耶も、おぬしらも、誰ひとり欠けてはいかんぞ",
+		"Beyond here is no longer Koga. Do not push too hard. Sakuya, all of you... not one may be lost.",
+	},
+	{
+		"Serifu.Koga2Kaishi3",
+		"みんな、聞いたね。頭領の言いつけだよ",
+		"You all heard that, right? Chief's orders.",
+	},
+	{
+		"Serifu.Koga2Toka1",
+		"逃げてく逃げてく！ このまま咲耶のとこまで行っちゃおう！",
+		"Look at them run! Let's go all the way to Sakuya!",
+	},
+	{
+		"Serifu.Koga2Toka2",
+		"…手応えがなさすぎるわ。誘われてる？",
+		"...They're putting up no fight at all. Are we being lured in?",
+	},
+	{
+		"Serifu.Koga2Goko",
+		"また遊びに来てくれたのか、甲賀！ 咲耶ならこの奥だぜ！",
+		"Came to play again, Koga!? Sakuya's just up ahead!",
+	},
+	{
+		"Serifu.Koga2Wana1",
+		"橋が取られてる…！ 前からも、すごい数が来るよ！",
+		"They've taken the bridge...! And there's a huge army coming from the front, too!",
+	},
+	{
+		"Serifu.Koga2Wana2",
+		"罠じゃ！ 皆、橋まで退けい！",
+		"It is a trap! Everyone, fall back to the bridge!",
+	},
+	{
+		"Serifu.Koga2Kakomi",
+		"於兎と宇迦の隊が、まだ囲まれてる…！ 置いていけないよ！",
+		"Oto's and Uka's squads are still surrounded...! We can't leave them behind!",
+	},
+	{
+		"Serifu.Koga2Shinra",
+		"この橋には仕掛けをした。火を入れれば、一瞬で落ちる",
+		"I have rigged this bridge. Light it, and it falls in an instant.",
+	},
+	{
+		"Serifu.Koga2Hashi",
+		"橋が空いたよ！ みんな、渡って！",
+		"The bridge is clear! Everyone, get across!",
+	},
+	{
+		"Serifu.Koga2Sakuya1",
+		"咲耶だ！ …ねえ、なんで返事してくれないの？",
+		"It's Sakuya! ...Hey, why won't you answer me?",
+	},
+	{
+		"Serifu.Koga2Sakuya2",
+		"…皆は橋を渡れ。咲耶は、わしが必ず連れて帰る",
+		"...All of you, cross the bridge. I will bring Sakuya home, no matter what.",
+	},
+	{
+		"Serifu.Koga2Watari1",
+		"こっちはみんな渡ったよ！ 早く、こっちへ！",
+		"We're all across! Hurry, this way!",
+	},
+	{
+		"Serifu.Koga2Watari2",
+		"行けい！ 誰ひとり欠けてはならんと、言うたじゃろう！",
+		"Go! I told you, not one of you may be lost!",
+	},
+	{
+		"Serifu.Koga2Make",
+		"これ以上は危ないよ…。みんな、いったん退こう！",
+		"It's too dangerous to go on... Everyone, let's fall back for now!",
+	},
+	{
+		"Serifu.Koga2Jikan",
+		"ずいぶん時間が経っちゃった…。みんな、いったん退こう",
+		"That took far too long... Everyone, let's fall back for now.",
+	},
+	{
+		"Serifu.Koga2Kachi.K01",
+		"咲耶。わしじゃ。帰ろう",
+		"Sakuya. It is I. Let us go home.",
+	},
+	{
+		"Serifu.Koga2Kachi.K02",
+		"…",
+		"...",
+	},
+	{
+		"Serifu.Koga2Kachi.K03",
+		"…つかまえた",
+		"...Caught you.",
+	},
+	{
+		"Serifu.Koga2Kachi.K04",
+		"誰ひとり欠けるなって、言ったのに…。頭領が、いないよ",
+		"He told us not to lose a single one... But the chief's not here.",
+	},
 	{ "Serifu.Koga1Kachi.K01", "狐白！ しっかりして！", "Kohaku! Hang in there!" },
 	{ "Serifu.Koga1Kachi.K02", "…かかったわね", "...Got you." },
 	{ "Serifu.Koga1Kachi.K03", "咲耶！？ うそ…", "Sakuya!? No way..." },
@@ -970,6 +1076,68 @@ local gyo: { { string } } = {
 		"Serifu.SaigoKoga1Konga",
 		"ごめん、僕はもう動けないや…。咲耶を頼んだよ",
 		"Sorry, I can't move anymore... Please look after Sakuya.",
+	},
+
+	-- 甲賀2 のゴコウと、味方の於兎・宇迦・コンガ・岩爺・窮地（#660）
+	{
+		"Serifu.SaigoGoko2",
+		"あーあ、負けちゃった。…なーんてな！ 後ろ、見てみろよ！",
+		"Aww, I lost. ...Just kidding! Take a look behind you!",
+	},
+	{
+		"Serifu.TaihiKoga2Oto",
+		"もう、数が多すぎ！ 兎たち、いったん下がるよ！",
+		"Ugh, there are way too many! Rabbits, we're falling back for now!",
+	},
+	{
+		"Serifu.SaigoKoga2Oto",
+		"ごめん、もう跳べない…。先に戻ってるね",
+		"Sorry, I can't hop anymore... I'll head back first.",
+	},
+	{
+		"Serifu.TaihiKoga2Uka",
+		"…ここで無理はしないわ。狐たち、下がるわよ",
+		"...I won't push it here. Foxes, we fall back.",
+	},
+	{
+		"Serifu.SaigoKoga2Uka",
+		"…悔しいけれど、先に戻るわ。皆も、無事でいて",
+		"...It stings, but I'll go back first. Stay safe, everyone.",
+	},
+	{
+		"Serifu.TaihiKoga2Konga",
+		"いたた…無理はするなって言われてるし、少し下がるね",
+		"Ow... We were told not to push too hard, so I'll fall back a little.",
+	},
+	{
+		"Serifu.SaigoKoga2Konga",
+		"ごめん、先に戻ってるよ…。みんな、無事に帰ってきてね",
+		"Sorry, I'll head back first... Everyone, come home safe.",
+	},
+	{
+		"Serifu.SaigoKoga2Ganzi",
+		"不覚…。わしに構わず、甲賀へ戻れ…！",
+		"How careless of me... Leave me, and return to Koga...!",
+	},
+	{
+		"Serifu.KyuchiOreiOto",
+		"助かった〜！ もうだめかと思った！",
+		"Phew, you saved us~! I thought we were done for!",
+	},
+	{
+		"Serifu.KyuchiOreiUka",
+		"借りができたわね。…急ぎましょう",
+		"Looks like I owe you one. ...Let's hurry.",
+	},
+	{
+		"Serifu.KyuchiFukakuFukuheiOto",
+		"わっ、囲まれてる！？ いつの間に…！",
+		"Whoa, we're surrounded!? Since when...!",
+	},
+	{
+		"Serifu.KyuchiFukakuFukuheiUka",
+		"…不覚ね。狐たちにも気付かせないなんて",
+		"...Careless of me. Not even my foxes noticed.",
 	},
 
 	-- ===== 伊賀3「甲賀の城 総攻め」（Iga3。#421。対訳表は docs/i18n/serifu-iga3.md）=====

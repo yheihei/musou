@@ -302,6 +302,19 @@ local gyo: { { string } } = {
 	},
 	{ "Serifu.DankaiKoga1Goryu", "咲耶のもとへ急げ！", "Hurry to Sakuya!" },
 	{ "Serifu.DankaiKoga1Kecchaku", "狐白を撃破せよ！", "Defeat Kohaku!" },
+	{ "Serifu.DankaiKoga2Toka", "橋を渡り、向こう岸の陣を落とせ！", "Cross and take the far camp!" },
+	{ "Serifu.DankaiKoga2Tsuigeki", "敵の本陣の将を撃破せよ！", "Defeat the enemy camp's leader!" },
+	{
+		"Serifu.DankaiKoga2Tairo",
+		"橋まで退き、道を塞ぐ将を撃破せよ！",
+		"Fall back! Clear the bridge!",
+	},
+	{
+		"Serifu.DankaiKoga2Shingari",
+		"3 隊が渡り切るまで、岩爺と橋を守れ！",
+		"Hold the bridge with Ganzi!",
+	},
+	{ "Serifu.DankaiKoga2Dasshutsu", "橋を渡り、甲賀へ退け！", "Cross the bridge to Koga!" },
 	{ "Serifu.DankaiIga3Kaisen", "前線の陣を落とせ！", "Capture the Forward Camp!" },
 	{
 		"Serifu.DankaiIga3Kishu",

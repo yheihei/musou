@@ -107,6 +107,12 @@ local battleByStage: { [string]: Definition } = {
 		"51682 スポーツ、ワイルド、挑戦、闘志、スリル（ループ）",
 		79.2
 	),
+	-- 甲賀2 は、本人が決めるまで甲賀1 と同じ曲（#656 の PM仮）
+	Koga2 = kounyu(
+		82624556765431,
+		"51682 スポーツ、ワイルド、挑戦、闘志、スリル（ループ）",
+		79.2
+	),
 }
 
 Bgm.battleByStage = battleByStage

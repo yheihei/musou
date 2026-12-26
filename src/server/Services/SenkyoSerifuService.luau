@@ -1064,6 +1064,11 @@ function SenkyoSerifuService.start()
 	SokogekiService.maebure:Connect(function(gun: Gun.Gun)
 		task.defer(handle, { kikkake = "Sokogeki", gun = gun })
 	end)
+	-- 味方の将が伏兵に囲まれた知らせ（#660）。KyuchiService は DankaiService を読むので、同じくここで読む（循環を避ける）
+	local KyuchiService = require(script.Parent.KyuchiService) :: any
+	KyuchiService.kakomareta:Connect(function()
+		task.defer(handle, { kikkake = "Kyuchi" })
+	end)
 	-- 付いてくる人物の状態。TsuijuService は DankaiService を読むので、同じくここで読む（循環を避ける）
 	local TsuijuService = require(script.Parent.TsuijuService) :: any
 	tsuijuJotaiOf = TsuijuService.jotaiOf
