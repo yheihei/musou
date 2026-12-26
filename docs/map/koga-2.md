@@ -70,7 +70,7 @@ z  600 └───────────────────────�
 | `TekiNaka`・`TekiHigashi`・`TekiNishi`・`TekiHigashiYaei`・`TekiNishiYaei` | ― | 防衛 | 名前の拠点 | 各 30 | 開始 |
 | `TekiHonjin` | ― | 防衛 | 敵の本陣 | 60 | 開始 |
 | `TekiHira1`・`TekiHira2` | 東番頭 `KariNeHira1`・西番頭 `KariNeHira2` | 持ち場 → 段1 で敵の本陣へ引く | 中の陣 (±28, 0) | 各 36 | 開始 |
-| `TekiGoko` | ゴコウ `KariGoko` | 防衛 | 敵の本陣 | 45 | 開始 |
+| `TekiGoko` | ゴコウ `KariGoko`（体力 2 倍 = 1200。`tsuyosa = "TairyokuNibai"`） | 防衛 | 敵の本陣 | 45 | 開始 |
 | `TekiShinra` | シンラ `KariShinra` | 防衛 | 橋向こうの陣 | 45 | 段2 |
 | `TekiJin1`・`TekiJin2` | 先陣頭 `KariNeJin1`・二陣頭 `KariNeJin2` | 橋向こうの陣へ | 敵の本陣の北 (∓50, -560) | 各 45 | 段2 |
 | `TekiFuse1`・`TekiFuse2` | 東伏頭 `KariNeFuse1`・西伏頭 `KariNeFuse2` | 於兎・宇迦を囲む（窮地） | 囲む将のそば | 各 30 | 段3 の間 |

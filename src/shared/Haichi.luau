@@ -656,6 +656,8 @@ local definitions: { [string]: Haichi } = {
 				jonin = "KariGoko",
 				hoshin = "Boei",
 				kyoten = "OkuHonjin",
+				-- 体力 2 倍（本人 2026-12-27。甲賀1 のゴコウはそのまま）
+				tsuyosa = "TairyokuNibai",
 			},
 			-- 2 段の後: 橋を取るシンラと、北の奥から来る大軍の先手 2 隊
 			{
