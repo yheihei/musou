@@ -14,7 +14,8 @@
 --   部隊の孤立・撤退は兵站線で決め、自軍の落石だけが理由なら起こさない（#114 の PM判断 2026-10-24 15:45「道を通れない」と
 --   「兵站が切れた」を分ける。iwaListOf の岩に兵站線を切る軍 heitansen を添え、Hoshin の兵站の見方で見る）
 --
--- - 近くに落石地点が無ければ発動できず（NoTarget）、枚は未使用のまま残る
+-- - 近くに落石地点が無ければ発動できず（NoTarget）、枚は未使用のまま残る。罠だけの地点（目印の WanaDake。#665）は選ばず、窮地が
+--   名指し（Context の meizashi）で使う
 -- - 一番近い落石地点に岩があれば、重ねて使えない（AlreadyActive）
 -- - 効果時間は Config.luau の Hikei 節の Duration.Rakuseki。過ぎるかステージが終わったら、岩を消して区間を戻す。
 --   同じ区間でほかの岩が同じ軍の兵站線を切っていれば、その軍の兵站線は切ったままにする
@@ -615,7 +616,11 @@ local function removeRocks(chitenId: string)
 end
 
 local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
-	local chiten = HaichiService.nearestRakusekiChiten(context.position)
+	-- 名指しの地点（窮地。#665）は、距離を見ずにそこへ落とす
+	local meizashi = context.meizashi
+	local chiten = if meizashi
+		then HaichiService.rakusekiChitenOf(meizashi)
+		else HaichiService.nearestRakusekiChiten(context.position)
 	if not chiten then
 		return false, "NoTarget"
 	end

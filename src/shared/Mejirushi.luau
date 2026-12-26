@@ -59,7 +59,8 @@ Mejirushi.YAKUSHA = "Yakusha"
 -- まだ出ていない罠の地域。HaichiService.setDaikakeiKakushi が書く）
 Mejirushi.KAKUSHI = "Kakushi"
 -- 大火計地域の目印に付ける、罠だけの地域の印の Attribute（true の地域は、秘計の大火計の的にせず、使える場所にも数えない。
--- 地面の枠と罠の予兆は出す。#407。配置の表の欄 wanaDake。HaichiService が読む）
+-- 地面の枠と罠の予兆は出す。#407。配置の表の欄 wanaDake。HaichiService が読む）。落石地点にも付けられる（#665。秘計の落石の的に
+-- せず、使える場所にも数えず、旗も出さない。窮地が ID で名指しして使う）
 Mejirushi.WANA_DAKE = "WanaDake"
 -- つながりの道筋のフォルダと落石地点に付ける、両端の拠点 ID の Attribute
 Mejirushi.KYOTEN_A = "KyotenA"
