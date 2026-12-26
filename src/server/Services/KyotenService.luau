@@ -1302,10 +1302,12 @@ function KyotenService.isTojita(id: string): boolean
 	return entry ~= nil and entry.tojiru ~= nil
 end
 
-local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
+-- joninNokosu が true なら、上忍の率いる部隊と、将へ走っている増援の部隊は、敗走させずに残す（段の効果 Seiatsu の欄。#657）
+local function afterSeiatsu(entry: Entry, previous: Gun.Gun, joninNokosu: boolean?)
 	local haiso = {}
 	for _, butai in ButaiService.list() do
-		if butai.gun == previous and presentIn(entry, butai) then
+		local nokosu = joninNokosu and (butai.jonin ~= nil or ButaiService.zoenOf(butai.id) ~= nil)
+		if butai.gun == previous and presentIn(entry, butai) and not nokosu then
 			table.insert(haiso, butai.id)
 		end
 	end
@@ -1339,8 +1341,8 @@ local function afterSeiatsu(entry: Entry, previous: Gun.Gun)
 end
 
 -- 耐久を書き換えた後に、複製し直して知らせる。制圧していれば、制圧の時刻・守備が 0 になってからの秒・理由 riyu
--- （窓口で書き換えたら nil）を記録して片付ける
-local function afterChange(entry: Entry, previous: Gun.Gun, captured: boolean, riyu: GenshoRiyu?)
+-- （窓口で書き換えたら nil）を記録して片付ける。joninNokosu は afterSeiatsu へ渡す
+local function afterChange(entry: Entry, previous: Gun.Gun, captured: boolean, riyu: GenshoRiyu?, joninNokosu: boolean?)
 	-- 閉じた拠点が閉じたまま持ち主を変えたら（窓口・段の効果の制圧）、開いたものとする（閉じたまま残すと、もう開かない）
 	if captured then
 		entry.tojiru = nil
@@ -1358,7 +1360,7 @@ local function afterChange(entry: Entry, previous: Gun.Gun, captured: boolean, r
 		})
 		-- 前の軍の守備の部隊の重なりの帳簿は、取った軍の守備へ持ち越さない（#102）
 		jufukuChobo[entry.state.id] = nil
-		afterSeiatsu(entry, previous)
+		afterSeiatsu(entry, previous, joninNokosu)
 	end
 end
 
@@ -1427,15 +1429,16 @@ function KyotenService.setTaikyu(id: string, value: number): boolean
 	return captured
 end
 
--- gun の軍に制圧させる。すでに gun の拠点か、拠点が無ければ false
-function KyotenService.seiatsuBy(id: string, gun: Gun.Gun): boolean
+-- gun の軍に制圧させる。すでに gun の拠点か、拠点が無ければ false。joninNokosu が true なら、範囲の中にいた元の軍の部隊のうち、
+-- 上忍の率いる隊は敗走させずに残す（#657）
+function KyotenService.seiatsuBy(id: string, gun: Gun.Gun, joninNokosu: boolean?): boolean
 	local entry = find(id)
 	if not entry or entry.state.gun == gun then
 		return false
 	end
 	local previous = entry.state.gun
 	Kyoten.seiatsu(entry.state, gun)
-	afterChange(entry, previous, true)
+	afterChange(entry, previous, true, nil, joninNokosu)
 	return true
 end
 

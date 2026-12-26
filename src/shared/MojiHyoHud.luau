@@ -341,6 +341,8 @@ local gyo: { { string } } = {
 	{ "Heiki.Iga4.TomoshibiHigashi.Name", "東の灯", "East Lamp" },
 	{ "Heiki.Iga4.TomoshibiMinami.Name", "南の灯", "South Lamp" },
 	{ "Heiki.Iga4.TomoshibiNishi.Name", "西の灯", "West Lamp" },
+	-- 隊の到着の段で、目標の行の右に出すまだ着いていない隊の数（Dankai.nokoriTaiFugoOf。#657）
+	{ "Dankai.NokoriTai", "あと {kazu} 隊", "{kazu} left" },
 	-- 守る兵器の頭上の帯の 2 行目（Heiki.nokoriFugoOf）
 	{ "Heiki.Nokori.Mamoru", "あと {seconds} 秒", "{seconds}s left" },
 	{ "Heiki.Nokori.Kowasareta", "再設置まで {seconds} 秒", "Redeploy in {seconds}s" },

@@ -149,6 +149,9 @@ export type Dekigoto = {
 	byo: number?,
 }
 
+-- 囲む相手の決め方（段の表の窮地の行の aite）
+export type Aite = { kimekata: "Saisho", kouho: { string }? }
+
 local Kyuchi = {}
 
 -- 目標の文のキー（文字の表 MojiHyoHud。#462）
@@ -212,8 +215,23 @@ function Kyuchi.fukakuOf(joninId: string, mitame: string): { hyojo: RemoteSchema
 	return if row then row[joninId] else nil
 end
 
--- ステージ stageId の出撃の記録を作る。窮地の罠の無いステージは nil
-function Kyuchi.new(stageId: string): State?
+-- 囲む相手 aite の候補を、将 → 代わりの上忍の表 kawari のとおりに読み替える（#657。同じ人物を操作キャラクターに選んだ時は、
+-- 代わりの上忍の隊に窮地を起こす。並びの順は変えない）。渡した表は書き換えない
+function Kyuchi.kawattaAiteOf(aite: Aite, kawari: { [string]: string }?): Aite
+	local kouho = aite.kouho
+	if not kawari or not kouho then
+		return aite
+	end
+	local atarashii: { string } = {}
+	for _, id in kouho do
+		table.insert(atarashii, kawari[id] or id)
+	end
+	return { kimekata = aite.kimekata, kouho = atarashii }
+end
+
+-- ステージ stageId の出撃の記録を作る。窮地の罠の無いステージは nil。kawari は、この出撃で代わりの上忍に代えた将の表
+-- （KawariJonin.hyoOf。将の ID → 代わりの上忍の ID。#657）
+function Kyuchi.new(stageId: string, kawari: { [string]: string }?): State?
 	local teigi = Dankai.get(stageId)
 	local rows = Dankai.kyuchiOf(stageId)
 	if not teigi or #rows == 0 then
@@ -225,8 +243,10 @@ function Kyuchi.new(stageId: string): State?
 	end
 	local list: { Wana } = {}
 	for _, row in rows do
+		local gyo = table.clone(row)
+		gyo.aite = Kyuchi.kawattaAiteOf(row.aite, kawari)
 		table.insert(list, {
-			teigi = row,
+			teigi = gyo,
 			jotai = "Machi" :: Jotai,
 			haitta = {},
 			tame = 0,

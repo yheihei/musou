@@ -26,6 +26,10 @@
 --   |       | 渡す）。番の前に 1 度倒れても、再起して番の時に立っている将は数えない（番の間に倒れなければ済む）。 |
 --   |       | 秒は susumu に渡す時刻で数える。省ける欄 tomeru = { hankei } を書くと、番の間だけ、守る将を持ち場（条件の |
 --   |       | 拠点 kyoten の中心）から半径 hankei の中に留める（#447。下の「番の間だけ守る将を留める」） |
+--   | TaiTochaku | 隊 gundanList（配置の部隊 ID = 軍団 ID）の全部が、番の間に 1 度ずつ拠点 kyoten の範囲に着いた（#657。甲賀2 の |
+--   |            | しんがり）。率いる将が倒れている隊も着いたと数え、着いた隊は離れても着いたまま（tochakuMiru が覚える）。 |
+--   |            | byo を書くと、番が来てからその秒で残りも着いたことにする（段が詰まらない保険）。まだ着いていない隊の数を |
+--   |            | 目標の行の右に出す（nokoriTaiOf）。指示で示す拠点は shimesu（省くと kyoten） |
 -- - 上忍の撃破の条件（JoninGekiha・JoninZenin・JoninDareka）の対象は、配置の部隊の上忍か、敵軍の首領（Stages.luau の
 --   shuryo.tekigun。#265。伊賀3 の最後の段の岩爺）。首領の撃破も JoninService.defeated で届くので、覚え方と進み方は上忍と同じ。
 --   表の勝ちの理由が敵軍の首領の撃破（TekigunShuryoGekiha）のステージでは、首領が倒れるとふだんの勝ちの条件も同じ理由で
@@ -77,6 +81,12 @@
 --   |                  | いない隊・雨で撃てない隊は飛ばす（TobidoguService が setKokaUke で受ける） |
 --   | Hojuu | 上忍が率いる部隊 butai（配置の部隊 ID = 軍団 ID）を、予備兵を使わず定員まで満員に戻す（#507。伊賀4 の最後の |
 --   |       | 祈りの始めの祭壇の守り）。部隊 ID が変わった・全滅した・将が倒れた隊も帳簿から引いて戻す（Gundan.manin） |
+--   | Seiatsu | 拠点 kyoten を軍 gun に取らせる（#525）。範囲の中の相手の軍の部隊は敗走して消える。joninNokosu が true なら、上忍の |
+--   |         | 率いる隊は消さない（#657。敵に拠点を取り返された時に、味方の将の隊を残す） |
+--   | TaiIdo | 隊 butai を拠点 kyoten へ向かわせ、着いたらとどまらせる（#657。HoshinService.mukawaseru。どちらの軍の隊にも使える）。 |
+--   |        | 道の途中では交戦せずに通り抜ける。okure を書くと、その秒だけ待って出発する。後の TaiIdo で行き先を替えられる |
+--   | ShuryoIdo | 軍 gun の首領を拠点 kyoten へ歩かせ、着いたらそこにとどまらせる（#657。ShuryoIdoService が setKokaUke で受ける）。 |
+--   |           | 負けの決まりは変えない |
 -- - 量の名前（効果の欄 ryo・komenaoshi・nerai。#405）は、Config.luau の Dankai 節の Ryo の、そのステージの行の名前（ryoOf）。
 --   数値は表に書かず、名前で引く。ShikiAgeru は、欄 ryo を書けばその値、省けば今までどおり ShikiAge のその段の値
 -- - 条件つきの効果（効果の欄 moshi。#405）: moshi = { dan, shippai } を書いた効果は、段 dan（同じ段か前の段）が、shippai が
@@ -146,15 +156,30 @@ local SerifuNarabi = require("./SerifuNarabi")
 local Tenki = require("./Tenki")
 
 export type Joken = {
-	shurui: "JoninGekiha" | "Totatsu" | "JoninZenin" | "JoninDareka" | "Seiatsu" | "HeikiZenin" | "Taeru",
+	shurui: "JoninGekiha"
+		| "Totatsu"
+		| "JoninZenin"
+		| "JoninDareka"
+		| "Seiatsu"
+		| "HeikiZenin"
+		| "Taeru"
+		| "TaiTochaku",
 	-- JoninGekiha: 撃破する上忍のキャラクター ID
 	-- Taeru: 番の間に倒れてはいけない将のキャラクター ID（配置の部隊の上忍。#405）
 	jonin: string?,
 	-- Totatsu: たどり着く拠点 ID（半径は Config.luau の Dankai 節の TotatsuHankei）
 	-- Taeru: 目標の指示で示す拠点 ID（将のいる場所。省くと示さない）
+	-- TaiTochaku: 隊が着く拠点 ID
 	kyoten: string?,
 	-- Taeru: 耐える秒（0 より大きい数。番が来てからこの秒数のあいだ将が倒れなければ済む）
+	-- TaiTochaku: 番が来てからこの秒が過ぎたら、まだ着いていない隊も着いたことにする（隊がどこかで止まっても段が詰まらない
+	-- ための保険。0 より大きい数。省くと待ち続ける）
 	byo: number?,
+	-- TaiTochaku: 全部が拠点 kyoten に着けば済む隊の軍団 ID（配置の部隊 ID。1 つ以上。#657）。番の間に 1 度着いた隊は、離れても
+	-- 着いたまま。率いる将が倒れている隊も、着いたと数える
+	gundanList: { string }?,
+	-- TaiTochaku: 目標の指示で示す拠点 ID（隊が渡る間に守る所など）。省くと、隊が着く拠点 kyoten
+	shimesu: string?,
 	-- JoninZenin: 全員を撃破する上忍のキャラクター ID（1人以上）
 	-- JoninDareka: 誰か 1 人を撃破すれば済む上忍のキャラクター ID（1人以上）
 	joninList: { string }?,
@@ -192,14 +217,22 @@ export type Koka = {
 		| "HeikiKae"
 		| "TobidoguKarauchi"
 		| "Hojuu"
-		| "Seiatsu",
+		| "Seiatsu"
+		| "TaiIdo"
+		| "ShuryoIdo",
 	-- この効果を起こす条件（#405。冒頭の「条件つきの効果」）。省くと、段が成功でも失敗でも起こす
 	moshi: Moshi?,
 	-- MonAkeru・MonShimeru: 門 ID
 	mon: string?,
 	-- Seiatsu: 軍 gun に取らせる拠点 ID（#525。範囲の中の相手の軍の部隊は敗走して消える。もう gun の拠点なら何もしない）
+	-- TaiIdo: 隊を向かわせる拠点 ID。ShuryoIdo: 首領を進めて、とどまらせる拠点 ID（#657）
 	kyoten: string?,
-	-- ShikiAgeru: 士気を上げる軍。ShikiSageru: 士気を下げる軍。SetsudanMenjo: 兵站切断の弱体を掛けない軍。Seiatsu: 拠点を取らせる軍
+	-- Seiatsu: true なら、取られる時に範囲の中にいた、上忍の率いる隊を消さない（#657）。省くと全部の部隊が敗走して消える
+	joninNokosu: boolean?,
+	-- TaiIdo: 効果が起きてからこの秒（0 以上）だけ待って向かわせる（#657。隊ごとに出発をずらす）。省くとすぐ
+	okure: number?,
+	-- ShikiAgeru: 士気を上げる軍。ShikiSageru: 士気を下げる軍。SetsudanMenjo: 兵站切断の弱体を掛けない軍。Seiatsu: 拠点を取らせる軍。
+	-- ShuryoIdo: 首領を進める軍
 	gun: ("Mikatagun" | "Tekigun")?,
 	-- ShikiAgeru（省くと ShikiAge のその段の値）・ShikiSageru・HeisuSongai: 量の名前（Config.luau の Dankai 節の Ryo の、
 	-- そのステージの行の名前。#405）
@@ -230,6 +263,8 @@ export type Koka = {
 	-- TobidoguKarauchi: 斉射の音と煙だけを出す部隊 ID（配置の、飛び道具の欄 tobidogu のある部隊）
 	-- Hojuu: 満員（定員）に戻す部隊 ID（配置の、上忍が率いる部隊。#507。再編で部隊 ID が変わっていても、全滅していても、
 	-- 軍団の帳簿から引いて戻す。決まりは Gundan.manin）
+	-- TaiIdo: 拠点 kyoten へ向かわせる部隊 ID（配置の部隊。#657。再編や増援で作り直した部隊と、部隊を失った上忍にも効く。道の
+	-- 途中では交戦せずに通り抜け、着いたらそこにとどまって戦う。HoshinService.mukawaseru）
 	butai: { string }?,
 	-- JoninKieru: 消す上忍のキャラクター ID（配置の部隊の上忍）
 	-- GekihaShirase: 倒されていれば撃破の知らせを出す上忍のキャラクター ID（配置の部隊の上忍）
@@ -486,7 +521,13 @@ export type State = {
 	-- 番の間に、倒れてはいけない将が倒れた耐える段（Taeru）の ID（#405。次の susumu で失敗として進める）。番が来た時に
 	-- 将がもう倒れていた段も入る（susumu の taoreteiru）
 	taoreta: { [string]: boolean },
+	-- 隊の到着の段（TaiTochaku。#657）の ID → 番の間に着いた軍団 ID の集まり（tochakuMiru が覚える。離れても消さない）
+	tsuita: { [string]: { [string]: boolean } },
 }
+
+-- 隊の到着の段（TaiTochaku。#657）で見る、1 つの隊の今の様子。naka は率いる部隊か将が拠点の範囲の中にいるか、taoreta は率いる将が
+-- 倒れているか
+export type TaiIma = { naka: boolean, taoreta: boolean }
 
 -- susumu の結果
 export type Kekka = {
@@ -1908,6 +1949,7 @@ function Dankai.new(stageId: string): State?
 		heiki = {},
 		shippai = {},
 		taoreta = {},
+		tsuita = {},
 	}
 end
 
@@ -2019,6 +2061,82 @@ function Dankai.atoOf(state: State, shurui: "Seiatsu" | "HeikiZenin"): number?
 	return atoKazu(state, dan.joken)
 end
 
+-- 段 dan（隊の到着の段）の、まだ着いていない軍団 ID（表の順）
+local function nokoriTaiListOf(state: State, dan: Dan): { string }
+	local tsuita = state.tsuita[dan.id] or {}
+	local result = {}
+	for _, id in dan.joken.gundanList or {} do
+		if not tsuita[id] then
+			table.insert(result, id)
+		end
+	end
+	return result
+end
+
+-- 今の番が隊の到着の段（TaiTochaku。#657）なら、隊が着く拠点 ID。ほかの段と全部済んだ後は nil
+function Dankai.tochakuSakiOf(state: State): string?
+	local dan = Dankai.imaOf(state)
+	return if dan and dan.joken.shurui == "TaiTochaku" then dan.joken.kyoten else nil
+end
+
+-- 隊の並び gundanList のうち、まだ着いていない（tsuita に無い）隊で、今着いたことになる隊（表の順）。拠点の中にいる隊と、率いる
+-- 将が倒れている隊が着いたことになる。jikan が true なら、残りの全部
+function Dankai.tochakuHandan(
+	gundanList: { string },
+	tsuita: { [string]: boolean },
+	imaOf: (gundanId: string) -> TaiIma,
+	jikan: boolean
+): { string }
+	local atarashii = {}
+	for _, id in gundanList do
+		if tsuita[id] then
+			continue
+		end
+		local ima = imaOf(id)
+		if jikan or ima.naka or ima.taoreta then
+			table.insert(atarashii, id)
+		end
+	end
+	return atarashii
+end
+
+-- 今の番が隊の到着の段なら、まだ着いていない隊の様子を imaOf（軍団 ID → 今の様子）で見て、着いた隊を覚える（susumu の前に
+-- 呼ぶ）。番の時刻から条件の秒 byo が過ぎていれば、残りも着いたことにする。この呼び出しで着いた軍団 ID を返す（表の順）。
+-- ほかの段では何もしない
+function Dankai.tochakuMiru(state: State, imaOf: (gundanId: string) -> TaiIma, now: number?): { string }
+	local dan = Dankai.imaOf(state)
+	if not dan or dan.joken.shurui ~= "TaiTochaku" then
+		return {}
+	end
+	local byo, banAt = dan.joken.byo, state.banAt
+	local jikan = byo ~= nil and now ~= nil and banAt ~= nil and now - banAt >= byo
+	local tsuita = state.tsuita[dan.id] or {}
+	state.tsuita[dan.id] = tsuita
+	local atarashii = Dankai.tochakuHandan(dan.joken.gundanList or {}, tsuita, imaOf, jikan)
+	for _, id in atarashii do
+		tsuita[id] = true
+	end
+	return atarashii
+end
+
+-- 今の番が隊の到着の段なら、まだ着いていない隊の数。ほかの段と全部済んだ後は 0
+function Dankai.nokoriTaiOf(state: State): number
+	local dan = Dankai.imaOf(state)
+	return if dan and dan.joken.shurui == "TaiTochaku" then #nokoriTaiListOf(state, dan) else 0
+end
+
+-- サーバー（DankaiService）が、まだ着いていない隊の数（nokoriTaiOf）を workspace に書く Attribute（#657。目標の行の右に
+-- 「あと 2 隊」と出す。出さない間は 0）
+Dankai.NOKORI_TAI_ATTRIBUTE = "DankaiNokoriTai"
+
+-- Attribute の値 value から、目標の行の右に出す残りの隊の文の符号（MojiHyoHud の Dankai.NokoriTai）を作る。出さなければ nil
+function Dankai.nokoriTaiFugoOf(value: unknown): string?
+	if type(value) ~= "number" or value < 1 then
+		return nil
+	end
+	return Moji.fugo("Dankai.NokoriTai", { kazu = value })
+end
+
 -- 今の番の段の条件のうち、まだ撃破していない上忍のキャラクター ID（上忍の撃破の条件 JoninGekiha・JoninZenin・JoninDareka の
 -- 対象。表の順）。ほかの条件の段と全部済んだ後は空。戦線の部隊が段の目標の将へ向かうのに使う（#274）
 function Dankai.nokoriJoninOf(state: State): { string }
@@ -2030,7 +2148,8 @@ function Dankai.nokoriJoninOf(state: State): { string }
 	return Dankai.nokoriOf(state)
 end
 
--- 今の番の段の条件のうち、まだ済んでいない対象（上忍か拠点の ID。表の順）。到達の段と全部済んだ後は空。
+-- 今の番の段の条件のうち、まだ済んでいない対象（上忍か拠点の ID。隊の到着の段は、まだ着いていない軍団 ID。表の順）。到達の段と
+-- 全部済んだ後は空。
 -- 数の欄のある制圧と攻城兵器の段は、数が足りるまではまだ済んでいない対象の全部、足りたら空（落とさなかった拠点を残さない）
 function Dankai.nokoriOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
@@ -2039,6 +2158,9 @@ function Dankai.nokoriOf(state: State): { string }
 		return result
 	end
 	local joken = dan.joken
+	if joken.shurui == "TaiTochaku" then
+		return nokoriTaiListOf(state, dan)
+	end
 	if joken.shurui == "JoninGekiha" and joken.jonin and not state.gekiha[joken.jonin] then
 		table.insert(result, joken.jonin)
 	end
@@ -2074,9 +2196,14 @@ end
 -- 今の番の段の、目標の指示で示す対象（戦場の光とミニマップの丸い強調を出す上忍か拠点の ID。表の順）。撃破と制圧の段はまだ済んで
 -- いない対象（nokoriOf）、到達の段はたどり着く拠点。攻城兵器の段は、まだ働いていない兵器の手前の拠点（#244。画面は
 -- 上忍と拠点の ID しか場所を引けないので、兵器を置く戦線の拠点で示す。同じ拠点は 1 回）。耐える段（#405）は、条件の欄
--- kyoten の拠点（将のいる場所。省いていれば空）。全部済んだ後は空
+-- kyoten の拠点（将のいる場所。省いていれば空）。隊の到着の段（#657）は、条件の欄 shimesu の拠点（省いていれば着く拠点）。
+-- 全部済んだ後は空
 function Dankai.taishoListOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
+	if dan and dan.joken.shurui == "TaiTochaku" then
+		local shimesu = dan.joken.shimesu or dan.joken.kyoten
+		return if shimesu then { shimesu } else {}
+	end
 	if dan and (dan.joken.shurui == "Totatsu" or dan.joken.shurui == "Taeru") then
 		return if dan.joken.kyoten then { dan.joken.kyoten } else {}
 	end
@@ -2151,6 +2278,8 @@ local function sundaKa(state: State, dan: Dan, totatsu: boolean): boolean
 			end
 		end
 		return false
+	elseif joken.shurui == "TaiTochaku" then
+		return #(joken.gundanList or {}) > 0 and #nokoriTaiListOf(state, dan) == 0
 	end
 	local list = kazoeruListOf(joken)
 	if list then
@@ -2349,7 +2478,12 @@ local function imaByoOf(state: State): number?
 	if dan.joken.shurui == "Taeru" then
 		return dan.joken.byo
 	end
-	return dan.seigenByo
+	-- 隊の到着の段の保険の秒（#657）。制限時間もあれば、先に来る方
+	local hoken = if dan.joken.shurui == "TaiTochaku" then dan.joken.byo else nil
+	if hoken and dan.seigenByo then
+		return math.min(hoken, dan.seigenByo)
+	end
+	return hoken or dan.seigenByo
 end
 
 -- 今の番の段の制限時間の残り（秒。0 以上。#399）。耐える段（#405）は、済むまでの残り。どちらでもない段・全部済んだ後・
@@ -2626,13 +2760,44 @@ function Dankai.check(
 						)
 					end
 				end
+			elseif joken.shurui == "TaiTochaku" then
+				-- 隊の到着の段（#657）: 隊は配置の部隊、着く拠点と示す拠点は配置の拠点、保険の秒は 0 より大きい数
+				if not joken.gundanList or #joken.gundanList == 0 then
+					table.insert(problems, `{stageId} の段 {dan.id} の着く隊が無い`)
+				end
+				for _, id in joken.gundanList or {} do
+					if butaiIds and not butaiIds[id] then
+						table.insert(problems, `{stageId} の段 {dan.id} の着く隊 {id} が配置に無い`)
+					end
+				end
+				if not joken.kyoten or not kyoten[joken.kyoten] then
+					table.insert(
+						problems,
+						`{stageId} の段 {dan.id} の拠点 {tostring(joken.kyoten)} が配置に無い`
+					)
+				end
+				if joken.shimesu ~= nil and not kyoten[joken.shimesu] then
+					table.insert(
+						problems,
+						`{stageId} の段 {dan.id} の示す拠点 {joken.shimesu} が配置に無い`
+					)
+				end
+				if joken.byo ~= nil and not (joken.byo > 0) then
+					table.insert(problems, `{stageId} の段 {dan.id} の秒（byo）は 0 より大きい数にする`)
+				end
 			else
 				table.insert(problems, `{stageId} の段 {dan.id} の条件 {tostring(joken.shurui)} は無い`)
 			end
-			if joken.byo ~= nil and joken.shurui ~= "Taeru" then
+			if joken.byo ~= nil and joken.shurui ~= "Taeru" and joken.shurui ~= "TaiTochaku" then
 				table.insert(
 					problems,
-					`{stageId} の段 {dan.id} の秒の欄（byo）は、耐える条件にだけ書く`
+					`{stageId} の段 {dan.id} の秒の欄（byo）は、耐える条件と隊の到着の条件にだけ書く`
+				)
+			end
+			if (joken.gundanList ~= nil or joken.shimesu ~= nil) and joken.shurui ~= "TaiTochaku" then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の隊の欄（gundanList・shimesu）は、隊の到着の条件にだけ書く`
 				)
 			end
 			if joken.tomeru ~= nil and joken.shurui ~= "Taeru" then
@@ -2793,6 +2958,42 @@ function Dankai.check(
 						table.insert(
 							problems,
 							`{stageId} の段 {dan.id} の取らせる拠点 {tostring(koka.kyoten)} が配置に無い`
+						)
+					end
+				elseif koka.shurui == "TaiIdo" then
+					if not koka.butai or #koka.butai == 0 then
+						table.insert(problems, `{stageId} の段 {dan.id} の向かわせる部隊が無い`)
+					end
+					for _, id in koka.butai or {} do
+						if butaiIds and not butaiIds[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の向かわせる部隊 {id} が配置に無い`
+							)
+						end
+						-- 持ち場で待つ部隊も、向かわせたら動き出す（HoshinService.mukawaseru）
+						ugokasu[id] = ugokasu[id] or dan.id
+					end
+					if koka.kyoten == nil or not kyoten[koka.kyoten] then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の向かわせる拠点 {tostring(koka.kyoten)} が配置に無い`
+						)
+					end
+					if koka.okure ~= nil and not (koka.okure >= 0) then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の出発の遅れ（okure）は 0 以上にする`
+						)
+					end
+				elseif koka.shurui == "ShuryoIdo" then
+					if koka.gun ~= "Mikatagun" and koka.gun ~= "Tekigun" then
+						table.insert(problems, `{stageId} の段 {dan.id} の首領を進める軍が無い`)
+					end
+					if koka.kyoten == nil or not kyoten[koka.kyoten] then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の首領を進める拠点 {tostring(koka.kyoten)} が配置に無い`
 						)
 					end
 				elseif koka.shurui == "Hojuu" then
@@ -3034,7 +3235,7 @@ function Dankai.check(
 				end
 			end
 		end
-		-- 持ち場で待つ部隊（#367）は、どれかの段で動き出させる（動き出さない部隊は、防衛の部隊として書く）
+		-- 持ち場で待つ部隊（#367）は、どれかの段で動き出させる（Ugokidasu か TaiIdo。動き出さない部隊は、防衛の部隊として書く）
 		local mochibaIds = {}
 		for id in mochiba or {} do
 			table.insert(mochibaIds, id)

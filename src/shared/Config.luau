@@ -4100,6 +4100,7 @@ export type TsuijuSection = {
 		Ban: number,
 		Hani: number,
 	},
+	ShuryoOkure: number,
 	HitoSpeed: { [string]: number },
 	Shinro: {
 		ShoHani: number,
@@ -21474,6 +21475,9 @@ local Config: Config = {
 			Ban = 5,
 			Hani = 120,
 		},
+		-- 別の拠点へ移る首領（段の効果 ShuryoIdo。#657）の体が、とどまる範囲の中心からこの距離（スタッド）より遅れたら、追いつくまで
+		-- 中心を進めない。範囲の半分（Doko の Hani ÷ 2）より小さくする
+		ShuryoOkure = 30,
 		-- 付いてくる人物の歩く速さ（スタッド/秒）。人物の部隊の進む速さも同じ値にする（部隊と一緒に歩く）。標準の速さ
 		-- （Stats 節の HitoHayasa）を持つ人物はそちらが先。どちらにも無い人物は上の WalkSpeed と
 		-- Butai の Speed のまま

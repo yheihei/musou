@@ -1,0 +1,36 @@
+--!strict
+local Dankai = require("./Dankai")
+local testkit = require("@testkit")
+
+local test, expect = testkit.test, testkit.expect
+
+local TAI = { "Ichi", "Ni", "San" }
+
+-- 隊の今の様子（書いていない隊は、拠点の外で将が立っている）
+local function imaOf(hyo: { [string]: Dankai.TaiIma }): (string) -> Dankai.TaiIma
+	return function(id: string): Dankai.TaiIma
+		return hyo[id] or { naka = false, taoreta = false }
+	end
+end
+
+test("拠点の中にいる隊と、将が倒れた隊だけが着いたことになる", function()
+	local ima = imaOf({ Ichi = { naka = true, taoreta = false }, San = { naka = false, taoreta = true } })
+	expect(Dankai.tochakuHandan(TAI, {}, ima, false)).toEqual({ "Ichi", "San" })
+	expect(Dankai.tochakuHandan(TAI, {}, imaOf({}), false)).toEqual({})
+end)
+
+test("1 度着いた隊は、離れても着いたままで、重ねて数えない", function()
+	expect(Dankai.tochakuHandan(TAI, { Ichi = true }, imaOf({}), false)).toEqual({})
+	local ima = imaOf({ Ichi = { naka = true, taoreta = false }, Ni = { naka = true, taoreta = false } })
+	expect(Dankai.tochakuHandan(TAI, { Ichi = true }, ima, false)).toEqual({ "Ni" })
+end)
+
+test("保険の秒が過ぎたら、残りの隊が全部着いたことになる", function()
+	expect(Dankai.tochakuHandan(TAI, { Ni = true }, imaOf({}), true)).toEqual({ "Ichi", "San" })
+end)
+
+test("残りの隊の数の文は、1 以上の数の時だけ作る", function()
+	expect(Dankai.nokoriTaiFugoOf(0)).toBe(nil)
+	expect(Dankai.nokoriTaiFugoOf(nil)).toBe(nil)
+	expect(Dankai.nokoriTaiFugoOf(2) ~= nil).toBe(true)
+end)

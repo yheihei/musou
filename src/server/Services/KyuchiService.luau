@@ -531,12 +531,36 @@ local function nyuryokuOf(current: Kyuchi.State, dt: number): Kyuchi.Nyuryoku
 	}
 end
 
+-- 囲まれている（予兆の間も）将の率いる部隊が、増援の合流や再編で替わっていたら、替わった部隊にも足止めを掛け直す（#657。掛けない
+-- と、部隊だけが将を置いて方針の行き先へ歩く。放す時は、今の部隊を放す）
+local function tomeNaosu(current: Kyuchi.State)
+	for _, wana in current.list do
+		local sho = wana.sho
+		if not sho or (wana.jotai ~= "Yocho" and wana.jotai ~= "Kakomi") then
+			continue
+		end
+		local jonin = JoninService.get(sho)
+		local butai = if jonin and jonin.butai then ButaiService.get(jonin.butai) else nil
+		if not butai or HoshinService.saisakiKa(butai.id) then
+			continue
+		end
+		if HoshinService.overridePosition(butai.id, butai.position, nil, nil, true) then
+			wana.butai = butai.id
+			if kosenMachi[wana.teigi.id] ~= nil then
+				kosenMachi[wana.teigi.id] = butai.id
+			end
+			nokosu("TomeNaosu", `{wana.teigi.id}:{butai.id}`)
+		end
+	end
+end
+
 local function susumeru(dt: number)
 	local current = state
 	if not current or StageService.getPhase() ~= "Battle" then
 		return
 	end
 	okosu(current, Kyuchi.susumeru(current, nyuryokuOf(current, dt)))
+	tomeNaosu(current)
 	-- 「救え」を出してよくなった囲みから、待たせていた交戦を始める（#562）
 	local now = os.clock()
 	for _, wana in current.list do
@@ -566,7 +590,8 @@ end
 
 local function onStarted(info: StageService.StartInfo)
 	clear()
-	local current = Kyuchi.new(info.stageId)
+	-- 代わりの上忍の隊（KawariJonin）にも窮地を起こすよう、代えた将の表を渡す（#657）
+	local current = Kyuchi.new(info.stageId, info.kawari)
 	if not current then
 		return
 	end

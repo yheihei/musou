@@ -25,6 +25,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local Kawa = require(ReplicatedStorage.Shared.Kawa)
 local Mejirushi = require(ReplicatedStorage.Shared.Mejirushi)
 local ShiroHyo = require(ReplicatedStorage.Shared.ShiroHyo)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -107,6 +108,26 @@ function KukakuService.bounds(name: string): BasePart?
 		return nil
 	end
 	return bounds
+end
+
+-- ステージ stageId の渡れない川の四角（#658。配置の目印の欄 kawa）を、世界の位置に直した並び。川の無いステージは空
+function KukakuService.kawaOf(stageId: string?): { Kawa.Shikaku }
+	local kawa = Haichi.kawaOf(stageId)
+	local stage = if stageId and #kawa > 0 then Stages.get(stageId) else nil
+	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
+	if not bounds then
+		return {}
+	end
+	local list: { Kawa.Shikaku } = {}
+	for _, shikaku in kawa do
+		table.insert(list, {
+			x = bounds.Position.X + shikaku.x,
+			z = bounds.Position.Z + shikaku.z,
+			sizeX = shikaku.sizeX,
+			sizeZ = shikaku.sizeZ,
+		})
+	end
+	return list
 end
 
 export type ShutsugekiChiten = {

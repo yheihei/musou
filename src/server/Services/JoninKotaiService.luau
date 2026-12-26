@@ -1720,6 +1720,13 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	-- 道の障壁を置いている間は、通れる範囲の中に出す。その軍を止める落石の岩の並びの中なら、今いる側の岩の外へ寄せる
 	local x, z = MichiShohekiService.clamp(jonin.position.x, jonin.position.z)
 	x, z = RakusekiService.sotoOf(jonin.gun, x, z, nil, nil, "Jonin")
+	-- 渡れない川（#658）の中なら、近い岸か橋へ寄せる（川の壁の中に体を出すと、岸に上がれない）
+	x, z = require(ReplicatedStorage.Shared.Kawa).soto(
+		require(script.Parent.KukakuService).kawaOf(StageService.getStage()),
+		x,
+		z,
+		Config.Shogai.Hankei + Config.Shogai.Yoyu
+	)
 	-- ほかの将・付いてくる人物・プレイヤーの体がその位置にあれば、重ならない隣へ出す（#196。同じ部隊の位置にいる 2 人の将の
 	-- データから、体を同じ点に出さない。隣に置けなければ今までの位置）
 	Kasanari.wasureru("Jonin")

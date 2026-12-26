@@ -210,6 +210,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local HeitanHoju = require(ReplicatedStorage.Shared.HeitanHoju)
 local Jittaikaken = require(ReplicatedStorage.Shared.Jittaikaken)
+local Kawa = require(ReplicatedStorage.Shared.Kawa)
 local KotaiFuka = require(ReplicatedStorage.Shared.KotaiFuka)
 local KotaiHaibun = require(ReplicatedStorage.Shared.KotaiHaibun)
 local KotaiNarabi = require(ReplicatedStorage.Shared.KotaiNarabi)
@@ -1000,6 +1001,10 @@ local function checkSpot(
 	-- 重なった体の上から地面の高さを探すと、光線が体を外し直す上限を越えて地面が見つからないことがある）
 	if yoseta and EnemyService.kasanaru(x, z) then
 		RakusekiService.noteMiokuri("Kasanari", gun, center.x, center.z, x, z)
+		return nil
+	end
+	-- 渡れない川（#658）の中には出さない（岸に上がれない）
+	if Kawa.naka(KukakuService.kawaOf(StageService.getStage()), x, z) then
 		return nil
 	end
 	local groundY = if insideBounds(bounds, Vector3.new(x, 0, z)) then Ground.heightAt(x, z) else nil

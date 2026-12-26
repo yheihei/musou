@@ -14,6 +14,7 @@ local Heiki = require("./Heiki")
 local PartySize = require("./PartySize")
 local Heitansen = require("./Heitansen")
 local Hikei = require("./Hikei")
+local Kawa = require("./Kawa")
 local Moji = require("./Moji")
 local Mon = require("./Mon")
 local Stages = require("./Stages")
@@ -249,6 +250,10 @@ export type MonIchi = {
 -- 飛び道具の射線を遮る物（竹束・土塁。#402。Tobidogu.luau の Hako）。位置 (x, z) に、facing（北から時計回りの度）を
 -- 奥行きの向きにして、幅 sizeX・奥行き sizeZ の箱を置く（facing 0 なら東西に幅、南北に奥行き）
 export type SaegiriIchi = { id: string, x: number, z: number, sizeX: number, sizeZ: number, facing: number }
+-- 渡れない川の四角（#658。計算は Kawa.luau。区画の中心からの位置と、東西・南北の大きさ）。橋の所は四角を分けて空ける。体を止める見えない壁を
+-- 四角いっぱいに置き（ShogaiService。区画を Config.luau の Shogai 節の Kukaku に書く）、下忍の体もこの中には出さない
+export type KawaIchi = Kawa.Shikaku
+
 export type ShikenMejirushi = {
 	-- 区画の大きさ（プレースの区画の範囲の目印と同じ値にする）
 	kukakuSizeX: number,
@@ -273,6 +278,8 @@ export type ShikenMejirushi = {
 	mon: { MonIchi }?,
 	-- 飛び道具の射線を遮る物（#402）。無ければ置かない
 	saegiri: { SaegiriIchi }?,
+	-- 渡れない川（#658）。無ければ置かない
+	kawa: { KawaIchi }?,
 }
 
 -- プレースから読んだ落石地点の目印。Attribute の KyotenA・KyotenB が無ければ nil
@@ -308,6 +315,13 @@ export type Haichi = {
 }
 
 local Haichi = {}
+
+-- ステージ stageId の渡れない川の四角（#658）。無いステージは空
+function Haichi.kawaOf(stageId: string?): { KawaIchi }
+	local haichi = if stageId then Haichi.get(stageId) else nil
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	return if mejirushi then mejirushi.kawa or {} else {}
+end
 
 Haichi.hoshinList = { "Koryaku", "Boei", "Kyuen" } :: { Hoshin }
 

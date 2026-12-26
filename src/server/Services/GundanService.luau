@@ -2030,6 +2030,17 @@ function GundanService.jotaiOf(gundanId: string): Gundan.Jotai?
 	return if gundan then gundan.jotai else nil
 end
 
+-- 軍団 gundanId を率いる将のキャラクター ID と、将が今率いている部隊の ID（#657。再編で部隊 ID が変わっていても引ける。率いて
+-- いなければ nil）。帳簿を使わないステージか、軍団が無ければ nil, nil
+function GundanService.taiOf(gundanId: string): (string?, string?)
+	local current = state
+	local gundan = if current then Gundan.get(current, gundanId) else nil
+	if not gundan then
+		return nil, nil
+	end
+	return gundan.jonin, gundan.butai
+end
+
 -- 軍団 gundanId の上忍が 1 度でも実際に撃破されたか（#366。再起して戦場に戻っていても true のまま。Gundan.taoretaKotoAru）。
 -- 帳簿を使わないステージか、軍団が無ければ false。罠の主が倒れたか（KyuchiService）を、再起の欄を知らずに聞く
 function GundanService.taoretaKotoAru(gundanId: string): boolean

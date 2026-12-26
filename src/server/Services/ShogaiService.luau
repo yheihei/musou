@@ -12,6 +12,8 @@
 --     門の構え（Mon*）は MonService の壁と扉が止めるので置かない
 --   - 建物と陣の道具（Config の Tatemono。蔵・櫓・幕舎・井戸・逆茂木・置き盾など）: Jin の下の Model ごとに、地面に立つ部品を
 --     近いものどうしでまとめ、角を囲む 1 つの箱（向きは一番大きい部品）。屋根・軒は入れない
+--   - 川（#658。配置の目印の欄 kawa の四角。KukakuService.kawaOf）: 四角いっぱいの箱。岸の高さから Takasa まで立てるので、橋の外では
+--     岸の縁で止まる。プレースの部品は読まないので、灰箱の区画でも置く
 -- - 当たりの高さは部品の下の端から Takasa（跳んでも越えない）。下へ Shita 伸ばす。梢・屋根の高さまでは作らない
 -- - 衝突のグループは Shogai（プレイヤーと両軍の個体）。陣幕・柵は Config の KabeKotai が false なら ShogaiPlayer
 --   （プレイヤーだけ）。どちらも Default とぶつからないので、グループを指定しない地面の光線（Ground）には当たらない。
@@ -66,6 +68,7 @@ type Current = {
 	takezaba: number,
 	kabe: number,
 	tatemono: number,
+	kawa: number,
 	-- 個体を止める当たり（回り込む相手）
 	sakuin: Shogai.Sakuin,
 	mono: { Shogai.Mono },
@@ -277,6 +280,41 @@ local function tatemonoOku(jin: Instance, folder: Folder, tomeru: { Shogai.Mono 
 	return kazu
 end
 
+-- 渡れない川の四角（#658）ごとに、岸の高さから立つ箱を置く。置いた数を返す
+local function kawaOku(id: string, kukaku: string, folder: Folder, tomeru: { Shogai.Mono }): number
+	local bounds = KukakuService.bounds(kukaku)
+	if not bounds then
+		return 0
+	end
+	local kazu = 0
+	for index, shikaku in KukakuService.kawaOf(id) do
+		local x, z = shikaku.x, shikaku.z
+		local hu, hv = shikaku.sizeX / 2, shikaku.sizeZ / 2
+		-- 岸（四角の南北のすぐ外）の高さ。地面の無い所は見ない
+		local hikui, takai = math.huge, -math.huge
+		for _, dx in { -hu / 2, 0, hu / 2 } do
+			for _, dz in { -hv - 2, hv + 2 } do
+				if Ground.hasGroundAt(x + dx, z + dz) then
+					local y = Ground.heightAt(x + dx, z + dz)
+					if y then
+						hikui, takai = math.min(hikui, y), math.max(takai, y)
+					end
+				end
+			end
+		end
+		if hikui > takai then
+			hikui, takai = bounds.Position.Y, bounds.Position.Y
+		end
+		local kaku = Shogai.kakuOf(`Kawa{index}`, x, z, 1, 0, shikaku.sizeX, shikaku.sizeZ, Config.Shogai.AtsusaMin)
+		if kaku then
+			newPart(kaku, hikui - Config.Shogai.Shita, takai + Config.Shogai.Takasa, CollisionGroups.SHOGAI, folder)
+			table.insert(tomeru, kaku)
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
 local function build(id: string): string?
 	remove()
 	local kukaku = kukakuOf(id)
@@ -421,6 +459,7 @@ local function build(id: string): string?
 	if jin then
 		tatemono = tatemonoOku(jin, folder, tomeru)
 	end
+	local kawa = kawaOku(id, kukaku, folder, tomeru)
 
 	folder.Parent = workspace
 	current = {
@@ -431,6 +470,7 @@ local function build(id: string): string?
 		takezaba = takezaba,
 		kabe = kabe,
 		tatemono = tatemono,
+		kawa = kawa,
 		sakuin = Shogai.sakuin(Shogai.tsunagu(tomeru, c.Tsunagu), c.Masu),
 		mono = tomeru,
 		mondai = mondai,
@@ -453,7 +493,7 @@ local function apply(): string
 		return `置かなかった（{failed}）`
 	end
 	local placed = current :: Current
-	return `ステージ {id} に当たりを置いた（木 {placed.ki}・竹束 {placed.takezaba}・陣幕と柵 {placed.kabe}・建物 {placed.tatemono}）`
+	return `ステージ {id} に当たりを置いた（木 {placed.ki}・竹束 {placed.takezaba}・陣幕と柵 {placed.kabe}・建物 {placed.tatemono}・川 {placed.kawa}）`
 end
 
 local function naosu()

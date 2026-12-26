@@ -22,9 +22,12 @@
 --   残りが Config.Dankai.SeigenKiken 秒以下で色を替える。目標の文は真ん中のまま、秒はその右に置き、右へはみ出す時は
 --   行ごと左へ寄せ、入らなければ字を MOJI_MIN まで縮め、それでも入らない狭い画面では文と秒を合わせて真ん中に置く。
 --   確かめる用に、秒の札（MokuhyoNokori）の Attribute の Nokori に出している秒（出していなければ空）を書く
+-- - 隊の到着の段（#657。条件 TaiTochaku）は、同じ札にまだ着いていない隊の数を「あと 2 隊」と出す（workspace の Attribute。
+--   Dankai.nokoriTaiFugoOf）。数が減った時は、札の字を少しの間だけ大きくする（1 隊ずつ渡り切るのが目に入るように）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local BattleStatus = require(ReplicatedStorage.Shared.BattleStatus)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -32,6 +35,7 @@ local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
+local Moji = require(ReplicatedStorage.Shared.Moji)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local ObiKanri = require(script.Parent.Parent.ObiKanri)
 local Ui = require(script.Parent.Parent.Ui)
@@ -60,6 +64,10 @@ local MIKAERI_IRO = Color3.fromRGB(240, 228, 190)
 -- 残りの秒（#473）の札の幅と、目標の文との間（文字の大きさに対する割合。「0:00」が入る幅）、秒を書き直す間隔（秒）
 local NOKORI_HABA = 2.3
 local NOKORI_AIDA = 0.5
+-- 残りの隊の数（#657）の札の幅（文字の大きさに対する割合。「あと 3 隊」が入る幅）と、数が減った時に大きくする倍率・秒
+local NOKORI_TAI_HABA = 4.6
+local NOKORI_TAI_BAI = 1.35
+local NOKORI_TAI_BYO = 0.35
 local NOKORI_MIRU = 0.1
 local NOKORI_KIKEN_IRO =
 	Color3.fromRGB(Config.Dankai.SeigenKikenIro[1], Config.Dankai.SeigenKikenIro[2], Config.Dankai.SeigenKikenIro[3])
@@ -121,10 +129,25 @@ function MokuhyoGyoController.start()
 		)
 	end
 
+	-- まだ着いていない隊の数の文（#657）。隊の到着の段でなければ nil
+	local function nokoriTaiOf(): string?
+		local fugo = Dankai.nokoriTaiFugoOf(workspace:GetAttribute(Dankai.NOKORI_TAI_ATTRIBUTE))
+		return if fugo then Moji.toku(fugo) else nil
+	end
+
 	-- 残りの秒の札の文と色を書き直す（出している間だけ。位置と大きさは変えない）
 	local function nokoriKaku()
+		if not nokoriLabel.Visible then
+			return
+		end
 		local nokori = nokoriOf()
-		if not nokori or not nokoriLabel.Visible then
+		if not nokori then
+			local tai = nokoriTaiOf()
+			if tai then
+				nokoriLabel.Text = tai
+				nokoriLabel.TextColor3 = IRO
+				nokoriLabel:SetAttribute("Nokori", tai)
+			end
 			return
 		end
 		local text = BattleStatus.formatRemaining(nokori)
@@ -186,21 +209,23 @@ function MokuhyoGyoController.start()
 		label:SetAttribute("Bun", hyoji)
 		-- 残りの秒（#473）。行の幅（帯の幅。縮める前のピクセル）に、文・間・秒の札が入らなければ字を縮める（実際の字は
 		-- MOJI_MIN より小さくしない。#479）
-		local nokori = nokoriOf() ~= nil
+		local byoAri = nokoriOf() ~= nil
+		local nokori = byoAri or nokoriTaiOf() ~= nil
+		local habaRate = if byoAri then NOKORI_HABA else NOKORI_TAI_HABA
 		-- TextBounds は帯の倍率（タッチの配置）を掛けた後の実際のピクセルなので、縮める前のピクセルへ戻して比べる（#526。
 		-- 戻さないとスマホで文の幅を倍率の分だけ短く見て、秒の札が文の末尾に重なった）
 		local gyoHaba = panel.AbsoluteSize.X / scale
 		local bunHaba = label.TextBounds.X / scale
 		local aida, nokoriHaba = 0, 0
 		if nokori then
-			aida, nokoriHaba = math.ceil(moji * NOKORI_AIDA), math.ceil(moji * NOKORI_HABA)
+			aida, nokoriHaba = math.ceil(moji * NOKORI_AIDA), math.ceil(moji * habaRate)
 			local zentai = bunHaba + aida + nokoriHaba
 			if zentai > gyoHaba then
 				moji = math.max(math.floor(moji * gyoHaba / zentai), math.ceil(MOJI_MIN / scale))
 				label.TextSize = moji
 				label.Size = UDim2.new(1, 0, 0, moji + YOHAKU)
 				bunHaba = label.TextBounds.X / scale
-				aida, nokoriHaba = math.ceil(moji * NOKORI_AIDA), math.ceil(moji * NOKORI_HABA)
+				aida, nokoriHaba = math.ceil(moji * NOKORI_AIDA), math.ceil(moji * habaRate)
 			end
 		end
 		-- 文は真ん中のまま、秒の札が右へはみ出す分だけ行ごと左へ寄せる。縮めても入らない時は、文と秒を合わせて真ん中に
@@ -259,6 +284,21 @@ function MokuhyoGyoController.start()
 	-- 制限時間の段に替わった・外れた時も、その場で秒の札を出し入れする（#473）
 	workspace:GetAttributeChangedSignal(Dankai.SEIGEN_BYO_ATTRIBUTE):Connect(awaseru)
 	workspace:GetAttributeChangedSignal(Dankai.SEIGEN_HAJIME_ATTRIBUTE):Connect(awaseru)
+	-- 着いた隊の分だけ残りの数が減ったら、その場で書き直し、札を少しの間だけ大きくする（#657）
+	local nokoriScale = Instance.new("UIScale")
+	nokoriScale.Parent = nokoriLabel
+	local maeTai = 0
+	workspace:GetAttributeChangedSignal(Dankai.NOKORI_TAI_ATTRIBUTE):Connect(function()
+		local ima = workspace:GetAttribute(Dankai.NOKORI_TAI_ATTRIBUTE)
+		local kazu = if type(ima) == "number" then ima else 0
+		local hetta = kazu > 0 and kazu < maeTai
+		maeTai = kazu
+		awaseru()
+		if hetta then
+			nokoriScale.Scale = NOKORI_TAI_BAI
+			TweenService:Create(nokoriScale, TweenInfo.new(NOKORI_TAI_BYO, Enum.EasingStyle.Quad), { Scale = 1 }):Play()
+		end
+	end)
 	-- 言語が変わったら、出したままの目標の行の文を引き直す（#392）
 	GengoKanri.onKawatta(awaseru)
 	task.spawn(function()

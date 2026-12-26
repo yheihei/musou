@@ -148,6 +148,9 @@ local function mitsukeru()
 		if muteki then
 			JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", now + muteki)
 		end
+		if Kyoteki.zuttoTaosenaiKa(jotai.teigi) then
+			JoninService.taosenai[jotai.teigi.jonin] = true
+		end
 		nokosu("Deta", jotai.teigi.jonin)
 		if Kyoteki.arawareWoShiraseruKa(jotai.teigi) then
 			local mae, ato = ShikiService.sageru("Mikatagun", Config.Kyoteki.ShikiSage, "Kyoteki")

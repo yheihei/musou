@@ -400,12 +400,12 @@ function JoninService.list(): { Jonin.Jonin }
 	return table.clone(joninList)
 end
 
--- 戦場に出た敵将（敵軍の上忍と首領）の数。倒れた将も数える。まだ着いていない将と、討ち取れずに幻として消えた将（kieta）は
--- 数えない。出撃の評価（Hyoka.luau。#636）が、討ち取った数と比べる
+-- 戦場に出た敵将（敵軍の上忍と首領）の数。倒れた将も数える。まだ着いていない将と、討ち取れずに幻として消えた将（kieta）と、
+-- 最後まで倒せない強敵（taosenai。#657）は数えない。出撃の評価（Hyoka.luau。#636）が、討ち取った数と比べる
 function JoninService.tekishoKazu(): number
 	local kazu = 0
 	for _, jonin in joninList do
-		if jonin.gun == "Tekigun" and not JoninService.kieta[jonin.id] then
+		if jonin.gun == "Tekigun" and not JoninService.kieta[jonin.id] and not JoninService.taosenai[jonin.id] then
 			kazu += 1
 		end
 	end
@@ -699,6 +699,8 @@ end
 
 -- 幻として消えた上忍の印（kesu。#159 の PM判断 2026-11-27）。トップレベルのローカルを増やさず、モジュールの表に持つ
 JoninService.kieta = {} :: { [string]: boolean }
+-- 最後まで倒せず去りもしない強敵の印（#657。KyotekiService が現れた時に付け、出撃が終わると消える）
+JoninService.taosenai = {} :: { [string]: boolean }
 -- 消える時の煙の種類（kesu の kemuri。段の表の JoninKieru の欄。#415 の side②）。無ければ幻の紫の煙
 JoninService.kieKemuri = {} :: { [string]: string }
 -- 将が最後に倒れた時の、倒した人の UserId（撃破の帰属。人が倒していなければ nil）と時刻（os.clock）。将の ID から引く（#635。
@@ -1580,6 +1582,7 @@ end
 
 local function clear()
 	table.clear(JoninService.kieta)
+	table.clear(JoninService.taosenai)
 	table.clear(JoninService.neraiSho)
 	table.clear(JoninService.shita)
 	table.clear(JoninService.kieKemuri)
@@ -2209,9 +2212,17 @@ function JoninService.semeDamageOf(id: string, butaiId: string): number?
 	}, tankiSide(jonin))
 end
 
+-- 部隊を失った上忍が、段の効果 TaiIdo で自分の軍の拠点へ退く途中かを返す関数（#657。HoshinService が起動の時に入れる）
+JoninService.shirizokuKa = nil :: ((id: string) -> boolean)?
+
 -- 単騎で戦う上忍のうち、データの上で戦わせる上忍か（個体として出ていないか、出ていても個体が実際に戦っていない。
 -- Tanki.fightsInData）
 local function tankiFighter(jonin: Jonin.Jonin): boolean
+	-- 段の効果 TaiIdo で自分の軍の拠点へ退く途中なら、相手がいても足を止めない（#657。隊が範囲に入るまで交戦を待つのと同じ）
+	local shirizoku = JoninService.shirizokuKa
+	if shirizoku and shirizoku(jonin.id) then
+		return false
+	end
 	return Tanki.fightsInData(JoninService.isTanki(jonin.id), kotaiOf[jonin.id] == true, kotaiNeraiOf[jonin.id] == true)
 end
 

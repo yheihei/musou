@@ -64,7 +64,7 @@
 -- - 将が生きている間、軍の士気を少しずつ上げる（段の表の欄 shikiJonin。#406。伊賀4 の弁天の祝詞）: 見回りのたびに、行の将が
 --   戦場にいて倒れていなければ、間隔の秒ごとに ShikiService.ageru で上げる（上限は Dankai.shikiJoninRyoOf。記録は ShikiJonin・
 --   上限で上げなかった時は ShikiJoninJogen）。将がいない・倒れた間は数えず、戻ったらそこから間隔を数え直す
--- - ほかのサービスが受ける効果（TobidoguKae・HeikiKae・TobidoguKarauchi。#405）は、受け口（setKokaUke）へ渡す。ここは飛び道具・攻城兵器の
+-- - ほかのサービスが受ける効果（TobidoguKae・HeikiKae・TobidoguKarauchi。#405。ShuryoIdo。#657）は、受け口（setKokaUke）へ渡す。ここは飛び道具・攻城兵器の
 --   サービスを知らない（どちらもこのサービスを読むので、こちらから読むと輪になる）。受け口の無い効果は記録に KokaUkeNashi
 -- - 効果は出撃の通し番号（kai）ごと。前の出撃の段の進みが、次の出撃の門や部隊を動かさない（出撃のたびに記録を作り直し、
 --   効果は記録を作った出撃の間だけ起こす）
@@ -120,6 +120,8 @@ local TAISHO_ATTRIBUTE = Dankai.TAISHO_ATTRIBUTE
 
 -- この出撃の記録。段階の目標の無いステージとロビーでは nil
 local state: Dankai.State? = nil
+-- 配置の部隊 ID → この出撃で起きた TaiIdo の数（#657。遅れて向かう隊が、後の段の新しい行き先を上書きしないため）
+local taiIdoBan: { [string]: number } = {}
 -- 済んだ段と送った目標の記録（窓口用。出撃ごとに空にする）
 local kiroku: { { at: number, dekigoto: string, id: string } } = {}
 -- 勝ちの理由を知らせたか（1回の出撃で1回だけ）
@@ -288,6 +290,16 @@ local function seigenKaku(kaeteiru: boolean?)
 	)
 end
 
+-- まだ着いていない隊の数を Attribute に書く（#657。目標の行の右の「あと 2 隊」）。目標の文を差し替えている間（窮地の「救え」・
+-- 「取り返せ」）と、隊の到着の段でない間は 0
+local function nokoriTaiKaku()
+	local current = state
+	local kazu = if current and not seigenMae.kae then Dankai.nokoriTaiOf(current) else 0
+	if workspace:GetAttribute(Dankai.NOKORI_TAI_ATTRIBUTE) ~= kazu then
+		workspace:SetAttribute(Dankai.NOKORI_TAI_ATTRIBUTE, kazu)
+	end
+end
+
 -- 済んだ策の札の段を Attribute に書く（#472。段の欄 sakuFuda。画面が前の値と比べて、増えた段の札を知らせの並びに出す）
 local function sakuFudaKaku()
 	workspace:SetAttribute(SakuFuda.ATTRIBUTE, if state then SakuFuda.textOf(state) else "")
@@ -313,6 +325,7 @@ local function publish()
 	end
 	-- 制限時間の Attribute は、差し替えの有無で書き分けてから進む（下の差し替えの枝は途中で戻るので、その前に書く。#473）
 	seigenKaku(bun ~= nil)
+	nokoriTaiKaku()
 	local mae = torikaesuIma
 	workspace:SetAttribute(IMA_ATTRIBUTE, if dan then dan.id else "")
 	-- 済んだ策の済み方（#405。失敗しうる段の成功・失敗）
@@ -392,6 +405,25 @@ local function taoreteiru(id: string): boolean
 	return jonin ~= nil and Jonin.isDefeated(jonin)
 end
 
+-- 隊の到着の段（TaiTochaku。#657）で見る、軍団の今の様子。将が今率いている部隊（再編で ID が変わっていてもよい）か、立っている
+-- 将が、拠点 kyotenId の範囲の中にいれば着いている。本陣から将へ走る増援の部隊は見ない（出た所が着く拠点のことがある）。
+-- 囲まれている将の隊（窮地で足を止めた隊）も見ない（将が戦場に残っているのに、合流した増援の位置で着いたことにしない）
+local function taiImaOf(kyotenId: string): (gundanId: string) -> Dankai.TaiIma
+	return function(gundanId: string): Dankai.TaiIma
+		local joninId, butaiId = GundanService.taiOf(gundanId)
+		local butai = if butaiId then ButaiService.get(butaiId) else nil
+		local jonin = if joninId then JoninService.get(joninId) else nil
+		local taoreta = jonin ~= nil and Jonin.isDefeated(jonin)
+		local naka = butai ~= nil
+			and not HoshinService.saisakiKa(butai.id)
+			and KyotenService.contains(kyotenId, butai.position)
+		if not naka and jonin and not taoreta then
+			naka = KyotenService.contains(kyotenId, jonin.position)
+		end
+		return { naka = naka, taoreta = taoreta }
+	end
+end
+
 -- ステージ stageId の段 danId の効果 1 件を起こす
 local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 	if koka.shurui == "ShikiAgeru" then
@@ -456,7 +488,12 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 		-- ほかのサービスが受ける効果（#405。TobidoguKae・HeikiKae・TobidoguKarauchi）
 		local bun = kokaUke[koka.shurui](koka, stageId, danId)
 		nokosu(koka.shurui, bun or danId)
-	elseif koka.shurui == "TobidoguKae" or koka.shurui == "HeikiKae" or koka.shurui == "TobidoguKarauchi" then
+	elseif
+		koka.shurui == "TobidoguKae"
+		or koka.shurui == "HeikiKae"
+		or koka.shurui == "TobidoguKarauchi"
+		or koka.shurui == "ShuryoIdo"
+	then
 		nokosu("KokaUkeNashi", `{danId}:{koka.shurui}`)
 		warn(`[Dankai] 段 {danId} の効果 {koka.shurui} の受け口が無い`)
 	elseif koka.shurui == "SetsudanMenjo" then
@@ -486,7 +523,42 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 		-- もうその軍の拠点なら何もしない
 		local kyotenId, gun = koka.kyoten, koka.gun
 		if kyotenId and gun then
-			nokosu(if KyotenService.seiatsuBy(kyotenId, gun) then "KokaSeiatsu" else "KokaSeiatsuSumi", kyotenId)
+			local ok = KyotenService.seiatsuBy(kyotenId, gun, koka.joninNokosu)
+			nokosu(if ok then "KokaSeiatsu" else "KokaSeiatsuSumi", kyotenId)
+		end
+	elseif koka.shurui == "TaiIdo" then
+		-- 隊を拠点へ向かわせる（#657）。遅れ（okure）のある隊は、その秒の後もこの出撃の戦闘中で、その間に別の行き先を
+		-- 渡されていなければ向かわせる
+		local kyotenId = koka.kyoten :: string
+		local butaiList = koka.butai or {}
+		local ban: { [string]: number } = {}
+		for _, butaiId in butaiList do
+			taiIdoBan[butaiId] = (taiIdoBan[butaiId] or 0) + 1
+			ban[butaiId] = taiIdoBan[butaiId]
+		end
+		local function mukawaseru()
+			for _, butaiId in butaiList do
+				if taiIdoBan[butaiId] ~= ban[butaiId] then
+					nokosu("TaiIdoFurui", `{butaiId}:{kyotenId}`)
+					continue
+				end
+				local ok = HoshinService.mukawaseru(butaiId, kyotenId)
+				nokosu(if ok then "TaiIdo" else "TaiIdoShippai", `{butaiId}:{kyotenId}`)
+				if not ok then
+					warn(`[Dankai] 部隊 {butaiId} を {kyotenId} へ向かわせられなかった`)
+				end
+			end
+		end
+		local okure = koka.okure or 0
+		if okure > 0 then
+			local current = state
+			task.delay(okure, function()
+				if current and state == current and StageService.getPhase() == "Battle" then
+					mukawaseru()
+				end
+			end)
+		else
+			mukawaseru()
 		end
 	elseif koka.shurui == "Hojuu" then
 		-- 上忍が率いる部隊を満員に戻す（#507。伊賀4 の最後の祈りの始めの祭壇の守り）。部隊 ID は軍団 ID（配置の部隊 ID）で、
@@ -722,6 +794,13 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 	if not current or StageService.getPhase() ~= "Battle" then
 		return
 	end
+	-- 隊の到着の段（#657）は、今の番の隊が着いたかを先に見て覚える
+	local tochakuSaki = Dankai.tochakuSakiOf(current)
+	if tochakuSaki and not kyosei then
+		for _, id in Dankai.tochakuMiru(current, taiImaOf(tochakuSaki), os.clock()) do
+			nokosu("TaiTochaku", id)
+		end
+	end
 	-- 時刻を渡して、制限時間のある段（段の欄 seigenByo。#399）の秒を数える。時間切れで進んだ段も済んだ段として効果を起こす
 	local kekka = if kyosei
 		then Dankai.tobasu(current, shippai)
@@ -764,6 +843,8 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 	tomeruMinaosu()
 	-- 段が進まずに番の時刻を覚えた時（窓口の SusumeDankai の後の評価）も、制限時間を書く（#473）
 	seigenKaku()
+	-- 段が進まなくても、着いた隊の分だけ残りの数を減らす（#657）
+	nokoriTaiKaku()
 	if kekka.owari and not shirase then
 		shirase = true
 		local teigi = Dankai.get(current.stageId) :: Dankai.Teigi
@@ -845,6 +926,8 @@ local function registerDebugCommands()
 			.. " Attribute）・"
 			.. "「取り返せ！」へ替わった時の目標の音の合図をこの出撃で送った数（mokuhyoKae。#314。記録は MokuhyoKae。鳴った数は"
 			.. "クライアントの知らせの並びの Attribute の MokuhyoKaisu）と最後の合図の文（mokuhyoKaeBun。元の目標へ戻ると空）・"
+			.. "隊の到着の段（#657）のまだ着いていない隊の数（nokoriTai。隊の ID は nokori。着いた記録は TaiTochaku、向かわせた記録は"
+			.. " TaiIdo）・"
 			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
 		function()
 			local current = state
@@ -942,6 +1025,7 @@ local function registerDebugCommands()
 				-- 少ない。ほかの段は出ない）
 				seiatsuAto = Dankai.atoOf(current, "Seiatsu"),
 				heikiAto = Dankai.atoOf(current, "HeikiZenin"),
+				nokoriTai = Dankai.nokoriTaiOf(current),
 				-- 今の段が、済む時に、まだ発動していない窮地を発動させる段か（#343。段の欄 kyuchiOkosu）
 				kyuchiOkosu = dan ~= nil and dan.kyuchiOkosu == true,
 				-- 今の段の制限時間の残り（秒。#399。制限時間の無い段は出ない）と、時間切れで進んだ段（記録は JikanGire）
@@ -1039,6 +1123,7 @@ function DankaiService.start()
 	publish()
 	StageService.started:Connect(function(info: StageService.StartInfo)
 		state = Dankai.new(info.stageId)
+		table.clear(taiIdoBan)
 		table.clear(shikiJoninTsugi)
 		tomeruSaigo = nil
 		kiroku = {}
