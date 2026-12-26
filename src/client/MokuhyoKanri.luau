@@ -193,6 +193,12 @@ function MokuhyoKanri.hikariTaisho(): { string }
 	return Mokuhyo.hikariTaishoOf(workspace:GetAttribute(Dankai.MOKUHYO_ATTRIBUTE), dankaiTaisho, hikari, owari())
 end
 
+-- 対象の拠点の代わりに、光と丸い強調を出す所（世界の x・z。到達の段の欄 zure。#668）。拠点の所のままなら nil
+function MokuhyoKanri.taishoIchi(): Vector2?
+	local ichi = workspace:GetAttribute(Dankai.TAISHO_ICHI_ATTRIBUTE)
+	return if typeof(ichi) == "Vector2" then ichi else nil
+end
+
 -- 出した目標の対象（hikari）を忘れる（戦闘の出撃メンバーの間から外れた。光と丸い強調の対象から外れる）
 function MokuhyoKanri.kesu()
 	table.clear(hikari)
