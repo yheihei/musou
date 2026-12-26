@@ -53,11 +53,11 @@ function ShiinDogu.modosu()
 	table.clear(otoshita)
 end
 
--- 区画 kukaku の置物 mono を、byo 秒で落とす。落とす物の真ん中（地面の爆発を出す所）を返す。区画に置物が無ければ nil
+-- 区画 kukaku の直下の置物 mono を、byo 秒で落とす（下まで探すと、同じ名前のカメラの目印を拾うことがある）。落とす物の真ん中（地面の爆発を出す所）を返す。区画に置物が無ければ nil
 function ShiinDogu.kuzusu(kukaku: string, mono: string, byo: number): Vector3?
 	local stages = workspace:FindFirstChild("Stages")
 	local basho = stages and stages:FindFirstChild(kukaku)
-	local model = basho and basho:FindFirstChild(mono, true)
+	local model = basho and basho:FindFirstChild(mono)
 	if not model then
 		return nil
 	end

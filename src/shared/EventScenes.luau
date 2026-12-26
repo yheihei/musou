@@ -524,7 +524,7 @@ local definitions: { [string]: EventScene } = {
 		id = "Koga2Kachi",
 		sentoBgm = true,
 		steps = {
-			{ kind = "Camera", shot = "Hashi" },
+			{ kind = "Camera", shot = "HashiOchi" },
 			{ kind = "Appear", yakusha = "KariGanziKo", muki = 180 },
 			{ kind = "Wait", time = 1 },
 			{ kind = "Kuzusu", mono = "Hashi", time = 1.8 },

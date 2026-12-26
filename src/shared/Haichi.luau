@@ -798,7 +798,7 @@ local definitions: { [string]: Haichi } = {
 				Koga2Kachi = {
 					camera = {
 						-- 落ちる橋と、向こう岸の岩爺
-						Hashi = { x = 58, y = 24, z = 398, lookX = -4, lookY = 2, lookZ = 338 },
+						HashiOchi = { x = 58, y = 24, z = 398, lookX = -4, lookY = 2, lookZ = 338 },
 						-- 闇の中の岩爺と咲耶を横から
 						Yami = { x = 19, y = 6, z = 306, lookX = -2, lookY = 3.6, lookZ = 289 },
 						-- 岩爺の前から、後ろに立つ狐白
