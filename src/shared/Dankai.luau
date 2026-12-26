@@ -165,7 +165,7 @@ export type Joken = {
 		| "Taeru"
 		| "TaiTochaku",
 	-- JoninGekiha: 撃破する上忍のキャラクター ID
-	-- Taeru: 番の間に倒れてはいけない将のキャラクター ID（配置の部隊の上忍。#405）
+	-- Taeru: 番の間に倒れてはいけない将のキャラクター ID（配置の部隊の上忍。#405）。省くと秒だけで済み、失敗は無い（#667）
 	jonin: string?,
 	-- Totatsu: たどり着く拠点 ID（半径は Config.luau の Dankai 節の TotatsuHankei）
 	-- Taeru: 目標の指示で示す拠点 ID（将のいる場所。省くと示さない）
@@ -196,6 +196,9 @@ export type Joken = {
 	-- Taeru: 番の間だけ、守る将 jonin を持ち場（拠点 kyoten の中心）から半径 hankei（スタッド。0 より大きい数）の中に留める
 	-- （#447。冒頭の「番の間だけ守る将を留める」。書くなら kyoten も書く）。省くと留めない（今までどおり）
 	tomeru: { hankei: number }?,
+	-- Totatsu: 着いたと数える所の、拠点 kyoten の中心からのずれ（#668。船着き場のように拠点でない所）。目標の光とミニマップの丸も
+	-- その場所に出す。省くと拠点の中心
+	zure: { x: number, z: number }?,
 }
 
 -- 番の間だけ留める将（#447。tomeruOf）。jonin は留める将、kyoten は持ち場の拠点（中心が持ち場）、hankei は動いてよい半径
@@ -222,7 +225,18 @@ export type Koka = {
 		| "Hojuu"
 		| "Seiatsu"
 		| "TaiIdo"
-		| "ShuryoIdo",
+		| "ShuryoIdo"
+		-- 甲賀2 の作り直し（#656）。どれもほかのサービスが setKokaUke で受ける
+		-- JoninKaifuku: 将 jonin の体力を割合 wariai まで戻す（#665。KyuchiService）
+		| "JoninKaifuku"
+		-- HashiOchi: 区画の橋を落とす（#666。HashiService）。okure 秒の後に爆ぜる
+		| "HashiOchi"
+		-- JoninHanareru: 将 jonin を ichi の方へ走らせて、倒さずに戦場から外す（#668。FuneService）
+		| "JoninHanareru"
+		-- FuneTsuku: 船が ichi に着き、離れていた将 jonin がその上に立つ（#668。FuneService）
+		| "FuneTsuku"
+		-- FuneNoru: 将 jonin が船へ向かい、船の上に立つ（#668。FuneService）
+		| "FuneNoru",
 	-- この効果を起こす条件（#405。冒頭の「条件つきの効果」）。省くと、段が成功でも失敗でも起こす
 	moshi: Moshi?,
 	-- MonAkeru・MonShimeru: 門 ID
@@ -280,6 +294,10 @@ export type Koka = {
 	hikei: string?,
 	-- HikeiTsukau: 使う場所（拠点 kyoten の中心から zure ずれた所。x は東、z は南が +。#320）。省くと上忍の今の場所
 	ichi: Ichi?,
+	-- JoninKaifuku: 戻す体力の割合（0 より大きく 1 以下。今の体力がそれより多ければ何もしない）
+	wariai: number?,
+	-- TaiIdo: 着いたら放して、この拠点の並びを新しい戦線にして攻めさせる（#669）。省くと着いてとどまる
+	sensen: { string }?,
 }
 
 -- 段の効果を起こす場所（配置の部隊の deruZure と同じ決め方。拠点の中心からのずれ）
@@ -321,6 +339,12 @@ export type Dan = {
 	-- 制限時間（秒。0 より大きい数。#399。冒頭の「制限時間のある段」）。番が来てからこの秒数のうちに条件を満たせなければ、
 	-- 時間切れで次の段へ進む。省くと時間を見ない（今までどおり、条件を満たすまで待つ）
 	seigenByo: number?,
+	-- 番の間、出撃メンバーの再出撃を、この拠点の退避地点だけにする（#666。保護つき。拠点が敵の物でも変えない）。省くと今までどおり
+	saishutsugeki: string?,
+	-- 番の間、耐久を減らさない拠点（#667。KyotenService.setMamori）。省くと無い
+	mamoruKyoten: { string }?,
+	-- Taeru の段の残りの秒を、制限時間と同じ所（目標の行の右）に出す（#667）。省くと出さない
+	nokoriByo: boolean?,
 }
 
 -- 助けた後にリーダーへ付いてくる人物。dan か seiatsu のどちらか 1 つを書く
@@ -366,8 +390,8 @@ export type OiteMugen = {
 	kyoten: string,
 	-- この段が済んだら始める
 	hajime: string,
-	-- この上忍が撃破されるまでは mumei の枠、撃破された後は namae の枠から出す
-	kirikae: string,
+	-- この上忍が撃破されるまでは mumei の枠、撃破された後は namae の枠から出す。省くと、いつも mumei の枠から出す（namae は空。#667）
+	kirikae: string?,
 	-- 名の無い上忍の枠（部隊 ID。並べた順に空いた枠を使う。同時に出る数の上限は OiteMugen 節の MumeiMax）
 	mumei: { string },
 	-- 名のある人物の枠（部隊 ID。並べた順に交互に出し、出せない枠は飛ばす。全部出せなければその回は出さない）
@@ -379,6 +403,39 @@ export type OiteMugen = {
 	-- 出す枠の上忍の強さの組（#232。Config.luau の Stats 節の TsuyosaKumi の組の名前）。書くと、ここから出した回の上忍の
 	-- 能力値に組の倍率が掛かる（名の無い枠も名のある枠も。同じ人物のほかの出会いには掛からない）。省くと配置の部隊の組のまま
 	tsuyosa: string?,
+	-- ここから下は、敵の将を常に決めた数だけ出しておくための欄（#667）。省くと Config.luau の OiteMugen 節の値で今までどおり
+	-- 同時に出しておく mumei の枠の数。書くと、始まった時にこの数まで続けて出し、減ったら akiByo 秒の後に次を出す
+	doji: number?,
+	akiByo: number?,
+	-- この段が済んだら、次を出さない（残った隊は nerai を外して近い出撃メンバーを追う）
+	owari: string?,
+	-- 出撃する拠点の並び（順に使う）。書くと kyoten の代わりに使う
+	kyotenList: { string }?,
+	-- mumei の枠のうち、1 度だけ出す枠の部隊 ID
+	ichidoKiri: { string }?,
+	-- mumei の枠のうち、段の効果 Shutsugen で先に出す枠の部隊 ID。始まった時に生きていれば数に入れ、追わせる
+	sakiDashi: { string }?,
+	-- 先に狙わせる将のキャラクター ID（味方の将・首領。1 体に 1 人ずつ。代わりの上忍へは読み替える）
+	nerai: { string }?,
+	-- 来襲の知らせを、始まりの 1 回だけにする
+	raishuIkkai: boolean?,
+}
+
+-- 倒れたら負けになる味方の将（#664）。段 hajime が済んでから勝つまで、並べた将の誰かが倒れたら負け（GoeiShibo）
+export type TaoretaraMake = {
+	hajime: string,
+	-- 配置の味方の部隊の上忍（本人の ID。首領は書かない）。代わりの上忍に代わった人は負けに数えない
+	jonin: { string },
+	-- 代わりの上忍が囲みの外で倒れた時に動かす士気の組（Config.Kyuchi.Shiki の名前）。省くと動かさない
+	kawariShiki: string?,
+}
+
+-- 囲まれていない間の、味方の将の体力の下限（#665）。書いた段の番の間だけ、体力が最大の割合 wariai より下がらない
+export type Shita = {
+	dan: { string },
+	-- 配置の味方の部隊の上忍（本人の ID。代わりの上忍へは読み替える）
+	jonin: { string },
+	wariai: number,
 }
 
 export type Teigi = {
@@ -395,6 +452,10 @@ export type Teigi = {
 	kyoteki: { Kyoteki }?,
 	-- 窮地（#339）。省くと無い
 	kyuchi: { Kyuchi }?,
+	-- 倒れたら負けになる味方の将（#664）。省くと無い
+	taoretaraMake: TaoretaraMake?,
+	-- 囲まれていない間の、味方の将の体力の下限（#665）。省くと無い
+	shita: Shita?,
 	-- 狙撃（#405）。省くと無い
 	sogeki: { Sogeki }?,
 	-- 将が生きている間、軍の士気を少しずつ上げる（#406）。省くと無い
@@ -471,6 +532,19 @@ export type Kyuchi = {
 	-- 主がまだ 1 度も出ていなければ、主を出す。場所は nushiSoba なら罠の地域の中心（伏兵の場所）、無ければ配置の拠点。
 	-- 出た後の戦い方は方針のまま。もう出た主・倒された主には何もしない。省くと出さない（主の出ない回がありうる）
 	nushiDanOwari: boolean?,
+	-- ここから下は #665。省くと今までどおり
+	-- 2 隊目の伏兵の部隊 ID。両方の頭を倒すまで救えない
+	fukuhei2: string?,
+	-- 囲む兵が尽きても救えたにしない（頭を倒した時だけ救える）
+	kashiraDake: boolean?,
+	-- 救えた時に、将の体力を最大のこの割合まで戻す（0 より大きく 1 以下）
+	kaifuku: number?,
+	-- 予兆に入った時に起こす秘計。id は配置の落石地点か大火計地域の ID
+	hikei: { shurui: "Rakuseki" | "Daikakei", id: string }?,
+	-- 囲みの間、遠くから見える煙の柱を残す
+	kemuri: boolean?,
+	-- 救えた時のお礼の台詞を出さない
+	oreiNashi: boolean?,
 }
 
 -- 倒せない強敵（#249 の PM判断 2026-12-04 09:25）。jonin の上忍が戦場に出たら（段の効果 Shutsugen）、Config.luau の Kyoteki 節の
@@ -2847,7 +2921,7 @@ function Dankai.check(
 				end
 			elseif joken.shurui == "Taeru" then
 				-- 耐える段（#405）: 将は配置の部隊の上忍、秒は 0 より大きい数。制限時間とは両方書かない（秒が済む条件）
-				if not joken.jonin or not jonin[joken.jonin] then
+				if joken.jonin ~= nil and not jonin[joken.jonin] then
 					table.insert(
 						problems,
 						`{stageId} の段 {dan.id} の耐える将 {tostring(joken.jonin)} が配置の部隊の上忍に無い`
@@ -2877,10 +2951,10 @@ function Dankai.check(
 							`{stageId} の段 {dan.id} の留める半径（tomeru.hankei）は 0 より大きい数にする`
 						)
 					end
-					if joken.kyoten == nil then
+					if joken.kyoten == nil or joken.jonin == nil then
 						table.insert(
 							problems,
-							`{stageId} の段 {dan.id} の留める欄（tomeru）は、持ち場の拠点（kyoten）と一緒に書く`
+							`{stageId} の段 {dan.id} の留める欄（tomeru）は、守る将（jonin）と持ち場の拠点（kyoten）と一緒に書く`
 						)
 					end
 				end
@@ -2936,6 +3010,29 @@ function Dankai.check(
 					problems,
 					`{stageId} の段 {dan.id} の留める欄（tomeru）は、耐える条件にだけ書く`
 				)
+			end
+			if joken.zure ~= nil and joken.shurui ~= "Totatsu" then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} のずれ（zure）は、到達の条件にだけ書く`
+				)
+			end
+			if dan.nokoriByo and joken.shurui ~= "Taeru" then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の残りの秒（nokoriByo）は、耐える条件にだけ書く`
+				)
+			end
+			if dan.saishutsugeki ~= nil and not kyoten[dan.saishutsugeki] then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の再出撃の拠点 {dan.saishutsugeki} が配置に無い`
+				)
+			end
+			for _, id in dan.mamoruKyoten or {} do
+				if not kyoten[id] then
+					table.insert(problems, `{stageId} の段 {dan.id} の耐久を守る拠点 {id} が配置に無い`)
+				end
 			end
 			-- 量の名前（#405）が Config.Dankai.Ryo のそのステージの行にあり、0 より大きい数か
 			local function ryoKensa(nani: string, name: string?, hitsuyo: boolean)
@@ -3117,6 +3214,55 @@ function Dankai.check(
 							`{stageId} の段 {dan.id} の出発の遅れ（okure）は 0 以上にする`
 						)
 					end
+					for _, id in koka.sensen or {} do
+						if not kyoten[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の向かわせた後の戦線の拠点 {id} が配置に無い`
+							)
+						end
+					end
+				elseif koka.shurui == "HashiOchi" then
+					if koka.okure ~= nil and not (koka.okure >= 0) then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の橋の遅れ（okure）は 0 以上にする`
+						)
+					end
+				elseif
+					koka.shurui == "JoninKaifuku"
+					or koka.shurui == "JoninHanareru"
+					or koka.shurui == "FuneTsuku"
+					or koka.shurui == "FuneNoru"
+				then
+					if #(koka.jonin or {}) == 0 then
+						table.insert(problems, `{stageId} の段 {dan.id} の効果 {koka.shurui} の将が無い`)
+					end
+					for _, id in koka.jonin or {} do
+						if not jonin[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の効果 {koka.shurui} の将 {id} が配置の部隊の上忍に無い`
+							)
+						end
+					end
+					local wariai = koka.wariai
+					if koka.shurui == "JoninKaifuku" and not (wariai and wariai > 0 and wariai <= 1) then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の戻す体力の割合（wariai）は 0 より大きく 1 以下にする`
+						)
+					end
+					local ichi = koka.ichi
+					if (koka.shurui == "JoninHanareru" or koka.shurui == "FuneTsuku") and not ichi then
+						table.insert(problems, `{stageId} の段 {dan.id} の効果 {koka.shurui} の場所が無い`)
+					end
+					if ichi and not kyoten[ichi.kyoten] then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の効果 {koka.shurui} の場所の拠点 {ichi.kyoten} が配置に無い`
+						)
+					end
 				elseif koka.shurui == "ShuryoIdo" then
 					if koka.gun ~= "Mikatagun" and koka.gun ~= "Tekigun" then
 						table.insert(problems, `{stageId} の段 {dan.id} の首領を進める軍が無い`)
@@ -3243,7 +3389,13 @@ function Dankai.check(
 			for _, narabi in { oite.mumei, oite.namae } do
 				for _, id in narabi do
 					if dasu[id] then
-						table.insert(problems, `{stageId} の無限の追手の枠 {id} を段 {dasu[id]} でも出す`)
+						-- 段の効果で先に出す枠（欄 sakiDashi。#667）は、両方に書いてよい
+						if not table.find(oite.sakiDashi or {}, id) then
+							table.insert(
+								problems,
+								`{stageId} の無限の追手の枠 {id} を段 {dasu[id]} でも出す`
+							)
+						end
 					elseif machi[id] ~= nil then
 						dasu[id] = oite.hajime
 					end
@@ -3254,13 +3406,62 @@ function Dankai.check(
 		local kyuchiKazu: { [string]: number } = {}
 		for _, wana in teigi.kyuchi or {} do
 			kyuchiKazu[wana.dan] = (kyuchiKazu[wana.dan] or 0) + 1
-			if dasu[wana.fukuhei] then
+			for _, id in { wana.fukuhei, wana.fukuhei2 } :: { string } do
+				if dasu[id] then
+					table.insert(
+						problems,
+						`{stageId} の窮地 {wana.id} の伏兵 {id} を段 {dasu[id]} でも出す`
+					)
+				elseif machi[id] ~= nil then
+					dasu[id] = wana.dan
+				end
+			end
+		end
+		-- 倒れたら負けになる将（#664）と体力の下限（#665）: 段はこのステージの段、将は配置の部隊の上忍（首領は書かない）
+		local taoretaraMake = teigi.taoretaraMake
+		if taoretaraMake then
+			if not ids[taoretaraMake.hajime] then
 				table.insert(
 					problems,
-					`{stageId} の窮地 {wana.id} の伏兵 {wana.fukuhei} を段 {dasu[wana.fukuhei]} でも出す`
+					`{stageId} の倒れたら負けの始まりの段 {taoretaraMake.hajime} が無い`
 				)
-			elseif machi[wana.fukuhei] ~= nil then
-				dasu[wana.fukuhei] = wana.dan
+			end
+			if #taoretaraMake.jonin == 0 then
+				table.insert(problems, `{stageId} の倒れたら負けの将が無い`)
+			end
+			for _, id in taoretaraMake.jonin do
+				if not jonin[id] then
+					table.insert(
+						problems,
+						`{stageId} の倒れたら負けの将 {id} が配置の部隊の上忍に無い`
+					)
+				end
+			end
+			local shiki = taoretaraMake.kawariShiki
+			if shiki and not Config.Kyuchi.Shiki[shiki] then
+				table.insert(
+					problems,
+					`{stageId} の倒れたら負けの士気の組 {shiki} が Config.Kyuchi.Shiki に無い`
+				)
+			end
+		end
+		local shita = teigi.shita
+		if shita then
+			for _, id in shita.dan do
+				if not ids[id] then
+					table.insert(problems, `{stageId} の体力の下限の段 {id} が無い`)
+				end
+			end
+			for _, id in shita.jonin do
+				if not jonin[id] then
+					table.insert(
+						problems,
+						`{stageId} の体力の下限の将 {id} が配置の部隊の上忍に無い`
+					)
+				end
+			end
+			if not (shita.wariai > 0 and shita.wariai <= 1) then
+				table.insert(problems, `{stageId} の体力の下限の割合は 0 より大きく 1 以下にする`)
 			end
 		end
 		-- 罠の主の部隊（#343）も、段の効果でなく窮地が出す（同じ主を持つ行のうち、いちばん前の段）。何行でも同じ主を書ける

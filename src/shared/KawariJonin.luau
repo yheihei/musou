@@ -65,6 +65,16 @@ function KawariJonin.hyoOf(haichi: Haichi.Haichi?, sosa: { string }): Hyo
 	return result
 end
 
+-- 将のキャラクター ID の並びを、表 hyo のとおりに代わりの上忍へ読み替えた新しい並び（代えていない将はそのまま）。段の表の欄は
+-- 本人の ID で書き、動かす側がこれを通す（#656）
+function KawariJonin.yomikae(ids: { string }, hyo: Hyo?): { string }
+	local result: { string } = {}
+	for _, id in ids do
+		table.insert(result, if hyo then hyo[id] or id else id)
+	end
+	return result
+end
+
 -- 配置 haichi の部隊を率いる将を、表 hyo のとおりに代えた配置。代える部隊が無ければ、渡した配置をそのまま返す。代える時は部隊の
 -- 並びと代える部隊だけを写し、渡した配置は書き換えない
 function KawariJonin.haichiOf(haichi: Haichi.Haichi, hyo: Hyo?): Haichi.Haichi

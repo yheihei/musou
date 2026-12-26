@@ -501,6 +501,11 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 		or koka.shurui == "HeikiKae"
 		or koka.shurui == "TobidoguKarauchi"
 		or koka.shurui == "ShuryoIdo"
+		or koka.shurui == "JoninKaifuku"
+		or koka.shurui == "HashiOchi"
+		or koka.shurui == "JoninHanareru"
+		or koka.shurui == "FuneTsuku"
+		or koka.shurui == "FuneNoru"
 	then
 		nokosu("KokaUkeNashi", `{danId}:{koka.shurui}`)
 		warn(`[Dankai] 段 {danId} の効果 {koka.shurui} の受け口が無い`)
