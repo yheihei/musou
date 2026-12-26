@@ -1,0 +1,25 @@
+甲賀2「岩爺の追撃」の選択画面の札の絵（#663）
+
+絵: koga-2-hashi.png（1672 x 941。codex の出力 1664 x 936 を 1672 x 941 に広げただけ。色は変えていない）
+指示文: prompt.txt（codex に渡した文そのまま）
+作った日: 2026-12-26
+Roblox の画像 ID: 92123606123163（2026-12-26、Open Cloud の POST /assets/v1/assets。StageEyecatch.luau の IMAGES の SunsetBridge）
+
+元にした公式原画（NINJAMCP の 2D イラスト。元画像はリポジトリに入れない）
+- #016 岩爺 https://cn-lore-mcp.nubonba.workers.dev/images/016.jpg  左の手前
+- #002 咲耶 https://cn-lore-mcp.nubonba.workers.dev/images/002.jpg  橋の奥
+
+絵柄の見本（絵柄・明るさをそろえるためだけに添付。人物と場面は写させていない）
+- 伊賀1・伊賀3・甲賀1
+
+呼び方（添付の順は 伊賀1・伊賀3・甲賀1・#016・#002）
+codex exec -i style-iga1.jpg -i style-iga3.jpg -i style-koga1.jpg -i 016-ganzi.jpg -i 002-sakuya.jpg \
+  -m gpt-6.3-astra --skip-git-repo-check -C <作業場所> -s workspace-write \
+  --add-dir ~/.codex/generated_images - < prompt.txt
+
+測った値（ImageMagick。灰色にした平均の明るさ・標準偏差、1 画素に縮めた平均の色）
+- 甲賀2: 0.302、0.219、srgb(42%,29%,19%) 琥珀（ほかの 5 枚は assets/eyecatch/koga1/genga.txt）
+
+覚え書き
+- シンラとゴコウは名を伏せているので描いていない。鳥居・文字は無し
+- 登録の前に見た物: タバコ・酒・薬・血・文字は無し。武器は手裏剣と背の刀だけ

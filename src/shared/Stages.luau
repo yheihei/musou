@@ -40,7 +40,7 @@ export type Stage = {
 	-- 選択画面に出す名前
 	displayName: string,
 	-- 選択画面の絵と影絵（StageEyecatch.luau）。指定しないステージは従来の塗りのまま
-	eyecatch: ("Invasion" | "BurningCastle" | "Siege" | "MountainStorm" | "MistyFort")?,
+	eyecatch: ("Invasion" | "BurningCastle" | "Siege" | "MountainStorm" | "MistyFort" | "SunsetBridge")?,
 	-- 旧配置は記録・復元用に定義だけを残し、出撃や自動生成から外す
 	archived: boolean?,
 	-- どのクランのストーリーか
@@ -615,6 +615,7 @@ local definitions: { [string]: Stage } = {
 	Koga2 = {
 		id = "Koga2",
 		displayName = "岩爺の追撃",
+		eyecatch = "SunsetBridge",
 		clan = "Koga",
 		order = 0,
 		next = nil,

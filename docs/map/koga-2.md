@@ -7,6 +7,7 @@
 
 - ステージの定義は `src/shared/Stages.luau` の `Koga2`。甲賀1 と同じ試験用（`shiken`・`shikenSentaku`）。本編入りは甲賀1〜4 をまとめて（#593）
 - 構成と位置は `src/shared/Haichi.luau` の `Koga2`（位置は `shikenMejirushi`）
+- 選択画面の札の絵は `Stages.luau` の `eyecatch = "SunsetBridge"`（#663。`StageEyecatch.luau` の画像と影絵。元の絵と指示文は `assets/eyecatch/koga2`）
 - 段の表は `src/shared/Dankai.luau` の `Koga2`、目標の文は `DankaiKoga2…`
 - 値は `src/shared/Config.luau` の末尾の甲賀2 のまとまり
 - 味方軍は甲賀（首領は岩爺）。敵軍は根の国で名は伏せる（甲賀1 と同じ）。操作キャラクターは甲賀の 4 人

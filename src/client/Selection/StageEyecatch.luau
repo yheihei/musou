@@ -6,13 +6,15 @@ local StageEyecatch = {}
 
 -- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
 -- Siege は伊賀3「甲賀の城 総攻め」（#327。絵と指示文は assets/eyecatch/iga3）。MountainStorm は伊賀4「雑賀の山の決戦」
--- （#461。絵と指示文は assets/eyecatch/iga4。孫市のキセルと煙を消した 2 回目）。MistyFort は甲賀1「消えた咲耶」（#617。絵と指示文は assets/eyecatch/koga1）
+-- （#461。絵と指示文は assets/eyecatch/iga4。孫市のキセルと煙を消した 2 回目）。MistyFort は甲賀1「消えた咲耶」（#617。絵と指示文は assets/eyecatch/koga1）。
+-- SunsetBridge は甲賀2「岩爺の追撃」（#663。絵と指示文は assets/eyecatch/koga2）
 local IMAGES: { [string]: string } = {
 	Invasion = "rbxassetid://122422701212895",
 	BurningCastle = "rbxassetid://83658618284250",
 	Siege = "rbxassetid://134802272224010", -- 2026-12-05 に upload_image で登録（1672×941）
 	MountainStorm = "rbxassetid://78013124479407", -- 2026-12-10 に upload_image で登録（1672×941）
 	MistyFort = "rbxassetid://92556647770507", -- 2026-12-23 に Open Cloud で登録（1672×941。鳥居を外した 2 回目）
+	SunsetBridge = "rbxassetid://92123606123163", -- 2026-12-26 に Open Cloud で登録（1672×941）
 }
 
 -- 絵のどこを見せるか（0〜1。0 が左・上の端）。Hiraku は出撃前の画面の大きく開いた面、Hosoi は細く畳んだ面、Fuda は小さい札
@@ -23,6 +25,7 @@ local MIE: { [string]: { [Mie]: Vector2 } } = {
 	Siege = { Hosoi = Vector2.new(0.24, 0.5), Fuda = Vector2.new(0.2, 0.45) },
 	MountainStorm = { Hosoi = Vector2.new(0.21, 0.5), Fuda = Vector2.new(0.2, 0.38) },
 	MistyFort = { Hosoi = Vector2.new(0.86, 0.5), Fuda = Vector2.new(0.88, 0.45) },
+	SunsetBridge = { Hosoi = Vector2.new(0.2, 0.5), Fuda = Vector2.new(0.14, 0.4) },
 }
 local MIE_KIHON: { [Mie]: Vector2 } =
 	{ Hiraku = Vector2.new(0.5, 0.3), Hosoi = Vector2.new(0.5, 0.5), Fuda = Vector2.new(0.5, 0.4) }
@@ -85,6 +88,7 @@ local IRO: { [string]: Iro } = {
 	Siege = { dark = color("0f1d1b"), horizon = color("2d5a4f"), glow = color("c9d483"), glowX = 0.50 },
 	MountainStorm = { dark = color("181a1c"), horizon = color("56504a"), glow = color("d8b56a"), glowX = 0.64 },
 	MistyFort = { dark = color("24121d"), horizon = color("8a4a63"), glow = color("f0a58c"), glowX = 0.43 },
+	SunsetBridge = { dark = color("1d1410"), horizon = color("7d5526"), glow = color("ffcf6a"), glowX = 0.50 },
 }
 
 -- 段に積んだ山の形。上ほど細い
@@ -284,6 +288,58 @@ local ZENKEI: { [string]: (parent: Frame, iro: Iro) -> () } = {
 			round(hi)
 			hi.Rotation = -14
 			hi.BackgroundTransparency = 0.3
+		end
+	end,
+	-- 岩爺の追撃。沈む日を背にした赤い大軍と、奥へ延びる橋。手前の左に、橋に残る岩爺の影。
+	SunsetBridge = function(parent: Frame, iro: Iro)
+		local ink = color("17100d")
+		local aka = color("6e2126")
+		local kawa = color("b98a3c")
+		-- 大軍。奥の列ほど細かい
+		for retsu = 0, 2 do
+			local kazu = 24 - retsu * 6
+			local haba = 0.66 / kazu
+			for i = 0, kazu - 1 do
+				local x = 0.34 + i * haba
+				local y = 0.45 + retsu * 0.035 + (i * 5 % 3) * 0.006
+				round(box(parent, x, y, haba * 0.8, 0.04 + retsu * 0.008, aka:Lerp(ink, 0.45 - retsu * 0.15)))
+			end
+		end
+		-- 川と、日の映り
+		box(parent, 0, 0.60, 1, 0.24, iro.horizon:Lerp(ink, 0.35))
+		for i = 0, 5 do
+			local hikari = box(parent, 0.52 - i * 0.012, 0.615 + i * 0.035, 0.12 + i * 0.024, 0.012, kawa)
+			round(hikari)
+			hikari.BackgroundTransparency = 0.25
+		end
+		-- 橋。奥ほど細く、両側に欄干の柱
+		for i = 0, 11 do
+			local t = i / 11
+			local y = 0.56 + t * 0.40
+			local w = 0.07 + t * 0.34
+			local x = 0.80 - t * 0.12
+			box(parent, x - w * 0.5, y, w, 0.034, color("6b4526"):Lerp(ink, if i % 2 == 0 then 0.25 else 0.4))
+			if i % 2 == 0 then
+				local h = 0.05 + t * 0.11
+				for side = -1, 1, 2 do
+					box(parent, x + side * w * 0.5 - 0.004 - t * 0.008, y - h, 0.008 + t * 0.016, h + 0.034, ink)
+				end
+			end
+		end
+		-- 岩爺。立てた髷・張った眉・大きなひげ・合わせた両手
+		local kami = color("6f6a68")
+		for i = -1, 1 do
+			local mage = box(parent, 0.235 + i * 0.035, 0.10, 0.04, 0.17, kami)
+			mage.Rotation = i * 24
+		end
+		round(box(parent, 0.17, 0.20, 0.18, 0.32, kami))
+		box(parent, 0.20, 0.355, 0.13, 0.035, ink)
+		round(box(parent, 0.165, 0.40, 0.21, 0.22, color("8d8783")))
+		round(box(parent, 0.10, 0.56, 0.32, 0.50, ink))
+		box(parent, 0.06, 0.74, 0.40, 0.26, ink)
+		round(box(parent, 0.245, 0.55, 0.05, 0.15, color("d8a177")))
+		for i = 0, 3 do
+			round(box(parent, 0.225 + i * 0.024, 0.68, 0.02, 0.03, color("a8431f")))
 		end
 	end,
 }

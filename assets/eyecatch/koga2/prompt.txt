@@ -1,0 +1,32 @@
+画像生成で1枚作り、作業用の場所に koga-2-hashi.png として保存する（横長 16:9。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Create ONE landscape 16:9 key-art illustration for a stage-select card of a ninja action game. Chapter "Koga", stage 2: "Old Ganzi's pursuit" (an old ninja chief stays behind alone on a bridge, so that all of his people can cross the border river, while a huge army closes in, led by the girl he came to rescue).
+
+Attached images, in order:
+- Image 1, Image 2 and Image 3: finished cards of other stages. They are STYLE references only. Match their rendering exactly: big chibi characters with thick black outlines and flat cel colouring in the foreground, a richly painted, detailed Japanese background with ink-like line work, the same level of detail, the same overall darkness and contrast (dark-to-mid tones, not bright daylight). Do NOT copy their characters, their composition or their scene.
+- Image 4: official character art of Ganzi, an old man. Grey hair tied in a spiky topknot with one pale streak, a big bushy grey beard and moustache, thick grey eyebrows, black markings around the eyes, ONE eye open (his right eye, pale grey with rings) and the OTHER eye shut, a black open coat with rust-red edges on the sleeves, a dark brown-grey kimono, a grey sash, a bracelet of large rust-red wooden beads on each wrist, his palms pressed together in front of his chest.
+- Image 5: official character art of Sakuya. Black hair in a high ponytail with a red ribbon, straight bangs, a pink headband knotted at the side, large black eyes, a short pink kimono with a black collar, an olive-gold sash tied in a bow, dark grey forearm guards, dark grey thigh-high socks, a large four-pointed steel shuriken in one hand, a sword on her back.
+
+Characters (keep the official designs from Images 4 and 5 faithfully: same faces, hair, beard, costumes, colours, weapons, chibi proportions and thick outlines; do not redesign them and do not add other named characters):
+- Ganzi: very large, in the left foreground, standing firm in the middle of the near end of a wooden bridge, facing the viewer in a three-quarter view turned toward the right, palms pressed together exactly as in Image 4, the coat and beard blown by the wind. His face is fully visible: the one open eye calm and resolute. Black ink-like shadow (his illusion art) starts to curl up from the planks around his feet. His head is about 42% of the picture height and his figure spans roughly 75% of the picture height, partly cropped by the bottom edge. The whole head and topknot stay inside the frame.
+- Sakuya: on the right, at the far end of the bridge, walking slowly toward him at the head of the army. Clearly smaller than Ganzi because she is farther away (her whole figure about 42% of the picture height), full body, face fully visible, but her eyes are empty and expressionless, no smile, arms hanging down, the big shuriken in her hand. A thin violet glow around her outline: she is under a spell.
+
+Scene (background):
+- A wide river between two countries, seen from the near bank. ONE long, sturdy, plain wooden bridge with simple log railings runs from Ganzi in the left foreground diagonally back to the far bank on the right. The bridge must be large and obvious: it is the main thing of this stage.
+- Behind Sakuya, on the far bank: an open plain, completely filled to the horizon with a huge army of small hooded ninja soldiers in dark crimson. The first ranks behind her are clear bold shapes, the rear ranks melt into a dark crimson band of silhouettes and dust. No flags, no banners.
+- Low, wide, open horizon with only far, low, hazy hills. NO castle, NO fort, NO tower, NO gate anywhere.
+- Must not appear anywhere: a torii, a shrine gate, stone lanterns, shrine buildings, shimenawa ropes, red-painted timber on the bridge.
+- Keep the background bold and readable when the picture is shrunk to a small card (about 480 pixels wide): one clear bridge, one bright river, one dark army.
+
+Colour and light (important, so that this card is told apart from the other stages at a glance):
+- The other stages are a blue-violet moonlit night, a crimson and orange inferno, a jade green dawn siege, a slate grey thunderstorm, and a rose-pink morning mist. This card must be none of these.
+- Dominant colour: the burnished GOLD of a low late-afternoon sun. A big pale gold sun low over the plain behind the army, a yellow-gold sky, and the whole river glittering in yellow gold. Against it, deep umber and dark olive-brown silhouettes: the bridge, the near bank with reeds, the far hills. It is yellow gold, not orange and not red: no fire anywhere.
+- Ganzi's dark coat must stand out: put the brightest part of the golden river right behind his head and shoulders, and give both characters a crisp pale gold rim light on the thick black outline.
+- Accents: the rust-red beads, Sakuya's pink kimono, the violet glow around her, the ink-black shadow at Ganzi's feet.
+- Overall brightness, saturation and contrast like Images 1, 2 and 3 (average tone dark-to-mid, strong lights and deep shadows): darken the corners, the near bank and the foreground.
+
+Rules:
+- Landscape 16:9, full bleed, the picture fills the whole frame.
+- No blood, no wounds, no smoking, no alcohol.
+- No text, no letters, no kanji, no numbers, no logos, no crests or symbols, no signature, no watermark, no border, no frame, no UI.
+- One single picture, not a collage or panels.
