@@ -54,6 +54,17 @@
 --   （setKyuchiOkosu）、まだ発動していない行をその場で発動させる（Kyuchi.danOwariOkosu。予兆から先は見回りと同じ）。
 --   発動した行は段が進んでも続き、相手のいない行は次の見回りで消える。段は待たない
 -- - 伏兵の頭の現れの演出は、将の見た目の欄として JoninService へ渡す（addMitameProvider。強敵と同じ道）
+-- - 行の省ける欄（#665。Kyuchi.luau の先頭。省いた行は上のとおり）
+--   - hikei: 予兆で、配置の ID を名指しした落石か大火計を起こす（HikeiService.useAt の meizashi。発動者の ID は行ごとに
+--     hikeiUserOf）。落石の岩は、行がどう終わっても崩す（iwaKuzusu）。大火計地域（罠だけの印のもの）は、予兆から炎が消えるまでの
+--     ほかは地面の枠を隠す（wakuAwaseru）
+--   - fukuhei2: 2 隊目も同じ見回りで出す。片方しか出せなければ、出せた隊だけで囲む
+--   - kashiraDake: 伏兵の頭も、出た場所にとどめる（overrideMokutekichi の tatakau）。「救え」が出たら、頭と将を斬り合う組にする
+--     （JoninService.setKakomiKumi。どちらかの隊が尽きても続く）
+--   - kemuri: 囲んでいる間、煙の柱を立てる（Vfx.kemuriHashira）。kaifuku: 救えた時に体力を戻す。oreiNashi: お礼を言わない
+-- - 段の表の欄 shita（体力の下限。#665）と段の効果 JoninKaifuku（体力を戻す）も受け持つ。どちらも窮地の行の無いステージでも動き、
+--   書いた ID は代わりの上忍へ読み替える（KawariJonin.yomikae）。下限は見回りごとに合わせ、予兆に入った時は秘計より先に外す。
+--   一騎打ちの下限とは JoninService.setShita のキーで分ける
 --
 -- 窓口
 -- - DumpKyuchi で、罠ごとの様子・相手の将・発動と囲みと終わりの秒・将の体力と今の 1 秒あたりの減り・伏兵の兵数と頭・
@@ -61,6 +72,8 @@
 --   出しているか・両軍の士気・目標を替えているかと、記録を JSON で返す（文字は半角だけ）。記録の Serifu は、不覚の台詞が
 --   「罠 ID:将 ID:台詞 ID」、お礼が「台詞 ID」
 -- - OkosuKyuchi <罠 ID> [将のキャラクター ID] で、段と地域を見ずに発動させる（省くと行の相手の先頭）
+-- - KaifukuJonin <将のキャラクター ID> <割合> で段の効果 JoninKaifuku を、ShitaJonin <将のキャラクター ID> <割合 | off> で体力の
+--   下限を、段を待たずに試す（#665。段の表の下限とは別のキー）
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -71,6 +84,7 @@ local Ground = require(ReplicatedStorage.Shared.Ground)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Jakutai = require(ReplicatedStorage.Shared.Jakutai)
+local KawariJonin = require(ReplicatedStorage.Shared.KawariJonin)
 local Kyuchi = require(ReplicatedStorage.Shared.Kyuchi)
 local Shiki = require(ReplicatedStorage.Shared.Shiki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
@@ -79,6 +93,8 @@ local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local GundanService = require(script.Parent.GundanService)
+local HaichiService = require(script.Parent.HaichiService)
+local HikeiService = require(script.Parent.HikeiService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
 local SerifuService = require(script.Parent.SerifuService)
@@ -102,15 +118,17 @@ local partySize = 1
 local startAt = os.clock()
 -- この出撃で段が 1 つでも済んだか（今の段が無い = 全部済んだ、と読める時だけ罠を消す。開始の直後は読めないことがある）
 local sundaAri = false
--- 罠の ID → 伏兵の頭のキャラクター ID（配置の待つ部隊の将）
+-- 伏兵の部隊 ID → 頭のキャラクター ID（配置の待つ部隊の将）
 local kashiraOf: { [string]: string } = {}
 -- 伏兵を出した罠（罠の ID → true）
 local dashita: { [string]: boolean } = {}
+-- 戦場に出した伏兵の部隊（部隊 ID → true。2 隊の行は、出せた隊だけ。#665）
+local detaTai: { [string]: boolean } = {}
 -- 「敗走」の知らせをもう送った将（キャラクター ID → true。同じ将の倒れを重ねて知らせない）
 local utaretaZumi: { [string]: boolean } = {}
 -- 交戦を「救え」まで待たせている罠（罠の ID → 囲んだ将の部隊 ID。部隊が無ければ false。#562）
 local kosenMachi: { [string]: string | false } = {}
--- 攻撃の倍率を掛けた伏兵の頭（罠の ID → キャラクター ID。#562）
+-- 攻撃の倍率を掛けた伏兵の頭（部隊 ID → キャラクター ID。#562）
 local kashiraHosei: { [string]: string } = {}
 -- 伏兵の頭の攻撃の倍率の補正のキー（JoninService.setHosei）
 local KASHIRA_HOSEI_KEY = "KyuchiKashira"
@@ -120,6 +138,18 @@ local nushiDashita: { [string]: boolean } = {}
 local kiroku: { Kiroku } = {}
 -- 将に掛けた弱体（#372）
 local jakutai: Jakutai.State = Jakutai.new()
+-- 出撃したステージの ID と、代わりの上忍の表（#665。窮地の行の無いステージでも、段の表の下限と体力の戻しに使う）
+local stageId: string? = nil
+local kawari: KawariJonin.Hyo? = nil
+-- 囲みの間だけ立てる煙の柱を止める関数（罠の ID → 関数。#665）
+local kemuriTomeru: { [string]: () -> () } = {}
+-- 罠だけの大火計地域（行の欄 hikei）の地面の枠を隠しているか（地域 ID → true）と、枠を出しておく終わりの時刻
+local wakuKakushi: { [string]: boolean } = {}
+local wakuMade: { [string]: number } = {}
+-- 体力の下限を今付けている将（キャラクター ID → true）と、下限のキー（JoninService.setShita。窓口のぶんは別）
+local shitaSho: { [string]: boolean } = {}
+local SHITA_KEY = "Kyuchi"
+local SHITA_KEY_MADOGUCHI = "Madoguchi"
 
 local function round(value: number): number
 	return math.round(value * 10) / 10
@@ -132,11 +162,75 @@ local function nokosu(dekigoto: string, id: string)
 	end
 end
 
+-- 行 teigi が起こす秘計の発動者の ID（#665。行ごとに分けて、岩を探す）
+local function hikeiUserOf(teigi: Dankai.Kyuchi): string
+	return `Kyuchi:{teigi.id}`
+end
+
+-- 行 teigi が落とした岩を崩す（#665。岩が無ければ何もしない）
+local function iwaKuzusu(teigi: Dankai.Kyuchi)
+	if not teigi.hikei or teigi.hikei.shurui ~= "Rakuseki" then
+		return
+	end
+	local user = hikeiUserOf(teigi)
+	for _, effect in HikeiService.getEffects() do
+		if effect.user == user and effect.hikei == "Rakuseki" and HikeiService.finishEffect(effect) then
+			nokosu("IwaKuzure", `{teigi.id}:{effect.target}`)
+		end
+	end
+end
+
+-- 行 id の煙の柱を止める（#665。無ければ何もしない）
+local function kemuriKesu(id: string)
+	local tomeru = kemuriTomeru[id]
+	if tomeru then
+		kemuriTomeru[id] = nil
+		tomeru()
+	end
+end
+
+-- 窮地が使う罠だけの大火計地域の地面の枠を、予兆から炎が消えるまでのほかは隠す（#665。印の無い地域には触らない）
+local function wakuAwaseru()
+	local now = os.clock()
+	for _, wana in if state then state.list else {} do
+		local hikei = wana.teigi.hikei
+		if not hikei or hikei.shurui ~= "Daikakei" then
+			continue
+		end
+		local chiiki = HaichiService.daikakeiChiikiOf(hikei.id)
+		if not chiiki or not chiiki.wanaDake then
+			continue
+		end
+		local kakusu = now >= (wakuMade[hikei.id] or 0)
+		if kakusu ~= (wakuKakushi[hikei.id] == true) then
+			wakuKakushi[hikei.id] = if kakusu then true else nil
+			HaichiService.setDaikakeiKakushi(hikei.id, kakusu)
+		end
+	end
+end
+
 local function clear()
+	for _, wana in if state then state.list else {} do
+		iwaKuzusu(wana.teigi)
+	end
+	for id in table.clone(kemuriTomeru) do
+		kemuriKesu(id)
+	end
+	for id in wakuKakushi do
+		HaichiService.setDaikakeiKakushi(id, false)
+	end
+	for id in shitaSho do
+		JoninService.setShita(id, nil, SHITA_KEY)
+	end
+	table.clear(wakuKakushi)
+	table.clear(wakuMade)
+	table.clear(shitaSho)
+	stageId, kawari = nil, nil
 	state = nil
 	sundaAri = false
 	table.clear(kashiraOf)
 	table.clear(dashita)
+	table.clear(detaTai)
 	table.clear(utaretaZumi)
 	table.clear(kosenMachi)
 	table.clear(kashiraHosei)
@@ -179,15 +273,80 @@ local function shoList(): { Kyuchi.Sho }
 	return list
 end
 
--- 出した伏兵の今（頭が生きているかと、頭の部隊の兵数）
-local function fukuheiOf(teigi: Dankai.Kyuchi): Kyuchi.Fukuhei
-	local kashiraId = kashiraOf[teigi.id]
+-- 行 teigi の伏兵のうち、戦場に出した部隊（1 隊目、2 隊目の順）
+local function detaTaiOf(teigi: Dankai.Kyuchi): { string }
+	local list: { string } = {}
+	for _, tai in Kyuchi.fukuheiListOf(teigi) do
+		if detaTai[tai] then
+			table.insert(list, tai)
+		end
+	end
+	return list
+end
+
+-- 伏兵の部隊 tai の今（頭が生きているかと、頭の部隊の兵数）
+local function taiOf(tai: string): Kyuchi.Fukuhei
+	local kashiraId = kashiraOf[tai]
 	local kashira = if kashiraId then JoninService.get(kashiraId) else nil
-	local butai = ButaiService.get(teigi.fukuhei)
+	local butai = ButaiService.get(tai)
 	return {
 		kashira = kashira ~= nil and not Jonin.isDefeated(kashira),
 		heisu = if butai then butai.heisu else 0,
 	}
+end
+
+-- 出した伏兵の今（2 隊なら 1 つにまとめる。#665）
+local function fukuheiOf(teigi: Dankai.Kyuchi): Kyuchi.Fukuhei
+	local list: { Kyuchi.Fukuhei } = {}
+	for _, tai in detaTaiOf(teigi) do
+		table.insert(list, taiOf(tai))
+	end
+	return Kyuchi.fukuheiMatome(list)
+end
+
+-- 段の表の欄 shita（体力の下限。#665）を、今の段と囲まれている将に合わせる（見回りごと。何度呼んでも同じ）
+local function shitaAwaseru()
+	local teigi = if stageId then Dankai.get(stageId) else nil
+	local shita = if teigi then teigi.shita else nil
+	if not shita then
+		return
+	end
+	local dan = DankaiService.imaOf()
+	local ids = KawariJonin.yomikae(shita.jonin, kawari)
+	for index, honnin in shita.jonin do
+		local id = ids[index]
+		local jonin = JoninService.get(id)
+		local kakomare = state ~= nil and Kyuchi.aiteChuKa(state, id)
+		local wariai = if jonin and not Jonin.isDefeated(jonin)
+			then Kyuchi.shitaOf(shita, dan, honnin, kakomare)
+			else nil
+		if jonin and wariai then
+			JoninService.setShita(id, jonin.stats.MaxHealth * wariai, SHITA_KEY)
+			if not shitaSho[id] then
+				shitaSho[id] = true
+				nokosu("Shita", `{id}:{wariai}`)
+			end
+		elseif shitaSho[id] then
+			shitaSho[id] = nil
+			JoninService.setShita(id, nil, SHITA_KEY)
+			nokosu("ShitaHazusu", id)
+		end
+	end
+end
+
+-- 将 id の体力を、最大の割合 wariai まで戻す（#665。今がそれより多ければそのまま）。倒れている将・いない将は false
+local function kaifukuSuru(id: string, wariai: number): boolean
+	local jonin = JoninService.get(id)
+	if not jonin or Jonin.isDefeated(jonin) then
+		return false
+	end
+	local mae = jonin.health
+	local ato = Kyuchi.kaifukuOf(mae, jonin.stats.MaxHealth, wariai)
+	if ato > mae then
+		JoninService.setHealth(id, ato, nil, "Sonota:Kaifuku")
+	end
+	nokosu("Kaifuku", `{id}:{math.round(mae)}>{math.round(ato)}`)
+	return true
 end
 
 -- 戦場に出した罠の主の部隊 ID → 主の上忍が倒されたか（倒された主だけ。#343）。「1 度倒れた」で見る（#366。帳簿の軍団が
@@ -227,6 +386,37 @@ local function dasuNushi(teigi: Dankai.Kyuchi, deru: Kyuchi.Point?, kirokuMei: s
 	print(`[Kyuchi] {teigi.id}: 罠の主 {nushi} が出た（{kirokuMei}）`)
 end
 
+-- 行の秘計（欄 hikei。#665）を、配置の ID の落石地点か大火計地域で起こす。知らせの名前は伏兵の頭。大火計は敵軍の予兆の秒の後に
+-- 当たる（Hikei 節の TekiYochoByo）
+local function hikeiOkosu(teigi: Dankai.Kyuchi, ichi: Kyuchi.Point)
+	local hikei = teigi.hikei
+	if not hikei then
+		return
+	end
+	if hikei.shurui == "Daikakei" then
+		wakuMade[hikei.id] = os.clock() + (Config.Hikei.TekiYochoByo[hikei.shurui] or 0) + Config.Daikakei.FireTime
+		wakuAwaseru()
+	end
+	local kashiraId = kashiraOf[teigi.fukuhei]
+	local kashira = if kashiraId then JoninService.get(kashiraId) else nil
+	local ok, riyu = HikeiService.useAt(
+		hikeiUserOf(teigi),
+		if kashira then kashira.displayFugo else teigi.id,
+		TEKI,
+		hikei.shurui,
+		Vector3.new(ichi.x, Ground.heightAt(ichi.x, ichi.z) or 0, ichi.z),
+		nil,
+		hikei.id
+	)
+	nokosu(
+		if ok then "Hikei" else "HikeiShippai",
+		`{teigi.id}:{hikei.shurui}:{hikei.id}{if ok then "" else ":" .. tostring(riyu)}`
+	)
+	if not ok then
+		warn(`[Kyuchi] {teigi.id}: {hikei.shurui} を {hikei.id} で起こせなかった: {tostring(riyu)}`)
+	end
+end
+
 -- 予兆。将の周りに現れの演出を並べ、将の部隊をその場に止める
 local function yocho(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi)
 	local ichi = d.ichi :: Kyuchi.Point
@@ -249,42 +439,75 @@ local function yocho(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi)
 			end
 		end
 	end
+	hikeiOkosu(teigi, ichi)
 	nokosu("Yocho", `{teigi.id}:{tostring(d.sho)}`)
 	print(`[Kyuchi] {teigi.id}: {tostring(d.sho)} の周りに予兆（{teigi.mitame}）`)
 end
 
--- 囲む。伏兵の頭の部隊を将のそばに出して交戦にし、将をその場にとどめる。出せたら true
-local function kakomu(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi): boolean
-	local ichi = d.ichi :: Kyuchi.Point
-	local shoId = d.sho :: string
+-- 行 teigi の伏兵の ban 隊目 tai を、将 shoId（位置 ichi）のそばに出す。出せたら兵数、出せなければ nil
+local function kakomuTai(teigi: Dankai.Kyuchi, tai: string, ban: number, shoId: string, ichi: Kyuchi.Point): number?
 	local chushin = chushinOf(teigi) or ichi
-	local butai = ButaiService.dasuMachi(teigi.fukuhei, Kyuchi.kashiraIchiOf(ichi, chushin))
+	local taiKazu = #Kyuchi.fukuheiListOf(teigi)
+	local deru = Kyuchi.kashiraIchiOf(ichi, chushin, nil, ban)
+	local butai = ButaiService.dasuMachi(tai, deru)
 	if not butai then
-		nokosu("DasuShippai", teigi.fukuhei)
-		warn(`[Kyuchi] {teigi.id}: 伏兵の部隊 {teigi.fukuhei} を出せなかった`)
-		return false
+		nokosu("DasuShippai", tai)
+		warn(`[Kyuchi] {teigi.id}: 伏兵の部隊 {tai} を出せなかった`)
+		return nil
 	end
-	dashita[teigi.id] = true
-	GundanService.dasuMachi(teigi.fukuhei, partySize)
+	detaTai[tai] = true
+	GundanService.dasuMachi(tai, partySize)
 	if butai.jonin then
 		JoninService.tochaku(butai.jonin)
 		-- 伏兵の頭の攻撃に組の倍率を掛ける（#562。救う順の差）
 		local tsuyosa = Config.Kyuchi.Tsuyosa[teigi.tsuyosa]
 		if tsuyosa and tsuyosa.KogekiBai ~= 1 then
 			JoninService.setHosei(butai.jonin, KASHIRA_HOSEI_KEY, { { stat = "Attack", multiply = tsuyosa.KogekiBai } })
-			kashiraHosei[teigi.id] = butai.jonin
+			kashiraHosei[tai] = butai.jonin
+		end
+		-- 頭だけの行（#665）は、頭も出た場所にとどめる（兵が尽きても将のそばを離れない）
+		if teigi.kashiraDake then
+			JoninService.overrideMokutekichi(butai.jonin, function()
+				return deru
+			end, true)
 		end
 	end
 	-- 頭を倒したら残りの兵は敗走する（囲まれた将がその場で自由になる）
-	GundanService.setGekihaHaiso(teigi.fukuhei, true)
+	GundanService.setGekihaHaiso(tai, true)
 	-- 伏兵は将のそばから動かさない（方針の判断で担当の拠点へ戻さない）
-	HoshinService.overridePosition(teigi.fukuhei, butai.position)
+	HoshinService.overridePosition(tai, butai.position)
 	-- 囲んでいる間、伏兵の個体を将のまわりの輪に並べ、輪の数までは先に出す（#356。部隊の欄を付けるだけ）
-	ButaiService.setNarabi(teigi.fukuhei, Kyuchi.narabiOf(shoId))
-	ButaiService.setWakuSaki(teigi.fukuhei, Kyuchi.wakuSakiOf())
+	ButaiService.setNarabi(tai, Kyuchi.narabiOf(shoId, nil, ban, taiKazu))
+	ButaiService.setWakuSaki(tai, Kyuchi.wakuSakiOf(nil, taiKazu))
 	-- 交戦は「救え」を出してよくなるまで待たせる（#562。kosenHajimeru）
-	ButaiService.setKosenMachi(teigi.fukuhei, true)
+	ButaiService.setKosenMachi(tai, true)
+	return butai.heisu
+end
+
+-- 囲む。伏兵の頭の部隊（2 隊の行は 2 つ。#665）を将のそばに出して交戦にし、将をその場にとどめる。1 隊でも出せたら true
+local function kakomu(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi): boolean
+	local ichi = d.ichi :: Kyuchi.Point
+	local shoId = d.sho :: string
+	local hei = 0
+	for ban, tai in Kyuchi.fukuheiListOf(teigi) do
+		local heisu = kakomuTai(teigi, tai, ban, shoId, ichi)
+		if heisu then
+			dashita[teigi.id] = true
+			hei += heisu
+		end
+	end
+	if not dashita[teigi.id] then
+		return false
+	end
 	kosenMachi[teigi.id] = d.butai or false
+	if teigi.kemuri then
+		local ten = Kyuchi.kemuriIchiOf(ichi, chushinOf(teigi) or ichi)
+		local y = Ground.heightAt(ten.x, ten.z) or Ground.heightAt(ichi.x, ichi.z)
+		if y then
+			kemuriKesu(teigi.id)
+			kemuriTomeru[teigi.id] = Vfx.kemuriHashira(Vector3.new(ten.x, y, ten.z))
+		end
+	end
 	-- その場にとどめたまま、上忍同士の戦いには加える（#562）
 	JoninService.overrideMokutekichi(shoId, function()
 		return ichi
@@ -293,8 +516,8 @@ local function kakomu(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi): boolean
 	GundanService.taihiFudaNashi[shoId] = true
 	utaretaZumi[shoId] = nil
 	local jonin = JoninService.get(shoId)
-	nokosu("Kakomu", `{teigi.id}:{shoId}:hp={if jonin then math.round(jonin.health) else -1}:hei={butai.heisu}`)
-	print(`[Kyuchi] {teigi.id}: 伏兵 {teigi.fukuhei}（兵 {butai.heisu}）が {shoId} を囲んだ`)
+	nokosu("Kakomu", `{teigi.id}:{shoId}:hp={if jonin then math.round(jonin.health) else -1}:hei={hei}`)
+	print(`[Kyuchi] {teigi.id}: 伏兵 {table.concat(detaTaiOf(teigi), "+")}（兵 {hei}）が {shoId} を囲んだ`)
 	return true
 end
 
@@ -303,16 +526,25 @@ end
 local function kosenHajimeru(teigi: Dankai.Kyuchi, sho: string?)
 	local shoButai = kosenMachi[teigi.id]
 	kosenMachi[teigi.id] = nil
-	ButaiService.setKosenMachi(teigi.fukuhei, false)
-	local kashira = kashiraOf[teigi.id]
-	if kashira then
-		JoninService.setNeraiSho(kashira, sho)
+	local taiList = detaTaiOf(teigi)
+	for _, tai in taiList do
+		ButaiService.setKosenMachi(tai, false)
+		local kashira = kashiraOf[tai]
+		if kashira then
+			JoninService.setNeraiSho(kashira, sho)
+			-- 頭だけの行（#665）は、どちらかの隊が尽きても頭と将が斬り合い続ける
+			if teigi.kashiraDake then
+				JoninService.setKakomiKumi(kashira, sho)
+			end
+		end
 	end
 	if not shoButai then
 		return
 	end
-	local kosen = ButaiService.startKosen(shoButai, teigi.fukuhei)
-	nokosu(if kosen then "Kosen" else "KosenMachi", `{shoButai}:{teigi.fukuhei}`)
+	for _, tai in taiList do
+		local kosen = ButaiService.startKosen(shoButai, tai)
+		nokosu(if kosen then "Kosen" else "KosenMachi", `{shoButai}:{tai}`)
+	end
 	local nushi = teigi.nushi
 	local nushiId = if nushi and teigi.nushiSoba and nushiDashita[nushi] then nushiJonin[nushi] else nil
 	local nushiSho = if nushiId then JoninService.get(nushiId) else nil
@@ -322,23 +554,41 @@ local function kosenHajimeru(teigi: Dankai.Kyuchi, sho: string?)
 	end
 end
 
--- 囲む部隊に付けた欄（個体の並び方と枠の優先。#356）と、交戦の待ち・伏兵の頭の攻撃の倍率（#562）・狙う将（#651）を外す。部隊がもう無ければ
--- 何もしない
+-- 囲む部隊に付けた欄（個体の並び方と枠の優先。#356）と、交戦の待ち・伏兵の頭の攻撃の倍率（#562）・狙う将（#651）・頭のとどまりと
+-- 斬り合う組・煙の柱・落とした岩（#665）を外す。部隊がもう無ければ何もしない
 local function hazusuRan(teigi: Dankai.Kyuchi)
-	ButaiService.setNarabi(teigi.fukuhei, nil)
-	ButaiService.setWakuSaki(teigi.fukuhei, nil)
-	if kosenMachi[teigi.id] ~= nil then
-		kosenMachi[teigi.id] = nil
-		ButaiService.setKosenMachi(teigi.fukuhei, false)
+	local machi = kosenMachi[teigi.id] ~= nil
+	kosenMachi[teigi.id] = nil
+	for _, tai in Kyuchi.fukuheiListOf(teigi) do
+		ButaiService.setNarabi(tai, nil)
+		ButaiService.setWakuSaki(tai, nil)
+		if machi then
+			ButaiService.setKosenMachi(tai, false)
+		end
+		local kashira = kashiraOf[tai]
+		if kashira then
+			JoninService.setNeraiSho(kashira, nil)
+			if teigi.kashiraDake then
+				JoninService.setKakomiKumi(kashira, nil)
+				if detaTai[tai] then
+					JoninService.releaseMokutekichi(kashira)
+				end
+			end
+		end
+		local hosei = kashiraHosei[tai]
+		if hosei then
+			kashiraHosei[tai] = nil
+			JoninService.setHosei(hosei, KASHIRA_HOSEI_KEY, nil)
+		end
 	end
-	local neraiMoto = kashiraOf[teigi.id]
-	if neraiMoto then
-		JoninService.setNeraiSho(neraiMoto, nil)
-	end
-	local kashira = kashiraHosei[teigi.id]
-	if kashira then
-		kashiraHosei[teigi.id] = nil
-		JoninService.setHosei(kashira, KASHIRA_HOSEI_KEY, nil)
+	kemuriKesu(teigi.id)
+	iwaKuzusu(teigi)
+end
+
+-- 囲んでいた伏兵の部隊を、方針の判断へ戻す
+local function fukuheiHanasu(teigi: Dankai.Kyuchi)
+	for _, tai in Kyuchi.fukuheiListOf(teigi) do
+		HoshinService.release(tai)
 	end
 end
 
@@ -356,7 +606,10 @@ end
 local function tasuketa(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi, wana: Kyuchi.Wana)
 	hanasu(d)
 	hazusuRan(teigi)
-	HoshinService.release(teigi.fukuhei)
+	fukuheiHanasu(teigi)
+	if d.sho and teigi.kaifuku then
+		kaifukuSuru(d.sho, teigi.kaifuku)
+	end
 	local shiki = Config.Kyuchi.Shiki[teigi.shiki]
 	local kekka = if shiki then ShikiService.ageru(MIKATA, shiki.Tasuketa, "KyuchiTasuketa", d.ichi) else nil
 	local byo = round((wana.owariAt or os.clock()) - (wana.kakomiAt or os.clock()))
@@ -364,7 +617,7 @@ local function tasuketa(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi, wana: Kyuchi.W
 	if kekka then
 		nokosu("ShikiAgeru", `Mikatagun:{round(kekka.mae)}>{round(kekka.ato)}`)
 	end
-	local orei = if d.sho then Kyuchi.oreiOf(d.sho) else nil
+	local orei = if d.sho and not teigi.oreiNashi then Kyuchi.oreiOf(d.sho) else nil
 	if orei and d.sho then
 		local okutta = SerifuService.play(d.sho, orei.hyojo, orei.id, StageService.getMembers())
 		nokosu(if okutta then "Serifu" else "SerifuShippai", orei.id)
@@ -378,7 +631,7 @@ local function utareta(d: Kyuchi.Dekigoto, teigi: Dankai.Kyuchi, wana: Kyuchi.Wa
 		HoshinService.release(d.butai)
 	end
 	hazusuRan(teigi)
-	HoshinService.release(teigi.fukuhei)
+	fukuheiHanasu(teigi)
 	local shiki = Config.Kyuchi.Shiki[teigi.shiki]
 	local byo = round((wana.owariAt or os.clock()) - (wana.kakomiAt or os.clock()))
 	nokosu("Utareta", `{teigi.id}:{tostring(d.sho)}:byo={byo}`)
@@ -452,6 +705,8 @@ end
 
 -- 出来事を順に起こす。囲んだ知らせと倒された知らせは、同じ見回りのぶんを 1 本にまとめる
 local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
+	-- 体力の下限（#665）は、出来事より先に合わせる（予兆の秘計が当たる前に外す）
+	shitaAwaseru()
 	local utaretaSho: { string } = {}
 	for _, d in list do
 		local wana = Kyuchi.find(current, d.wana)
@@ -465,6 +720,7 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			if d.butai then
 				HoshinService.release(d.butai)
 			end
+			iwaKuzusu(teigi)
 			nokosu("Modosu", `{teigi.id}:{tostring(d.sho)}`)
 		elseif d.shurui == "Kakomu" then
 			-- 伏兵を出せた囲みだけ、行の弱体を掛ける（#372。補正と見た目は下の jakutaiAwaseru）
@@ -477,9 +733,11 @@ local function okosu(current: Kyuchi.State, list: { Kyuchi.Dekigoto })
 			if d.riyu == "Nushi" then
 				-- 罠の主が倒されて自由になった（#343）。囲んでいた伏兵の頭は幻として消す（撃破に数えない）。頭を失った伏兵は、
 				-- 囲む時に付けた印（頭を倒したら敗走）で敗走する
-				local kashira = kashiraOf[teigi.id]
-				if kashira and JoninService.kesu(kashira) then
-					nokosu("KashiraKieru", kashira)
+				for _, tai in detaTaiOf(teigi) do
+					local kashira = kashiraOf[tai]
+					if kashira and JoninService.kesu(kashira) then
+						nokosu("KashiraKieru", kashira)
+					end
 				end
 			end
 			tasuketa(d, teigi, wana)
@@ -563,7 +821,12 @@ end
 
 local function susumeru(dt: number)
 	local current = state
-	if not current or StageService.getPhase() ~= "Battle" then
+	wakuAwaseru()
+	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	if not current then
+		shitaAwaseru()
 		return
 	end
 	okosu(current, Kyuchi.susumeru(current, nyuryokuOf(current, dt)))
@@ -597,19 +860,20 @@ end
 
 local function onStarted(info: StageService.StartInfo)
 	clear()
+	stageId, kawari = info.stageId, info.kawari
+	partySize = info.partySize
+	startAt = os.clock()
 	-- 代わりの上忍の隊（KawariJonin）にも窮地を起こすよう、代えた将の表を渡す（#657）
 	local current = Kyuchi.new(info.stageId, info.kawari)
 	if not current then
 		return
 	end
 	state = current
-	partySize = info.partySize
-	startAt = os.clock()
 	local haichi = Haichi.get(info.stageId)
 	for _, wana in current.list do
 		for _, butai in if haichi then haichi.butai else {} do
-			if butai.id == wana.teigi.fukuhei and butai.jonin then
-				kashiraOf[wana.teigi.id] = butai.jonin
+			if butai.jonin and table.find(Kyuchi.fukuheiListOf(wana.teigi), butai.id) then
+				kashiraOf[butai.id] = butai.jonin
 			end
 			if butai.id == wana.teigi.nushi and butai.jonin then
 				nushiJonin[butai.id] = butai.jonin
@@ -633,9 +897,13 @@ local function mokuhyoOf(): (string?, { string })
 		local jonin = if wana.sho then JoninService.get(wana.sho) else nil
 		if jonin and not Jonin.isDefeated(jonin) then
 			table.insert(names, jonin.displayFugo)
-			local kashira = kashiraOf[wana.teigi.id]
-			if kashira then
-				table.insert(taisho, kashira)
+			-- 2 隊で囲む行（#665）は、残っている頭だけ
+			local taiList = Kyuchi.fukuheiListOf(wana.teigi)
+			for _, tai in taiList do
+				local kashira = kashiraOf[tai]
+				if kashira and (#taiList == 1 or (detaTai[tai] and taiOf(tai).kashira)) then
+					table.insert(taisho, kashira)
+				end
 			end
 			local nushi = wana.teigi.nushi
 			local nushiId = if nushi and nushiDashita[nushi] then nushiJonin[nushi] else nil
@@ -668,7 +936,10 @@ local function registerDebugCommands()
 			.. "倒されたか taoreta と、この出撃で弱体（#372）が掛かった将ごとの jakutai（今掛かっている弱体 ima・体の見た目の"
 			.. "Attribute mitame・弱体ごとの今の能力値の倍率 bai（今の値 ÷ その弱体の補正だけを除いた値。外れると 1））を JSON で返す。"
 			.. "記録の Serifu は、不覚の台詞（#365）が「罠 ID:将 ID:台詞 ID」、お礼が「台詞 ID」。弱体は Jakutai（掛けた）・Tokeru（外した）"
-			.. "が「将 ID:弱体」、知らせは Shirase が「Kyuchi:将 ID+…[:弱体]」",
+			.. "が「将 ID:弱体」、知らせは Shirase が「Kyuchi:将 ID+…[:弱体]」。省ける欄（#665）は、部隊ごとの今 tai（部隊 butai・出たか "
+			.. "deta・兵数 hei・頭 kashira・生きているか ikiteru・席の数 wa と何席おきか tobi と始め hajime・枠の優先 saki・頭の位置 x z）・"
+			.. "秘計 hikei（種類・配置の ID・岩が今あるか iwa）・煙の柱が立っているか kemuri・kashiraDake・kaifuku・oreiNashi。"
+			.. "shita は体力の下限を付けた将（下限 shita・付けた側ごとの値 kagi・体力 hp と上限 hpMax）",
 		function()
 			local current = state
 			local now = os.clock()
@@ -688,6 +959,30 @@ local function registerDebugCommands()
 				table.sort(naka)
 				local owari = wana.owariAt
 				local narabi = ButaiService.narabiOf(teigi.fukuhei)
+				local taiList = {}
+				for _, tai in Kyuchi.fukuheiListOf(teigi) do
+					local ima = if detaTai[tai] then taiOf(tai) else nil
+					local seki = ButaiService.narabiOf(tai)
+					local kashira = if kashiraOf[tai] then JoninService.get(kashiraOf[tai]) else nil
+					table.insert(taiList, {
+						butai = tai,
+						deta = detaTai[tai] == true,
+						hei = if ima then ima.heisu else nil,
+						kashira = kashiraOf[tai],
+						ikiteru = if ima then ima.kashira else nil,
+						wa = if seki then seki.kazu else nil,
+						tobi = if seki then seki.tobi else nil,
+						hajime = if seki then seki.hajime else nil,
+						saki = ButaiService.wakuSakiOf(tai),
+						x = if ima and kashira then round(kashira.position.x) else nil,
+						z = if ima and kashira then round(kashira.position.z) else nil,
+					})
+				end
+				local hikei = teigi.hikei
+				local iwa = false
+				for _, effect in HikeiService.getEffects() do
+					iwa = iwa or (effect.user == hikeiUserOf(teigi) and effect.hikei == "Rakuseki")
+				end
 				table.insert(wanaList, {
 					id = teigi.id,
 					jotai = wana.jotai,
@@ -708,7 +1003,13 @@ local function registerDebugCommands()
 					fukuhei = teigi.fukuhei,
 					hei = if fukuhei then fukuhei.heisu else nil,
 					hei0 = wana.hajimeHeisu,
-					kashira = kashiraOf[teigi.id],
+					kashira = kashiraOf[teigi.fukuhei],
+					tai = taiList,
+					hikei = if hikei then { shurui = hikei.shurui, id = hikei.id, iwa = iwa } else nil,
+					kemuri = if teigi.kemuri then kemuriTomeru[teigi.id] ~= nil else nil,
+					kashiraDake = teigi.kashiraDake,
+					kaifuku = teigi.kaifuku,
+					oreiNashi = teigi.oreiNashi,
 					ikiteru = if fukuhei then fukuhei.kashira else nil,
 					wa = if narabi then narabi.kazu else nil,
 					waHankei = if narabi then narabi.hankei else nil,
@@ -764,8 +1065,22 @@ local function registerDebugCommands()
 					bai = bai,
 				})
 			end
+			local shitaList = {}
+			for _, jonin in JoninService.list() do
+				local shita = JoninService.shita[jonin.id]
+				if shita then
+					table.insert(shitaList, {
+						sho = jonin.id,
+						shita = round(shita),
+						kagi = JoninService.shitaListOf(jonin.id),
+						hp = math.round(jonin.health),
+						hpMax = math.round(jonin.stats.MaxHealth),
+					})
+				end
+			end
 			return HttpService:JSONEncode({
 				jakutai = jakutaiList,
+				shita = shitaList,
 				nushi = nushiList,
 				stage = if current then current.stageId else nil,
 				ima = DankaiService.imaOf(),
@@ -814,6 +1129,44 @@ local function registerDebugCommands()
 			return `{wana.teigi.id}:{sho.id}`
 		end
 	)
+	DebugCommand.register(
+		"KaifukuJonin",
+		"<将のキャラクター ID> <割合 0〜1>",
+		"段の効果 JoninKaifuku（#665）を、段を待たずに 1 人へ起こす（代わりの上忍へ読み替え、体力を最大の割合まで戻す。今が多ければ"
+			.. "そのまま）。「将 ID:hp=今/上限」、できなければ理由（NoArgs・Taorete）を返す",
+		function(id, wariai)
+			local atai = tonumber(wariai)
+			if type(id) ~= "string" or not atai or atai <= 0 or atai > 1 then
+				return "NoArgs"
+			end
+			local honto = KawariJonin.yomikae({ id }, kawari)[1]
+			local jonin = JoninService.get(honto)
+			if not jonin or not kaifukuSuru(honto, atai) then
+				return "Taorete"
+			end
+			return `{honto}:hp={math.round(jonin.health)}/{math.round(jonin.stats.MaxHealth)}`
+		end
+	)
+	DebugCommand.register(
+		"ShitaJonin",
+		"<将のキャラクター ID> <割合 0〜1 | off>",
+		"将の体力の下限（#665）を、段を待たずに付ける・外す（段の表の下限とは別のキー Madoguchi。いちばん高い下限が効く）。"
+			.. "「将 ID:shita=今の下限」（無ければ off）、できなければ理由（NoArgs・NoSho）を返す",
+		function(id, wariai)
+			local atai = tonumber(wariai)
+			if type(id) ~= "string" or (wariai ~= "off" and (not atai or atai <= 0 or atai > 1)) then
+				return "NoArgs"
+			end
+			local honto = KawariJonin.yomikae({ id }, kawari)[1]
+			local jonin = JoninService.get(honto)
+			if not jonin then
+				return "NoSho"
+			end
+			JoninService.setShita(honto, if atai then jonin.stats.MaxHealth * atai else nil, SHITA_KEY_MADOGUCHI)
+			local ima = JoninService.shita[honto]
+			return `{honto}:shita={if ima then tostring(math.round(ima)) else "off"}`
+		end
+	)
 end
 
 function KyuchiService.start()
@@ -822,7 +1175,11 @@ function KyuchiService.start()
 	JoninService.addMitameProvider(function(id: string)
 		local current = state
 		for _, wana in if current then current.list else {} do
-			if kashiraOf[wana.teigi.id] == id then
+			local kashiraKa = false
+			for _, tai in Kyuchi.fukuheiListOf(wana.teigi) do
+				kashiraKa = kashiraKa or kashiraOf[tai] == id
+			end
+			if kashiraKa then
 				local araware = Kyuchi.arawareOf(wana.teigi.mitame)
 				return if araware then { araware = araware } else nil
 			end
@@ -830,6 +1187,17 @@ function KyuchiService.start()
 		return nil
 	end)
 	DankaiService.setKyuchiProvider(mokuhyoOf)
+	-- 段の効果 JoninKaifuku（#665）: 書いた将（代わりの上忍へ読み替え）の体力を戻す。倒れている将は飛ばす
+	DankaiService.setKokaUke("JoninKaifuku", function(koka: Dankai.Koka): string?
+		local wariai = koka.wariai :: number
+		local modoshita: { string } = {}
+		for _, id in KawariJonin.yomikae(koka.jonin :: { string }, kawari) do
+			if kaifukuSuru(id, wariai) then
+				table.insert(modoshita, id)
+			end
+		end
+		return `{table.concat(modoshita, "+")}:{wariai}`
+	end)
 	-- 済む時に窮地を起こす段（#343）が済んだ時に、まだ発動していない行を発動させる
 	DankaiService.setKyuchiOkosu(danOwariOkosu)
 	StageService.started:Connect(onStarted)

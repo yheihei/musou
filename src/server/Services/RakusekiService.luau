@@ -120,6 +120,8 @@ type Active = {
 	-- 試合の終わりまで残すか（期限なしの効果にしたか）と、残さない理由（Rakuseki.kimeru）
 	nokosu: boolean,
 	riyu: Rakuseki.Riyu?,
+	-- 名指しで落とした岩か（窮地。#665。呼んだ側が崩すまで残し、残すかを決め直さない）
+	meizashi: boolean?,
 }
 
 -- 落石地点 ID から引く、岩を落とした落石地点
@@ -637,6 +639,7 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	table.insert(iwa, iwaOf(chiten.id, chiten.kyotenA, chiten.kyotenB, kouka))
 	local hazusu = hazusuNow()
 	local kekka = Rakuseki.kimeru(iwa, isEizoku(), hazusu, tsunagariNow())[#iwa]
+	local nokosu = kekka.nokosu or meizashi ~= nil
 	local effect = HikeiService.addEffect({
 		hikei = HIKEI_ID,
 		user = context.user,
@@ -645,7 +648,8 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		targetGun = nil,
 		now = context.now,
 		-- 残す岩は期限なし。残さない岩は Hikei 節の Duration.Rakuseki
-		duration = if kekka.nokosu then math.huge else nil,
+		-- （名指しの地点の岩は、呼んだ側（窮地。#665）が崩すまで残す）
+		duration = if nokosu then math.huge else nil,
 	})
 	if not effect then
 		return false, "NoTarget"
@@ -659,8 +663,9 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		tomeru = kouka.tomeru,
 		userName = context.userName,
 		jun = lastJun,
-		nokosu = kekka.nokosu,
-		riyu = kekka.riyu,
+		nokosu = nokosu,
+		riyu = if nokosu then nil else kekka.riyu,
+		meizashi = if meizashi then true else nil,
 	}
 	HeitansenService.block(
 		chiten.kyotenA,
@@ -681,8 +686,8 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		kukan = `{chiten.kyotenA}-{chiten.kyotenB}`,
 		heitansen = kouka.heitansen,
 		user = context.userName,
-		nokosu = kekka.nokosu,
-		riyu = kekka.riyu,
+		nokosu = nokosu,
+		riyu = if nokosu then nil else kekka.riyu,
 		hanare = if hanare > 0 then hanare else nil,
 	})
 	return true, nil
@@ -741,6 +746,11 @@ local function kimenaosu(): { string }
 	for index, item in list do
 		local entry = item.entry
 		local result = kekka[index]
+		if entry.meizashi then
+			-- 窮地の岩（#665）は、呼んだ側が崩すまで残す
+			table.insert(lines, iwaText(item.id, entry, now))
+			continue
+		end
 		entry.nokosu = result.nokosu
 		entry.riyu = result.riyu
 		local effect = entry.effect

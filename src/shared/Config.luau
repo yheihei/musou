@@ -3087,6 +3087,22 @@ export type KyuchiMitame = {
 	Jakutai: string?,
 }
 
+-- 囲みの間に立てる煙の柱（#665。行の欄 kemuri）。Zure は柱の、囲まれた将からの距離（スタッド）、NokoruByo は止めてから部品を
+-- 片付けるまでの秒（出た粒が消えるまで）、ほかは煙の作り（ShiroHonoo.luau の Kemuri と同じ欄）
+export type KyuchiKemuri = {
+	Zure: number,
+	NokoruByo: number,
+	Iro: { number },
+	Rate: number,
+	Jumyo: { number },
+	Hayasa: { number },
+	Okisa: { number },
+	Toumei: number,
+	Tamotsu: number,
+	Kaze: { number },
+	Hirogari: number,
+}
+
 -- 将の弱体 1 つ（#372）。Na は知らせの名前（「{名前}が{Na}で弱体化！」）、Hosei は能力値ごとの倍率（体力の最大は書かない）、
 -- Mitame は体に出す見た目の種類（クライアントの描き手の表の名前）、Tokeru は解ける時（Nushi = 罠の主が 1 度倒れた時）
 export type JakutaiTeigi = {
@@ -3131,6 +3147,7 @@ export type KyuchiSection = {
 	Tsuyosa: { [string]: KyuchiTsuyosa },
 	Shiki: { [string]: KyuchiShiki },
 	Mitame: { [string]: KyuchiMitame },
+	Kemuri: KyuchiKemuri,
 }
 
 export type IkkiuchiSection = {
@@ -19646,6 +19663,20 @@ local Config: Config = {
 			Rakuseki = { Araware = "Tsuchikemuri" },
 			Hinote = { Araware = "Tsuchikemuri" },
 			Bunshin = { Araware = "Kitsunebi" },
+		},
+		-- 煙の柱（#665。行の欄 kemuri）。1 本の粒は Rate × 寿命 = 40 個前後で、高さは速さ × 寿命 = 110〜160。輪（WaHankei）の外に立てる
+		Kemuri = {
+			Zure = 18,
+			NokoruByo = 10,
+			Iro = { 62, 58, 56 },
+			Rate = 4.5,
+			Jumyo = { 8, 10 },
+			Hayasa = { 14, 16 },
+			Okisa = { 8, 34 },
+			Toumei = 0.2,
+			Tamotsu = 0.45,
+			Kaze = { 0, 0.5, 1 },
+			Hirogari = 5,
 		},
 	},
 

@@ -724,6 +724,13 @@ function Kyuchi.kashiraIchiOf(ichi: Point, chushin: Point, params: Params?, ban:
 	return chushinGawaOf(ichi, chushin, if ban == 2 then -p.KashiraZure else p.KashiraZure)
 end
 
+-- 囲みの間の煙の柱（行の欄 kemuri。#665）を立てる場所。伏兵の頭と将の並びから真横へ Kemuri.Zure（斬り合う 2 人の間を隠さない）
+function Kyuchi.kemuriIchiOf(ichi: Point, chushin: Point, params: Params?): Point
+	local p = params or Config.Kyuchi
+	local mae = chushinGawaOf(ichi, chushin, p.Kemuri.Zure)
+	return { x = ichi.x - (mae.z - ichi.z), z = ichi.z + (mae.x - ichi.x) }
+end
+
 -- 行 teigi で囲む伏兵の部隊 ID（1 隊目、あれば 2 隊目 fukuhei2。#665）
 function Kyuchi.fukuheiListOf(teigi: Dankai.Kyuchi): { string }
 	local list = { teigi.fukuhei }
