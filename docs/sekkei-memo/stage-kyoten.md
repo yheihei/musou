@@ -56,6 +56,13 @@
   - 窮地の相手は、操作キャラに選ばれて代わりの上忍になった将も読み替える（`Kyuchi.new(stageId, kawari)`）。囲まれている間に増援の合流や再編で部隊が替わったら、替わった部隊にも足止めを掛け直す
   - 去らない強敵: 強敵の行の `byoDeSaru = false`（`taoseruDan` なし）は、最後まで倒せず、秒でも去らない。出撃の評価の敵将の数に入れない（`Kyoteki.zuttoTaosenaiKa`）
   - 窓口は `DumpDankai`（着いた隊・記録 `TaiIdo`・`TaiIdoFurui`・`ShuryoIdo`）と `SetDankaiNokori`（保険の秒の残りも替えられる）
+- 渡し船と、将の離脱・乗船（#668。計算は `src/shared/Fune.luau`、値は `Config.luau` の Fune 節、動かすのは FuneService）
+  - 戦場を離れる: 効果 `{ shurui = "JoninHanareru", jonin, ichi, okure? }`。将が `ichi`（拠点の中心からのずれ）へ走り、着くか決まった秒で煙を残して消える。撃破ではないので `JoninService.defeated` は鳴らず、士気・軍団の帳簿・「倒れたら負け」は動かない（`JoninService.hazusu`・`modosu`。`kesu` は使わない）。隊は残って戦い、台詞は出せる
+  - 船が着く: 効果 `{ shurui = "FuneTsuku", jonin, ichi, okure? }`。船が川に沿って、着く所から遠い方の川の端から来て、`ichi` の前の岸へ横付けする（置く所と向きは川の四角 `kawa` から計算）。`jonin` は船の上に立って戻り、体力は離れた時のまま。船は区画の下の Model `Fune` で、PrimaryPart を動かせば部品も乗った体も付いてくる。次の出撃の始めか、待機中へ戻った時に消す
+  - 船に乗る: 効果 `{ shurui = "FuneNoru", jonin, ichi?, okure? }`。将が岸へ走り、船が着いた後、岸に着くか決まった秒で船の上へ移る。船が来なければ元の将に戻す
+  - 走り出してからは印 `JoninService.isRidatsu` が付く。狙われず、当たらず、行き先をほかの仕組みに変えられず、軍団は再起・再編・新しい増援を起こさない。将を狙う並びを新しく作る時は、この印の将を外す。いない・倒れた将は飛ばし、操作キャラに選ばれた将は代わりの上忍に読み替える
+  - 着く所をずらす: 到達の条件（`Totatsu`）の省ける欄 `zure`。拠点の中心からずらした所で着いたと数え、戦場の光とミニマップの丸もそこに出す（Attribute `DankaiTaishoIchi`）
+  - 窓口は `DumpFune`（船の位置・将ごとの様子・記録）と `FuneOkosu <効果> <拠点> <ずれ x> <ずれ z> <将の ID>`（段を待たずに起こす）、`DumpDankai` の `totatsuIchi`
 - 段の始まりを台詞に譲る秒（#660。どちらも省ける欄 `matsuByo` で、番が来てから数える）
   - 到達の条件（`Totatsu`）: この秒の間は、拠点にいても着いたと数えない。もう拠点にいる人がいる時に、目標と台詞が出ないまま段が終わるのを防ぐ
   - 窮地の行（`kyuchi`）: この秒の間は発動しない。段の始まりの台詞より先に「囲まれてる」が出るのを防ぐ

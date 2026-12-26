@@ -1921,6 +1921,9 @@ Dankai.MOKUHYO_ATTRIBUTE = "DankaiMokuhyo"
 Dankai.MIKAERI_ATTRIBUTE = "DankaiMikaeri"
 -- 今の段の、目標の指示で示す対象（taishoListOf を taishoText でつないだもの）を、サーバーが workspace に書く Attribute
 Dankai.TAISHO_ATTRIBUTE = "DankaiTaisho"
+-- 到達の段の条件に欄 zure がある時の、対象の拠点の代わりに印（戦場の光とミニマップの丸）を出す所（世界の x・z の Vector2。
+-- #668）を、サーバーが workspace に書く Attribute。ほかの段と、目標の文を差し替えている間は無い
+Dankai.TAISHO_ICHI_ATTRIBUTE = "DankaiTaishoIchi"
 -- 制限時間のある段（段の欄 seigenByo。#473）の制限時間（秒）と、番が来た時刻（workspace:GetServerTimeNow の秒）を、
 -- サーバーが workspace に書く Attribute。制限時間の無い段・番の時刻をまだ覚えていない間・段の無いステージは 0。
 -- 目標の行（MokuhyoGyoController）が残りの秒を出す（seigenNokoriOf）
@@ -2605,6 +2608,12 @@ function Dankai.totatsuOf(state: State): string?
 	return nil
 end
 
+-- 到達の条件 joken の拠点の中心が center の時の、たどり着く所（欄 zure だけずらす。#668）。欄が無ければ中心のまま
+function Dankai.totatsuTenOf(joken: Joken, center: { x: number, z: number }): { x: number, z: number }
+	local zure = joken.zure
+	return if zure then { x = center.x + zure.x, z = center.z + zure.z } else center
+end
+
 local function sundaKa(state: State, dan: Dan, totatsu: boolean): boolean
 	local joken = dan.joken
 	if joken.shurui == "JoninGekiha" then
@@ -2894,7 +2903,7 @@ function Dankai.totatsuMachiKa(joken: Joken, banAt: number?, now: number?): bool
 	return matsu ~= nil and now ~= nil and banAt ~= nil and now - banAt < matsu
 end
 
--- 点 (x, z) が、到達の段の拠点の中心 (cx, cz) から TotatsuHankei 以内か（縁を含む）
+-- 点 (x, z) が、到達の段のたどり着く所 (cx, cz) から TotatsuHankei 以内か（縁を含む）
 function Dankai.totatsuNai(x: number, z: number, cx: number, cz: number): boolean
 	local hankei = Config.Dankai.TotatsuHankei
 	local dx, dz = x - cx, z - cz

@@ -254,6 +254,8 @@ local BATSU_KYOCHO_COLOR = Ui.Color.Gauge
 local BATSU_STROKE_TRANSPARENCY = 0.1
 -- 今の目標の対象の印に重ねる丸い強調の輪の色（#184。軍の色・交戦の黄色い縁と見分ける明るい金）
 local MOKUHYO_MARU_COLOR = Color3.fromRGB(255, 226, 120)
+-- 拠点でない所を示す目標の点の大きさ（#668）
+local MOKUHYO_ICHI_DOT = 6
 -- どちらの兵站線にも入っていないつながりの線の色
 local NEUTRAL_LINE_COLOR = Color3.fromRGB(150, 150, 150)
 -- 苦戦の印の色と、見ている味方部隊の輪の色
@@ -676,6 +678,9 @@ local function drawKyoten(view: View, mokuhyo: { [string]: boolean })
 	local layer = gui.layers.Kyoten
 	local seen: { [string]: boolean } = {}
 	local maruDeteiru: { string } = {}
+	-- 拠点からずれた所へ向かう目標（#668）の丸は、拠点の印でなく、その所の点に出す
+	local zure = MokuhyoKanri.taishoIchi()
+	local zureDasu = false
 	local chumoku: { [string]: boolean } = {}
 	if mojiHaichi.shibori then
 		for _, id in LabelSentakuController.chumokuKyotenOf() do
@@ -720,7 +725,22 @@ local function drawKyoten(view: View, mokuhyo: { [string]: boolean })
 		end
 		-- 今の目標の対象の拠点（落とす砦・たどり着く砦と脱出地点）なら、将と同じ丸い強調を重ねる。輪の始めの
 		-- 大きさは、拠点の四角の大きさによらず首領の丸と同じ（どの拠点でも伊賀1 の輪と同じ広がり方に見せる）
-		awaseMokuhyoMaru(frame, mokuhyo[config.Name] == true, SHURYO_DOT, maruDeteiru)
+		local taisho = mokuhyo[config.Name] == true
+		zureDasu = zureDasu or (taisho and zure ~= nil)
+		awaseMokuhyoMaru(frame, taisho and zure == nil, SHURYO_DOT, maruDeteiru)
+	end
+	if zure and zureDasu then
+		local ten = childOf(layer, "MokuhyoIchi", function(): Frame
+			return Ui.create("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(MOKUHYO_ICHI_DOT, MOKUHYO_ICHI_DOT),
+				BackgroundColor3 = MOKUHYO_MARU_COLOR,
+				BorderSizePixel = 0,
+			}, { Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+		end)
+		seen.MokuhyoIchi = true
+		ten.Position = UDim2.fromOffset(mapPoint(view, zure))
+		awaseMokuhyoMaru(ten, true, SHURYO_DOT, maruDeteiru)
 	end
 	removeUnseen(layer, seen)
 	kakuMokuhyoMaru(layer, maruDeteiru)
