@@ -128,8 +128,17 @@ local function showFire(chiiki: HaichiService.LoadedDaikakei)
 	Debris:AddItem(model, Config.Daikakei.FireTime)
 end
 
+-- 使う地域。名指し（窮地。#665。Context の meizashi）があれば距離を見ずにその地域、無ければ一番近い地域
+local function chiikiWoErabu(context: HikeiService.Context): HaichiService.LoadedDaikakei?
+	local meizashi = context.meizashi
+	if meizashi then
+		return HaichiService.daikakeiChiikiOf(meizashi)
+	end
+	return HaichiService.nearestDaikakeiChiiki(context.position)
+end
+
 local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
-	local chiiki = HaichiService.nearestDaikakeiChiiki(context.position)
+	local chiiki = chiikiWoErabu(context)
 	if not chiiki then
 		return false, "NoTarget"
 	end
@@ -211,7 +220,7 @@ end
 -- （workspace:GetServerTimeNow()）を書く。クライアントの地面の枠（HikeiMejirushiController）がその時刻まで点滅する。
 -- 選ぶ地域が無ければ発動と同じく NoTarget
 local function yokoku(context: HikeiService.Context, byo: number): (boolean, Hikei.UseFailure?)
-	local chiiki = HaichiService.nearestDaikakeiChiiki(context.position)
+	local chiiki = chiikiWoErabu(context)
 	if not chiiki then
 		return false, "NoTarget"
 	end

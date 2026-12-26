@@ -257,3 +257,22 @@ test(
 		expect(health.J3).toBe(nil)
 	end
 )
+
+test(
+	"頭と囲まれた将の組: 相手のいない側だけに攻撃を足し、倒れた将の組は足さない",
+	function()
+		local function subete(_id: string): boolean
+			return true
+		end
+		-- どちらの隊も尽きて組が無い。頭 2 人は将を攻め、将は ID の小さい頭を攻める
+		expect(neraiText(Kosen.kumiTasu({}, { T2 = "J1", T1 = "J1" }, subete))).toBe("T1>J1,J1>T1,T2>J1")
+		-- 部隊の交戦で相手がいる側は、その相手のまま
+		local nerai = { { a = "J1", b = "T9" } }
+		expect(neraiText(Kosen.kumiTasu(nerai, { T1 = "J1" }, subete))).toBe("J1>T9,T1>J1")
+		expect(#nerai).toBe(1)
+		local kekka = Kosen.kumiTasu({}, { T1 = "J1" }, function(id: string): boolean
+			return id ~= "T1"
+		end)
+		expect(#kekka).toBe(0)
+	end
+)

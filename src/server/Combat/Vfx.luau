@@ -691,6 +691,64 @@ function Vfx.araware(ashimoto: Vector3, shurui: string)
 	Debris:AddItem(part, Config.Aura.ArawareNokoru)
 end
 
+-- 窮地の囲みの間に、遠くからも見える煙の柱（#665。Config.luau の Kyuchi 節の Kemuri）を足元の位置 ashimoto に立てる。止める
+-- 関数を返す（呼ぶと新しい粒を止め、出た粒が消えたころに片付ける）。サーバーで作った粒はすぐの Emit が写らないので、Rate で
+-- 出し続ける。遠い区画の人にも届くよう、いつも届く Model に入れる。当たり判定は持たない
+function Vfx.kemuriHashira(ashimoto: Vector3): () -> ()
+	local ShiroHonoo = require(ReplicatedStorage.Shared.ShiroHonoo)
+	local atai = Config.Kyuchi.Kemuri
+	local model = Instance.new("Model")
+	model.Name = "KyuchiKemuri"
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local part = Instance.new("Part")
+	part.Name = "Hashira"
+	part.Size = Vector3.one
+	part.CFrame = CFrame.new(ashimoto)
+	part.Transparency = 1
+	part.CastShadow = false
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	ShiroHonoo.kemuri(
+		{
+			Instance = Instance,
+			Vector3 = Vector3,
+			Vector2 = Vector2,
+			CFrame = CFrame,
+			Color3 = Color3,
+			Enum = Enum,
+			NumberRange = NumberRange,
+			NumberSequence = NumberSequence,
+			NumberSequenceKeypoint = NumberSequenceKeypoint,
+			ColorSequence = ColorSequence,
+			ColorSequenceKeypoint = ColorSequenceKeypoint,
+		},
+		part,
+		1,
+		{
+			iro = atai.Iro,
+			rate = atai.Rate,
+			jumyo = atai.Jumyo,
+			hayasa = atai.Hayasa,
+			okisa = atai.Okisa,
+			toumei = atai.Toumei,
+			kaze = atai.Kaze,
+			hirogari = atai.Hirogari,
+			tamotsu = atai.Tamotsu,
+		}
+	)
+	part.Parent = model
+	model.Parent = workspace
+	return function()
+		local emitter = part:FindFirstChildOfClass("ParticleEmitter")
+		if emitter then
+			emitter.Enabled = false
+		end
+		Debris:AddItem(model, atai.NokoruByo)
+	end
+end
+
 -- 幻が消える煙（#159 の PM判断 2026-11-27 13:20「通常カメラで 1 秒以上見える煙」）。position（体の中ほど）の周りに、岩爺の術の
 -- 玉と同じ紫の玉を足もとから頭の上まで重ねて出し、膨らませながら消す。はじめの 1 秒は濃いまま残し、その後に薄くする。
 -- 見た目だけで、当たり判定は持たない。数（玉の数・広がり・大きさ・高さ・透明度・残す秒数）はこの関数の中だけで使う

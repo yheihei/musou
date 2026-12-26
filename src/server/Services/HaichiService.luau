@@ -74,6 +74,8 @@ export type LoadedRakuseki = {
 	kyotenB: string,
 	-- 岩を落とす位置
 	position: Vector3,
+	-- 罠だけの地点か（#665。目印の Attribute の WanaDake。秘計の落石の的にせず、使える場所にも数えない）
+	wanaDake: boolean?,
 }
 
 export type LoadedDaikakei = {
@@ -293,6 +295,8 @@ function HaichiService.placeShikenMejirushi(stageId: string): boolean
 		)
 		part:SetAttribute(Mejirushi.KYOTEN_A, chiten.kyotenA)
 		part:SetAttribute(Mejirushi.KYOTEN_B, chiten.kyotenB)
+		-- 罠だけの地点の印（#665。省いた地点には書かない）
+		part:SetAttribute(Mejirushi.WANA_DAKE, if chiten.wanaDake then true else nil)
 	end
 	local daikakeiFolder = Instance.new("Folder")
 	daikakeiFolder.Name = Mejirushi.DAIKAKEI_CHIIKI
@@ -449,6 +453,7 @@ function HaichiService.loadHikeiMejirushi(stageId: string): LoadedHikeiMejirushi
 				kyotenA = mark.kyotenA :: string,
 				kyotenB = mark.kyotenB :: string,
 				position = rakusekiParts[index].Position,
+				wanaDake = if rakusekiParts[index]:GetAttribute(Mejirushi.WANA_DAKE) == true then true else nil,
 			})
 		end
 	end
@@ -495,9 +500,9 @@ function HaichiService.hikeiBashoOf(stageId: string): Hikei.Basho
 	local current = currentHikei
 	local loaded = if current and current.stageId == stageId then current else HaichiService.loadHikeiMejirushi(stageId)
 	return {
-		rakusekiChiten = if loaded then #loaded.rakuseki else 0,
-		-- 罠だけの地域（#407）は、大火計の使える場所に数えない
-		daikakeiChiiki = if loaded then Haichi.daikakeiMatoKazu(loaded.daikakei) else 0,
+		-- 罠だけの場所（#407 #665）は、使える場所に数えない
+		rakusekiChiten = if loaded then Haichi.hikeiMatoKazu(loaded.rakuseki) else 0,
+		daikakeiChiiki = if loaded then Haichi.hikeiMatoKazu(loaded.daikakei) else 0,
 	}
 end
 
@@ -552,7 +557,7 @@ function HaichiService.getTaihiChiten(): { LoadedTaihi }
 end
 
 -- 出撃しているステージの落石地点のうち、position から距離の上限（Config.luau の Hikei 節の TargetRange.Rakuseki）以内で
--- 一番近いもの。無ければ nil
+-- 一番近いもの。罠だけの地点（#665）は選ばない。無ければ nil
 function HaichiService.nearestRakusekiChiten(position: Vector3): LoadedRakuseki?
 	local current = currentHikei
 	if not current then
@@ -560,11 +565,24 @@ function HaichiService.nearestRakusekiChiten(position: Vector3): LoadedRakuseki?
 	end
 	local candidates = {}
 	for _, chiten in current.rakuseki do
+		if chiten.wanaDake then
+			continue
+		end
 		local dx, dz = chiten.position.X - position.X, chiten.position.Z - position.Z
 		table.insert(candidates, { id = chiten.id, distance = math.sqrt(dx * dx + dz * dz) })
 	end
 	local id = Hikei.nearest(candidates, Hikei.targetRangeOf("Rakuseki") or 0)
 	for _, chiten in current.rakuseki do
+		if chiten.id == id then
+			return chiten
+		end
+	end
+	return nil
+end
+
+-- 出撃しているステージの落石地点 id（罠だけの地点も返す。名指しの落石 = 窮地。#665）。無ければ nil
+function HaichiService.rakusekiChitenOf(id: string): LoadedRakuseki?
+	for _, chiten in if currentHikei then currentHikei.rakuseki else {} do
 		if chiten.id == id then
 			return chiten
 		end
@@ -822,6 +840,7 @@ local function describeHikei(loaded: LoadedHikeiMejirushi, ima: boolean): { [str
 			id = chiten.id,
 			kukan = `{chiten.kyotenA}-{chiten.kyotenB}`,
 			position = { round(chiten.position.X), round(chiten.position.Y), round(chiten.position.Z) },
+			wanaDake = chiten.wanaDake,
 		})
 	end
 	local daikakei = {}
@@ -836,6 +855,7 @@ local function describeHikei(loaded: LoadedHikeiMejirushi, ima: boolean): { [str
 			muki = round(math.deg(yaw)),
 			hairu = if ima then (if hairu then hairu(chiiki) else true) else nil,
 			kakushi = if ima and daikakeiKakushi[chiiki.id] then true else nil,
+			wanaDake = chiiki.wanaDake,
 		})
 	end
 	return { stageId = loaded.stageId, rakuseki = rakuseki, daikakei = daikakei, warnings = loaded.warnings }

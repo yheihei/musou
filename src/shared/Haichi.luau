@@ -207,8 +207,17 @@ export type TsunagariIchi = {
 	-- kyotenA から kyotenB へたどる順の経由点
 	keiyuten: { Keiyuten },
 }
--- 落石地点。kyotenA と kyotenB は塞ぐ区間（つながり）の両端の拠点
-export type RakusekiIchi = { id: string, kyotenA: string, kyotenB: string, x: number, z: number }
+-- 落石地点。kyotenA と kyotenB は塞ぐ区間（つながり）の両端の拠点。wanaDake は罠だけの地点の印（#665。窮地の行の hikei が
+-- 名指しで使う）: 書くと、秘計の落石の的にせず（プレイヤーも敵将も選べない）、秘計の使える場所にも数えず、旗も出さない。省くと
+-- 今までどおり
+export type RakusekiIchi = {
+	id: string,
+	kyotenA: string,
+	kyotenB: string,
+	x: number,
+	z: number,
+	wanaDake: boolean?,
+}
 -- 大火計地域。sizeX と sizeZ は範囲の大きさ。wanaDake は罠だけの地域の印（#407。敵の罠 Wana.luau の地域にだけ使う）: 書くと、
 -- 秘計の大火計の的にせず（プレイヤーも敵将も選べない）、秘計の使える場所にも数えない（hikeiBashoOf。大火計地域の無い
 -- ステージのまま = 大火計の枚を渡さない。#359）。地面の枠と罠の予兆は今までどおり出す。省くと今までどおり
@@ -2699,8 +2708,8 @@ function Haichi.mochikomiOf(stageId: string): { [string]: { string } }
 	return result
 end
 
--- 大火計地域の並びのうち、秘計の大火計の的になる地域の数（罠だけの地域 wanaDake は数えない。#407）
-function Haichi.daikakeiMatoKazu(list: { { wanaDake: boolean? } }): number
+-- 落石地点か大火計地域の並びのうち、秘計の的になる場所の数（罠だけの場所 wanaDake は数えない。#407 #665）
+function Haichi.hikeiMatoKazu(list: { { wanaDake: boolean? } }): number
 	local kazu = 0
 	for _, chiiki in list do
 		if not chiiki.wanaDake then
@@ -2721,8 +2730,8 @@ function Haichi.hikeiBashoOf(stageId: string): Hikei.Basho?
 		return nil
 	end
 	return {
-		rakusekiChiten = #mejirushi.rakusekiChiten,
-		daikakeiChiiki = Haichi.daikakeiMatoKazu(mejirushi.daikakeiChiiki),
+		rakusekiChiten = Haichi.hikeiMatoKazu(mejirushi.rakusekiChiten),
+		daikakeiChiiki = Haichi.hikeiMatoKazu(mejirushi.daikakeiChiiki),
 	}
 end
 

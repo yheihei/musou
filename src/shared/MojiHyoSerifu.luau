@@ -1155,29 +1155,29 @@ local gyo: { { string } } = {
 		"...Careless of me. Not even my foxes noticed.",
 	},
 	{
+		"Serifu.KyuchiFukakuRakusekiUka",
+		"道が塞がれた…！ 囲まれているわ！",
+		"The road is blocked...! We're surrounded!",
+	},
+	{
+		"Serifu.KyuchiFukakuHinoteOto",
+		"あつっ！ 火だよ、火！ 誰か来てー！",
+		"Hot, hot! Fire, there's fire! Somebody help!",
+	},
+	{
+		"Serifu.KyuchiFukakuBunshinKonga",
+		"狐白が、ふたり…！？ どっちが本物なの！？",
+		"Two Kohakus...!? Which one is real!?",
+	},
+	{
 		"Serifu.KyuchiFukakuFukuheiKonga",
 		"うわっ、後ろからも…！ 囲まれちゃったよ！",
 		"Whoa, from behind too...! They've got us surrounded!",
 	},
 	{
-		"Serifu.KyuchiFukakuRakusekiUka",
-		"道が塞がれた…！ 囲まれているわ！",
-		"The path is blocked...! We're surrounded!",
-	},
-	{
-		"Serifu.KyuchiFukakuDaikakeiOto",
-		"あつっ！ 火だよ、火！ 誰か来てー！",
-		"Hot! Fire, it's a fire! Somebody, help!",
-	},
-	{
-		"Serifu.KyuchiFukakuBunshinKonga",
-		"狐白が、ふたり…！？ どっちが本物なの！？",
-		"Two Kohakus...!? Which one's real!?",
-	},
-	{
 		"Serifu.KyuchiOreiKonga",
 		"ありがとう…！ 橋で、みんなを待ってるね",
-		"Thank you...! I'll wait for everyone at the bridge.",
+		"Thank you...! I'll be waiting for everyone at the bridge.",
 	},
 
 	-- ===== 伊賀3「甲賀の城 総攻め」（Iga3。#421。対訳表は docs/i18n/serifu-iga3.md）=====

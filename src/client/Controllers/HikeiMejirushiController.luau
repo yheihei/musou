@@ -185,6 +185,10 @@ local function add(instance: Instance)
 	local display: Model? = nil
 	local entry: Chiten? = nil
 	if kind == Mejirushi.RAKUSEKI_CHITEN then
+		-- 罠だけの落石地点（#665）は、旗も名札も出さない（使えない場所を見せない・罠の場所を先に知らせない）
+		if instance:GetAttribute(Mejirushi.WANA_DAKE) == true then
+			return
+		end
 		display, entry = buildFlag(instance)
 	elseif kind == Mejirushi.DAIKAKEI_CHIIKI then
 		display, entry = buildFrame(instance)
