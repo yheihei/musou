@@ -90,8 +90,10 @@ local function modelOf(stageId: string?): Instance?
 	return if kukaku then kukaku:FindFirstChild(KukakuDogu.HASHI) else nil
 end
 
+-- 味方の本陣の中心（配置の始めの軍で見る。途中で取った敵の本陣は数えない）。無ければ nil
 local function honjinOf(): Butai.Point?
-	for _, kyoten in KyotenService.list() do
+	local haichi = KyotenService.getHaichi()
+	for _, kyoten in if haichi then haichi.kyoten else {} do
 		if kyoten.honjin and kyoten.gun == "Mikatagun" then
 			return KyotenService.centerOf(kyoten.id)
 		end
@@ -129,20 +131,33 @@ local function hashiHani(model: Instance?): Kawa.Shikaku?
 	return { x = cframe.X, z = cframe.Z, sizeX = x, sizeZ = z }
 end
 
--- 部隊 id が、手前の岸を守る隊か（防衛の方針か、拠点の守備の隊）
-local function mamoruKa(id: string): boolean
-	return HoshinService.hoshinOf(id) == "Boei" or ButaiService.shubiKyotenOf(id) ~= nil
+-- 部隊 id が守っている拠点（防衛の方針の担当か、拠点の守備の隊）のうち、並び kochira（手前の岸の拠点）にある物。無ければ nil
+local function mamoruOf(id: string, kochira: { string }): string?
+	for _, kyoten in kochira do
+		if ButaiService.shubiKyotenOf(id) == kyoten or HoshinService.isShubiTanto(id, kyoten) then
+			return kyoten
+		end
+	end
+	return nil
 end
 
-local function playerWoUtsusu(player: Player, index: number, jin: string, naka: Butai.Point): boolean
+-- プレイヤーを陣へ移す。立つ所は、再出撃を陣に絞った時と同じ選び方。先に移した人（sumi）と同じ所になるか、立てる所が無ければ、
+-- 陣の真ん中の周りに並べる
+local function playerWoUtsusu(player: Player, index: number, jin: string, naka: Butai.Point, sumi: { Vector3 }): boolean
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
 	if not character or not root then
 		return false
 	end
 	local tatsu = SaishutsugekiService.tatsuIchiOf(jin, index)
+	for _, ichi in sumi do
+		if tatsu and (ichi - tatsu.Position).Magnitude < Config.HashiOchi.PlayerWa / 2 then
+			tatsu = nil
+		end
+	end
 	if tatsu then
 		local position = tatsu.Position
+		table.insert(sumi, position)
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		local ue = if humanoid then humanoid.HipHeight + root.Size.Y / 2 else TATSU_UE
 		character:PivotTo(CFrame.new(position.X, position.Y + ue, position.Z) * tatsu.Rotation)
@@ -170,13 +185,22 @@ local function hitoWoUtsusu(
 		return if hani and Kawa.naka({ hani }, x, z) then "Kawa" else Kawa.doko(kawa, kijun, x, z)
 	end
 
+	local sumi: { Vector3 } = {}
 	for index, player in StageService.getMembers() do
 		local character = player.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
 		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 		-- 倒れている人は、再出撃で陣から出る
 		if root and humanoid and humanoid.Health > 0 and dokoOf(root.Position.X, root.Position.Z) ~= "Mukou" then
-			table.insert(if playerWoUtsusu(player, index, jin, naka) then r.player else r.shippai, player.Name)
+			table.insert(if playerWoUtsusu(player, index, jin, naka, sumi) then r.player else r.shippai, player.Name)
+		end
+	end
+
+	local kochira: { string } = {}
+	for _, kyoten in KyotenService.list() do
+		local center = KyotenService.centerOf(kyoten.id)
+		if center and Kawa.doko(kawa, kijun, center.x, center.z) == "Kochira" then
+			table.insert(kochira, kyoten.id)
 		end
 	end
 
@@ -184,7 +208,7 @@ local function hitoWoUtsusu(
 	type Hito = { jonin: string?, butai: string?, shuryo: boolean }
 	local jinList: { { Hito } } = {}
 	local okuList: { { Hito } } = {}
-	local kishiList: { string } = {}
+	local kishiList: { { hito: Hito, kyoten: string } } = {}
 	local kumiOf: { [string]: { Hito } } = {}
 	local function kumiFor(joninId: string?, saki: HashiOchi.Saki): { Hito }
 		local kumi = if joninId then kumiOf[joninId] else nil
@@ -203,69 +227,73 @@ local function hitoWoUtsusu(
 			continue
 		end
 		local doko = dokoOf(jonin.position.x, jonin.position.z)
-		local mamoru = jonin.butai ~= nil and mamoruKa(jonin.butai)
-		local saki = HashiOchi.sakiOf({ gun = jonin.gun, doko = doko, mamoru = mamoru })
-		-- 守る隊の将が橋の上にいる時は、隊のいる岸へ戻す先が無いので、橋向こうの陣へ移す
-		if saki == "Kishi" then
-			saki = "Jin"
+		local mamoru = if jonin.butai then mamoruOf(jonin.butai, kochira) else nil
+		local saki = HashiOchi.sakiOf({ gun = jonin.gun, doko = doko, mamoru = mamoru ~= nil })
+		local hito: Hito = { jonin = jonin.id, shuryo = jonin.shuryo == true }
+		if saki == "Kishi" and mamoru then
+			table.insert(kishiList, { hito = hito, kyoten = mamoru })
+		elseif saki then
+			table.insert(kumiFor(jonin.id, saki), hito)
 		end
 		if saki then
-			table.insert(kumiFor(jonin.id, saki), { jonin = jonin.id, shuryo = jonin.shuryo == true })
 			r.jonin[jonin.id] = saki
 		end
 	end
 	for _, butai in ButaiService.list() do
+		local mamoru = mamoruOf(butai.id, kochira)
 		local saki = HashiOchi.sakiOf({
 			gun = butai.gun,
 			doko = dokoOf(butai.position.x, butai.position.z),
-			mamoru = mamoruKa(butai.id),
+			mamoru = mamoru ~= nil,
 		})
-		if saki == "Kishi" then
-			table.insert(kishiList, butai.id)
+		local hito: Hito = { butai = butai.id, shuryo = false }
+		if saki == "Kishi" and mamoru then
+			table.insert(kishiList, { hito = hito, kyoten = mamoru })
 		elseif saki then
-			local sho = butai.jonin or ButaiService.zoenOf(butai.id)
-			table.insert(kumiFor(sho, saki), { butai = butai.id, shuryo = false })
+			table.insert(kumiFor(butai.jonin or ButaiService.zoenOf(butai.id), saki), hito)
 		end
 		if saki then
 			r.butai[butai.id] = saki
 		end
 	end
 
-	local function utsusu(list: { { Hito } }, chushin: Butai.Point, hankei: number)
+	-- 1 人（か 1 隊）を点 ten へ移し、拠点 kyoten に着いたことにする。立てる所が無ければ拠点の真ん中へ
+	local function utsusu(hito: Hito, kyoten: string, ten: Butai.Point)
+		local id = hito.jonin or hito.butai :: string
+		local ok = false
+		if hito.butai then
+			ok = HoshinService.utsusu(hito.butai, ten, kyoten)
+		elseif hito.shuryo then
+			ok = ShuryoIdoService.utsusu(id, kyoten, ten)
+		else
+			ok = JoninKotaiService.utsusu(id, ten.x, ten.z)
+		end
+		if not ok and hito.jonin then
+			local center = KyotenService.centerOf(kyoten)
+			ok = center ~= nil and JoninKotaiService.utsusu(id, center.x, center.z)
+		end
+		if not ok then
+			table.insert(r.shippai, id)
+		elseif hito.jonin and not hito.shuryo then
+			-- 部隊を失った将だけが、着いた拠点を自分で覚えている
+			HoshinService.tsuitaKotoNi(id, kyoten)
+		end
+	end
+	local function naraberu(list: { { Hito } }, chushin: Butai.Point, hankei: number)
 		for index, kumi in list do
-			local ten = HashiOchi.waOf(chushin, index, #list, hankei)
 			for _, hito in kumi do
-				local id = hito.jonin or hito.butai :: string
-				local ok: boolean
-				if hito.butai then
-					ok = HoshinService.utsusu(hito.butai, ten, jin)
-				elseif hito.shuryo then
-					ok = ShuryoIdoService.utsusu(id, jin, ten)
-				else
-					ok = JoninKotaiService.utsusu(id, ten.x, ten.z)
-					HoshinService.tsuitaKotoNi(id, jin)
-				end
-				if not ok then
-					table.insert(r.shippai, id)
-				end
+				utsusu(hito, jin, HashiOchi.waOf(chushin, index, #list, hankei))
 			end
 		end
 	end
 	local range = KyotenService.rangeOf(jin)
 	local fuchi = if range then math.max(range.sizeX, range.sizeZ) / 2 else 0
-	utsusu(jinList, naka, Config.HashiOchi.ShoWa)
-	utsusu(okuList, HashiOchi.okuOf(naka, kawa, fuchi + Config.HashiOchi.OkuKyori), Config.HashiOchi.TaiWa)
-	for _, id in kishiList do
-		-- 守る隊は、最後に着いた手前の岸の拠点へ戻す（分からなければ本陣）
-		local butai = ButaiService.get(id)
-		local kyoten = ButaiService.shubiKyotenOf(id) or (if butai then butai.kyoten else nil)
-		local center = if kyoten then KyotenService.centerOf(kyoten) else nil
-		if not kyoten or not center or dokoOf(center.x, center.z) ~= "Kochira" then
-			kyoten = KyotenService.kyotenAt(kijun)
-			center = kijun
-		end
-		if not kyoten or not center or not HoshinService.utsusu(id, center, kyoten) then
-			table.insert(r.shippai, id)
+	naraberu(jinList, naka, Config.HashiOchi.ShoWa)
+	naraberu(okuList, HashiOchi.okuOf(naka, kawa, fuchi + Config.HashiOchi.OkuKyori), Config.HashiOchi.TaiWa)
+	for _, item in kishiList do
+		local center = KyotenService.centerOf(item.kyoten)
+		if center then
+			utsusu(item.hito, item.kyoten, center)
 		end
 	end
 end
