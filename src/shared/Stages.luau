@@ -69,6 +69,8 @@ export type Stage = {
 	-- （#586。本人 2026-12-21「Studio起動時にだけ選べるようにし、公開しても本番環境には出ないように」。本編に入れる前の
 	-- ステージに書く）。試験用ステージ（shiken）にだけ書ける。省くと並べない（出撃は窓口の Shutsugeki から）
 	shikenSentaku: boolean?,
+	-- 勝った時に結果の画面へ出す理由の、文字の表のキー。省くと勝ち方ごとの共通の文（ResultMessage.riyuOf）
+	shoriRiyu: string?,
 	-- 首領がとどまる拠点（#586。拠点 ID）。省いた軍の首領は本陣から出して本陣にとどまる（今までどおり）。書くと、その軍の
 	-- 首領は本陣の代わりにこの拠点から出てとどまる（Haichi.shuryoKyotenOf。開始時にその軍の拠点であること）。倒れた時の
 	-- 勝ち負け・本陣の陥落の決まりは変えない
@@ -616,6 +618,7 @@ local definitions: { [string]: Stage } = {
 		id = "Koga2",
 		displayName = "岩爺の追撃",
 		eyecatch = "SunsetBridge",
+		shoriRiyu = "Result.Reason.Koga2",
 		clan = "Koga",
 		order = 0,
 		next = nil,

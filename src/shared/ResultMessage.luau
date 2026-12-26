@@ -43,6 +43,13 @@ function ResultMessage.reasonOf(reason: string): string
 	return reasons[reason :: RemoteSchema.ResultReason] or reason
 end
 
+-- 結果の画面に出す理由の文。勝った時は、ステージに自分の文（Stages の shoriRiyu）があればそれを出す
+function ResultMessage.riyuOf(reason: string, victory: boolean, stageId: string?): string
+	local stage = if victory and stageId then Stages.get(stageId) else nil
+	local key = if stage then stage.shoriRiyu else nil
+	return if key then Moji.get(key) else ResultMessage.reasonOf(reason)
+end
+
 -- 経過時間（秒）を「分:秒」で書く
 function ResultMessage.formatElapsed(seconds: number): string
 	-- 数でない値（NaN）は比べると偽になるので、負の値と同じく 0 秒にする

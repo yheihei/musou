@@ -826,7 +826,7 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 		if kin and kin:IsA("UIGradient") then
 			kin.Enabled = kekka.victory
 		end
-		riyu.Text = ResultMessage.reasonOf(kekka.reason)
+		riyu.Text = ResultMessage.riyuOf(kekka.reason, kekka.victory, stageId)
 
 		sho.dasu, toki.dasu, kizu.dasu = mono.sho, true, mono.kizu
 		for _, item in komoku do
