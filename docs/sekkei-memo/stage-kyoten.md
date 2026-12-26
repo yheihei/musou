@@ -48,6 +48,11 @@
   - 飛び道具の倍率を掛ける: 効果 `TobidoguKae` の欄 `kakeru = true`。`komenaoshi`・`nerai` の値で倍率を置き換えず、今の倍率へ掛ける（伊賀4 の弁天を倒した時。火薬の策の成功・三段撃ちのどの後でも延びる）
   - 将が生きている間の士気: 段の表の欄 `shikiJonin = { { jonin, gun, ryo, kankaku, jogen, kata? } }`（量の名前は `Config.Dankai.Ryo`）。将が戦場にいて倒れていない間、`kankaku` 秒ごとに軍の士気を `ryo` 上げる（`jogen` まで）。省ける欄 `kata`（#410。伊賀4 は弁天の祝詞 `BentenNorito`）は、上げる時に将の個体に出させる型（個体が出ていない・型やのけぞりの最中なら出さず、士気だけ上げる）。窓口は `DumpDankai` の `shikiJonin`（次に上げるまでの秒 `tsugi`）と記録 `ShikiJonin`・`ShikiJoninJogen`・`ShikiJoninKata`（型を出させた）・`ShikiJoninKataNashi`（出せなかった）、`DumpShikiRireki` の kind `ShikiJonin`
   - 援軍の門の将: 配置の拠点の欄 `engunMon` の省ける `jonin`。その将が戦場にいて倒れていない間だけ補充する（`DumpEngunMon` の `jonin`・`joninIru`、判断 `Inai`）
+- 秒だけ耐える段と、番の間だけ守る拠点（#667。段の表の省ける欄。ステージ ID では分けない）
+  - 耐える段 `Taeru` の守る将 `jonin` を省くと、`byo` 秒が過ぎれば済み、失敗は無い（負けは別の決まりが決める）
+  - `nokoriByo = true`: 耐える段の残りの秒を、制限時間の段と同じ所（目標の行の右の m:ss）に出す。過ぎれば済む秒なので、残りが少なくなっても危険の色にしない（workspace の Attribute `DankaiSeigenTaeru`）。書かない伊賀4 の耐える段は出ない
+  - `mamoruKyoten`: 番の間、並べた拠点の耐久を減らさない（`KyotenService.setMamori`）。味方軍の物の間だけ守り、敵に取られていれば取り返せるように守らない
+  - 窓口: `DumpDankai` の `gyoByo`・`gyoTaeru`（目標の行に出している秒と種類）・`mamoru`（守っている拠点）。残りは `SetDankaiNokori <秒>` で縮める
 - 隊を動かす段（#657。退く戦いのための共通の仕組みで、ステージ ID・人物 ID では分けない。表は `src/shared/Dankai.luau`）
   - 隊の到着: 条件 `{ shurui = "TaiTochaku", gundanList, kyoten, shimesu?, byo? }`。並べた軍団がみな `kyoten` の範囲に入ったら済む。1 度着いた隊は離れても着いたまま、将が倒れた隊も着いたと数える。囲まれている将の隊と、本陣から将へ走る増援は数えない。`shimesu` は目標の光と矢印を出す拠点（省くと `kyoten`）、`byo` は段が詰まらないための保険の秒。残りの隊の数は目標の行の右に「あと N 隊」と出る（`Dankai.nokoriTaiOf`）
   - 隊を向かわせる: 効果 `{ shurui = "TaiIdo", butai, kyoten, okure? }`（`HoshinService.mukawaseru`）。配置の方針を「`kyoten` へ突っ込んでとどまる」（`yusen`・`tokko`・`todomaru`）に書き替えるので、途中の拠点の持ち主によらず進み、範囲に入るまで交戦を待つ。後の `TaiIdo` で行き先を替えられ、遅れ（`okure` 秒）の間に別の行き先を渡された隊は、遅れた方の指示を捨てる。部隊を失った将が自分の軍の拠点へ退く間は、個体も敵を狙わずに歩き、データの上の戦いにも加わらない（`JoninService.shirizokuKa`）。相手の軍の拠点へ攻め込む間は戦いながら進む。欄 `sensen`（攻める先の並び。#669）を書くと、着いた時に放し、その並びを新しい戦線にして自力で攻めさせる（`tsuitaraHanasu`。元の戦線には戻さない）
