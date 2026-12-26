@@ -2,16 +2,17 @@
 -- 出撃前の画面（#647）の、「シナリオをえらぶ」。どのクランの編を遊ぶかをリーダーが選ぶ（Remotes.SelectStory）。押したら、届いた
 -- ところでステージの画面へ進む。判定はサーバーが行う（選べないものは、送らずに理由を出す）。
 --
--- - 4 つのクランを縦長の札で横に並べる。選べる編は、クランの色の地に人物を 3 人。選んである編は金の枠
--- - まだ選べない編は、人物を黒い影絵にして錠と「準備中」（または「未開放」）を出す。選べる編が 1 つの間も並べて、この先が
+-- - 4 つのクランを縦長の札で横に並べる。絵はクランの紋を染めた軍旗（assets/sentaku/hen）。人物の絵は、キャラの画面と
+--   見分けがつかないので出さない（本人 2026-12-26）。選んである編は金の枠
+-- - まだ選べない編は、旗の絵を暗くして錠と「準備中」（または「未開放」）を出す。選べる編が 1 つの間も並べて、この先が
 --   あることを見せる（本人 2026-12-25）
 -- - 並べるステージに全部勝った編には「クリア」の印
 -- - 確認用に、札の Attribute で読める。Sentaku は選んでいるか、Toji は選べない理由
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Characters)
-local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local Moji = require(ReplicatedStorage.Shared.Moji)
 local RejectMessage = require(ReplicatedStorage.Shared.RejectMessage)
 local SelectionRules = require(ReplicatedStorage.Shared.SelectionRules)
@@ -25,33 +26,32 @@ local SectionKit = require(script.Parent.SectionKit)
 local MakiHen = {}
 
 local IRO = MakiKit.IRO
--- 札に出す人物（真ん中・左・右の順）と、地の色
-local E: { [string]: { hito: { string }, iro: Color3 } } = {
-	Iga = { hito = { "Jin", "Torika", "KanaOni" }, iro = Color3.fromHex("8c2323") },
-	Koga = { hito = { "Nemu", "Shaoran", "KariUka" }, iro = Color3.fromHex("5b3a86") },
-	Fuma = { hito = { "Karma", "Aun", "Atoza" }, iro = Color3.fromHex("2f6b4f") },
-	Saika = { hito = { "KariMagoichi", "KariBenten", "KariNagisa" }, iro = Color3.fromHex("2b5f8a") },
+-- 札の絵（1024 × 1536。下の 3 割は題のための黒い地面）
+local HATA: { [string]: string } = {
+	Iga = "rbxassetid://114894533883366",
+	Koga = "rbxassetid://88423272588441",
+	Fuma = "rbxassetid://70585405806028",
+	Saika = "rbxassetid://127450809256187",
 }
--- 選べない編の、地の暗さ（クランの色に掛ける）と、影絵の色。影絵は形が読めるように真ん中の 1 人だけ
-local TOJI_AKARUSA = 0.62
-local KAGEE = Color3.fromHex("0a0908")
+-- 絵の縦横比（幅 ÷ 高さ）と、札の幅に対する絵の幅の上限。細長い札（PC の 16:9）で、旗竿の端や旗の角が切れないようにする。
+-- 絵が札の下まで届かない分は、札の地の黒がそのまま続く
+local HATA_HI = 2 / 3
+local HATA_SAIDAI = 1.14
+-- 選べない編の、絵に掛ける色。紋と旗の形が読める暗さに留める
+local TOJI_IRO = Color3.fromRGB(82, 82, 88)
+-- 錠の高さ（札の高さに対する比）。紋と題の間
+local JO_Y = 0.66
 -- 選べない編に添える字（SelectionRules.checkStoryId の理由で引く）
 local TOJI_JI_HYO: { [string]: string } = Moji.hyoOf({
 	StoryNotReady = "Selection.Stage.Closed.StoryNotReady",
 	StoryLocked = "Selection.Stage.Closed.StoryLocked",
 })
--- 人物の大きさ（札の幅に対する比）と、横のずれ、目の高さ（札の高さに対する比）
-local BASHO = {
-	{ okisa = 1.5, x = 0.5, y = 0.42 },
-	{ okisa = 1.05, x = 0.2, y = 0.2 },
-	{ okisa = 1.05, x = 0.82, y = 0.2 },
-}
 
 type Fuda = {
 	clan: Characters.ClanId,
 	button: TextButton,
 	ugoki: MakiKit.Ugoki,
-	hito: { ImageLabel },
+	hata: ImageLabel,
 	na: TextLabel,
 	toji: TextLabel,
 	jo: Frame,
@@ -69,43 +69,27 @@ function MakiHen.build(context: SectionKit.Context, naka: Frame): MakiKit.Bubun
 			Name = clan,
 			Text = "",
 			AutoButtonColor = false,
+			BackgroundColor3 = IRO.Men,
 			BackgroundTransparency = 0,
 			SelectionImageObject = MakiKit.fokasu(),
 			Parent = naka,
 		})
 		stroke.Enabled = false
 		local e = MakiKit.kiri("E", button)
-		local hito: { ImageLabel } = {}
-		for index, id in E[clan].hito do
-			local tachie = KaoGraphic.tachieOf(id)
-			hito[index] = Ui.create("ImageLabel", {
-				Name = `Hito{index}`,
-				ZIndex = if index == 1 then 2 else 1,
-				AnchorPoint = Vector2.new(0.5, 0),
-				BackgroundTransparency = 1,
-				Image = if tachie then `rbxassetid://{tachie}` else "",
-				Parent = e,
-			}) :: ImageLabel
-			if index > 1 then
-				-- 後ろの人は、絵の下の端をぼかす
-				Ui.create("UIGradient", {
-					Rotation = 90,
-					Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 0),
-						NumberSequenceKeypoint.new(0.6, 0),
-						NumberSequenceKeypoint.new(0.95, 1),
-						NumberSequenceKeypoint.new(1, 1),
-					}),
-					Parent = hito[index],
-				})
-			end
-		end
+		local hata = Ui.create("ImageLabel", {
+			Name = "Hata",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0),
+			BackgroundTransparency = 1,
+			Image = HATA[clan],
+			Parent = e,
+		}) :: ImageLabel
 		local kage = MakiKit.kage("Kage", false, { { 0, 1 }, { 0.6, 1 }, { 0.86, 0.15 }, { 1, 0.05 } })
 		kage.ZIndex = 3
 		kage.Parent = e
 		local jo, joScale = MakiKit.jo(IRO.Usu)
 		jo.ZIndex = 4
-		jo.Position = UDim2.fromScale(0.5, 0.62)
+		jo.Position = UDim2.fromScale(0.5, JO_Y)
 		jo.Parent = button
 		local waku = MakiKit.uchiwaku("Waku", 6)
 		waku.frame.Parent = button
@@ -123,7 +107,7 @@ function MakiHen.build(context: SectionKit.Context, naka: Frame): MakiKit.Bubun
 			clan = clan,
 			button = button,
 			ugoki = MakiKit.ugoki(button),
-			hito = hito,
+			hata = hata,
 			na = MakiKit.mincho({
 				Name = "Na",
 				ZIndex = 4,
@@ -148,6 +132,15 @@ function MakiHen.build(context: SectionKit.Context, naka: Frame): MakiKit.Bubun
 		})
 	end
 
+	-- 画面を開く前に読んでおく（初めて出す時に、絵の無い札を見せない）
+	task.spawn(function()
+		local hatas: { Instance } = {}
+		for _, fuda in fudas do
+			table.insert(hatas, fuda.hata)
+		end
+		ContentProvider:PreloadAsync(hatas)
+	end)
+
 	local ima: Characters.ClanId? = nil
 	return {
 		egaku = function(v: MakiKit.Egaku)
@@ -167,21 +160,9 @@ function MakiHen.build(context: SectionKit.Context, naka: Frame): MakiKit.Bubun
 				if v.iri then
 					fuda.ugoki.iri(index)
 				end
-				fuda.button.BackgroundColor3 = if toji
-					then Color3.new():Lerp(E[fuda.clan].iro, TOJI_AKARUSA)
-					else E[fuda.clan].iro
-				for ban, hito in fuda.hito do
-					local basho = BASHO[ban]
-					local okisa = r.width * basho.okisa
-					local me = KaoGraphic.meOf(E[fuda.clan].hito[ban])
-					hito.Visible = toji == nil or ban == 1
-					hito.ImageColor3 = if toji
-						then KAGEE
-						elseif ban == 1 then Color3.new(1, 1, 1)
-						else Color3.new(0.62, 0.62, 0.62)
-					hito.Position = UDim2.fromOffset(r.width * basho.x, r.height * basho.y - okisa * me)
-					hito.Size = UDim2.fromOffset(okisa, okisa)
-				end
+				local haba = math.max(r.width, math.min(r.height * HATA_HI, r.width * HATA_SAIDAI))
+				fuda.hata.Size = UDim2.fromOffset(haba, haba / HATA_HI)
+				fuda.hata.ImageColor3 = if toji then TOJI_IRO else Color3.new(1, 1, 1)
 				local shita = if s.pc then 26 else 12
 				local moji = if s.pc then 78 else 44
 				local ji = if s.pc then 27 else 18

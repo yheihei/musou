@@ -1,0 +1,18 @@
+画像生成で1枚作り、作業用の場所に koga.png として保存する（縦長 2:3。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Create ONE portrait 2:3 illustration for a story-select card of a ninja action game set in the age of warring ninja clans. The card stands for a whole clan, not for a person and not for a battle scene.
+
+Attached images, in order: Image 1 and Image 2 are finished cards of the SAME set (the Iga clan and the Fuma clan). Match their rendering exactly: outline thickness, cel shading, wood and iron of the pole, painted sky, level of detail, and the calm black bottom quarter. Do NOT copy the shape of their banners, their colours or their weather. Image 3 is the crest of the clan (white on black, for its SHAPE only).
+
+THE KOGA CLAN. The banner: a tall cloth hanging straight down from a horizontal wooden crossbar, whose lower end tapers to ONE big sharp point in the middle, like a home plate or a downward arrowhead (this pointed outline must be obvious at a glance). One short plain tassel cord hangs from each end of the crossbar. Deep violet cloth (#5b3a86) with a thin black band along the edges. The crest: a ring, inside it a hexagon outline (tortoise shell), inside it one upright kunai knife with its point up and its small ring at the bottom.
+Around it: a deep mountain valley before dawn. Thick luminous pale-lilac mist flows in slow big layers behind and below the banner, with the dark outlines of tall cedars and steep ridges sinking into it, and soft pale lavender light falling from the upper left. The mood: silent, mysterious, old magic. Dominant colours: violet, pale lilac mist, black.
+
+Rules shared by the whole set of four cards (Iga, Koga, Fuma, Saika), so that they look like one set:
+- Portrait 2:3 (1024 x 1536), full bleed, the picture fills the whole frame.
+- The ONE subject is a large war banner of the clan. The viewer looks slightly up at it. The face of the banner is turned to the viewer. It is about 80% of the picture width and reaches from about 6% to about 72% of the picture height. It hangs from the same plain dark wooden pole with simple black iron fittings in all four cards.
+- The crest is dyed into the cloth in one flat colour, warm off-white. Its centre is on the vertical centre line of the picture, at 36% of the picture height, and its diameter is 52% of the picture width. The cloth behind the crest is nearly flat, so that the crest stays a clean, undistorted, front-facing shape. Copy the shapes of the attached crest exactly: same number of parts, same direction, same ring. Do not add anything to it.
+- Everything around the banner is only sky, smoke, mist, wind or rain and very low, simple dark ground at the bottom. The bottom 28% of the picture is dark and calm (a title will be put there later). The upper right corner has no important detail.
+- The sky directly behind the outline of the banner is clearly BRIGHTER than the banner, so that the outline of the banner still reads when the whole picture is darkened to a fifth of its brightness.
+- Rendering: the same as Image 1 and Image 2: thick black ink outlines, bold flat cel shading on the cloth with a few big folds, a richly painted, ink-like sky. Bold and simple: it must be readable when it is shrunk to 177 x 270 pixels. 
+- Must not appear: any person, any face, any animal, any soldier, a castle, a fort, a torii, a shrine, letters, kanji, numbers, logos other than the crest, signature, watermark, border, frame, UI, blood, smoking, alcohol.
+- One single picture, not a collage.

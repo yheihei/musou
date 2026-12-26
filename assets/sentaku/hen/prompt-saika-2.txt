@@ -1,0 +1,9 @@
+画像生成で1枚作り、作業用の場所に saika-v2.png として保存する（縦長 2:3。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Edit the attached picture (a card with a blue swallow-tailed war banner in a thunderstorm). Change ONLY one thing: the bird inside the ring of the crest. Now it looks like an eagle. Redraw it as the yatagarasu, the three-legged CROW of Japanese legend, in the way it is drawn in traditional Japanese shrine crests (kamon):
+- An unmistakable crow silhouette: a small smooth round head turned to the left, a STRAIGHT, thick, pointed, wedge-shaped beak that points left and slightly down (not hooked, not curved like an eagle or a hawk), a sleek slim body, a short fan-shaped tail between the legs.
+- Both wings raised and open to the left and right, broad and rounded, each with five or six wide, simple feathers with round ends, separated by thin even gaps.
+- Exactly THREE long, straight, clearly separate legs spreading downward from the body like a tripod (left, middle, right), each with a simple three-toed foot. The three legs are the most important feature and must be readable at a small size.
+- One flat warm off-white colour, bold geometric shapes, symmetrical wings, no fine lines, a simple round eye as a small gap.
+- The bird fills the ring comfortably and does not touch it. The ring is a little smaller than now: its outer diameter is 50% of the picture width, its centre is at 35% of the picture height on the vertical centre line of the banner. Same ring thickness as now.
+Keep everything else exactly as it is in the attached picture, in the same place and the same size: the banner, its folds, black edge and highlights, the pole and crossbar, the iron fittings, the lightning, the rain, the clouds, the black ground, the colours and the outlines. Portrait 2:3, full bleed. No text, no letters, no signature, no border.

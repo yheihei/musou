@@ -1,0 +1,28 @@
+出撃前の画面「シナリオをえらぶ」の札の絵。クランの紋を染めた軍旗（#647。本人 2026-12-26「キャラ選択と混同するので、専用のイラスト」）
+
+作った日: 2026-12-26。どれも 1024 × 1536。codex（gpt-6.3-astra）の画像生成
+Roblox の画像 ID（Open Cloud の POST /assets/v1/assets。MakiHen.luau の HATA）
+- iga.png   114894533883366  炎・まっすぐな四角の旗。紋は丸に手裏剣
+- koga.png  88423272588441   霧の山・下が 1 点に尖る旗。紋は丸に亀甲に苦無
+- fuma.png  70585405806028   月夜の風・三筋に裂けてなびく旗。紋は丸に風の巴
+- saika.png 127450809256187  雷雨・下が二股の旗。紋は丸に八咫烏
+
+紋
+- 伊賀・甲賀・風魔は、ゲームの中の紋（src/shared/Kamon.luau）の形を参考の絵として渡した
+- 雑賀の紋はゲームにまだ無いので、この絵で仮に決めた。雑賀孫市の紋として知られる八咫烏（三本足の烏）。Kamon.luau には足していない
+
+指示文（codex に渡した文そのまま）と、添付した絵の順
+- prompt-iga.txt    伊賀1・甲賀1 のステージの絵（絵柄の見本）、伊賀の紋
+- prompt-iga-2.txt  1 回目の iga.png、伊賀の紋（紋を小さくしただけ）
+- prompt-fuma.txt   伊賀1・甲賀1 のステージの絵、風魔の紋
+- prompt-koga.txt   1 回目の iga.png、fuma.png、甲賀の紋
+- prompt-saika.txt  1 回目の iga.png、fuma.png
+- prompt-saika-2.txt  1 回目の saika.png（鳥が鷲に見えたので、烏に描き直しただけ）
+
+codex exec -i <添付>... -m gpt-6.3-astra -c model_reasoning_effort=medium --skip-git-repo-check -C <作業場所> \
+  -s workspace-write --add-dir ~/.codex/generated_images - < prompt-<名>.txt
+
+覚え書き
+- 絵の下の 3 割は、題のための黒い地面。縦長の札では絵の下に札の地の黒が続く（MakiHen の HATA_SAIDAI）
+- 選べない編は、同じ絵に暗い色を掛けて見せる。明るい空を旗の後ろに置いたので、暗くしても旗の形が読める
+- 登録の前に見た物: 人物・文字・鳥居・タバコ・酒・血は無し
