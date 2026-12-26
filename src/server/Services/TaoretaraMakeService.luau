@@ -60,7 +60,9 @@ local function onStarted(info: StageService.StartInfo)
 	local kawari: { [string]: boolean } = {}
 	for _, id in teigi.jonin do
 		if not mikata[id] then
-			warn(`[TaoretaraMake] {info.stageId} の {id} は味方軍の将でないので、倒れても負けにしない`)
+			warn(
+				`[TaoretaraMake] {info.stageId} の {id} は味方軍の将でないので、倒れても負けにしない`
+			)
 			continue
 		end
 		local kawariId = info.kawari[id]
