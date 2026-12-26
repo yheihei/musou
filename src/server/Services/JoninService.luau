@@ -1469,9 +1469,34 @@ JoninService.neraiSho = {} :: { [string]: string }
 -- 体力の下限 → 将の ID（#654。一騎打ちの 2 人に、助けに入れない間だけ IkkiuchiService が付ける。setHealth がこれより下へ
 -- 減らさない。戦闘が終わると消える）
 JoninService.shita = {} :: { [string]: number }
+-- 下限を付けた側ごとの値（将の ID → キー → 下限。#665。一騎打ちと段の表の下限がぶつからないよう分けて持ち、shita にはいちばん
+-- 高い値を書く）
+JoninService.shitaKagi = {} :: { [string]: { [string]: number } }
 
-function JoninService.setShita(id: string, shita: number?)
-	JoninService.shita[id] = shita
+-- 将 id に体力の下限 shita を付ける（nil で外す）。kagi は付けた側のキー（省くと一騎打ち）
+function JoninService.setShita(id: string, shita: number?, kagi: string?)
+	local list = JoninService.shitaKagi[id] or {}
+	list[kagi or "Ikkiuchi"] = shita
+	JoninService.shitaKagi[id] = if next(list) then list else nil
+	local ima: number? = nil
+	for _, value in list do
+		ima = math.max(ima or value, value)
+	end
+	JoninService.shita[id] = ima
+end
+
+-- 将 id に今付いている下限（付けた側のキー → 下限。窓口用。写し）
+function JoninService.shitaListOf(id: string): { [string]: number }
+	return table.clone(JoninService.shitaKagi[id] or {})
+end
+
+-- 部隊の交戦が無くても斬り合う 2 人の組（伏兵の頭 → 囲まれた将。#665。窮地の行の欄 kashiraDake に KyuchiService が付ける。戦闘が
+-- 終わると消える）。どちらかの隊が尽きて交戦の組が無くなっても、fightJonin の同じ式で 2 人だけが戦い続ける
+JoninService.kakomiKumi = {} :: { [string]: string }
+
+-- 伏兵の頭 kashira と、囲まれた将 sho の組を付ける（nil で外す）
+function JoninService.setKakomiKumi(kashira: string, sho: string?)
+	JoninService.kakomiKumi[kashira] = sho
 end
 
 -- 敵軍の将 id に、先に狙う味方軍の将 sho を付ける（nil で外す）
@@ -1577,6 +1602,8 @@ function JoninService.kesu(id: string, kemuri: string?): boolean
 	JoninService.kieKemuri[id] = kemuri
 	require(ReplicatedStorage.Shared.Tojo).hazusu(JoninService.tojo, id)
 	mutekiMade[id] = nil
+	-- 体力の下限（#654 #665）が付いていても消す
+	JoninService.shita[id], JoninService.shitaKagi[id] = nil, nil
 	return JoninService.setHealth(id, 0, nil, "Sonota:Kesu")
 end
 
@@ -1585,6 +1612,8 @@ local function clear()
 	table.clear(JoninService.taosenai)
 	table.clear(JoninService.neraiSho)
 	table.clear(JoninService.shita)
+	table.clear(JoninService.shitaKagi)
+	table.clear(JoninService.kakomiKumi)
 	table.clear(JoninService.kieKemuri)
 	table.clear(JoninService.todome)
 	table.clear(JoninService.saigoTaoreta)
@@ -2100,6 +2129,8 @@ end
 -- 攻撃される将の体が出ている組は数えない（#650。本人 2026-12-26。見えている将の体力は型が当たった時だけ減る。
 -- Kosen.joninDataNerai）。攻撃した相手（joninAite）はそのまま書き、攻撃してきた上忍（joninKogekisha。データの損害の名札）は
 -- 数えた組だけで書く
+-- 窮地の「頭だけ」の行の、伏兵の頭と囲まれた将の組（kakomiKumi。#665）は、どちらかの隊が尽きて交戦の組が無くなっても足す
+-- （Kosen.kumiTasu。式も、体が出ている将をデータで減らさない決まりも同じ。部隊の無い側の士気は軍全体の士気）
 local function fightJonin(dt: number)
 	table.clear(joninAiteOf)
 	table.clear(joninKogekishaOf)
@@ -2114,7 +2145,15 @@ local function fightJonin(dt: number)
 		end
 	end
 	-- 伏兵の奇襲のきっかけの隙の間の上忍は攻撃しない（攻撃を向ける組を外す。攻められる組は残す。#113）
-	local nerai = Atozusari.neraiOf(Kosen.joninNerai(koho, joninOfButai), JoninService.isAtozusari)
+	local kumiatta = Kosen.kumiTasu(
+		Kosen.joninNerai(koho, joninOfButai),
+		JoninService.kakomiKumi,
+		function(id: string): boolean
+			local jonin = find(id)
+			return jonin ~= nil and not Jonin.isDefeated(jonin) and not isAway(id)
+		end
+	)
+	local nerai = Atozusari.neraiOf(kumiatta, JoninService.isAtozusari)
 	local sides: { [string]: Kosen.JoninSide } = {}
 	local points = enkeiPoints()
 	for _, pair in nerai do
@@ -2123,6 +2162,10 @@ local function fightJonin(dt: number)
 			local butai = if jonin and jonin.butai then ButaiService.get(jonin.butai) else nil
 			if jonin and butai then
 				sides[id] = joninSide(jonin, butai, points)
+			elseif jonin then
+				local side = JoninService.sideOf(jonin)
+				side.songaiBai = Enkei.baiAt(jonin.position, points)
+				sides[id] = side
 			end
 		end
 		joninAiteOf[pair.a] = pair.b
