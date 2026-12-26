@@ -25,7 +25,8 @@
 --   |       | 進めない。守る将がいないのに耐え切ったことにしない。今倒れているかは、呼ぶ側が susumu の taoreteiru で |
 --   |       | 渡す）。番の前に 1 度倒れても、再起して番の時に立っている将は数えない（番の間に倒れなければ済む）。 |
 --   |       | 秒は susumu に渡す時刻で数える。省ける欄 tomeru = { hankei } を書くと、番の間だけ、守る将を持ち場（条件の |
---   |       | 拠点 kyoten の中心）から半径 hankei の中に留める（#447。下の「番の間だけ守る将を留める」） |
+--   |       | 拠点 kyoten の中心）から半径 hankei の中に留める（#447。下の「番の間だけ守る将を留める」）。将 jonin を |
+--   |       | 省くと、秒だけで済み、失敗は無い（#667） |
 --   | TaiTochaku | 隊 gundanList（配置の部隊 ID = 軍団 ID）の全部が、番の間に 1 度ずつ拠点 kyoten の範囲に着いた（#657。甲賀2 の |
 --   |            | しんがり）。率いる将が倒れている隊も着いたと数え、着いた隊は離れても着いたまま（tochakuMiru が覚える）。 |
 --   |            | byo を書くと、番が来てからその秒で残りも着いたことにする（段が詰まらない保険）。まだ着いていない隊の数を |
@@ -341,7 +342,8 @@ export type Dan = {
 	seigenByo: number?,
 	-- 番の間、出撃メンバーの再出撃を、この拠点の退避地点だけにする（#666。保護つき。拠点が敵の物でも変えない）。省くと今までどおり
 	saishutsugeki: string?,
-	-- 番の間、耐久を減らさない拠点（#667。KyotenService.setMamori）。省くと無い
+	-- 番の間、耐久を減らさない拠点（#667。KyotenService.setMamori）。味方軍の拠点の間だけ守る（敵の物なら取り返せるように
+	-- 守らず、取り返したら守る）。省くと無い
 	mamoruKyoten: { string }?,
 	-- Taeru の段の残りの秒を、制限時間と同じ所（目標の行の右）に出す（#667）。省くと出さない
 	nokoriByo: boolean?,
@@ -1766,6 +1768,8 @@ Dankai.TAISHO_ATTRIBUTE = "DankaiTaisho"
 -- 目標の行（MokuhyoGyoController）が残りの秒を出す（seigenNokoriOf）
 Dankai.SEIGEN_BYO_ATTRIBUTE = "DankaiSeigenByo"
 Dankai.SEIGEN_HAJIME_ATTRIBUTE = "DankaiSeigenHajime"
+-- 上の秒が、過ぎれば済む秒（耐える段。欄 nokoriByo。#667）なら true。目標の行は、残りが少なくなっても危険の色にしない
+Dankai.SEIGEN_TAERU_ATTRIBUTE = "DankaiSeigenTaeru"
 
 -- 制限時間のある段の残り（秒。0 以上。#473）。seigenByo・hajime は上の 2 つの Attribute の値、now は今の時刻
 -- （workspace:GetServerTimeNow）。どちらかが正の数でなければ（制限時間の無い段）nil
@@ -2590,9 +2594,18 @@ function Dankai.shippaiKa(state: State, danId: string): boolean
 	return state.shippai[danId] == true
 end
 
--- 段 dan が失敗しうる段か（#405。制限時間のある段か、耐える段）
+-- 段 dan が失敗しうる段か（#405。制限時間のある段か、守る将のいる耐える段。将を省いた耐える段は秒だけで済む。#667）
 function Dankai.shippaiSuruKa(dan: Dan): boolean
-	return dan.seigenByo ~= nil or dan.joken.shurui == "Taeru"
+	return dan.seigenByo ~= nil or (dan.joken.shurui == "Taeru" and dan.joken.jonin ~= nil)
+end
+
+-- 段 dan の番の間、目標の行の右に残りを出す秒。制限時間のある段（#473）はその秒、欄 nokoriByo のある耐える段（#667）は耐える秒。
+-- ほかの段は nil
+function Dankai.gyoByoOf(dan: Dan?): number?
+	if not dan then
+		return nil
+	end
+	return dan.seigenByo or (if dan.nokoriByo and dan.joken.shurui == "Taeru" then dan.joken.byo else nil)
 end
 
 -- 段 danId の番号（1 から）。無ければ nil

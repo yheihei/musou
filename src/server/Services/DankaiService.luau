@@ -47,7 +47,11 @@
 --   進めた段は、shippai を渡した時だけ失敗に数え、次の段の秒は次の評価から数え直す。今の段の制限時間と番の来た時刻
 --   （workspace:GetServerTimeNow の秒）を workspace の Attribute（Dankai.SEIGEN_BYO_ATTRIBUTE・SEIGEN_HAJIME_ATTRIBUTE。
 --   無い段は 0）に書き、目標の行が残りの秒を出す（#473）。目標の文を差し替えている間（将を救え・拠点を取り返せ）は 0 を
---   書いて秒を出さない（数えるのは続ける。差し替えた文に段の秒が付いて見えた。本人 2026-12-16）
+--   書いて秒を出さない（数えるのは続ける。差し替えた文に段の秒が付いて見えた。本人 2026-12-16）。耐える段は、段の欄
+--   nokoriByo を書いた時だけ、済むまでの秒を同じ所に出す（#667。SEIGEN_TAERU_ATTRIBUTE を true にして、少なくなっても危険の
+--   色にさせない）
+-- - 段の欄 mamoruKyoten（#667）の拠点は、番の間、味方軍の拠点である限り耐久を減らさない（KyotenService.setMamori。記録は
+--   Mamoru・MamoruOwari）
 -- - 策の成功と失敗（#405 の PM判断 2026-12-08 07:15）: 失敗しうる段（制限時間・耐える）の済み方を、workspace の Attribute
 --   （Dankai.SAKU_ATTRIBUTE。「Monomi:Seiko,Yodo:Shippai」）に書き、kekkaOf でも引ける（読む側は、この状態か、下の効果の
 --   受け口で受ける）。条件つきの効果（表の効果の欄 moshi）は、指した段の済み方が合う時だけ起こす（Dankai.kokaOkoruKa。
@@ -270,6 +274,7 @@ local seigenMae: { dan: string?, banAt: number?, kae: boolean? } = {}
 -- 今の段が制限時間のある段（段の欄 seigenByo）なら、制限時間と番の来た時刻を Attribute に書く（#473。目標の行が残りの
 -- 秒を出す）。番の時刻は os.clock で覚えているので、クライアントと同じ時計（workspace:GetServerTimeNow）へ直して書く。
 -- 制限時間の無い段・番の時刻をまだ覚えていない間（窓口の SusumeDankai の後は次の評価まで）・段の無いステージは 0。
+-- 欄 nokoriByo のある耐える段（#667）は、済むまでの秒を同じように書く（Dankai.gyoByoOf）。
 -- 段か番の時刻（SetDankaiNokori で替わる）が替わった時だけ書く（評価のたびに書くと、時計の差で値が揺れて毎回送られる）。
 -- kaeteiru は目標の文を差し替えている間か（省くと最後に publish が渡した値）。その間は 0 を書いて、差し替えた文の右に
 -- 段の秒を出さない（段の秒は数え続ける）
@@ -280,7 +285,7 @@ local function seigenKaku(kaeteiru: boolean?)
 	kaeteiru = seigenMae.kae == true
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
-	local seigenByo = if dan then dan.seigenByo else nil
+	local seigenByo = Dankai.gyoByoOf(dan)
 	local banAt = if current and seigenByo then current.banAt else nil
 	local id = if dan and banAt and not kaeteiru then dan.id else nil
 	if seigenMae.dan == id and seigenMae.banAt == banAt then
@@ -288,6 +293,10 @@ local function seigenKaku(kaeteiru: boolean?)
 	end
 	seigenMae.dan = id
 	seigenMae.banAt = banAt
+	workspace:SetAttribute(
+		Dankai.SEIGEN_TAERU_ATTRIBUTE,
+		id ~= nil and dan ~= nil and dan.joken.shurui == "Taeru" and seigenByo ~= nil
+	)
 	workspace:SetAttribute(Dankai.SEIGEN_BYO_ATTRIBUTE, if id and seigenByo then seigenByo else 0)
 	workspace:SetAttribute(
 		Dankai.SEIGEN_HAJIME_ATTRIBUTE,
@@ -799,6 +808,34 @@ local function tomeruMinaosu()
 	end
 end
 
+-- 今、耐久を減らさないようにしている拠点（段の欄 mamoruKyoten。#667）
+local mamotteiru: { [string]: boolean } = {}
+
+-- 番の間だけ拠点の耐久を守る（#667）。今の番の欄の拠点のうち、味方軍の物を守り、外れた拠点（番が過ぎた・敵に取られた・戦闘の
+-- フェーズでない）を放す。拠点ができ直すと守りが外れるので、守っている間も毎回付け直す
+local function mamoruMinaosu()
+	local current = state
+	local dan = if current and StageService.getPhase() == "Battle" then Dankai.imaOf(current) else nil
+	local mamoru: { [string]: boolean } = {}
+	for _, id in if dan then dan.mamoruKyoten or {} else {} do
+		local kyoten = KyotenService.get(id)
+		if kyoten and kyoten.gun == "Mikatagun" then
+			mamoru[id] = true
+			KyotenService.setMamori(id, true)
+			if not mamotteiru[id] then
+				nokosu("Mamoru", id)
+			end
+		end
+	end
+	for id in mamotteiru do
+		if not mamoru[id] then
+			KyotenService.setMamori(id, false)
+			nokosu("MamoruOwari", id)
+		end
+	end
+	mamotteiru = mamoru
+end
+
 -- 済んだ段を進め、番の来た段の目標の指示を送り、全部済んだら勝ちの理由を知らせる。戦闘のフェーズの間だけ。
 -- kyosei が true なら、今の段を条件を満たしたことにして 1 つ進める（窓口の SusumeDankai。shippai が true なら、失敗しうる段を
 -- 失敗として進める。#405）
@@ -869,6 +906,8 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 	end
 	-- 番の来た耐える段の守る将を留め、番の過ぎた将を放す（#447。評価の間隔を待たない）
 	tomeruMinaosu()
+	-- 番の来た段の拠点を守り、番の過ぎた拠点を放す（#667）
+	mamoruMinaosu()
 	-- 段が進まずに番の時刻を覚えた時（窓口の SusumeDankai の後の評価）も、制限時間を書く（#473）
 	seigenKaku()
 	-- 段が進まなくても、着いた隊の分だけ残りの数を減らす（#657）
@@ -956,6 +995,8 @@ local function registerDebugCommands()
 			.. "クライアントの知らせの並びの Attribute の MokuhyoKaisu）と最後の合図の文（mokuhyoKaeBun。元の目標へ戻ると空）・"
 			.. "隊の到着の段（#657）のまだ着いていない隊の数（nokoriTai。隊の ID は nokori。着いた記録は TaiTochaku、向かわせた記録は"
 			.. " TaiIdo）・"
+			.. "目標の行の右に出している秒（gyoByo。#667。制限時間か、欄 nokoriByo のある耐える段の秒。無ければ 0）と、過ぎれば済む"
+			.. "秒か（gyoTaeru）・番の間だけ耐久を減らさないでいる拠点（mamoru。#667）・"
 			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
 		function()
 			local current = state
@@ -983,6 +1024,11 @@ local function registerDebugCommands()
 				table.insert(jikanGire, id)
 			end
 			table.sort(jikanGire)
+			local mamoru = {}
+			for id in mamotteiru do
+				table.insert(mamoru, id)
+			end
+			table.sort(mamoru)
 			local nokoriByo = Dankai.nokoriByoOf(current, os.clock())
 			local seigenNokori = if nokoriByo then math.round(nokoriByo * 10) / 10 else nil
 			local kyoten = Dankai.totatsuOf(current)
@@ -1058,6 +1104,9 @@ local function registerDebugCommands()
 				kyuchiOkosu = dan ~= nil and dan.kyuchiOkosu == true,
 				-- 今の段の制限時間の残り（秒。#399。制限時間の無い段は出ない）と、時間切れで進んだ段（記録は JikanGire）
 				seigenNokori = seigenNokori,
+				gyoByo = workspace:GetAttribute(Dankai.SEIGEN_BYO_ATTRIBUTE),
+				gyoTaeru = workspace:GetAttribute(Dankai.SEIGEN_TAERU_ATTRIBUTE),
+				mamoru = mamoru,
 				jikanGire = jikanGire,
 				-- 済んだ策（失敗しうる段。#405）の済み方（「段 ID:Seiko」「段 ID:Shippai」を「,」でつないだもの。Attribute と同じ）
 				saku = Dankai.sakuTextOf(current),
@@ -1201,8 +1250,9 @@ function DankaiService.start()
 			state = nil
 			publish()
 		end
-		-- 戦闘のフェーズでなくなったら、留めている将を放す（#447）
+		-- 戦闘のフェーズでなくなったら、留めている将（#447）と守っている拠点（#667）を放す
 		tomeruMinaosu()
+		mamoruMinaosu()
 	end)
 	JoninService.defeated:Connect(function(id: string)
 		local current = state
@@ -1246,6 +1296,11 @@ function DankaiService.start()
 			local okTomeru, problemTomeru = pcall(tomeruMinaosu)
 			if not okTomeru then
 				warn(`[Dankai] 留める将の見直しが失敗した: {problemTomeru}`)
+			end
+			-- 守っている拠点を見直す（#667。敵に取られた・取り返した・拠点ができ直した）
+			local okMamoru, problemMamoru = pcall(mamoruMinaosu)
+			if not okMamoru then
+				warn(`[Dankai] 耐久を守る拠点の見直しが失敗した: {problemMamoru}`)
 			end
 		end
 	end)

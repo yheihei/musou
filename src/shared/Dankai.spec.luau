@@ -43,3 +43,33 @@ test("残りの隊の数の文は、1 以上の数の時だけ作る", function(
 	expect(Dankai.nokoriTaiFugoOf(nil)).toBe(nil)
 	expect(Dankai.nokoriTaiFugoOf(2) ~= nil).toBe(true)
 end)
+
+test("守る将を省いた耐える段は、秒が過ぎれば済み、失敗しない", function()
+	local dan: Dankai.Dan = {
+		id = "Machi",
+		mokuhyo = "X",
+		joken = { shurui = "Taeru", kyoten = "A", byo = 180 },
+		nokoriByo = true,
+	}
+	Dankai.definitions.TameshiTaeru = { dan = { dan }, shori = "Dasshutsu" }
+	local state = Dankai.new("TameshiTaeru") :: Dankai.State
+	local function taoreteiru(): boolean
+		return true
+	end
+	expect(Dankai.susumu(state, false, 100, taoreteiru).sunda).toEqual({})
+	expect(Dankai.susumu(state, false, 279.9, taoreteiru).sunda).toEqual({})
+	local kekka = Dankai.susumu(state, false, 280, taoreteiru)
+	expect(kekka.sunda).toEqual({ "Machi" })
+	expect(kekka.shippai).toEqual({})
+	expect(Dankai.kekkaOf(state, "Machi")).toBe(nil)
+	Dankai.definitions.TameshiTaeru = nil :: any
+end)
+
+test("目標の行に残りを出す秒は、制限時間のある段と、欄のある耐える段だけ", function()
+	local taeru: Dankai.Joken = { shurui = "Taeru", kyoten = "A", byo = 180 }
+	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = taeru })).toBe(nil)
+	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = taeru, nokoriByo = true })).toBe(180)
+	local totatsu: Dankai.Joken = { shurui = "Totatsu", kyoten = "A" }
+	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = totatsu, seigenByo = 60 })).toBe(60)
+	expect(Dankai.gyoByoOf(nil)).toBe(nil)
+end)
