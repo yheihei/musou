@@ -1,8 +1,8 @@
 --!strict
 -- 甲賀2「岩爺の追撃」（Koga2）の区画（床・外周の壁・範囲の目印・陣の建物・橋）を、Workspace.Stages.Koga2 に置く道具
--- （#659）。中身は伊賀4 の道具と共通の部品 src/shared/KukakuDogu.luau（置く物と置かない物の説明もそこ）で、建物の部品の並びは
+-- （#659・#670）。中身は伊賀4 の道具と共通の部品 src/shared/KukakuDogu.luau（置く物と置かない物の説明もそこ）で、建物の部品の並びは
 -- src/shared/Koga2Jin.luau、地面の高さは Koga2Chikei.luau から読む。拠点の座標は、地形の設定表（Koga2Chikei の KYOTEN。地図の
--- 表の写し）が配置の構成と合うかを照らす。外周の壁は見えない（川と平野が区画の外へ続いて見える。当たりはある）。
+-- 表の写し）が配置の構成と合うかを照らす。外周の壁は見えない（川と山が区画の外へ続いて見える。当たりはある）。
 -- 橋は区画の直下の Model「Hashi」1 つ（Koga2Jin.hashiOf。歩ける板だけ当たりがある。勝った後のシーンが名前で探して落とす）。
 -- ゲームには入らない（Rojo の同期の外）。中身をそのまま流して使う。Lune から読むと、道具の関数の表を返す。
 --
@@ -36,7 +36,7 @@ local TAMESHI = false
 -- 歩く面の段の高さへ掛ける倍率（地形の道具 koga2_keshiki.luau の DAN と同じ値。nil は既定の 1）
 local DAN: number? = nil
 
-local SETTEI = { stage = "Koga2", version = "2026-12-26.1", chizu = "docs/map/koga-2.md", sotoKabeMienai = true }
+local SETTEI = { stage = "Koga2", version = "2026-12-27.1", chizu = "docs/map/koga-2.md", sotoKabeMienai = true }
 
 -- Lune から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
 local roblox = if game == nil then (require :: any)("@lune/roblox") else nil
