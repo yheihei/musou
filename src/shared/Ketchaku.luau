@@ -153,6 +153,7 @@ Ketchaku.stageShime = {
 		MikatagunHonjinKanraku = { speaker = "KariKongaKo", id = "Koga2Make", hyojo = "Kumon" },
 		HeiryokuZero = { speaker = "KariKongaKo", id = "Koga2Make", hyojo = "Kumon" },
 		SoloShibo = { speaker = "KariKongaKo", id = "Koga2Make", hyojo = "Kumon" },
+		GoeiShibo = { speaker = "KariGanziKo", id = "Koga2Goei", hyojo = "Kumon" },
 		TimeUp = { speaker = "KariKongaKo", id = "Koga2Jikan", hyojo = "Kumon" },
 	},
 } :: { [string]: { [RemoteSchema.ResultReason]: StageShime } }

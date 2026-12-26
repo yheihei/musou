@@ -632,7 +632,7 @@ local gyo: { { string } } = {
 		"時間をかけすぎちゃった…。みんな、いったん退こう",
 		"We took too long... Everyone, let's fall back for now.",
 	},
-	-- 甲賀2「岩爺の追撃」（#660。訳の意図は docs/i18n/serifu-koga2.md）
+	-- 甲賀2「岩爺の追撃」（#671。訳の意図は docs/i18n/serifu-koga2.md）
 	{
 		"Serifu.Koga2Kaishi1",
 		"狐たちが見つけました。咲耶は狐白に連れられて、つい先ほど国境の川を越えたと…！",
@@ -665,8 +665,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga2Wana1",
-		"橋が取られてる…！ 前からも、すごい数が来るよ！",
-		"They've taken the bridge...! And there's a huge army coming from the front, too!",
+		"伏兵だ…！ 北からも、すごい数が来るよ！",
+		"An ambush...! And a huge army's coming from the north!",
 	},
 	{
 		"Serifu.Koga2Wana2",
@@ -674,9 +674,9 @@ local gyo: { { string } } = {
 		"It is a trap! Everyone, fall back to the bridge!",
 	},
 	{
-		"Serifu.Koga2Kakomi",
-		"まだ囲まれてる隊がいる…！ 置いていけないよ！",
-		"Some of our squads are still surrounded...! We can't leave them behind!",
+		"Serifu.Koga2Sorou",
+		"皆、そろうたな。橋を渡るぞ",
+		"Good, all of you are here. Now, across the bridge.",
 	},
 	{
 		"Serifu.Koga2Shinra",
@@ -684,9 +684,24 @@ local gyo: { { string } } = {
 		"I have rigged this bridge. Light it, and it falls in an instant.",
 	},
 	{
-		"Serifu.Koga2Hashi",
-		"橋が空いたよ！ みんな、渡って！",
-		"The bridge is clear! Everyone, get across!",
+		"Serifu.Koga2Hashi1",
+		"橋が…！ これでは戻れないわ",
+		"The bridge...! Now we can't get back.",
+	},
+	{
+		"Serifu.Koga2Hashi2",
+		"僕、船を探してくる！ それまで持ちこたえて！",
+		"I'll go find a boat! Hold out until then!",
+	},
+	{
+		"Serifu.Koga2Fune1",
+		"船、見つけたよ！ もう少しだけ待ってて！",
+		"I found a boat! Just hold on a little longer!",
+	},
+	{
+		"Serifu.Koga2Fune2",
+		"お待たせ！ みんな、乗って！",
+		"Sorry for the wait! Everyone, get on!",
 	},
 	{
 		"Serifu.Koga2Sakuya1",
@@ -694,14 +709,9 @@ local gyo: { { string } } = {
 		"It's Sakuya! ...Hey, why won't you answer me?",
 	},
 	{
-		"Serifu.Koga2Sakuya2",
-		"…皆は橋を渡れ。咲耶は、わしが必ず連れて帰る",
-		"...All of you, cross the bridge. I will bring Sakuya home, no matter what.",
-	},
-	{
-		"Serifu.Koga2Watari1",
-		"こっちはみんな渡ったよ！ 早く、こっちへ！",
-		"We're all across! Hurry, this way!",
+		"Serifu.Koga2Saki",
+		"先に行け！ 咲耶は、わしが必ず連れて帰る",
+		"Go on ahead! I will bring Sakuya home, no matter what.",
 	},
 	{
 		"Serifu.Koga2Watari2",
@@ -709,14 +719,19 @@ local gyo: { { string } } = {
 		"Go! I told you, not one of you may be lost!",
 	},
 	{
+		"Serifu.Koga2Goei",
+		"誰ひとり欠けてはならんと、言うたのに…",
+		"I told you, not one of you may be lost...",
+	},
+	{
 		"Serifu.Koga2Make",
-		"これ以上は危ないよ…。みんな、いったん退こう！",
-		"It's too dangerous to go on... Everyone, let's fall back for now!",
+		"これ以上は危ないよ…！ みんな、無事でいて…！",
+		"It's too dangerous to go on...! Everyone, please be safe...!",
 	},
 	{
 		"Serifu.Koga2Jikan",
-		"ずいぶん時間が経っちゃった…。みんな、いったん退こう",
-		"That took far too long... Everyone, let's fall back for now.",
+		"日が暮れちゃった…。これ以上は進めないよ",
+		"The sun's gone down... We can't go any further.",
 	},
 	{
 		"Serifu.Koga2Kachi.K01",
@@ -1138,6 +1153,31 @@ local gyo: { { string } } = {
 		"Serifu.KyuchiFukakuFukuheiUka",
 		"…不覚ね。狐たちにも気付かせないなんて",
 		"...Careless of me. Not even my foxes noticed.",
+	},
+	{
+		"Serifu.KyuchiFukakuFukuheiKonga",
+		"うわっ、後ろからも…！ 囲まれちゃったよ！",
+		"Whoa, from behind too...! They've got us surrounded!",
+	},
+	{
+		"Serifu.KyuchiFukakuRakusekiUka",
+		"道が塞がれた…！ 囲まれているわ！",
+		"The path is blocked...! We're surrounded!",
+	},
+	{
+		"Serifu.KyuchiFukakuDaikakeiOto",
+		"あつっ！ 火だよ、火！ 誰か来てー！",
+		"Hot! Fire, it's a fire! Somebody, help!",
+	},
+	{
+		"Serifu.KyuchiFukakuBunshinKonga",
+		"狐白が、ふたり…！？ どっちが本物なの！？",
+		"Two Kohakus...!? Which one's real!?",
+	},
+	{
+		"Serifu.KyuchiOreiKonga",
+		"ありがとう…！ 橋で、みんなを待ってるね",
+		"Thank you...! I'll wait for everyone at the bridge.",
 	},
 
 	-- ===== 伊賀3「甲賀の城 総攻め」（Iga3。#421。対訳表は docs/i18n/serifu-iga3.md）=====

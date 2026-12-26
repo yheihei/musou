@@ -19625,6 +19625,8 @@ local Config: Config = {
 			Hayai = { KogekiBai = 1.2 },
 			Naka = { KogekiBai = 1 },
 			Osoi = { KogekiBai = 0.85 },
+			-- 倒れたら負けになる将を囲む時（甲賀2。#665 の PM判断の仮の値）。放っておいて倒れるまでを、約 190 秒から約 310 秒へ延ばす
+			Yurui = { KogekiBai = 0.6 },
 		},
 		-- 士気の上下の組（行の shiki）。本文の仮の値「救えた +8、倒された 味方 −15・敵 +10」
 		-- Karui は、救えなくても勝ち目が残る軽い組（#540。本人 2026-12-13「実質伏兵を救えなかっただけで士気がどんどんおちる」。
@@ -19639,6 +19641,11 @@ local Config: Config = {
 			-- 糸の罠に囲まれた将は糸脈で弱体化する（#372。Jakutai 節）
 			Ito = { Araware = "Kumoito", Jakutai = "Shimyaku" },
 			Kitsunebi = { Araware = "Kitsunebi" },
+			-- 甲賀2 の退く途中の災難（#665）。現れは伏兵と同じ土煙で、囲まれた将の一言（Kyuchi.luau の FUKAKU）を分けるための行。岩と
+			-- 火は、行の欄 hikei が起こす
+			Rakuseki = { Araware = "Tsuchikemuri" },
+			Daikakei = { Araware = "Tsuchikemuri" },
+			Bunshin = { Araware = "Tsuchikemuri" },
 		},
 	},
 

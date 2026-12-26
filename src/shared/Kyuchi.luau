@@ -173,9 +173,10 @@ Kyuchi.OREI = {
 	KariAnne = { hyojo = "Yorokobi", id = "KyuchiOreiAnne" },
 	-- 伊賀4 の伏せ鉄砲（#407）で囲まれる咲耶（連合の出会いの ID）
 	KariSakuyaRen = { hyojo = "Tsujo", id = "KyuchiOreiSakuya" },
-	-- 甲賀2 の退く途中の伏兵（#660）で囲まれる 2 人
+	-- 甲賀2 の退く途中（#665）で囲まれる 3 人
 	KariOtoKo = { hyojo = "Yorokobi", id = "KyuchiOreiOto" },
 	KariUkaKo = { hyojo = "Tsujo", id = "KyuchiOreiUka" },
+	KariKongaKo = { hyojo = "Yorokobi", id = "KyuchiOreiKonga" },
 } :: { [string]: { hyojo: RemoteSchema.Hyojo, id: string } }
 
 function Kyuchi.oreiOf(joninId: string): { hyojo: RemoteSchema.Hyojo, id: string }?
@@ -193,9 +194,20 @@ Kyuchi.FUKAKU = {
 		Atoza = { hyojo = "Kumon", id = "KyuchiFukakuFukuheiAtoza" },
 		Aun = { hyojo = "Ikari", id = "KyuchiFukakuFukuheiAun" },
 		Karma = { hyojo = "Kumon", id = "KyuchiFukakuFukuheiKarma" },
-		-- 甲賀2 の退く途中の伏兵（#660）
+		-- 甲賀2 の谷の奥の追手（#665）
 		KariOtoKo = { hyojo = "Odoroki", id = "KyuchiFukakuFukuheiOto" },
 		KariUkaKo = { hyojo = "Kumon", id = "KyuchiFukakuFukuheiUka" },
+		KariKongaKo = { hyojo = "Odoroki", id = "KyuchiFukakuFukuheiKonga" },
+	},
+	-- 甲賀2 の退く途中の災難（#665）: 落石・大火計・狐白の分身 2 体
+	Rakuseki = {
+		KariUkaKo = { hyojo = "Kumon", id = "KyuchiFukakuRakusekiUka" },
+	},
+	Daikakei = {
+		KariOtoKo = { hyojo = "Odoroki", id = "KyuchiFukakuDaikakeiOto" },
+	},
+	Bunshin = {
+		KariKongaKo = { hyojo = "Odoroki", id = "KyuchiFukakuBunshinKonga" },
 	},
 	-- 伊賀4 の 2 段の伏せ鉄砲（#407）
 	FuseTeppo = {

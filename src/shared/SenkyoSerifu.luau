@@ -660,33 +660,18 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Koga1Goryu2", kikkake = "Dankai", dan = "Goryu", speaker = "KariSakuyaKo", hyojo = "Kumon" },
 		{ id = "Koga1Goryu3", kikkake = "Dankai", dan = "Goryu", speaker = "KariKohakuKo", hyojo = "Tsujo" },
 	},
-	-- 甲賀2「岩爺の追撃」（#660。文は親 #656 の「台詞」の表のまま。Serifu.luau）
-	-- - 段の始まりの行は、前の段が済んだ時（Dankai）に置く
-	-- - ゴコウが倒れた時の一言（罠が開く合図）は本人の台詞なので TaihiSerifu.luau の組 GokoKoga2。続くコンガと岩爺は、段2 が
-	--   済んで罠が本当に開いた時に出す（橋向こうの陣を落とす前にゴコウを倒しても、罠は開かない）。その順で段1 と段2 が
-	--   一緒に済んだら、敵が逃げていく 2 行（Toka1・Toka2）は出さない（zaisen）
-	-- - 囲まれた時のコンガは、「囲まれた！」の知らせの後（きっかけ Kyuchi）。救った時のお礼は Kyuchi.luau の OREI
+	-- 甲賀2「岩爺の追撃」（#671。文は親 #656 の「台詞」の表のまま。Serifu.luau）
+	-- - 段の始まりの行は、前の段が済んだ時（Dankai）に置く。橋が落ちる時から先（4・5 段が済んだ時）は、秒をずらして並べるので
+	--   段の効果 Serifu（Dankai.luau）に置く
+	-- - ゴコウが倒れた時の一言（罠が開く合図）は本人の台詞なので TaihiSerifu.luau の組 GokoKoga2
+	-- - 囲まれた時の一言は Kyuchi.luau の FUKAKU、救った時のお礼は OREI
 	-- - 岩爺が捕まったことは、味方の誰も言わない（甲賀3 につながる。#656）
 	Koga2 = {
 		{ id = "Koga2Kaishi1", kikkake = "Kaishi", speaker = "KariUkaKo", hyojo = "Kumon" },
 		{ id = "Koga2Kaishi2", kikkake = "Kaishi", speaker = "KariGanziKo", hyojo = "Tsujo" },
 		{ id = "Koga2Kaishi3", kikkake = "Kaishi", speaker = "KariKongaKo", hyojo = "Tsujo" },
-		{
-			id = "Koga2Toka1",
-			dan = "Toka",
-			zaisen = "KariGoko",
-			kikkake = "Dankai",
-			speaker = "KariOtoKo",
-			hyojo = "Yorokobi",
-		},
-		{
-			id = "Koga2Toka2",
-			dan = "Toka",
-			zaisen = "KariGoko",
-			kikkake = "Dankai",
-			speaker = "KariUkaKo",
-			hyojo = "Kumon",
-		},
+		{ id = "Koga2Toka1", dan = "Toka", kikkake = "Dankai", speaker = "KariOtoKo", hyojo = "Yorokobi" },
+		{ id = "Koga2Toka2", dan = "Toka", kikkake = "Dankai", speaker = "KariUkaKo", hyojo = "Kumon" },
 		{
 			id = "Koga2Goko",
 			toujo = true,
@@ -697,20 +682,7 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{ id = "Koga2Wana1", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Odoroki" },
 		{ id = "Koga2Wana2", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
-		{ id = "Koga2Kakomi", kikkake = "Kyuchi", speaker = "KariKongaKo", hyojo = "Kumon" },
-		{
-			id = "Koga2Shinra",
-			toujo = true,
-			jonin = "KariShinra",
-			kikkake = "Soguu",
-			speaker = "KariShinra",
-			hyojo = "Tsujo",
-		},
-		{ id = "Koga2Hashi", dan = "Tairo", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Yorokobi" },
-		{ id = "Koga2Sakuya1", dan = "Tairo", kikkake = "Dankai", speaker = "KariOtoKo", hyojo = "Odoroki" },
-		{ id = "Koga2Sakuya2", dan = "Tairo", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Kumon" },
-		{ id = "Koga2Watari1", dan = "Shingari", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Kumon" },
-		{ id = "Koga2Watari2", dan = "Shingari", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
+		{ id = "Koga2Sorou", dan = "Kyushutsu", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Tsujo" },
 	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）

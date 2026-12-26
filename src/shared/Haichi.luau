@@ -869,8 +869,20 @@ local definitions: { [string]: Haichi } = {
 				{ kyotenA = "NishiOku", kyotenB = "OkuHonjin", keiyuten = {} },
 				{ kyotenA = "HigashiOku", kyotenB = "OkuHonjin", keiyuten = {} },
 			},
-			rakusekiChiten = {},
-			daikakeiChiiki = {},
+			-- 3 段の災難の落石と大火計（Dankai.luau の kyuchi の hikei）。罠だけの場所で、秘計では使えない
+			rakusekiChiten = {
+				{
+					id = "NishiRakuseki",
+					kyotenA = "NishiJin",
+					kyotenB = "NishiYaei",
+					x = -230,
+					z = 130,
+					wanaDake = true,
+				},
+			},
+			daikakeiChiiki = {
+				{ id = "HigashiHi", x = 230, z = 86, sizeX = 90, sizeZ = 90, wanaDake = true },
+			},
 			-- 甲賀の岸の南と、橋が落ちた後の橋向こうの陣の南（岸との間）
 			taihiChiten = {
 				{ id = "T1", kyoten = "KogaKishi", x = 0, z = 770, facing = 0 },

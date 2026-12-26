@@ -1,6 +1,6 @@
 # 甲賀第2ステージの台詞の対訳表
 
-甲賀第2ステージ「岩爺の追撃」（`Koga2`）で出る台詞の英訳（#660）。
+甲賀第2ステージ「岩爺の追撃」（`Koga2`）で出る台詞の英訳（#671。前の形は #660）。
 日本語は親 Issue #656 の「台詞」の表の文のまま。表に無い出来事（味方の将の退避、囲まれた時の一言、負け、時間切れ）は開発の文。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
@@ -17,15 +17,15 @@
 | 開始 | 3 | `SenkyoSerifu.luau` の `Koga2` のきっかけ `Kaishi` |
 | 橋向こうの陣を落とす | 2 | きっかけ `Dankai`（1 段 `Toka`） |
 | ゴコウと交戦 | 1 | きっかけ `Soguu` |
-| ゴコウを倒す | 3 | 本人は `TaihiSerifu.luau` のステージの組 `GokoKoga2`。続くコンガと岩爺はきっかけ `Gekiha`（`habukanai`） |
-| 於兎と宇迦が囲まれる | 3 | 不覚の一言は `Kyuchi.luau` の `FUKAKU`。「囲まれた！」の知らせの後にコンガ（きっかけ `Kyuchi`） |
-| 於兎・宇迦を救う | 2 | `Kyuchi.luau` の `OREI` |
-| シンラと交戦 | 1 | きっかけ `Soguu` |
-| シンラを倒し、咲耶が来る | 3 | きっかけ `Dankai`（3 段 `Tairo`） |
-| 3 隊が渡り切る | 2 | きっかけ `Dankai`（4 段 `Shingari`） |
+| ゴコウを倒す | 3 | 本人は `TaihiSerifu.luau` のステージの組 `GokoKoga2`。続くコンガと岩爺はきっかけ `Dankai`（2 段 `Tsuigeki`） |
+| 於兎・宇迦・コンガが囲まれる | 6 | `Kyuchi.luau` の `FUKAKU`。必ずの災難（大火計・落石・分身）と、谷の奥の追手で文が違う |
+| 於兎・宇迦・コンガを救う | 3 | `Kyuchi.luau` の `OREI`（必ずの災難だけ。追手では出さない） |
+| 3 隊がそろう | 1 | きっかけ `Dankai`（3 段 `Kyushutsu`） |
+| 橋が落ちる | 4 | 4 段 `Goryu` の効果 `Serifu`（`Dankai.luau`）。シンラの言い終わりで橋が爆ぜ、120 秒後に「船、見つけたよ！」 |
+| 船が着く | 4 | 5 段 `Funamachi` の効果 `Serifu` |
 | 勝った後のシーン | 4 | `EventScenes.luau` の `Koga2Kachi` |
 | 味方の将の退避・離脱 | 7 | `TaihiSerifu.luau` のステージの組 `Koga2` |
-| 負け・時間切れ | 2 | `Ketchaku.luau` の `stageShime` の `Koga2` |
+| 負け・時間切れ | 3 | `Ketchaku.luau` の `stageShime` の `Koga2` |
 
 - 根の国の名は出さない。シンラは名乗らない（表示は「？？？」）。操作キャラクターを名指ししない
 - 岩爺が捕まったことは、味方の誰にも言わせない（甲賀3 につながる）
@@ -52,14 +52,16 @@
 | `Serifu.Koga2Toka1` | 於兎 | 逃げてく逃げてく！ このまま咲耶のとこまで行っちゃおう！ | Look at them run! Let's go all the way to Sakuya! |  |
 | `Serifu.Koga2Toka2` | 宇迦 | …手応えがなさすぎるわ。誘われてる？ | ...They're putting up no fight at all. Are we being lured in? |  |
 | `Serifu.Koga2Goko` | ゴコウ | また遊びに来てくれたのか、甲賀！ 咲耶ならこの奥だぜ！ | Came to play again, Koga!? Sakuya's just up ahead! |  |
-| `Serifu.Koga2Wana1` | コンガ | 橋が取られてる…！ 前からも、すごい数が来るよ！ | They've taken the bridge...! And there's a huge army coming from the front, too! |  |
+| `Serifu.Koga2Wana1` | コンガ | 伏兵だ…！ 北からも、すごい数が来るよ！ | An ambush...! And a huge army's coming from the north! |  |
 | `Serifu.Koga2Wana2` | 岩爺 | 罠じゃ！ 皆、橋まで退けい！ | It is a trap! Everyone, fall back to the bridge! |  |
-| `Serifu.Koga2Kakomi` | コンガ | まだ囲まれてる隊がいる…！ 置いていけないよ！ | Some of our squads are still surrounded...! We can't leave them behind! |  |
+| `Serifu.Koga2Sorou` | 岩爺 | 皆、そろうたな。橋を渡るぞ | Good, all of you are here. Now, across the bridge. |  |
 | `Serifu.Koga2Shinra` | シンラ | この橋には仕掛けをした。火を入れれば、一瞬で落ちる | I have rigged this bridge. Light it, and it falls in an instant. |  |
-| `Serifu.Koga2Hashi` | コンガ | 橋が空いたよ！ みんな、渡って！ | The bridge is clear! Everyone, get across! |  |
+| `Serifu.Koga2Hashi1` | 宇迦 | 橋が…！ これでは戻れないわ | The bridge...! Now we can't get back. |  |
+| `Serifu.Koga2Hashi2` | コンガ | 僕、船を探してくる！ それまで持ちこたえて！ | I'll go find a boat! Hold out until then! |  |
+| `Serifu.Koga2Fune1` | コンガ | 船、見つけたよ！ もう少しだけ待ってて！ | I found a boat! Just hold on a little longer! | 船待ちの残り 60 秒 |
+| `Serifu.Koga2Fune2` | コンガ | お待たせ！ みんな、乗って！ | Sorry for the wait! Everyone, get on! |  |
 | `Serifu.Koga2Sakuya1` | 於兎 | 咲耶だ！ …ねえ、なんで返事してくれないの？ | It's Sakuya! ...Hey, why won't you answer me? |  |
-| `Serifu.Koga2Sakuya2` | 岩爺 | …皆は橋を渡れ。咲耶は、わしが必ず連れて帰る | ...All of you, cross the bridge. I will bring Sakuya home, no matter what. |  |
-| `Serifu.Koga2Watari1` | コンガ | こっちはみんな渡ったよ！ 早く、こっちへ！ | We're all across! Hurry, this way! |  |
+| `Serifu.Koga2Saki` | 岩爺 | 先に行け！ 咲耶は、わしが必ず連れて帰る | Go on ahead! I will bring Sakuya home, no matter what. |  |
 | `Serifu.Koga2Watari2` | 岩爺 | 行けい！ 誰ひとり欠けてはならんと、言うたじゃろう！ | Go! I told you, not one of you may be lost! | 芯の言葉を受ける |
 
 ### 勝った後のシーン
@@ -77,8 +79,13 @@
 |---|---|---|---|---|
 | `Serifu.KyuchiOreiOto` | 於兎 | 助かった〜！ もうだめかと思った！ | Phew, you saved us~! I thought we were done for! |  |
 | `Serifu.KyuchiOreiUka` | 宇迦 | 借りができたわね。…急ぎましょう | Looks like I owe you one. ...Let's hurry. |  |
+| `Serifu.KyuchiOreiKonga` | コンガ | ありがとう…！ 橋で、みんなを待ってるね | Thank you...! I'll wait for everyone at the bridge. |  |
 | `Serifu.KyuchiFukakuFukuheiOto` | 於兎 | わっ、囲まれてる！？ いつの間に…！ | Whoa, we're surrounded!? Since when...! | 開発の文 |
 | `Serifu.KyuchiFukakuFukuheiUka` | 宇迦 | …不覚ね。狐たちにも気付かせないなんて | ...Careless of me. Not even my foxes noticed. | 開発の文 |
+| `Serifu.KyuchiFukakuFukuheiKonga` | コンガ | うわっ、後ろからも…！ 囲まれちゃったよ！ | Whoa, from behind too...! They've got us surrounded! | 開発の文 |
+| `Serifu.KyuchiFukakuRakusekiUka` | 宇迦 | 道が塞がれた…！ 囲まれているわ！ | The path is blocked...! We're surrounded! |  |
+| `Serifu.KyuchiFukakuDaikakeiOto` | 於兎 | あつっ！ 火だよ、火！ 誰か来てー！ | Hot! Fire, it's a fire! Somebody, help! |  |
+| `Serifu.KyuchiFukakuBunshinKonga` | コンガ | 狐白が、ふたり…！？ どっちが本物なの！？ | Two Kohakus...!? Which one's real!? |  |
 
 ### 退避・離脱、負け、時間切れ（ゴコウの 1 行のほかは開発の文）
 
@@ -92,5 +99,6 @@
 | `Serifu.TaihiKoga2Konga` | コンガ | いたた…無理はするなって言われてるし、少し下がるね | Ow... We were told not to push too hard, so I'll fall back a little. |  |
 | `Serifu.SaigoKoga2Konga` | コンガ | ごめん、先に戻ってるよ…。みんな、無事に帰ってきてね | Sorry, I'll head back first... Everyone, come home safe. |  |
 | `Serifu.SaigoKoga2Ganzi` | 岩爺 | 不覚…。わしに構わず、甲賀へ戻れ…！ | How careless of me... Leave me, and return to Koga...! |  |
-| `Serifu.Koga2Make` | コンガ | これ以上は危ないよ…。みんな、いったん退こう！ | It's too dangerous to go on... Everyone, let's fall back for now! |  |
-| `Serifu.Koga2Jikan` | コンガ | ずいぶん時間が経っちゃった…。みんな、いったん退こう | That took far too long... Everyone, let's fall back for now. |  |
+| `Serifu.Koga2Goei` | 岩爺 | 誰ひとり欠けてはならんと、言うたのに… | I told you, not one of you may be lost... | 於兎・宇迦・コンガの誰が倒れた時も。芯の言葉を受ける |
+| `Serifu.Koga2Make` | コンガ | これ以上は危ないよ…！ みんな、無事でいて…！ | It's too dangerous to go on...! Everyone, please be safe...! | 船を探している間でも、橋が落ちた後でも通じる文 |
+| `Serifu.Koga2Jikan` | コンガ | 日が暮れちゃった…。これ以上は進めないよ | The sun's gone down... We can't go any further. |  |
