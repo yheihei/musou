@@ -832,11 +832,23 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 		publish()
 	end
 	if tsugi then
-		if okuruMokuhyo(current, tsugi) then
-			nokosu("Mokuhyo", tsugi.id)
-			okuttaOboeru(tsugi)
+		local function okuru()
+			if okuruMokuhyo(current, tsugi) then
+				nokosu("Mokuhyo", tsugi.id)
+				okuttaOboeru(tsugi)
+			else
+				nokosu("MokuhyoShippai", tsugi.id)
+			end
+		end
+		if tsugi.serifuSaki then
+			-- 段が済んだ時の台詞は、SenkyoSerifuService が sunda を受けて次の順番で送る。その後ろに並ぶよう、2 つ先の順番で送る
+			task.defer(task.defer, function()
+				if state == current and StageService.getPhase() == "Battle" and Dankai.imaOf(current) == tsugi then
+					okuru()
+				end
+			end)
 		else
-			nokosu("MokuhyoShippai", tsugi.id)
+			okuru()
 		end
 	end
 	-- 番の来た耐える段の守る将を留め、番の過ぎた将を放す（#447。評価の間隔を待たない）

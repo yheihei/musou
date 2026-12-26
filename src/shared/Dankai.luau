@@ -303,6 +303,9 @@ export type Dan = {
 	-- （Dankai.<ステージ ID><段 ID>.Mikaeri）。サーバーが符号で workspace に書き（MIKAERI_ATTRIBUTE）、画面が今の言語の文に
 	-- 解く。省くと何も出さない（段 ID・ステージ ID で分けない）
 	mikaeri: string?,
+	-- true なら、番が来た時の目標の指示（足元の札）を、前の段が済んだ時の台詞の後ろへ並べる（上の目標の行はすぐ替わる。#660）。
+	-- 省くと指示が先
+	serifuSaki: boolean?,
 	-- 策の成否の札（#472。SakuFuda.luau）。この段が済んだ時に、知らせの並びへ「{策の名} 成功／失敗」と変わったことを 1 行
 	-- 出す。na は策の名、seiko・shippai は変わったことの 1 行（どれも画面の文字の表 MojiHyoHud のキー。中身は見返りの 1 行
 	-- mikaeri と同じ）。失敗しない段は shippai を省く。欄の無い段は札を出さない（段 ID・ステージ ID で分けない）
@@ -821,11 +824,12 @@ local definitions: { [string]: Teigi } = {
 					byo = 180,
 				},
 			},
-			-- 5 脱出: 橋を渡って甲賀の岸に着く → 勝ち。もう岸にいる人がいても、コンガと岩爺の言葉が出るまでは済まない
+			-- 5 脱出: 橋を渡って甲賀の岸に着く → 勝ち。もう岸にいる人がいても、コンガと岩爺の言葉が出終わるまでは済まない
 			{
 				id = "Dasshutsu",
 				mokuhyo = "DankaiKoga2Dasshutsu",
-				joken = { shurui = "Totatsu", kyoten = "KogaKishi", matsuByo = 9 },
+				serifuSaki = true,
+				joken = { shurui = "Totatsu", kyoten = "KogaKishi", matsuByo = 13 },
 			},
 		},
 		shori = "Dasshutsu",
