@@ -78,6 +78,7 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -397,11 +398,11 @@ local function hikeiOkosu(teigi: Dankai.Kyuchi, ichi: Kyuchi.Point)
 		wakuMade[hikei.id] = os.clock() + (Config.Hikei.TekiYochoByo[hikei.shurui] or 0) + Config.Daikakei.FireTime
 		wakuAwaseru()
 	end
+	-- 頭はまだ戦場に出ていない（囲む時に着く）ので、名前の符号は上忍のデータでなく人物の表から作る
 	local kashiraId = kashiraOf[teigi.fukuhei]
-	local kashira = if kashiraId then JoninService.get(kashiraId) else nil
 	local ok, riyu = HikeiService.useAt(
 		hikeiUserOf(teigi),
-		if kashira then kashira.displayFugo else teigi.id,
+		if kashiraId then Characters.senjoFugoOf(kashiraId, TEKI, false) else teigi.id,
 		TEKI,
 		hikei.shurui,
 		Vector3.new(ichi.x, Ground.heightAt(ichi.x, ichi.z) or 0, ichi.z),
