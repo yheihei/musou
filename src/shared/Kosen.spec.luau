@@ -209,15 +209,6 @@ local function neraiText(pairs: { Kosen.Pair }): string
 	return table.concat(list, ",")
 end
 
-test("上忍同士の狙い: 1対1 の交戦では、互いの部隊の上忍を狙い合う", function()
-	local list: { Kosen.JoninKoho } = {
-		{ id = "J1", aite = { "Mikata1" } },
-		{ id = "J3", aite = { "Teki1" } },
-	}
-	local nerai = Kosen.joninNerai(list, leaders({ Teki1 = "J1", Mikata1 = "J3" }))
-	expect(neraiText(nerai)).toBe("J1>J3,J3>J1")
-end)
-
 test(
 	"個体の1撃の倍率は、見えている数でなく兵数の比で戦えるように上がり、上限で止まる",
 	function()
@@ -259,8 +250,13 @@ test(
 )
 
 test(
-	"頭と囲まれた将の組: 相手のいない側だけに攻撃を足し、倒れた将の組は足さない",
+	"上忍同士の狙い: 互いの部隊の上忍を狙い合う。頭と囲まれた将の組は相手のいない側だけに足し、倒れた将の組は足さない",
 	function()
+		local list: { Kosen.JoninKoho } = {
+			{ id = "J1", aite = { "Mikata1" } },
+			{ id = "J3", aite = { "Teki1" } },
+		}
+		expect(neraiText(Kosen.joninNerai(list, leaders({ Teki1 = "J1", Mikata1 = "J3" })))).toBe("J1>J3,J3>J1")
 		local function subete(_id: string): boolean
 			return true
 		end
