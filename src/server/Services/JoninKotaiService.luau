@@ -914,8 +914,14 @@ JoninKotaiService.aruki = nil :: {
 JoninKotaiService.shoAite = {
 	list = function(): { HitShape.Target<Instance> }
 		local targets: { HitShape.Target<Instance> } = {}
-		for _, mikata in kotaiOf do
-			if mikata.gun == "Mikatagun" and not mikata.dying and mikata.humanoid.Health > 0 then
+		for id, mikata in kotaiOf do
+			if
+				mikata.gun == "Mikatagun"
+				and not mikata.dying
+				and mikata.humanoid.Health > 0
+				-- 船に乗る・戦場を離れる将（#668）には当てない
+				and not JoninService.isRidatsu(id)
+			then
 				table.insert(
 					targets,
 					{ ref = mikata.model :: Instance, position = mikata.root.Position, radius = mikata.radius }
@@ -1046,8 +1052,11 @@ function JoninKotaiService.setTettaiProvider(provider: ((id: string) -> boolean)
 	tettaiProvider = provider
 end
 
--- 上忍 id の率いる部隊が撤退か突破で行き先へ動いているか
+-- 上忍 id の率いる部隊が撤退か突破で行き先へ動いているか。船に乗る・戦場を離れる将（#668）も、相手を狙わずに歩く
 local function isTettai(id: string): boolean
+	if JoninService.isRidatsu(id) then
+		return true
+	end
 	local provider = tettaiProvider
 	if not provider then
 		return false
@@ -1732,7 +1741,12 @@ local function spawn(jonin: Jonin.Jonin, now: number): Kotai?
 	Kasanari.wasureru("Jonin")
 	local ax, az = Kasanari.shoDasuIchi(x, z, r15Hankei or Config.Kasanari.PlayerHankei, jonin.id)
 	local oita = false
-	if ax ~= x or az ~= z then
+	local norimono = JoninKotaiService.norimono[jonin.id]
+	if norimono then
+		-- 乗り物の上の将（#668）は、川からも重なりからもよけず、立ち位置に出す
+		model:PivotTo(JoninKotaiService.norimonoRootOf(humanoid, root, norimono))
+		oita = true
+	elseif ax ~= x or az ~= z then
 		ax, az = MichiShohekiService.clamp(ax, az)
 		oita = Ground.placeCharacter(model, ax, az)
 	end
@@ -2214,7 +2228,13 @@ function JoninKotaiService.mikataKamaeWoHiku(
 	local muki = teki.root.CFrame.LookVector
 	for id, kotai in kotaiOf do
 		local jonin = JoninService.get(id)
-		if kotai.gun ~= "Mikatagun" or not kotai.tekiGuard or not jonin or kotai.dying then
+		if
+			kotai.gun ~= "Mikatagun"
+			or not kotai.tekiGuard
+			or not jonin
+			or kotai.dying
+			or JoninService.isRidatsu(id)
+		then
 			continue
 		end
 		if not Kamae.kikaiKa(kotai, timeline, aite, muki, mitooshiOf(kotai.gun)) then
@@ -3761,6 +3781,47 @@ function JoninKotaiService.tomeruDeUgoku(kotai: Kotai, now: number): boolean
 	return true
 end
 
+-- 乗り物に乗せた将 → 将の ID（#668。FuneService が書く）。part は乗り物の PrimaryPart、ashimoto は part から見た足元の位置と向き。
+-- 載っている間、体は人との距離によらず出し、part に留めて一緒に動かし、その場に立たせる（戦わず、歩かない）
+JoninKotaiService.norimono = {} :: { [string]: { part: BasePart, ashimoto: CFrame } }
+
+-- 乗り物の立ち位置に足が付く、体の HumanoidRootPart の位置と向き
+function JoninKotaiService.norimonoRootOf(
+	humanoid: Humanoid,
+	root: BasePart,
+	norimono: { part: BasePart, ashimoto: CFrame }
+): CFrame
+	return norimono.part.CFrame * norimono.ashimoto * CFrame.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+end
+
+-- 乗り物に乗せた将の体を立ち位置に留める。乗せていれば true（呼び出し元はこの判断を終える）
+function JoninKotaiService.norimonoDeTatsu(kotai: Kotai, now: number): boolean
+	local norimono = JoninKotaiService.norimono[kotai.id]
+	if not norimono then
+		return false
+	end
+	local root = kotai.root
+	if root:FindFirstChild("Norimono") then
+		return true
+	end
+	cancelRun(kotai, now)
+	Kamae.yameru(kotai, now)
+	kotai.hangeki = nil
+	yameKyotenKogeki(kotai)
+	setTarget(kotai, nil)
+	Hanno.stopWalking(kotai.body)
+	kotai.model:PivotTo(JoninKotaiService.norimonoRootOf(kotai.humanoid, root, norimono))
+	root.AssemblyLinearVelocity = Vector3.zero
+	local weld = Instance.new("Weld")
+	weld.Name = "Norimono"
+	weld.Part0 = norimono.part
+	weld.Part1 = root
+	weld.C0 = norimono.part.CFrame:ToObjectSpace(root.CFrame)
+	weld.Parent = root
+	JoninService.setPosition(kotai.id, { x = root.Position.X, z = root.Position.Z })
+	return true
+end
+
 local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	syncHealth(kotai, jonin)
 	syncHeitanSetsudan(kotai, jonin)
@@ -3791,6 +3852,9 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		-- 隙の後ずさりは、この間に飛ばされた分を数えず、明けてから歩いた分だけ数える（#113）
 		kotai.atozusariAt = nil
 		kotai.atozusariIchi = nil
+		return
+	end
+	if JoninKotaiService.norimonoDeTatsu(kotai, now) then
 		return
 	end
 	-- 道の障壁を置いている間に範囲の外（壁の上や外）にいたら、範囲の中の一番近い点へ戻す
@@ -4238,7 +4302,7 @@ local function step(jonin: Jonin.Jonin, points: { Jittaikaken.Point }, now: numb
 	end
 	local present = kotai ~= nil and not kotai.dying
 	local distance = Jittaikaken.nearestDistance(jonin.position, points)
-	local appear = Jittaikaken.shouldAppear(present, distance)
+	local appear = JoninKotaiService.norimono[jonin.id] ~= nil or Jittaikaken.shouldAppear(present, distance)
 	-- 登場の印（#336。JoninService.tochaku・saiki が立てる。決まりは Tojo.luau）のある将は、体を出す前に拠点兵と同じ煙を
 	-- 出し、Tojo 節の Okure 秒の後に体を見せる。印の無い将（近づいたので出す・奈落から戻す）は今までどおりすぐ出す。
 	-- 待つのは体だけで、データの上の将（段・撃破・兵数）は印を見ない

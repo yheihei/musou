@@ -445,7 +445,7 @@ end
 -- 上忍と首領でない将 id（付いてくる人物。TsuijuService）を、上忍と同じ形で載せる（#216）。載せたか。出撃から片付けまでの
 -- 間だけ載せられ、同じ ID の上忍か首領（着く前も）がいる出撃では載せない（書き手を 1 つにする）。呼ぶたびに今の様子で書き直す
 function JoninService.noseru(id: string, sho: Noseru): boolean
-	if not nose.dekiru or find(id) or tochakuMachi[id] then
+	if not nose.dekiru or find(id) or tochakuMachi[id] or JoninService.hanareta[id] then
 		return false
 	end
 	nose.id[id] = true
@@ -481,7 +481,7 @@ end
 -- 登録した軍。player は、id がプレイヤーの使っているキャラクターならその軍（どちらでもないときに使う）。順は Jonin.gunJunOf。
 -- 同じ ID の上忍か首領がいる出撃（着く前も）では、人物の登録を読まない（伊賀1 の敵首領のアトザは敵軍のまま）
 function JoninService.gunOf(id: string, player: Gun.Gun?): Gun.Gun?
-	local jonin = find(id)
+	local jonin = find(id) or JoninService.hanareta[id]
 	return Jonin.gunJunOf(
 		if jonin then jonin.gun else nil,
 		if jonin or tochakuMachi[id] then nil else nose.gun[id],
@@ -507,7 +507,11 @@ local function publish(jonin: Jonin.Jonin)
 		and not jonin.shuryo
 		and not Jonin.isDefeated(jonin)
 		and strandedAt[jonin.id] ~= nil
-	local riyu = if not stranded then nil elseif overrideOf[jonin.id] then "Chohatsu" else kikanRiyuOf[jonin.id]
+	-- 船に乗る・戦場を離れる将（#668）は、目的地を差し替えていても挑発ではない
+	local riyu = if not stranded or JoninService.ridatsu[jonin.id]
+		then nil
+		elseif overrideOf[jonin.id] then "Chohatsu"
+		else kikanRiyuOf[jonin.id]
 	-- 動きのコード。合流・防備・挑発と、単騎の動き（攻略・迎え撃ち・救援・再接続・突破・撤退・帰還）はそのコード、ほかはその場で
 	-- 待つ（Taiki）。決めるのは ButaiJotai.joninJotaiCodeOf
 	local jotai = if stranded then ButaiJotai.joninJotaiCodeOf(riyu) else nil
@@ -672,7 +676,8 @@ function JoninService.setGuardProvider(provider: (id: string, hit: Hit, attacker
 	guardProvider = provider
 end
 
--- 理由 riyu（Muteki.riyuList。Musou は無双の判定の終わりまで #108、Kyoteki は倒せない強敵の倒せない間 #249）の無敵を、
+-- 理由 riyu（Muteki.riyuList。Musou は無双の判定の終わりまで #108、Kyoteki は倒せない強敵の倒せない間 #249、Ridatsu は
+-- 船に乗る・戦場を離れる将 #668）の無敵を、
 -- made（os.clock の時刻。切れないなら math.huge）まで掛ける。nil で、その理由だけを外す（#310 の PM判断 2026-12-05 09:15。
 -- 前は将 1 人に期限が 1 つで、無双の終わりが強敵の無敵まで外していた）。ほかの理由の期限は変えない
 function JoninService.setMuteki(id: string, riyu: string, made: number?)
@@ -844,6 +849,10 @@ function JoninService.damage(
 	local jonin = find(id)
 	-- 決着の演出の間は、飛んでいた攻撃が当たっても減らさない（#126）
 	if not jonin or Jonin.isDefeated(jonin) or power <= 0 or StageService.getPhase() == "Ketchaku" then
+		return 0, false
+	end
+	-- 船に乗る・戦場を離れる将（#668）には当たらない（反応も起こさない。船の上の体を飛ばさない）
+	if JoninService.ridatsu[id] then
 		return 0, false
 	end
 	-- 無敵の間は減らさず、当たったことだけ知らせる（個体は踏ん張りの波紋を見せる）
@@ -1029,7 +1038,8 @@ end
 -- とどめたまま、通常の将どうしの計算で戦わせる。#562）
 function JoninService.overrideMokutekichi(id: string, mokutekichi: () -> Jonin.Point?, tatakau: boolean?): boolean
 	local jonin = find(id)
-	if not jonin or jonin.shuryo or Jonin.isDefeated(jonin) then
+	-- 船に乗る・戦場を離れる将（#668）の行き先は、挑発や持ち場の留めで変えない
+	if not jonin or jonin.shuryo or Jonin.isDefeated(jonin) or JoninService.ridatsu[id] then
 		return false
 	end
 	overrideOf[id] = mokutekichi
@@ -1043,7 +1053,7 @@ end
 
 -- 差し替えた目的地を外す。率いる部隊があれば、歩いて部隊へ戻ってから追従に戻る。差し替えていなければ false
 function JoninService.releaseMokutekichi(id: string): boolean
-	if not overrideOf[id] then
+	if not overrideOf[id] or JoninService.ridatsu[id] then
 		return false
 	end
 	overrideOf[id] = nil
@@ -1481,7 +1491,77 @@ end
 
 -- 敵軍の将 id が先に狙う味方軍の将（いなければ nil）
 function JoninService.neraiShoOf(id: string): string?
-	return JoninService.neraiSho[id]
+	local sho = JoninService.neraiSho[id]
+	return if sho and JoninService.ridatsu[sho] then nil else sho
+end
+
+-- 船に乗る・戦場を離れる将の印 → 将の ID（#668。FuneService が付ける）。走り出してから出撃が終わるまで残り、その間は狙われず、
+-- 倒れず、戦わない。軍団の帳簿（GundanService）は、再起・再編・新しい増援を起こさない
+JoninService.ridatsu = {} :: { [string]: boolean }
+
+-- 戦場から外した将 → 将の ID（#668。hazusu）。倒れたのではないので、撃破の知らせ・士気・帳簿・率いる部隊は動かさない。
+-- まだ着いていない将（tochakuMachi）と同じに、上忍の一覧にも Configuration にもいない。体力はデータに残る
+JoninService.hanareta = {} :: { [string]: Jonin.Jonin }
+
+-- 将 id に離れる印を付け、目的地を mokutekichi に差し替える（nil を返したら今の位置にとどまる）。付いていれば目的地だけ替える。
+-- 首領と、いないか倒れた将には付けずに false
+function JoninService.setRidatsu(id: string, mokutekichi: () -> Jonin.Point?): boolean
+	local mae = JoninService.ridatsu[id]
+	JoninService.ridatsu[id] = nil
+	if not JoninService.overrideMokutekichi(id, mokutekichi) then
+		JoninService.ridatsu[id] = mae
+		return false
+	end
+	JoninService.ridatsu[id] = true
+	tomeruIchiOf[id] = nil
+	poisonOf[id] = nil
+	JoninService.setMuteki(id, "Ridatsu", math.huge)
+	return true
+end
+
+-- 離れる印を外し、いつもの将に戻す（船が来なかった時）。印が無ければ false
+function JoninService.yameruRidatsu(id: string): boolean
+	if not JoninService.ridatsu[id] then
+		return false
+	end
+	JoninService.ridatsu[id] = nil
+	JoninService.setMuteki(id, "Ridatsu", nil)
+	JoninService.releaseMokutekichi(id)
+	return true
+end
+
+function JoninService.isRidatsu(id: string): boolean
+	return JoninService.ridatsu[id] == true
+end
+
+-- 離れる印の付いた将 id を、倒さずに戦場から外す。いないか、印が無いか、倒れていれば false
+function JoninService.hazusu(id: string): boolean
+	local jonin = find(id)
+	if not jonin or not JoninService.ridatsu[id] or Jonin.isDefeated(jonin) then
+		return false
+	end
+	table.remove(joninList, table.find(joninList, jonin))
+	JoninService.hanareta[id] = jonin
+	tankiOf[id] = nil
+	tankiAiteOf[id] = nil
+	local state = folder:FindFirstChild(id)
+	if state then
+		state:Destroy()
+	end
+	return true
+end
+
+-- 外した将 id を、体力も率いる部隊もそのままで位置 position に戻す（離れる印は付いたまま）。外していなければ false
+function JoninService.modosu(id: string, position: Jonin.Point): boolean
+	local jonin = JoninService.hanareta[id]
+	if not jonin then
+		return false
+	end
+	JoninService.hanareta[id] = nil
+	jonin.position = { x = position.x, z = position.z }
+	table.insert(joninList, jonin)
+	publish(jonin)
+	return true
 end
 
 -- 将 id の体に出す弱体の見た目（#372。Config.luau の Jakutai 節の Teigi の名前。nil で外す）を、状態の Attribute の Jakutai に
@@ -1584,6 +1664,8 @@ local function clear()
 	table.clear(JoninService.kieta)
 	table.clear(JoninService.taosenai)
 	table.clear(JoninService.neraiSho)
+	table.clear(JoninService.ridatsu)
+	table.clear(JoninService.hanareta)
 	table.clear(JoninService.shita)
 	table.clear(JoninService.kieKemuri)
 	table.clear(JoninService.todome)

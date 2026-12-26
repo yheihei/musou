@@ -1183,11 +1183,19 @@ end
 -- 上忍の軍団を1つ進める
 local function stepJonin(current: Gundan.State, gundan: Gundan.Gundan, now: number)
 	local joninId = gundan.jonin
-	local jonin = if joninId then JoninService.get(joninId) else nil
+	local jonin = if joninId then JoninService.get(joninId) or JoninService.hanareta[joninId] else nil
 	if not joninId or not jonin then
 		return
 	end
 	local jotai = gundan.jotai
+	if JoninService.isRidatsu(joninId) then
+		-- 船に乗る・戦場を離れる将（#668）の軍団は、再起・再編・新しい増援を起こさない。もう走っている増援は、残って戦う隊へ
+		-- 合流させる（隊が無ければ何もしない）
+		if gundan.butai and ButaiService.get(gundan.butai) then
+			ZoenService.step(current, gundan, jonin, now, true)
+		end
+		return
+	end
 	if jotai == "Saikimachi" then
 		-- 再起したら、同じ間隔から増援の手配を始める（#181 の PM判断 2026-10-23 20:00。再起は増援か突撃に移る）
 		stepSaiki(current, gundan, jonin, now)
@@ -1248,7 +1256,7 @@ local function applyTanki(gundan: Gundan.Gundan)
 	if not joninId then
 		return
 	end
-	local mode = tankiModeOf(gundan)
+	local mode = if JoninService.isRidatsu(joninId) then nil else tankiModeOf(gundan)
 	if tankiYosu[gundan.id] ~= mode then
 		tankiYosu[gundan.id] = mode
 		log(

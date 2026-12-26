@@ -833,8 +833,15 @@ local function dispatch(
 	return true
 end
 
--- 健在・増援・突撃の上忍の軍団の増援を1つ進める（決まりは冒頭のコメント）。jonin は軍団長の上忍、now は os.clock
-function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: Jonin.Jonin, now: number)
+-- 健在・増援・突撃の上忍の軍団の増援を1つ進める（決まりは冒頭のコメント）。jonin は軍団長の上忍、now は os.clock。
+-- gouryuDake が true なら、走っている増援を合流させるだけで、次の便は出さない（船に乗る・戦場を離れる将の隊。#668）
+function ZoenService.step(
+	current: Gundan.State,
+	gundan: Gundan.Gundan,
+	jonin: Jonin.Jonin,
+	now: number,
+	gouryuDake: boolean?
+)
 	local jotai = gundan.jotai
 	if gundan.kind ~= "Jonin" or (jotai ~= "Kenzai" and jotai ~= "Zoen" and jotai ~= "Totsugeki") then
 		return
@@ -924,6 +931,9 @@ function ZoenService.step(current: Gundan.State, gundan: Gundan.Gundan, jonin: J
 				machiStep(gundan, butai, target, mae, maeKey ~= nil and maeKey ~= key, now)
 			end
 		end
+	end
+	if gouryuDake then
+		return
 	end
 	-- 次の便
 	local led = gundan.butai
