@@ -22303,12 +22303,27 @@ do
 		TekiTaniguchi = 45,
 		TekiHigashiSawa = 30,
 		TekiNishiHayashi = 30,
+		TekiHigashiSaku = 30,
+		TekiNishiSaku = 30,
 		TekiBunshin = 45,
 		TekiGoko = 45,
 		TekiHonjin = 60,
 		TekiKohaku = 45,
 	}
 	Config.Butai.HeisuBairitsu.Koga1 = { Tekigun = 1.5 }
+	-- 敵の将の予備兵（Gundan 節の YobiheiRate の代わり）。撃破のたびに 100（GekihaSonmo）を失い、戦う間も増援で減るので、既定の 2 倍
+	-- では 1 度倒すと尽きて再出撃できない。1 回は戻れる 5 倍にする（#652 の本人の依頼 2026-12-26。伊賀1 の敵軍と同じ。湧き方は
+	-- 変わらない。回数は Haichi.luau の saikiKaisu で 1 回まで）
+	Config.Gundan.YobiheiRateStage.Koga1 = { Tekigun = 5 }
+	-- 砦前の陣（敵軍の本陣）の耐久は 200（#652 の本人の依頼 2026-12-26「咲耶の砦の前の拠点、耐久力200ぐらいにして」。ほかの
+	-- ステージの敵軍の本陣と同じ 300 だった）。ほかの敵の拠点は Taikyu と同じ 80
+	Config.Kyoten.StageTaikyu.Koga1 = {
+		Tekigun = {
+			Kyoten = Config.Kyoten.Taikyu.Tekigun.Kyoten,
+			Honjin = Config.Kyoten.Taikyu.Tekigun.Honjin,
+			ById = { ToridMae = 200 },
+		},
+	}
 	-- 咲耶・於兎・宇迦・コンガ・狐白は過去のステージと同じ人物なので、人物の型（Kata 節の Kojin）・はめの見張り（Hamari）・
 	-- 試験用の型の役（Kari の Yaku）の同じ表を使う（表は写さない。AGENTS.md「キャラの型とモーション」）
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }

@@ -86,9 +86,11 @@ export type Kumi = {
 	-- 出し直しで言い直す組か（#229 の PM判断 2026-12-01 20:15）。立てた組の上忍は、退場した後に出し直されたら、次に倒れた時に
 	-- また最終離脱の台詞を言う（wasureruSaigo）。省くと、出し直されても最終離脱は 1 回だけ
 	iinaosu: boolean?,
-	-- 倒れた時に 1 度だけ言う組か（#590 のゴコウ）。立てた組の上忍は、兵が残っていて一時退避が先でも最終離脱の行（saigo）を言い、
-	-- その兵が尽きて最終離脱へ移っても黙る（同じ人が 2 度捨て台詞を言わない）。最終離脱の行を使うのは、一時退避の行だと、
-	-- 順番を待つ間に最終離脱へ移った時に捨てられる（SerifuMujun）ため。一時退避の行（taihi）は空でよい。再出撃しない将の組にだけ立てる
+	-- もう戻れない時に、退場を待たずに最終離脱の行（saigo）を 1 度だけ言う組か（#590 のゴコウ）。立てた組の上忍は、兵が残っていて
+	-- 予備兵なしの一時退避（Fuka）が先でも最終離脱の行を言い、その兵が尽きて最終離脱へ移っても黙る（同じ人が 2 度捨て台詞を
+	-- 言わない）。最終離脱の行を使うのは、一時退避の行だと、順番を待つ間に最終離脱へ移った時に捨てられる（SerifuMujun）ため。
+	-- 再出撃できる一時退避（Taihi）では、一時退避の行（taihi）を言う（#652）。再出撃しない将の組なら taihi は空でよく、その時は
+	-- 倒れた時にいつでも最終離脱の行を言う
 	ichido: boolean?,
 }
 
@@ -354,9 +356,10 @@ local KUMI: { [string]: Kumi } = {
 		saigo = { { id = "SaigoKuon1", hyojo = "Kumon" } },
 		shibori = true,
 	},
-	-- 甲賀1 の西の陣のゴコウ（#590。親 #585 の表の「西のゴコウを倒す」。ノリノリの悪ガキ）。倒れた時に 1 度だけ言う
+	-- 甲賀1 の西の陣のゴコウ（#590。親 #585 の表の「西のゴコウを倒す」。ノリノリの悪ガキ）。1 回だけ再出撃する（#652）ので、
+	-- 戻ってこられる 1 度目は一時退避の文、もう戻れない時に「狐白先生に任せるか！」を 1 度だけ言う
 	Goko = {
-		taihi = {},
+		taihi = { { id = "TaihiGoko1", hyojo = "Yorokobi", modoru = true } },
 		saigo = { { id = "SaigoGoko1", hyojo = "Yorokobi" } },
 		shibori = true,
 		ichido = true,
@@ -585,7 +588,8 @@ function TaihiSerifu.erabu(
 		return nil
 	end
 	local kumi = KUMI[kumiName]
-	if kikkake == "Saigo" or kumi.ichido then
+	-- ichido の組は、もう戻れない時（予備兵なし。一時退避の文が無ければ、いつでも）に、退場を待たずに最終離脱の文を言う
+	if kikkake == "Saigo" or (kumi.ichido and (ima == "Fuka" or #kumi.taihi == 0)) then
 		local key = `{kumiName}/Saigo`
 		local line = pick(kumi.saigo, nil, state.kumiMae[key], rand)
 		state.saigo[characterId] = true

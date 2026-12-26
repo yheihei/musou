@@ -18,7 +18,7 @@
 | 敵に初めて当たる | 1 | きっかけ `Sekkin`。味方の隊が谷口の陣に近づいた時 |
 | 東の分身を倒す | 2 | きっかけ `Gekiha`。討ち取りの台詞が出る撃破でも省かない（`habukanai`） |
 | 西のゴコウと交戦 | 2 | きっかけ `Soguu`。出撃メンバーがゴコウに初めて近づいた時 |
-| 西のゴコウを倒す | 1 | `TaihiSerifu.luau` の人物の組 `Goko`。兵が残っていてもいなくても、倒れた時に 1 度だけ（`ichido`） |
+| 西のゴコウを倒す | 1 | `TaihiSerifu.luau` の人物の組 `Goko`。もう戻れない時に 1 度だけ（`ichido`）。再出撃する 1 度目（#652）は `TaihiGoko1` |
 | 合流 | 3 | きっかけ `Dankai`（3 段 `Goryu`） |
 | 勝った後のシーン | 4 | `EventScenes.luau` の `Koga1Kachi` |
 | 味方の将の退避・離脱 | 6 | `TaihiSerifu.luau` のステージの組 `Koga1`。伊賀3 の敵将としての文は使わない |
@@ -54,6 +54,7 @@
 | `Serifu.Koga1Bunshin2` | 宇迦 | 変わり身…。なら本物は、砦の中ね | A substitute... Then the real one is inside the fort. | 変わり身は substitute（glossary.md） |
 | `Serifu.Koga1Goko1` | ゴコウ | ヒャハッ、来た来た！ 遊ぼうぜ、甲賀！ | Hyahah, here they come! Let's play, Koga! |  |
 | `Serifu.Koga1Goko2` | 宇迦 | え？ 誰？ | Huh? Who are you? |  |
+| `Serifu.TaihiGoko1` | ゴコウ | ヒャハッ、やるじゃん！ まだ遊び足りねえから、待ってろよ！ | Hyahah, not bad! I'm not done playing, so wait right there! | 開発の文（#652） |
 | `Serifu.SaigoGoko1` | ゴコウ | ちぇっ、いいとこだったのに！ ま、足止めは済んだし、狐白先生に任せるか！ | Tch, just as it got fun! Well, I stalled them enough. Your turn, Master Kohaku! |  |
 | `Serifu.Koga1Goryu1` | 咲耶 | みんな！ 来てくれたんだね！ | Everyone! You came for me! |  |
 | `Serifu.Koga1Goryu2` | 咲耶 | 狐白、どうしちゃったの…？ いつもの狐白じゃない！ | Kohaku, what happened to you...? This isn't the Kohaku I know! |  |

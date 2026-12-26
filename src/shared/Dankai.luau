@@ -684,13 +684,13 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "TaniguchiJin" } },
 				koka = { { shurui = "Ugokidasu", butai = { "TekiBunshin", "TekiGoko" } } },
 			},
-			-- 2 囲み: 狐白の分身とゴコウを倒す（順は問わない）→ 砦の門が開く
+			-- 2 囲み: 狐白の分身とゴコウを 1 度ずつ倒す（順は問わない）→ 砦の門が開く。2 人は 1 回だけ再出撃する（#652）ので、
+			-- 1 度目は共通の「一時退避」の札にする（撃破の札をその場で出す gekihaSugu は付けない。伊賀3 の 2 段と同じ）
 			{
 				id = "Kakomi",
 				mokuhyo = "DankaiKoga1Kakomi",
 				joken = { shurui = "JoninZenin", joninList = { "KariKohakuBun", "KariGoko" } },
 				koka = { { shurui = "MonAkeru", mon = "ToridMon" } },
-				gekihaSugu = true,
 			},
 			-- 3 合流: 奥の砦へたどり着く → 砦の中に狐白が出る
 			{

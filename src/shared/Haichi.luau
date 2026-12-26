@@ -378,6 +378,9 @@ local definitions: { [string]: Haichi } = {
 	-- - 砦の門は 2 段が済むまで閉じていて、閉じている間は両軍とも通さない（tojiTomeru。囲む兵は砦の中へ入らず、咲耶の体力と
 	--   砦の耐久は減らない。#559）
 	-- - 狐白は 3 段の効果で奥の砦の中（門の内側）に出る（machi と deruZure。攻略の部隊として咲耶と砦を攻める）
+	-- - 分身とゴコウは、倒れた後に 1 回だけ再出撃する（saikiKaisu。#652 の本人の依頼 2026-12-26「敵将、一回ぐらい再出撃できるぐらいの
+	--   兵力に」。兵力は Config.luau の Gundan 節の YobiheiRateStage）。再起先は自分の陣、落ちていれば 1 つ後ろの柵、砦前の陣の順
+	-- - 東の柵・西の柵は、東西の陣と砦前の陣の間の、敵のもう一段の拠点（#652「もう一段敵拠点増やして」）
 	Koga1 = {
 		stageId = "Koga1",
 		kyoten = {
@@ -387,6 +390,8 @@ local definitions: { [string]: Haichi } = {
 			{ id = "NishiHayashi", honjin = false, gun = "Tekigun", name = "西の林" },
 			{ id = "HigashiJin", honjin = false, gun = "Tekigun", name = "東の陣" },
 			{ id = "NishiJin", honjin = false, gun = "Tekigun", name = "西の陣" },
+			{ id = "HigashiSaku", honjin = false, gun = "Tekigun", name = "東の柵" },
+			{ id = "NishiSaku", honjin = false, gun = "Tekigun", name = "西の柵" },
 			{ id = "ToridMae", honjin = true, gun = "Tekigun", name = "砦前の陣" },
 			{ id = "OkuToride", honjin = false, gun = "Mikatagun", name = "奥の砦" },
 		},
@@ -396,8 +401,10 @@ local definitions: { [string]: Haichi } = {
 			{ kyotenA = "TaniguchiJin", kyotenB = "NishiHayashi" },
 			{ kyotenA = "HigashiSawa", kyotenB = "HigashiJin" },
 			{ kyotenA = "NishiHayashi", kyotenB = "NishiJin" },
-			{ kyotenA = "HigashiJin", kyotenB = "ToridMae" },
-			{ kyotenA = "NishiJin", kyotenB = "ToridMae" },
+			{ kyotenA = "HigashiJin", kyotenB = "HigashiSaku" },
+			{ kyotenA = "NishiJin", kyotenB = "NishiSaku" },
+			{ kyotenA = "HigashiSaku", kyotenB = "ToridMae" },
+			{ kyotenA = "NishiSaku", kyotenB = "ToridMae" },
 			{ kyotenA = "ToridMae", kyotenB = "OkuToride" },
 		},
 		butai = {
@@ -408,7 +415,7 @@ local definitions: { [string]: Haichi } = {
 				jonin = "KariOtoKo",
 				hoshin = "Koryaku",
 				kyoten = "TaniIriguchi",
-				sensen = { "TaniguchiJin", "HigashiSawa", "HigashiJin", "ToridMae" },
+				sensen = { "TaniguchiJin", "HigashiSawa", "HigashiJin", "HigashiSaku", "ToridMae" },
 			},
 			{
 				id = "MikataUka",
@@ -416,7 +423,7 @@ local definitions: { [string]: Haichi } = {
 				jonin = "KariUkaKo",
 				hoshin = "Koryaku",
 				kyoten = "TaniIriguchi",
-				sensen = { "TaniguchiJin", "NishiHayashi", "NishiJin", "ToridMae" },
+				sensen = { "TaniguchiJin", "NishiHayashi", "NishiJin", "NishiSaku", "ToridMae" },
 			},
 			{
 				id = "MikataKonga",
@@ -429,6 +436,8 @@ local definitions: { [string]: Haichi } = {
 			{ id = "TekiTaniguchi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "TaniguchiJin" },
 			{ id = "TekiHigashiSawa", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiSawa" },
 			{ id = "TekiNishiHayashi", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiHayashi" },
+			{ id = "TekiHigashiSaku", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiSaku" },
+			{ id = "TekiNishiSaku", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiSaku" },
 			{
 				id = "TekiBunshin",
 				gun = "Tekigun",
@@ -438,6 +447,8 @@ local definitions: { [string]: Haichi } = {
 				mochiba = true,
 				-- 分身は本人より体力が低い（Config.luau の Stats 節の TsuyosaKumi の Bunshin）
 				tsuyosa = "Bunshin",
+				saikiKaisu = 1,
+				saikiSaki = { "HigashiJin", "HigashiSaku", "ToridMae" },
 			},
 			{
 				id = "TekiGoko",
@@ -446,6 +457,8 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Koryaku",
 				kyoten = "NishiJin",
 				mochiba = true,
+				saikiKaisu = 1,
+				saikiSaki = { "NishiJin", "NishiSaku", "ToridMae" },
 			},
 			{ id = "TekiHonjin", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "ToridMae" },
 			{
@@ -458,6 +471,8 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "ToridMae",
 				machi = true,
 				deruZure = { x = 0, z = -190 },
+				-- 倒すと勝ち（4 段）なので、再出撃しない
+				saikiNashi = true,
 			},
 		},
 		-- 奥の砦は開始時から敵の陣に囲まれて、味方の本陣とつながらない
@@ -482,6 +497,8 @@ local definitions: { [string]: Haichi } = {
 				NishiHayashi = { x = -260, z = 60, sizeX = 80, sizeZ = 80 },
 				HigashiJin = { x = 300, z = -160, sizeX = 90, sizeZ = 90 },
 				NishiJin = { x = -300, z = -160, sizeX = 90, sizeZ = 90 },
+				HigashiSaku = { x = 150, z = -220, sizeX = 80, sizeZ = 80 },
+				NishiSaku = { x = -150, z = -220, sizeX = 80, sizeZ = 80 },
 				ToridMae = { x = 0, z = -220, sizeX = 100, sizeZ = 100 },
 				OkuToride = { x = 0, z = -450, sizeX = 120, sizeZ = 120 },
 			},
@@ -491,8 +508,10 @@ local definitions: { [string]: Haichi } = {
 				{ kyotenA = "TaniguchiJin", kyotenB = "NishiHayashi", keiyuten = { { x = -150, z = 150 } } },
 				{ kyotenA = "HigashiSawa", kyotenB = "HigashiJin", keiyuten = { { x = 310, z = -50 } } },
 				{ kyotenA = "NishiHayashi", kyotenB = "NishiJin", keiyuten = { { x = -310, z = -50 } } },
-				{ kyotenA = "HigashiJin", kyotenB = "ToridMae", keiyuten = { { x = 150, z = -220 } } },
-				{ kyotenA = "NishiJin", kyotenB = "ToridMae", keiyuten = { { x = -150, z = -220 } } },
+				{ kyotenA = "HigashiJin", kyotenB = "HigashiSaku", keiyuten = {} },
+				{ kyotenA = "NishiJin", kyotenB = "NishiSaku", keiyuten = {} },
+				{ kyotenA = "HigashiSaku", kyotenB = "ToridMae", keiyuten = {} },
+				{ kyotenA = "NishiSaku", kyotenB = "ToridMae", keiyuten = {} },
 				{ kyotenA = "ToridMae", kyotenB = "OkuToride", keiyuten = {} },
 			},
 			rakusekiChiten = {},

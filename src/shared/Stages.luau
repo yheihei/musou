@@ -565,7 +565,8 @@ local definitions: { [string]: Stage } = {
 	-- - 本編に入れるまでは試験用ステージで、Studio でだけ出撃前の画面から選べる（shikenSentaku）。進行には入れない
 	-- - 首領の咲耶は本陣（谷の入口）でなく奥の砦にとどまる（shuryoIbasho）。倒れると負け。奥の砦は開始時から敵の陣に
 	--   囲まれて本陣とつながらないので、どの拠点も孤立として扱わない（koritsuNashi。#559 の「狙われて当たった時だけ減らす」）
-	-- - 敵軍の首領は置かない。4 段の狐白（3 段で奥の砦に出る部隊の将）を倒すと勝ち（Dankai.luau）。敵の将は再出撃しない
+	-- - 敵軍の首領は置かない。4 段の狐白（3 段で奥の砦に出る部隊の将）を倒すと勝ち（Dankai.luau）。狐白の分身とゴコウは、
+	--   倒れた後に 1 回だけ再出撃する（Haichi.luau の saikiKaisu。#652）
 	-- - 狐白と狐白の分身は風魔の人物なので、敵軍の連合のクランに風魔を書く（rengo）
 	Koga1 = {
 		id = "Koga1",
@@ -600,7 +601,6 @@ local definitions: { [string]: Stage } = {
 			KariKohakuBun = "Kohaku",
 			KariGoko = "Goko",
 		},
-		tekiSaikiNashi = true,
 		koritsuNashi = true,
 		-- 拠点の範囲の薄い板と、拠点の名前・耐久の名札（この欄を外すと名札も出ない。建物のある伊賀1〜4 と同じく出す。#592）
 		kyotenBan = true,

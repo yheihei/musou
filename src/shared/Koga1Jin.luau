@@ -12,7 +12,7 @@ local Iga4Jin = require("./Iga4Jin")
 
 local Koga1Jin = {}
 
-Koga1Jin.VERSION = "2026-12-22.1"
+Koga1Jin.VERSION = "2026-12-26.1"
 Koga1Jin.STAGE = "Koga1"
 Koga1Jin.FOLDER = "Jin"
 Koga1Jin.MARK = "Koga1Jin"
@@ -24,9 +24,9 @@ Koga1Jin.koseiOf = Iga4Jin.koseiOf
 
 -- 部品の数の上限（伊賀1 の陣は 976、伊賀4 は 1883）と、明かり（PointLight。炎を含む）・炎の数の上限。朝の霧の中で、篝火が
 -- 拠点の目印になる
-Koga1Jin.BUHIN_MAX = 1000
-Koga1Jin.AKARI_MAX = 14
-Koga1Jin.HONOO_MAX = 12
+Koga1Jin.BUHIN_MAX = 1200
+Koga1Jin.AKARI_MAX = 16
+Koga1Jin.HONOO_MAX = 14
 
 -- 拠点ごとの並び（拠点 ID → 行。欄は Iga4Jin.Gyo）
 Koga1Jin.JIN = {
@@ -67,6 +67,22 @@ Koga1Jin.JIN = {
 	NishiJin = {
 		tatemono = { { mono = "MonomiOyagura", hen = "NW" }, { mono = "Bakusha", hen = "W" } },
 		dogu = { "KagaribiHi", "Shogi", "Yaridate", "Tate", "Iwa" },
+	},
+	-- 東の柵・西の柵（#652。砦を囲む軍が、砦前の陣への道を塞ぐ柵。木戸と木の柵。西は西の陣から砦前の陣を見下ろす眺めを
+	-- 塞がないよう、高い建物を置かない）
+	HigashiSaku = {
+		tatemono = { { mono = "Monomi", hen = "N" } },
+		kido = 1,
+		saku = 32,
+		dogu = { "KagaribiHi", "Sakamogi", "Tate", "Yaridate" },
+		doguHen = "E",
+	},
+	NishiSaku = {
+		tatemono = { { mono = "Bakusha", hen = "N" } },
+		kido = 1,
+		saku = 32,
+		dogu = { "KagaribiHi", "Sakamogi", "Tate", "Takataba" },
+		doguHen = "W",
 	},
 	-- 砦前の陣（囲む軍の本陣。門へ向く北に竹束と仕寄り）
 	ToridMae = {

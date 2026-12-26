@@ -927,6 +927,11 @@ local gyo: { { string } } = {
 	},
 	-- 甲賀1 のゴコウと、味方の於兎・宇迦・コンガ（#590）
 	{
+		"Serifu.TaihiGoko1",
+		"ヒャハッ、やるじゃん！ まだ遊び足りねえから、待ってろよ！",
+		"Hyahah, not bad! I'm not done playing, so wait right there!",
+	},
+	{
 		"Serifu.SaigoGoko1",
 		"ちぇっ、いいとこだったのに！ ま、足止めは済んだし、狐白先生に任せるか！",
 		"Tch, just as it got fun! Well, I stalled them enough. Your turn, Master Kohaku!",

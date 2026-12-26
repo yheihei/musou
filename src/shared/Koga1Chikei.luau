@@ -14,7 +14,7 @@ local YamaChikei = require("./YamaChikei")
 
 local Koga1Chikei = {}
 
-Koga1Chikei.VERSION = "2026-12-22.1"
+Koga1Chikei.VERSION = "2026-12-26.1"
 Koga1Chikei.STAGE = "Koga1"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Koga1Chikei.MARK = "Koga1KeshikiChikei"
@@ -61,6 +61,9 @@ Koga1Chikei.KYOTEN = {
 	-- 西の筋（登りきった先が高台）
 	{ id = "NishiHayashi", x = -260, z = 60, sizeX = 80, sizeZ = 80, takasa = 54 },
 	{ id = "NishiJin", x = -300, z = -160, sizeX = 90, sizeZ = 90, takasa = 73 },
+	-- 東西の陣と砦前の陣の間の柵（#652。前の経由点の高さのまま）
+	{ id = "HigashiSaku", x = 150, z = -220, sizeX = 80, sizeZ = 80, takasa = 58 },
+	{ id = "NishiSaku", x = -150, z = -220, sizeX = 80, sizeZ = 80, takasa = 66 },
 	-- 砦
 	{ id = "ToridMae", x = 0, z = -220, sizeX = 100, sizeZ = 100, takasa = 60 },
 	{ id = "OkuToride", x = 0, z = -450, sizeX = 120, sizeZ = 120, takasa = 84 },
@@ -85,8 +88,10 @@ Koga1Chikei.TSUNAGARI = {
 	{ a = "TaniguchiJin", b = "NishiHayashi", keiyu = { { x = -150, z = 150, takasa = 41 } } },
 	{ a = "HigashiSawa", b = "HigashiJin", keiyu = { { x = 310, z = -50, takasa = 46 } } },
 	{ a = "NishiHayashi", b = "NishiJin", keiyu = { { x = -310, z = -50, takasa = 64 } } },
-	{ a = "HigashiJin", b = "ToridMae", keiyu = { { x = 150, z = -220, takasa = 58 } } },
-	{ a = "NishiJin", b = "ToridMae", keiyu = { { x = -150, z = -220, takasa = 66 } } },
+	{ a = "HigashiJin", b = "HigashiSaku" },
+	{ a = "NishiJin", b = "NishiSaku" },
+	{ a = "HigashiSaku", b = "ToridMae" },
+	{ a = "NishiSaku", b = "ToridMae" },
 	{ a = "ToridMae", b = "OkuToride", mon = "ToridMon" },
 } :: { YamaChikei.Tsunagari }
 

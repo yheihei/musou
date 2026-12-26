@@ -242,6 +242,8 @@ local gyo: { { string } } = {
 	{ "Kyoten.Koga1.NishiHayashi.Name", "西の林", "West Woods" },
 	{ "Kyoten.Koga1.HigashiJin.Name", "東の陣", "East Camp" },
 	{ "Kyoten.Koga1.NishiJin.Name", "西の陣", "West Camp" },
+	{ "Kyoten.Koga1.HigashiSaku.Name", "東の柵", "East Palisade" },
+	{ "Kyoten.Koga1.NishiSaku.Name", "西の柵", "West Palisade" },
 	{ "Kyoten.Koga1.ToridMae.Name", "砦前の陣", "Fort Gate Camp" },
 	{ "Kyoten.Koga1.OkuToride.Name", "奥の砦", "Inner Fort" },
 	{ "Kyoten.Test.MikataHonjin.Name", "味方本陣", "Allied Main Camp" },
