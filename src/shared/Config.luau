@@ -3600,6 +3600,7 @@ export type KankiSection = {
 	Id: number?,
 	Bamen: { [string]: KankiBamen },
 	Yomikomi: { Kaisu: number, Aida: number },
+	OkureMax: number,
 }
 
 export type GekihaEnshutsuSection = {
@@ -20813,8 +20814,10 @@ local Config: Config = {
 			Shouri = { Hajime = 0.2, Nagasa = 4.6, Fade = 2, Volume = 0.36 },
 		},
 		-- 素材の読み込みに失敗・未完の時の読み直し（KankiKanri。#519）。Kaisu 回まで、Aida 秒ごとに PreloadAsync を投げ直す。
-		-- 鳴らす時にまだ読めていなければ、試し終えていても読み直しを始め直す（スマホは回線が遅く、1 回では間に合わないことがある）
+		-- OkureMax 秒待っても鳴り始めなければ、試し終えていても読み直しを始め直す（スマホは回線が遅く、1 回では間に合わないことがある）
 		Yomikomi = { Kaisu = 10, Aida = 3 },
+		-- 読み込む前に頼まれた歓声が、鳴り始めるのを待つ秒数。過ぎたら鳴らさない（出来事から遅れた歓声を出さない）。仮の値
+		OkureMax = 1.5,
 	},
 
 	-- 撃破の演出（#182）。判断は GekihaEnshutsu.luau、表示はクライアントの GekihaHyoji にある。撃破数の数字はいつも実数を
@@ -20856,8 +20859,8 @@ local Config: Config = {
 			-- 以上。当たりの音（Sound 節の Meichu。軽い音は PlaybackLoudness で約 62、重い音は約 108）を越えないよう、約 46 と約 67 に置く
 			Matome = { Sound = "MeichuOmoi2", Speed = 0.8, Volume = 0.12 },
 			MatomeOo = { Sound = "MeichuOmoi3", Speed = 0.7, Volume = 0.17 },
-			-- 節目（100ごと・500ごと・1000ごと）。1件に OtoMax 音まで重ねる。歓声の素材（Kanki 節の Id）が無い間と、まだ読み込めて
-			-- いない間だけ鳴らす（読み込めたら Kanki 節の Fushime の歓声に替える。#182 の PM判断 2026-10-31 09:24）
+			-- 節目（100ごと・500ごと・1000ごと）。1件に OtoMax 音まで重ねる。歓声の素材（Kanki 節の Id）が無い間だけ
+			-- 鳴らす（あれば Kanki 節の Fushime の歓声に替える。#182 の PM判断 2026-10-31 09:24）
 			Fushime = {
 				{ { Sound = "Confirm", Speed = 1, Volume = 0.5 } },
 				{

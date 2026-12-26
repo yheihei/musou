@@ -22,8 +22,8 @@
 --   印に入る大きさまで字を上げる
 -- - 演出の軽減（KEIGEN_ATTRIBUTE。Auto なら Roblox の設定のモーションの軽減）の間は、広げる・動かす・残像・閃光を抑える
 --   （数は出す。節目の墨帯は薄く出し入れする）
--- - 節目の音は、祝賀・良報の短い歓声の場面 Fushime（Kanki.luau。#182 の PM判断 2026-10-31 09:24。kankiOf）。歓声の素材が無い間と
---   読み込めていない間だけ、今までの節目の音（otoOf。Config.luau の GekihaEnshutsu 節の Oto の Fushime）を鳴らす。加算の
+-- - 節目の音は、祝賀・良報の短い歓声の場面 Fushime（Kanki.luau。#182 の PM判断 2026-10-31 09:24。kankiOf）。歓声の素材が無い間
+--   だけ、今までの節目の音（otoOf。Config.luau の GekihaEnshutsu 節の Oto の Fushime）を鳴らす。加算の
 --   まとまりの音は歓声にしない
 
 local BattleStatus = require("./BattleStatus")
@@ -484,7 +484,7 @@ function GekihaEnshutsu.otoOf(flush: Flush, params: Params?): ({ Oto }, boolean)
 end
 
 -- 窓の飾りに添える祝賀・良報の短い歓声の場面。節目を越えた窓（一度にいくつ越えても一番上の1件だけの窓1つ）は、格ごとの
--- KANKI_BAMEN（100ごと・500ごと・1000ごと。#638）、ほかは nil（加算のまとまりは歓声にしない）。歓声を鳴らせなかった（素材が無いか読み込めていない）ときは、
+-- KANKI_BAMEN（100ごと・500ごと・1000ごと。#638）、ほかは nil（加算のまとまりは歓声にしない）。歓声を鳴らせなかった（素材が無い）ときは、
 -- 呼ぶ側が otoOf の今までの節目の音を鳴らす
 function GekihaEnshutsu.kankiOf(flush: Flush): Kanki.Bamen?
 	local fushime = flush.fushime

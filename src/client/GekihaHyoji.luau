@@ -24,7 +24,7 @@
 --   動かすを止めて薄く出し入れする
 -- - 音は本人にだけ鳴らす（OtoMax 個の Sound を使い回す）。窓口の LogSound を入れている間は [Sound] の行を出す。節目の音は
 --   KankiKanri に祝賀・良報の短い歓声（GekihaEnshutsu.kankiOf の場面 Fushime）を頼み、鳴らした（良報などの歓声にまとめた）ら
---   今までの節目の音は鳴らさない。歓声の素材が無い間と読み込めていない間は今までの節目の音を鳴らす（#182 の PM判断
+--   今までの節目の音は鳴らさない。歓声の素材が無い間は今までの節目の音を鳴らす（#182 の PM判断
 --   2026-10-31 09:24）。戦闘の出撃メンバーの間から外れたら、節目だけで鳴らしている歓声も止める（KankiKanri.tomeru）
 -- - 部品は Config の数（「+N」・飾り）だけ作り置きして使い回し、動かしている Tween は使い回す前に止める。
 --   毎フレームの見回りはせず、窓を閉じる時刻だけ task.delay で待つ
@@ -570,7 +570,7 @@ local function playOto(list: { GekihaEnshutsu.Oto }, fushime: boolean)
 end
 
 -- 窓の飾りに添える音を鳴らす。節目は祝賀・良報の短い歓声を頼み、鳴らした（まとめた）ら今までの節目の音は鳴らさない（次の
--- 撃破の音との間隔は、今までの節目の音と同じに数える）。歓声を鳴らせなければ（素材が無いか読み込めていない）、今までの音
+-- 撃破の音との間隔は、今までの節目の音と同じに数える）。歓声の素材が無ければ、今までの音
 local function narasu(flush: GekihaEnshutsu.Flush)
 	local kanki = GekihaEnshutsu.kankiOf(flush)
 	if kanki and KankiKanri.narasu(kanki) then

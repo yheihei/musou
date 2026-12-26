@@ -16,8 +16,8 @@
 --   「撃破時はいかなるときも歓声を鳴らすのを仕様として」）
 -- - 札の代わりに討ち取りのカットイン（UchitoriEnshutsu。#635）を出す撃破は、カットインが初めて見えたコマで hyoji を呼ぶ。もう
 --   鳴らした撃破に重ねないよう、撃破の歓声を最後に鳴らした時刻を覚えておく（gekihaNattaKa）
--- - プレイヤーにとっての良報は、歓声の素材があれば KankiKanri に場面の歓声を頼む（#138 の PM判断 2026-10-30）。素材が無い間と
---   読み込めていない間は、法螺貝（敵将の撃破は専用の短い金属音。Config.luau の Uchitori 節の Oto を、登録済みの音の登録と
+-- - プレイヤーにとっての良報は、歓声の素材があれば KankiKanri に場面の歓声を頼む（#138 の PM判断 2026-10-30）。素材が無い間
+--   だけ、法螺貝（敵将の撃破は専用の短い金属音。Config.luau の Uchitori 節の Oto を、登録済みの音の登録と
 --   音量を変えずに、このモジュールが SoundService に置く自分の Sound（Uchitori）で鳴らす）
 -- - 確認用に、このモジュール（PlayerScripts.Client.HokokuOtoKanri）の Attribute に、鳴らした回数（NarashitaKaisu）・系統の
 --   ある音を抑えた回数（OsaetaKaisu）・種類ごとに鳴らした回数（GundanKaisu・ShikiKaisu・KikiKaisu・SeiatsuKaisu・HikeiKaisu・
