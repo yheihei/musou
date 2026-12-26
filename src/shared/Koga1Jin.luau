@@ -12,7 +12,7 @@ local Iga4Jin = require("./Iga4Jin")
 
 local Koga1Jin = {}
 
-Koga1Jin.VERSION = "2026-12-26.2"
+Koga1Jin.VERSION = "2026-12-26.3"
 Koga1Jin.STAGE = "Koga1"
 Koga1Jin.FOLDER = "Jin"
 Koga1Jin.MARK = "Koga1Jin"
@@ -20,11 +20,40 @@ Koga1Jin.MARK = "Koga1Jin"
 Koga1Jin.HIRATAI = Iga4Jin.HIRATAI
 Koga1Jin.takasaOf = Iga4Jin.takasaOf
 Koga1Jin.kazuOf = Iga4Jin.kazuOf
-Koga1Jin.koseiOf = Iga4Jin.koseiOf
+
+-- 配置の構成から、読む形を作る。伊賀4 と同じ読み方に加えて、草の茂る拠点（kusa のある行）は拠点の全部が大火計地域（#654）なので、
+-- 大火計地域を避ける四角のうち、拠点の範囲と同じものを外す（避けると、陣の建物も草も置けない）
+function Koga1Jin.koseiOf(haichi: any): Iga4Jin.Kosei?
+	local kosei = Iga4Jin.koseiOf(haichi)
+	if not kosei then
+		return nil
+	end
+	local sakeru: { { number } } = {}
+	for _, s in kosei.sakeru or {} do
+		local onaji = false
+		for id, gyo in Koga1Jin.JIN do
+			local kyoten = kosei.kyoten[id]
+			if gyo.kusa and kyoten then
+				onaji = onaji
+					or (
+						s[1] == kyoten.x - kyoten.sizeX / 2
+						and s[2] == kyoten.x + kyoten.sizeX / 2
+						and s[3] == kyoten.z - kyoten.sizeZ / 2
+						and s[4] == kyoten.z + kyoten.sizeZ / 2
+					)
+			end
+		end
+		if not onaji then
+			table.insert(sakeru, s)
+		end
+	end
+	kosei.sakeru = sakeru
+	return kosei
+end
 
 -- 部品の数の上限（伊賀1 の陣は 976、伊賀4 は 1883）と、明かり（PointLight。炎を含む）・炎の数の上限。朝の霧の中で、篝火が
 -- 拠点の目印になる
-Koga1Jin.BUHIN_MAX = 1200
+Koga1Jin.BUHIN_MAX = 1500
 Koga1Jin.AKARI_MAX = 16
 Koga1Jin.HONOO_MAX = 14
 
@@ -48,15 +77,17 @@ Koga1Jin.JIN = {
 		dogu = { "KagaribiHi", "Sakamogi", "Sakamogi", "Tate", "Takataba" },
 		doguHen = "S",
 	},
-	-- 東の沢（水場の陣）
+	-- 東の沢（水場の陣）。東の沢と西の林は、中に枯れ草が茂る（大火計地域。#654）
 	HigashiSawa = {
 		tatemono = { { mono = "Bakusha", hen = "E" } },
 		dogu = { "KagaribiHi", "Ido", "Oke", "Kuruma", "Tawara2" },
+		kusa = 42,
 	},
 	-- 西の林（杉を伐り出した陣）
 	NishiHayashi = {
 		tatemono = { { mono = "Bakusha", hen = "W" } },
 		dogu = { "KagaribiHi", "Maki", "Maki", "Sakamogi", "KurumaNi" },
+		kusa = 42,
 	},
 	-- 東の陣（狐白の分身。白い幕舎と高い物見櫓）
 	HigashiJin = {

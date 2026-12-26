@@ -152,6 +152,8 @@ export type Gyo = {
 	saku: number?,
 	dogu: { string }?,
 	doguHen: string?,
+	-- 範囲の中に散らす枯れ草の株の数（#654。省くと無し）
+	kusa: number?,
 }
 Iga4Jin.JIN = {
 	-- 連合の本陣（伊賀・風魔・甲賀の紋を交互に）
@@ -1234,6 +1236,63 @@ local function mokusaku(ba: Ba, group: string, saku: Saku, t0: number, t1: numbe
 end
 
 -- 拠点 id の陣を並べる
+-- 枯れ草の株（#654）。葉の数・厚み・根元の幅・高さ・外への傾き（度）と、範囲の縁から空ける幅、葉の色。葉は先の細い薄いくさび。
+-- 当たりは付かない（ShogaiService は名前で選ぶ）
+local KUSA = {
+	ha = 5,
+	atsusa = 0.16,
+	haba = 0.7,
+	takasa = { 3.4, 5.4 },
+	katamuki = { 8, 26 },
+	fuchi = 7,
+	iro = { { 196, 168, 96 }, { 172, 142, 76 }, { 150, 136, 70 } },
+}
+
+-- 拠点の範囲の中に、枯れ草の株を kazu 個散らす。升目に 1 つずつ、升の中でずらして置き、道の踏み跡とサーバーが置く物の周りは空ける
+local function kusaChirasu(
+	ba: Ba,
+	group: string,
+	kyoten: { x: number, z: number, sizeX: number, sizeZ: number },
+	kazu: number
+)
+	local hx, hz = kyoten.sizeX / 2 - KUSA.fuchi, kyoten.sizeZ / 2 - KUSA.fuchi
+	local n = math.max(1, math.ceil(math.sqrt(kazu)))
+	local masuX, masuZ = hx * 2 / n, hz * 2 / n
+	local tane = 654 + math.abs(kyoten.x) * 7 + math.abs(kyoten.z)
+	local function ran(): number
+		tane = (tane * 1103 + 12345) % 65536
+		return tane / 65536
+	end
+	local nokori = kazu
+	for index = 0, n * n - 1 do
+		local x = kyoten.x - hx + (index % n + 0.2 + 0.6 * ran()) * masuX
+		local z = kyoten.z - hz + (index // n + 0.2 + 0.6 * ran()) * masuZ
+		local akeru = nokori <= 0
+		for _, s in ba.sakeru do
+			akeru = akeru or (x > s[1] - 1 and x < s[2] + 1 and z > s[3] - 1 and z < s[4] + 1)
+		end
+		if akeru then
+			continue
+		end
+		nokori -= 1
+		for ha = 1, KUSA.ha do
+			local muki = 360 * (ha + 0.5 * ran()) / KUSA.ha
+			local takasa = KUSA.takasa[1] + (KUSA.takasa[2] - KUSA.takasa[1]) * ran()
+			local katamuki = KUSA.katamuki[1] + (KUSA.katamuki[2] - KUSA.katamuki[1]) * ran()
+			-- 根元を株の真ん中に寄せ、+Z の側（muki の向き）へ倒す
+			local soto = 0.2 + math.sin(math.rad(katamuki)) * takasa / 2
+			local u, v = math.sin(math.rad(muki)) * soto, math.cos(math.rad(muki)) * soto
+			local y = math.cos(math.rad(katamuki)) * takasa / 2 - 0.2
+			local iro = KUSA.iro[1 + math.floor(ran() * #KUSA.iro)]
+			D.oku(ba.k, group, "KusaHa", x + u, y, z + v, KUSA.atsusa, takasa, KUSA.haba, iro, "Fabric", {
+				yaw = muki,
+				pitch = katamuki,
+				shape = "Wedge",
+			})
+		end
+	end
+end
+
 local function jin(ba: Ba, id: string)
 	local k = ba.k
 	local kyoten = k.kosei.kyoten[id]
@@ -1490,6 +1549,9 @@ local function jin(ba: Ba, id: string)
 				nokori -= nagasa
 			end
 		end
+	end
+	if gyo.kusa then
+		kusaChirasu(ba, group, kyoten, gyo.kusa)
 	end
 	noseru(ba, kara, jimenOf(ba, kyoten.x, kyoten.z) - Iga4Jin.SHIZUMI)
 	ba.uchiwake.kyoten[id] = #k.list - kara
