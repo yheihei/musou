@@ -79,6 +79,11 @@
 | `Serifu.KyuchiOreiUka` | 宇迦 | 借りができたわね。…急ぎましょう | Looks like I owe you one. ...Let's hurry. |  |
 | `Serifu.KyuchiFukakuFukuheiOto` | 於兎 | わっ、囲まれてる！？ いつの間に…！ | Whoa, we're surrounded!? Since when...! | 開発の文 |
 | `Serifu.KyuchiFukakuFukuheiUka` | 宇迦 | …不覚ね。狐たちにも気付かせないなんて | ...Careless of me. Not even my foxes noticed. | 開発の文 |
+| `Serifu.KyuchiFukakuRakusekiUka` | 宇迦 | 道が塞がれた…！ 囲まれているわ！ | The road is blocked...! We're surrounded! | 落石（見た目 `Rakuseki`。#665） |
+| `Serifu.KyuchiFukakuHinoteOto` | 於兎 | あつっ！ 火だよ、火！ 誰か来てー！ | Hot, hot! Fire, there's fire! Somebody help! | 大火計（見た目 `Hinote`。#665） |
+| `Serifu.KyuchiFukakuBunshinKonga` | コンガ | 狐白が、ふたり…！？ どっちが本物なの！？ | Two Kohakus...!? Which one is real!? | 分身（見た目 `Bunshin`。#665） |
+| `Serifu.KyuchiFukakuFukuheiKonga` | コンガ | うわっ、後ろからも…！ 囲まれちゃったよ！ | Whoa, from behind too...! They've got us surrounded! | 開発の文（#665） |
+| `Serifu.KyuchiOreiKonga` | コンガ | ありがとう…！ 橋で、みんなを待ってるね | Thank you...! I'll be waiting for everyone at the bridge. | #665 |
 
 ### 退避・離脱、負け、時間切れ（ゴコウの 1 行のほかは開発の文）
 

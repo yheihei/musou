@@ -19625,6 +19625,8 @@ local Config: Config = {
 			Hayai = { KogekiBai = 1.2 },
 			Naka = { KogekiBai = 1 },
 			Osoi = { KogekiBai = 0.85 },
+			-- 広い戦場で何本も離れた谷を順に救う行（#665 #656。甲賀2 の作り直し）。仮の値で、近くで見ている時の減りを測って決める
+			Yowai = { KogekiBai = 0.6 },
 		},
 		-- 士気の上下の組（行の shiki）。本文の仮の値「救えた +8、倒された 味方 −15・敵 +10」
 		-- Karui は、救えなくても勝ち目が残る軽い組（#540。本人 2026-12-13「実質伏兵を救えなかっただけで士気がどんどんおちる」。
@@ -19639,6 +19641,11 @@ local Config: Config = {
 			-- 糸の罠に囲まれた将は糸脈で弱体化する（#372。Jakutai 節）
 			Ito = { Araware = "Kumoito", Jakutai = "Shimyaku" },
 			Kitsunebi = { Araware = "Kitsunebi" },
+			-- 甲賀2 の 3 本の谷の災難（#665）。落石と大火計は秘計（行の hikei）が一緒に起き、分身は狐火の柱で 2 人出る。演出は今ある
+			-- 種類を使い、不覚の台詞の表 Kyuchi.luau の FUKAKU を分けるための行
+			Rakuseki = { Araware = "Tsuchikemuri" },
+			Hinote = { Araware = "Tsuchikemuri" },
+			Bunshin = { Araware = "Kitsunebi" },
 		},
 	},
 

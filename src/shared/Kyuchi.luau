@@ -51,6 +51,14 @@
 --   入った組の全員が「救え」を出してよくなった見回りで 1 本にまとめる（shiraseToru・shiraseMatomeOf。「カルマ・アトザ・
 --   アウンが糸脈で弱体化！」。組の最後の台詞の後）。片付いた行は待たない
 -- - 弱体（#372）: 見た目の種類の欄 Jakutai（jakutaiOf）を持つ行に囲まれた将に掛ける。掛け外しは Jakutai.luau
+-- - 行の省ける欄（#665。省いた行は今までどおり。動かす側は KyuchiService）
+--   - fukuhei2: 2 隊で囲む。頭は将をはさんで反対側に出し（kashiraIchiOf）、輪の席は 1 つおきに分ける（narabiOf）。両方の頭を
+--     倒すまで救えない（fukuheiMatome。兵は 2 隊の合計）
+--   - kashiraDake: 囲む兵が尽きても救えたにしない（頭を倒した時だけ）。どちらの隊が尽きても、頭と将の斬り合いは続く
+--     （JoninService の kakomiKumi）
+--   - kaifuku: 救えた時に、将の体力を最大のこの割合まで戻す（kaifukuOf。段の効果 JoninKaifuku も同じ計算）
+--   - oreiNashi: お礼を言わない。hikei と kemuri は、予兆に起こす秘計と、囲みの間の煙の柱
+-- - 体力の下限（段の表の欄 shita。#665）: 書いた段の番の間、書いた将の体力を下限より減らさない。囲まれている間は外す（shitaOf）
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
@@ -176,6 +184,8 @@ Kyuchi.OREI = {
 	-- 甲賀2 の退く途中の伏兵（#660）で囲まれる 2 人
 	KariOtoKo = { hyojo = "Yorokobi", id = "KyuchiOreiOto" },
 	KariUkaKo = { hyojo = "Tsujo", id = "KyuchiOreiUka" },
+	-- 甲賀2 の狐白の分身（#665）で囲まれるコンガ
+	KariKongaKo = { hyojo = "Yorokobi", id = "KyuchiOreiKonga" },
 } :: { [string]: { hyojo: RemoteSchema.Hyojo, id: string } }
 
 function Kyuchi.oreiOf(joninId: string): { hyojo: RemoteSchema.Hyojo, id: string }?
@@ -196,6 +206,17 @@ Kyuchi.FUKAKU = {
 		-- 甲賀2 の退く途中の伏兵（#660）
 		KariOtoKo = { hyojo = "Odoroki", id = "KyuchiFukakuFukuheiOto" },
 		KariUkaKo = { hyojo = "Kumon", id = "KyuchiFukakuFukuheiUka" },
+		KariKongaKo = { hyojo = "Odoroki", id = "KyuchiFukakuFukuheiKonga" },
+	},
+	-- 甲賀2 の 3 本の谷の災難（#665）: 落石・大火計・狐白の分身
+	Rakuseki = {
+		KariUkaKo = { hyojo = "Odoroki", id = "KyuchiFukakuRakusekiUka" },
+	},
+	Hinote = {
+		KariOtoKo = { hyojo = "Kumon", id = "KyuchiFukakuHinoteOto" },
+	},
+	Bunshin = {
+		KariKongaKo = { hyojo = "Odoroki", id = "KyuchiFukakuBunshinKonga" },
 	},
 	-- 伊賀4 の 2 段の伏せ鉄砲（#407）
 	FuseTeppo = {
@@ -523,7 +544,7 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 				end
 			elseif not fukuhei.kashira then
 				table.insert(dekigoto, owaru(wana, "Tasuketa", "Kashira", now))
-			elseif fukuhei.heisu <= 0 then
+			elseif fukuhei.heisu <= 0 and not wana.teigi.kashiraDake then
 				table.insert(dekigoto, owaru(wana, "Tasuketa", "Zenmetsu", now))
 			else
 				wana.hajimeHeisu = math.max(wana.hajimeHeisu or 0, fukuhei.heisu)
@@ -696,10 +717,49 @@ local function chushinGawaOf(ichi: Point, chushin: Point, zure: number): Point
 	return { x = ichi.x + dx / nagasa * zure, z = ichi.z + dz / nagasa * zure }
 end
 
--- 伏兵の頭の部隊を出す場所。将の位置 ichi から、地域の中心 chushin の側へ KashiraZure
-function Kyuchi.kashiraIchiOf(ichi: Point, chushin: Point, params: Params?): Point
+-- 伏兵の頭の部隊を出す場所。将の位置 ichi から、地域の中心 chushin の側へ KashiraZure。2 隊目（ban = 2。#665）は、将をはさんで
+-- 反対側
+function Kyuchi.kashiraIchiOf(ichi: Point, chushin: Point, params: Params?, ban: number?): Point
 	local p = params or Config.Kyuchi
-	return chushinGawaOf(ichi, chushin, p.KashiraZure)
+	return chushinGawaOf(ichi, chushin, if ban == 2 then -p.KashiraZure else p.KashiraZure)
+end
+
+-- 行 teigi で囲む伏兵の部隊 ID（1 隊目、あれば 2 隊目 fukuhei2。#665）
+function Kyuchi.fukuheiListOf(teigi: Dankai.Kyuchi): { string }
+	local list = { teigi.fukuhei }
+	if teigi.fukuhei2 then
+		table.insert(list, teigi.fukuhei2)
+	end
+	return list
+end
+
+-- 囲む伏兵の隊ごとの今 list を、1 行の今にまとめる（#665。頭はどれか 1 人でも生きているか、兵数は合計。1 隊ならそのまま）
+function Kyuchi.fukuheiMatome(list: { Fukuhei }): Fukuhei
+	local matome: Fukuhei = { kashira = false, heisu = 0 }
+	for _, tai in list do
+		matome.kashira = matome.kashira or tai.kashira
+		matome.heisu += tai.heisu
+	end
+	return matome
+end
+
+-- 将の体力 health を、最大 max の割合 wariai まで戻した値（#665。今がそれより多ければ、そのまま）
+function Kyuchi.kaifukuOf(health: number, max: number, wariai: number): number
+	return math.max(health, max * math.clamp(wariai, 0, 1))
+end
+
+-- 段の表の欄 shita（体力の下限。#665）で、段 dan の番の今、将 id に付ける下限の割合。段の外・書いていない将・囲まれている間
+-- （kakomare）は nil（下限なし）
+function Kyuchi.shitaOf(
+	shita: { dan: { string }, jonin: { string }, wariai: number }?,
+	dan: string?,
+	id: string,
+	kakomare: boolean
+): number?
+	if not shita or not dan or kakomare then
+		return nil
+	end
+	return if table.find(shita.dan, dan) and table.find(shita.jonin, id) then shita.wariai else nil
 end
 
 -- 伏兵の場所に出る罠の主（行の欄 nushiSoba。#500）の部隊を出す場所。最初に囲まれる将の位置 ichi から、地域の中心 chushin の
@@ -710,17 +770,25 @@ function Kyuchi.nushiIchiOf(ichi: Point, chushin: Point, params: Params?): Point
 end
 
 -- 囲んでいる間、囲む部隊に付ける個体の並び方（#356。部隊の省ける欄。KotaiNarabi.luau）。囲まれた将 shoId を中心に、
--- 半径 WaHankei の輪に WaKazu の席
-function Kyuchi.narabiOf(shoId: string, params: Params?): KotaiNarabi.Narabi
+-- 半径 WaHankei の輪に WaKazu の席。2 隊で囲む行（taiKazu = 2。#665）は、ban 番目の隊が 1 つおきの席を半分ずつ使う
+function Kyuchi.narabiOf(shoId: string, params: Params?, ban: number?, taiKazu: number?): KotaiNarabi.Narabi
 	local p = params or Config.Kyuchi
-	return { shurui = "Wa", jonin = shoId, hankei = p.WaHankei, kazu = p.WaKazu }
+	local tai = math.max(taiKazu or 1, 1)
+	return {
+		shurui = "Wa",
+		jonin = shoId,
+		hankei = p.WaHankei,
+		kazu = math.ceil(p.WaKazu / tai),
+		tobi = if tai > 1 then tai else nil,
+		hajime = if tai > 1 then (ban or 1) - 1 else nil,
+	}
 end
 
 -- 囲んでいる間、囲む部隊に付ける枠の優先（#356。部隊の省ける欄。その部隊の個体を先に出す数 = 輪の席の数。GeninKotai.luau の
--- 「先に出す数」）
-function Kyuchi.wakuSakiOf(params: Params?): number
+-- 「先に出す数」）。taiKazu 隊で囲む行は、席と同じく隊ごとに分ける（#665）
+function Kyuchi.wakuSakiOf(params: Params?, taiKazu: number?): number
 	local p = params or Config.Kyuchi
-	return p.WaKazu
+	return math.ceil(p.WaKazu / math.max(taiKazu or 1, 1))
 end
 
 -- 名前を 1 本にまとめる（「令・紫苑」。知らせと同じまとめ方。長ければ「カルマら3人」）
@@ -913,15 +981,28 @@ function Kyuchi.kensa(
 		if teigi.chiiki.size.x <= 0 or teigi.chiiki.size.z <= 0 then
 			table.insert(mondai, `窮地 {id} の地域の大きさが 0 以下`)
 		end
-		if machi[teigi.fukuhei] == nil then
-			table.insert(mondai, `窮地 {id} の伏兵 {teigi.fukuhei} が、将の率いる待つ部隊に無い`)
-		elseif (heisuOf(teigi.fukuhei) or 0) <= 0 then
-			table.insert(mondai, `窮地 {id} の伏兵 {teigi.fukuhei} の兵数が Butai 節の Heisu に無い`)
+		for _, tai in Kyuchi.fukuheiListOf(teigi) do
+			if machi[tai] == nil then
+				table.insert(mondai, `窮地 {id} の伏兵 {tai} が、将の率いる待つ部隊に無い`)
+			elseif (heisuOf(tai) or 0) <= 0 then
+				table.insert(mondai, `窮地 {id} の伏兵 {tai} の兵数が Butai 節の Heisu に無い`)
+			end
+			if fukuhei[tai] then
+				table.insert(mondai, `窮地 {id} の伏兵 {tai} は {fukuhei[tai]} も使う`)
+			end
+			fukuhei[tai] = id
 		end
-		if fukuhei[teigi.fukuhei] then
-			table.insert(mondai, `窮地 {id} の伏兵 {teigi.fukuhei} は {fukuhei[teigi.fukuhei]} も使う`)
+		local kaifuku = teigi.kaifuku
+		if kaifuku ~= nil and not (kaifuku > 0 and kaifuku <= 1) then
+			table.insert(
+				mondai,
+				`窮地 {id} の戻す体力の割合（kaifuku）は 0 より大きく 1 以下にする`
+			)
 		end
-		fukuhei[teigi.fukuhei] = id
+		local hikei = teigi.hikei
+		if hikei ~= nil and hikei.shurui ~= "Rakuseki" and hikei.shurui ~= "Daikakei" then
+			table.insert(mondai, `窮地 {id} の秘計 {tostring(hikei.shurui)} は、落石か大火計にする`)
+		end
 		-- 罠の主（#343）は、将の率いる待つ部隊で、兵数がある（何行でも同じ主を書ける。伏兵の頭の部隊とは別の部隊）
 		local nushi = teigi.nushi
 		if nushi ~= nil then
@@ -949,10 +1030,11 @@ function Kyuchi.kensa(
 			if not mikataSho(sho) then
 				table.insert(mondai, `窮地 {id} の相手 {sho} が味方軍の部隊の将に無い`)
 			end
-			local orei = Kyuchi.oreiOf(sho)
-			if not orei then
+			-- お礼を出さない行（oreiNashi。#665）は、お礼の台詞が無くてよい
+			local orei = if teigi.oreiNashi then nil else Kyuchi.oreiOf(sho)
+			if not orei and not teigi.oreiNashi then
 				table.insert(mondai, `窮地 {id} の相手 {sho} のお礼の台詞が無い`)
-			elseif not serifu(orei.id) then
+			elseif orei and not serifu(orei.id) then
 				table.insert(
 					mondai,
 					`窮地 {id} の相手 {sho} のお礼の台詞 {orei.id} が台詞の表に無い`
