@@ -1472,7 +1472,7 @@ function JoninService.setHikeiHosei(id: string, hikeiId: string, modifiers: { St
 end
 
 -- 敵軍の将 id が、体の戦いで先に狙う味方軍の将 → 将の ID（#651 の本人の選択 2026-12-26「将も狙わせる。伏兵の頭が、囲んだ味方の将を
--- 近くでも斬りに行く」。窮地の伏兵の頭に KyuchiService が付ける。戦闘が終わると消える）。このファイルはローカルの数が上限に近いので、
+-- 近くでも斬りに行く」。窮地の伏兵の頭に KyuchiService、無限の追手に OiteMugenService が付ける（#667）。戦闘が終わると消える）。このファイルはローカルの数が上限に近いので、
 -- モジュールの表に持つ
 JoninService.neraiSho = {} :: { [string]: string }
 
@@ -1487,6 +1487,13 @@ end
 -- 敵軍の将 id に、先に狙う味方軍の将 sho を付ける（nil で外す）
 function JoninService.setNeraiSho(id: string, sho: string?)
 	JoninService.neraiSho[id] = sho
+end
+
+-- 将 id を、敵軍の将に先に狙わせてよいか（#667。戦場にいて、倒れていない）。戦場を離れた将・乗り物の上の将など、いても狙えない将が
+-- 増えたら、ここで外す
+function JoninService.neraeruKa(id: string): boolean
+	local jonin = JoninService.get(id)
+	return jonin ~= nil and not Jonin.isDefeated(jonin)
 end
 
 -- 敵軍の将 id が先に狙う味方軍の将（いなければ nil）

@@ -22,6 +22,8 @@
 --   残りが Config.Dankai.SeigenKiken 秒以下で色を替える。目標の文は真ん中のまま、秒はその右に置き、右へはみ出す時は
 --   行ごと左へ寄せ、入らなければ字を MOJI_MIN まで縮め、それでも入らない狭い画面では文と秒を合わせて真ん中に置く。
 --   確かめる用に、秒の札（MokuhyoNokori）の Attribute の Nokori に出している秒（出していなければ空）を書く
+-- - 残りの秒を出す耐える段（#667。段の欄 nokoriByo）も同じ札に出す。過ぎれば済む秒なので、残りが少なくなっても色は替えない
+--   （Attribute の Dankai.SEIGEN_TAERU_ATTRIBUTE）
 -- - 隊の到着の段（#657。条件 TaiTochaku）は、同じ札にまだ着いていない隊の数を「あと 2 隊」と出す（workspace の Attribute。
 --   Dankai.nokoriTaiFugoOf）。数が減った時は、札の字を少しの間だけ大きくする（1 隊ずつ渡り切るのが目に入るように）
 
@@ -152,7 +154,9 @@ function MokuhyoGyoController.start()
 		end
 		local text = BattleStatus.formatRemaining(nokori)
 		nokoriLabel.Text = text
-		nokoriLabel.TextColor3 = if math.ceil(nokori) <= Config.Dankai.SeigenKiken then NOKORI_KIKEN_IRO else IRO
+		local kiken = math.ceil(nokori) <= Config.Dankai.SeigenKiken
+			and workspace:GetAttribute(Dankai.SEIGEN_TAERU_ATTRIBUTE) ~= true
+		nokoriLabel.TextColor3 = if kiken then NOKORI_KIKEN_IRO else IRO
 		nokoriLabel:SetAttribute("Nokori", text)
 	end
 
