@@ -3269,6 +3269,24 @@ function EnemyService.remove(model: Model): boolean
 	return true
 end
 
+-- 生きている敵を、歩かせずに (x, z) へ移す（橋が落ちた時。#666）。元の位置と移した先に登場と同じ煙を出す。吹き飛んでいる・
+-- 倒れている間か、置けなければ移さずに false
+function EnemyService.utsusu(model: Model, x: number, z: number): boolean
+	local enemy = enemies[model]
+	if not enemy or enemy.humanoid.Health <= 0 or Hanno.busy(enemy.body, os.clock()) then
+		return false
+	end
+	local kara = enemy.root.Position
+	if not Ground.placeCharacter(model, x, z) then
+		return false
+	end
+	Hanno.stopWalking(enemy.body)
+	enemy.root.AssemblyLinearVelocity = Vector3.zero
+	Vfx.smoke(kara)
+	Vfx.smoke(enemy.root.Position)
+	return true
+end
+
 -- 生きている敵を、origin から外へ吹き飛ばして消す（制圧した拠点に残っていた兵。#637）。remove と同じで、倒れたことにしない
 -- （撃破数・兵数・知らせは動かない）。飛び方はとどめの吹き飛び（Hanno.shitome）で、飛ばさない体（獣・R15 の体）はすぐ消す。
 -- 消したら true

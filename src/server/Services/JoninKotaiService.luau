@@ -3761,6 +3761,37 @@ function JoninKotaiService.tomeruDeUgoku(kotai: Kotai, now: number): boolean
 	return true
 end
 
+-- 上忍か首領 id を、歩かせずに (x, z) のあたりへ移す（橋が落ちた時。#666）。体が出ていれば、型と狙いをやめ、ほかの将の体に
+-- 重ならない位置に立たせ、元の位置と移した先に登場と同じ煙を出す。体が出ていないか、置けなければ、データの位置だけを移す
+-- （体が出ていて置けなければ、体の位置がデータに写るので false）。いなければ false
+function JoninKotaiService.utsusu(id: string, x: number, z: number): boolean
+	local kotai = kotaiOf[id]
+	if not kotai then
+		return JoninService.setPosition(id, { x = x, z = z })
+	end
+	local now = os.clock()
+	cancelRun(kotai, now)
+	Kamae.yameru(kotai, now)
+	kotai.hangeki = nil
+	yameKyotenKogeki(kotai)
+	setTarget(kotai, nil)
+	Hanno.stopWalking(kotai.body)
+	local kara = kotai.root.Position
+	-- 続けて何人も移すので、直前に移した体の位置から見る
+	Kasanari.wasureru("Jonin")
+	local px, pz = Kasanari.shoDasuIchi(x, z, kotai.body.radius, id)
+	px, pz = MichiShohekiService.clamp(px, pz)
+	if not Ground.placeCharacter(kotai.model, px, pz) then
+		return false
+	end
+	kotai.root.AssemblyLinearVelocity = Vector3.zero
+	JoninService.setPosition(id, { x = px, z = pz })
+	kotai.groundPoint = { x = px, z = pz }
+	Vfx.smoke(kara)
+	Vfx.smoke(kotai.root.Position)
+	return true
+end
+
 local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	syncHealth(kotai, jonin)
 	syncHeitanSetsudan(kotai, jonin)

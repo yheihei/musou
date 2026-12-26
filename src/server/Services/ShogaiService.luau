@@ -13,7 +13,7 @@
 --   - 建物と陣の道具（Config の Tatemono。蔵・櫓・幕舎・井戸・逆茂木・置き盾など）: Jin の下の Model ごとに、地面に立つ部品を
 --     近いものどうしでまとめ、角を囲む 1 つの箱（向きは一番大きい部品）。屋根・軒は入れない
 --   - 川（#658。配置の目印の欄 kawa の四角。KukakuService.kawaOf）: 四角いっぱいの箱。岸の高さから Takasa まで立てるので、橋の外では
---     岸の縁で止まる。プレースの部品は読まないので、灰箱の区画でも置く
+--     岸の縁で止まる。プレースの部品は読まないので、灰箱の区画でも置く。橋が落ちたら kawaNaosu で置き直す（#666）
 -- - 当たりの高さは部品の下の端から Takasa（跳んでも越えない）。下へ Shita 伸ばす。梢・屋根の高さまでは作らない
 -- - 衝突のグループは Shogai（プレイヤーと両軍の個体）。陣幕・柵は Config の KabeKotai が false なら ShogaiPlayer
 --   （プレイヤーだけ）。どちらも Default とぶつからないので、グループを指定しない地面の光線（Ground）には当たらない。
@@ -496,6 +496,26 @@ local function apply(): string
 	return `ステージ {id} に当たりを置いた（木 {placed.ki}・竹束 {placed.takezaba}・陣幕と柵 {placed.kabe}・建物 {placed.tatemono}・川 {placed.kawa}）`
 end
 
+-- 川の壁だけを、今の川の四角（KukakuService.kawaOf）でその場で置き直し、個体が回り込む索引も作り直す（橋が落ちた時。#666。
+-- 次のコマまで待たない）。川の当たりは、作る順の最後に並ぶ（build）。当たりを置いていなければ何もせず false
+function ShogaiService.kawaNaosu(): boolean
+	local placed = current
+	if not placed then
+		return false
+	end
+	for index = 1, placed.kawa do
+		local part = placed.folder:FindFirstChild(`Kawa{index}`)
+		if part then
+			part:Destroy()
+		end
+	end
+	local mono = table.move(placed.mono, 1, #placed.mono - placed.kawa, 1, {})
+	placed.kawa = kawaOku(placed.stageId, placed.kukaku, placed.folder, mono)
+	placed.mono = mono
+	placed.sakuin = Shogai.sakuin(Shogai.tsunagu(mono, Config.Shogai.Tsunagu), Config.Shogai.Masu)
+	return true
+end
+
 local function naosu()
 	if yoyaku then
 		return
@@ -561,6 +581,7 @@ local function describe(): { [string]: any }
 		takezaba = placed.takezaba,
 		kabe = placed.kabe,
 		tatemono = placed.tatemono,
+		kawa = placed.kawa,
 		tomeru = #placed.mono,
 	}
 	local member = {}
@@ -625,7 +646,7 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpShogai",
 		"",
-		"障害物の当たりを置いているか・設定・区画・数（木 ki・竹束 takezaba・陣幕と柵 kabe・建物と陣の道具 tatemono・"
+		"障害物の当たりを置いているか・設定・区画・数（木 ki・竹束 takezaba・陣幕と柵 kabe・建物と陣の道具 tatemono・川 kawa・"
 			.. "個体を止めて回り込む相手 tomeru）・"
 			.. "出撃メンバーの位置と一番近い当たりまでの水平の距離（member）・作るときの問題（mondai）を返す",
 		function()

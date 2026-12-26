@@ -97,4 +97,13 @@ function HashiOchi.waOf(naka: Butai.Point, index: number, kazu: number, hankei: 
 	return { x = naka.x + math.cos(kaku) * hankei, z = naka.z + math.sin(kaku) * hankei }
 end
 
+-- 点の並びをたどる長さ
+function HashiOchi.nagasaOf(ten: { Butai.Point }): number
+	local nagasa = 0
+	for index = 2, #ten do
+		nagasa += Butai.distance(ten[index - 1], ten[index])
+	end
+	return nagasa
+end
+
 return HashiOchi

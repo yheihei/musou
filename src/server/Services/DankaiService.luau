@@ -145,6 +145,25 @@ function DankaiService.imaOf(): string?
 	return if dan then dan.id else nil
 end
 
+-- 段 danId（省くと今の段）の間の再出撃を絞る拠点（欄 saishutsugeki。#666）。欄が無いか、段が無ければ nil
+function DankaiService.saishutsugekiOf(danId: string?): string?
+	local ima = state
+	local teigi = if ima then Dankai.get(ima.stageId) else nil
+	if not ima or not teigi then
+		return nil
+	end
+	if not danId then
+		local dan = teigi.dan[ima.ima]
+		return if dan then dan.saishutsugeki else nil
+	end
+	for _, dan in teigi.dan do
+		if dan.id == danId then
+			return dan.saishutsugeki
+		end
+	end
+	return nil
+end
+
 -- 拠点 kyotenId を、この出撃で味方軍が 1 度でも制圧したか（取り返されても true のまま。段の条件の Seiatsu と同じ記録）。
 -- 段階の目標の無いステージとロビーでは false
 function DankaiService.seiatsuZumi(kyotenId: string): boolean

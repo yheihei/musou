@@ -1172,17 +1172,35 @@ end
 -- 部隊を拠点の中心へ移し、その拠点に着いたことにする（目的地を外し、交戦をやめさせる。確認用の窓口が使う）。
 -- 部隊がいないか、拠点が出撃したステージの配置に無ければ false
 function ButaiService.placeAt(id: string, kyotenId: string): boolean
-	local butai = find(id)
 	local center = ButaiService.kyotenPosition(kyotenId)
-	if not butai or not center then
+	return center ~= nil and ButaiService.utsusu(id, center, kyotenId)
+end
+
+-- 部隊を point へ移し、拠点 kyotenId に着いたことにする（交戦をやめさせ、目的地を外す。橋が落ちた時に、岸の
+-- 隊を陣へ移すのに使う。#666）。部隊がいなければ false
+function ButaiService.utsusu(id: string, point: Butai.Point, kyotenId: string): boolean
+	local butai = find(id)
+	if not butai then
 		return false
 	end
 	stopKosen(id)
 	ridatsuOf[id] = nil
-	butai.position = { x = center.x, z = center.z }
+	butai.position = { x = point.x, z = point.z }
 	butai.kyoten = kyotenId
 	Butai.setMokutekichi(butai, nil)
 	geigekiOf[id] = nil
+	publish(butai)
+	return true
+end
+
+-- 部隊が最後に着いた拠点を kyotenId に替える（位置・交戦・目的地は変えない。橋が落ちて、川の向こうの拠点を覚えている部隊の
+-- 直し。#666）。部隊がいなければ false
+function ButaiService.setKyoten(id: string, kyotenId: string): boolean
+	local butai = find(id)
+	if not butai then
+		return false
+	end
+	butai.kyoten = kyotenId
 	publish(butai)
 	return true
 end
