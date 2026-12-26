@@ -1548,6 +1548,11 @@ function JoninService.setRidatsu(id: string, mokutekichi: () -> Jonin.Point?): b
 	tomeruIchiOf[id] = nil
 	poisonOf[id] = nil
 	JoninService.setMuteki(id, "Ridatsu", math.huge)
+	-- 差し替えた時の複製は印が付く前なので、部隊を失った将が挑発（Chohatsu）と書かれている。印を付けた後に書き直す
+	local jonin = find(id)
+	if jonin then
+		publish(jonin)
+	end
 	return true
 end
 

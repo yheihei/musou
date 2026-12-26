@@ -77,7 +77,7 @@
 - 戦闘中に落ちる橋（#666。どのステージでも使える。計算は `src/shared/HashiOchi.luau`、進めるのは HashiService、見た目は `HashiOchiController`、値は `Config.luau` の HashiOchi 節）
   - 効果 `{ shurui = "HashiOchi", okure?, kyoten? }`。`okure` 秒の後に爆ぜ、火花はその `Yokoku` 秒前から散る。橋は区画の直下の Model `Hashi` で、落ち方と爆発は勝った後のシーンの `Kuzusu` と同じ。Model が無い区画（灰箱）は見た目だけ飛ばす。待つ間に戦闘が終わったら落とさない
   - 岸の人: 爆ぜる時に橋の上（Model の範囲も含む）と味方の本陣の側の岸にいる人を移す。プレイヤー・味方の将と隊・将へ走る増援は橋向こうの陣へ、敵の将と隊はその奥へ。防衛の方針の隊と拠点の守備の隊は残す（橋の上にいたら岸の拠点へ戻す）。首領は、とどまる範囲の中心ごと移す。陣は、効果の `kyoten`、段の欄 `saishutsugeki`、川を渡るつながりの向こうの端、の順に決める。人物 ID では選ばないので、離れる将がいる段では、移した後に離れさせる
-  - 川: 人を移してから、橋の所で分けた四角を `Kawa.tsunagu` で 1 枚につなぎ、壁と回り込みの索引をその場で作り直す（`ShogaiService.kawaNaosu`）。方針の道のりは、落石の岩と同じ見方で両軍とも通れない（`RakusekiService.setHashiOchi`）。兵站線は切らないので、孤立・補充・再出撃の候補は変わらない。増援は、本陣へ戻る道を川の手前で切り、将と同じ岸に出す（`HoshinService.zoenMichiOf`）
+  - 川: 人を移してから、橋の所で分けた四角を `Kawa.tsunagu` で 1 枚につなぎ、壁と回り込みの索引をその場で作り直す（`ShogaiService.kawaNaosu`）。方針の道のりは、落石の岩と同じ見方で両軍とも通れない（`RakusekiService.setHashiOchi`）。兵站線は切らないので、孤立・補充・再出撃の候補は変わらない（倒れた将の再起先だけは、渡れない手前の岸の拠点を外す。`GundanService.saikiDame`。ほかに使える拠点が無ければ倒れたまま）。増援は、本陣へ戻る道を川の手前で切り、将と同じ岸に出す（`HoshinService.zoenMichiOf`）
   - 戻す: 待機中に戻った時と出撃の始め。勝った後のシーンの間も落ちたまま（橋の Attribute `Ochita` を見て、シーンの `Kuzusu` は爆発ごと飛ばす）。後から読み込んだ人の画面でも落ちて見えるように、落ち切る頃にサーバーでも透明にする
   - 再出撃を絞る: 段の欄 `saishutsugeki = "<拠点 ID>"`。番の間の再出撃を、その拠点の退避地点（目印 `TaihiChiten`。本陣でない拠点にも置ける。無ければ退避側）だけにする。敵が近くても、拠点が敵の物でも変えず、保護を付ける（`Saishutsugeki.ikisaki` の `shitei`）
   - 窓口: `DumpHashi`（どちらの岸に誰がいるか `kishi`・通れない軍 `wataru`・移した人 `kiroku`）、`OtosuHashi [秒] [拠点 ID]`（段を待たずに落とす）、`ModosuHashi`（戻す。移した人は戻らない）、`SetShiteiSaishutsugeki <拠点 ID|off>`（再出撃を絞る拠点の差し替え。行き先は `DumpHeiryoku <プレイヤー名>`）
