@@ -38,6 +38,19 @@
 -- - 追う相手は、歩いて行ける出撃メンバーから選ぶ（岩の向こうの近い人でなく、行ける人）。誰へも行けないまま TankiKireMachi 秒
 --   続いたら退かせる（将は幻として消え、枠が空いて、次の番でまた出撃する拠点から出る）
 -- - 部隊を率いる追手には使わない（部隊のデータは相手の軍の拠点の中も通るので、岩を回って来る。今までどおり）
+--
+-- 常に決めた数だけ出しておく（表の欄 doji。#667 の本人の依頼 2026-12-27「その間3分間、敵上忍が常時3体ずつになるように無限に
+-- やってきて」）。doji を書いた表だけ、間隔でなく空きの数で判断する（書かない表は上のまま）
+-- - 出ている名の無い枠（段の効果で先に出した枠 sakiDashi も）が doji より少なければ、空き 1 つごとに秒を数えて出す
+--   （State の aki）。始まりの分は待たずに続けて出し、その後に空いた分は akiByo 秒の後
+-- - 出す拠点は kyotenList の順（kyotenOf・tsugiKyoten。1 回目から。同じ枠の 2 回目も、枠でなく順で決まる）
+-- - ichidoKiri の枠は、まだ出していない（Machi）間だけ選ぶ
+-- - owari の段が済んだら出さない（owaru）
+-- - 部隊を外したばかり・選べる枠が無い時は、次の刻みでもう 1 度見る（記録は増やさない）
+--
+-- 先に狙う相手の割り当て（neraiWariate。表の欄 nerai。#667）
+-- - 出ている追手の将 1 人に、並びの中の狙える将を 1 人ずつ。前の割り当ては保ち、狙えなくなった将の追手には、まだ誰も
+--   付いていない将を並びの順に付け直す。余った追手には付けない（今までどおり、いちばん近い出撃メンバーを追う）
 
 local Characters = require("./Characters")
 local Config = require("./Config")
@@ -105,6 +118,15 @@ export type State = {
 	-- 最後の判断で見送った理由（出したら nil）と、見送った回数
 	miokuri: Miokuri?,
 	miokuriKaisu: number,
+	-- ここから下は、欄 doji・kyotenList・owari のある表だけが使う（#667）
+	-- 空き 1 つごとの、次を出すまでの秒（短い順）
+	aki: { number },
+	-- 始まりの分を出し終えたか（後の空きは akiByo 秒待つ）
+	sorotta: boolean,
+	-- 終わりの段が済んだか（もう出さない）
+	owatta: boolean,
+	-- 次に出す拠点の、kyotenList の番号（1 から）
+	kyotenBan: number,
 }
 
 export type Ten = { x: number, z: number }
@@ -116,7 +138,19 @@ local function setteiOf(settei: Settei?): Settei
 end
 
 function OiteMugen.new(): State
-	return { hajimatta = false, nokori = 0, junban = 1, kaisu = 0, saigo = nil, miokuri = nil, miokuriKaisu = 0 }
+	return {
+		hajimatta = false,
+		nokori = 0,
+		junban = 1,
+		kaisu = 0,
+		saigo = nil,
+		miokuri = nil,
+		miokuriKaisu = 0,
+		aki = {},
+		sorotta = false,
+		owatta = false,
+		kyotenBan = 1,
+	}
 end
 
 -- ステージ stageId の無限の追手の表（Dankai.luau の oiteMugen）。無ければ nil
@@ -178,6 +212,42 @@ function OiteMugen.hajimeru(state: State, settei: Settei?)
 	state.nokori = setteiOf(settei).Kankaku
 end
 
+-- 終わりの段（表の欄 owari）が済んだ。もう次を出さない（#667）
+function OiteMugen.owaru(state: State)
+	state.owatta = true
+	table.clear(state.aki)
+end
+
+-- 次に出す拠点（#667）。kyotenList の無い表は、いつも kyoten。ある表は、前に出した拠点の次から順に見て、枠の軍の拠点
+-- （jibun が true）か、誰の拠点でも出す表（dareNoKyotenDemo）なら出す。出せる拠点が無ければ nil
+function OiteMugen.kyotenOf(teigi: Dankai.OiteMugen, state: State, jibun: (kyoten: string) -> boolean): string?
+	local list = teigi.kyotenList
+	if not list then
+		return teigi.kyoten
+	end
+	for zure = 0, #list - 1 do
+		local id = list[(state.kyotenBan - 1 + zure) % #list + 1]
+		if teigi.dareNoKyotenDemo or jibun(id) then
+			return id
+		end
+	end
+	return nil
+end
+
+-- 拠点 kyoten から出せたので、次の番をその次の拠点にする（kyotenList の無い表は何もしない）
+function OiteMugen.tsugiKyoten(teigi: Dankai.OiteMugen, state: State, kyoten: string)
+	local list = teigi.kyotenList
+	local bango = if list then table.find(list, kyoten) else nil
+	if list and bango then
+		state.kyotenBan = bango % #list + 1
+	end
+end
+
+-- 今の出撃で来襲の知らせを出すか（dashita の後に見る）。知らせを始まりの 1 回だけにする表（raishuIkkai）は、最初の 1 回だけ
+function OiteMugen.raishuKa(teigi: Dankai.OiteMugen, state: State): boolean
+	return not teigi.raishuIkkai or state.kaisu <= 1
+end
+
 -- 並び narabi を hajime 番から 1 周して、最初に条件に合う枠と番号を返す
 local function saishoOf(narabi: { Waku }, hajime: number, au: (Waku) -> boolean): (Waku?, number?)
 	local kazu = #narabi
@@ -203,24 +273,33 @@ local function handanOf(waku: Waku, jotai: WakuJotai?): Handan
 	return { miokuri = "WakuNashi" }
 end
 
+-- 様子 waku で、上忍が生きて出ている名の無い枠の数
+local function deteiruOf(hyo: WakuHyo, waku: { [string]: WakuJotai }): number
+	local kazu = 0
+	for _, item in hyo.mumei do
+		if waku[item.butai] == "Deteiru" then
+			kazu += 1
+		end
+	end
+	return kazu
+end
+
 -- 今、誰を出すか（先頭のコメントの「出撃の判断」）。記録は書き換えない
 function OiteMugen.erabu(teigi: Dankai.OiteMugen, hyo: WakuHyo, state: State, jokyo: Jokyo, settei: Settei?): Handan
 	if not jokyo.kyotenAri and not teigi.dareNoKyotenDemo then
 		return { miokuri = "KyotenNashi" }
 	end
-	-- 選べる枠（様子が分かり、上忍が出ておらず、同じ人物も出ていない）
+	local ichidoKiri = teigi.ichidoKiri
+	-- 選べる枠（様子が分かり、上忍が出ておらず、同じ人物も出ていない。1 度だけの枠は、まだ出していない間だけ）
 	local function eraberu(waku: Waku): boolean
 		local jotai = jokyo.waku[waku.butai]
+		if ichidoKiri and jotai ~= "Machi" and table.find(ichidoKiri, waku.butai) then
+			return false
+		end
 		return jotai ~= nil and jotai ~= "Deteiru" and not jokyo.ikiteru[waku.honnin]
 	end
 	if not jokyo.kirikae then
-		local deteiru = 0
-		for _, waku in hyo.mumei do
-			if jokyo.waku[waku.butai] == "Deteiru" then
-				deteiru += 1
-			end
-		end
-		if deteiru >= setteiOf(settei).MumeiMax then
+		if deteiruOf(hyo, jokyo.waku) >= (teigi.doji or setteiOf(settei).MumeiMax) then
 			return { miokuri = "Jogen" }
 		end
 		-- 名の無い枠は順を問わないので、今すぐ出せる枠を先に選ぶ（片付けや待ちの要る枠は、ほかに出せる枠が無いときだけ）
@@ -265,6 +344,46 @@ local function kakikomu(state: State, handan: Handan, settei: Settei?)
 	end
 end
 
+-- 欄 doji のある表の susumu（先頭のコメントの「常に決めた数だけ出しておく」）。空きの秒を dt 進め、空きの数にそろえてから、
+-- 待ち終えた空きがあれば判断する。出す・片付ける時だけ結果を返す。空きを消すのは、出せた後の dashita
+local function dojiSusumu(
+	teigi: Dankai.OiteMugen,
+	doji: number,
+	hyo: WakuHyo,
+	state: State,
+	dt: number,
+	jokyo: Jokyo,
+	settei: Settei?
+): Handan?
+	local aki = state.aki
+	for index in aki do
+		aki[index] -= dt
+	end
+	local kazu = math.max(doji - deteiruOf(hyo, jokyo.waku), 0)
+	while #aki < kazu do
+		table.insert(aki, if state.sorotta then teigi.akiByo or 0 else 0)
+	end
+	table.sort(aki)
+	while #aki > kazu do
+		table.remove(aki)
+	end
+	if kazu == 0 then
+		state.sorotta = true
+		return nil
+	end
+	if aki[1] > 0 then
+		return nil
+	end
+	local handan = OiteMugen.erabu(teigi, hyo, state, jokyo, settei)
+	if handan.katazuke then
+		aki[1] = setteiOf(settei).AkiMachi
+	elseif not handan.dasu then
+		state.miokuri = handan.miokuri
+		return nil
+	end
+	return handan
+end
+
 -- dt 秒進める。始まっていて戦闘のフェーズの間だけ数え、番が来たら判断して結果を返す（来なければ nil）。
 -- 始まっていない・戦闘のフェーズでない（勝ちの後）なら、数えずに nil
 function OiteMugen.susumu(
@@ -275,8 +394,11 @@ function OiteMugen.susumu(
 	jokyo: Jokyo,
 	settei: Settei?
 ): Handan?
-	if not state.hajimatta or not jokyo.sentoChu then
+	if not state.hajimatta or state.owatta or not jokyo.sentoChu then
 		return nil
+	end
+	if teigi.doji then
+		return dojiSusumu(teigi, teigi.doji, hyo, state, dt, jokyo, settei)
 	end
 	state.nokori -= dt
 	if state.nokori > 0 then
@@ -288,12 +410,17 @@ function OiteMugen.susumu(
 end
 
 -- 次の判断を待たずに、今すぐ判断する（窓口の SusumeOiteMugen）。始まっていなければ始める。戦闘のフェーズでなければ nil
+-- （終わった後と、欄 doji の数がもう出ている時も nil）
 function OiteMugen.imasugu(teigi: Dankai.OiteMugen, hyo: WakuHyo, state: State, jokyo: Jokyo, settei: Settei?): Handan?
 	if not jokyo.sentoChu then
 		return nil
 	end
 	state.hajimatta = true
 	state.nokori = 0
+	-- 欄 doji の表は、いちばん早く出る空き 1 つだけを今にする
+	if state.aki[1] then
+		state.aki[1] = 0
+	end
 	return OiteMugen.susumu(teigi, hyo, state, 0, jokyo, settei)
 end
 
@@ -302,6 +429,8 @@ function OiteMugen.dashita(hyo: WakuHyo, state: State, waku: Waku)
 	state.kaisu += 1
 	state.saigo = waku.butai
 	state.miokuri = nil
+	-- 埋まった空き（欄 doji の無い表では、いつも空）
+	table.remove(state.aki, 1)
 	if waku.namae then
 		for bango, item in hyo.namae do
 			if item.butai == waku.butai then
@@ -311,10 +440,45 @@ function OiteMugen.dashita(hyo: WakuHyo, state: State, waku: Waku)
 	end
 end
 
--- 出そうとして出せなかった（戦場の様子が判断と食い違った）。見送りに数える
-function OiteMugen.shippai(state: State)
+-- 出そうとして出せなかった（戦場の様子が判断と食い違った）。見送りに数える。欄 doji の表は、待ち（AkiMachi）の後にもう 1 度見る
+function OiteMugen.shippai(state: State, settei: Settei?)
 	state.miokuri = "Shippai"
 	state.miokuriKaisu += 1
+	if state.aki[1] then
+		state.aki[1] = setteiOf(settei).AkiMachi
+	end
+end
+
+-- 先に狙う相手の割り当て（先頭のコメント）。oite は出ている追手の将の並び、mae は前の割り当て（追手の将 → 狙う将）、
+-- nerai は先に狙わせる将の並び、neraeru はその将を今狙えるか。新しい割り当てを返す（付かない追手は入れない）
+function OiteMugen.neraiWariate(
+	oite: { string },
+	mae: { [string]: string },
+	nerai: { string },
+	neraeru: (sho: string) -> boolean
+): { [string]: string }
+	local result: { [string]: string } = {}
+	local tsuita: { [string]: boolean } = {}
+	for _, id in oite do
+		local sho = mae[id]
+		if sho and not tsuita[sho] and table.find(nerai, sho) and neraeru(sho) then
+			result[id] = sho
+			tsuita[sho] = true
+		end
+	end
+	for _, id in oite do
+		if result[id] then
+			continue
+		end
+		for _, sho in nerai do
+			if not tsuita[sho] and neraeru(sho) then
+				result[id] = sho
+				tsuita[sho] = true
+				break
+			end
+		end
+	end
+	return result
 end
 
 -- 出ている追手の枠のうち、退かせる枠（先頭のコメントの「退く」）。dashita は出した枠（部隊 ID の集合）、ikiteru は
@@ -442,6 +606,92 @@ function OiteMugen.miokuriBun(miokuri: Miokuri?): string?
 	return if miokuri then MIOKURI_BUN[miokuri] else nil
 end
 
+-- 敵の将を常に決めた数だけ出しておく欄（#667）の誤りを problems に足す。haichi はそのステージの配置
+local function dojiKensa(problems: { string }, stageId: string, teigi: Dankai.OiteMugen, haichi: Haichi.Haichi)
+	local function dame(bun: string)
+		table.insert(problems, `{stageId} の無限の追手の{bun}`)
+	end
+	local doji, akiByo = teigi.doji, teigi.akiByo
+	local ichidoKiri, sakiDashi = teigi.ichidoKiri or {}, teigi.sakiDashi or {}
+	if doji then
+		if doji < 1 or doji ~= math.floor(doji) then
+			dame("同時に出す数（doji）は 1 以上の整数にする")
+		end
+		if not akiByo or akiByo < 0 then
+			dame("空いてから次を出すまでの秒（akiByo）は、doji と一緒に 0 以上で書く")
+		end
+		if teigi.kirikae then
+			dame("doji と切り替えの上忍（kirikae）は一緒に書かない")
+		end
+		-- 1 度だけの枠が済んだ後も、繰り返す枠だけで数がそろう
+		if #teigi.mumei - #ichidoKiri < doji then
+			dame(`名の無い枠のうち繰り返し出せる枠が、同時に出す数 {doji} より少ない`)
+		end
+	elseif akiByo or #ichidoKiri > 0 or #sakiDashi > 0 then
+		dame("欄 akiByo・ichidoKiri・sakiDashi は、doji と一緒に書く")
+	end
+	-- 段の番号と、待つ部隊を出す段
+	local bangoOf: { [string]: number } = {}
+	local dasuDan: { [string]: number } = {}
+	for bango, dan in Dankai.definitions[stageId].dan do
+		bangoOf[dan.id] = bango
+		for _, koka in dan.koka or {} do
+			for _, id in if koka.shurui == "Shutsugen" then koka.butai or {} else {} do
+				dasuDan[id] = bango
+			end
+		end
+	end
+	local hajime = bangoOf[teigi.hajime] or 0
+	if teigi.owari and (bangoOf[teigi.owari] or 0) <= hajime then
+		dame(`終わりの段 {teigi.owari} が、始まりの段より後に無い`)
+	end
+	local machi: { [string]: boolean } = {}
+	local mikata: { [string]: boolean } = {}
+	for _, butai in haichi.butai do
+		machi[butai.id] = butai.machi == true
+		if butai.gun == "Mikatagun" and butai.jonin then
+			mikata[butai.jonin] = true
+		end
+	end
+	for _, id in ichidoKiri do
+		if not table.find(teigi.mumei, id) or not machi[id] then
+			dame(`1 度だけ出す枠 {id} は、名の無い枠の待つ部隊でない`)
+		end
+	end
+	for _, id in sakiDashi do
+		if not table.find(teigi.mumei, id) then
+			dame(`先に出す枠 {id} が名の無い枠に無い`)
+		elseif not dasuDan[id] or dasuDan[id] > hajime then
+			dame(`先に出す枠 {id} を、始まりの段までの効果 Shutsugen で出していない`)
+		end
+	end
+	local kyotenList = teigi.kyotenList
+	if kyotenList and #kyotenList == 0 then
+		dame("出撃する拠点の並び（kyotenList）が空")
+	end
+	for _, id in kyotenList or {} do
+		local aru = false
+		for _, kyoten in haichi.kyoten do
+			aru = aru or kyoten.id == id
+		end
+		if not aru then
+			dame(`出撃する拠点 {id} が配置に無い`)
+		end
+	end
+	-- 先に狙わせる将は、味方軍の部隊の上忍か首領（本人の ID）
+	local stage = Stages.get(stageId)
+	if stage then
+		mikata[stage.shuryo.mikatagun] = true
+	end
+	local mita: { [string]: boolean } = {}
+	for _, id in teigi.nerai or {} do
+		if not mikata[id] or mita[id] then
+			dame(`先に狙わせる将 {id} が、味方軍の部隊の上忍か首領に無いか、2 つある`)
+		end
+		mita[id] = true
+	end
+end
+
 -- 表（Dankai.luau の oiteMugen）と数値の誤りを日本語の文で返す
 function OiteMugen.check(settei: Settei?): { string }
 	local p = setteiOf(settei)
@@ -500,22 +750,28 @@ function OiteMugen.check(settei: Settei?): { string }
 				joninAru[butai.jonin] = true
 			end
 		end
-		if not joninAru[teigi.kirikae] then
+		local kirikae = teigi.kirikae
+		if kirikae and not joninAru[kirikae] then
 			table.insert(
 				problems,
-				`{stageId} の無限の追手の切り替えの上忍 {teigi.kirikae} が配置の部隊の上忍に無い`
+				`{stageId} の無限の追手の切り替えの上忍 {kirikae} が配置の部隊の上忍に無い`
 			)
 		end
-		if #teigi.mumei == 0 or #teigi.namae == 0 then
-			table.insert(problems, `{stageId} の無限の追手の枠が無い`)
+		-- 名のある枠は、切り替えの上忍（kirikae）のある表だけ（省いた表では出番が無い。#667）
+		if #teigi.mumei == 0 or (#teigi.namae == 0) ~= (kirikae == nil) then
+			table.insert(
+				problems,
+				`{stageId} の無限の追手の枠が無いか、名のある枠と切り替えの上忍の片方だけがある`
+			)
 		end
+		dojiKensa(problems, stageId, teigi, haichi)
 		if teigi.tsuyosa and not Config.Stats.TsuyosaKumi[teigi.tsuyosa] then
 			table.insert(
 				problems,
 				`{stageId} の無限の追手の強さの組 {teigi.tsuyosa} が Config.Stats.TsuyosaKumi に無い`
 			)
 		end
-		if #teigi.mumei < p.MumeiMax then
+		if not teigi.doji and #teigi.mumei < p.MumeiMax then
 			table.insert(
 				problems,
 				`{stageId} の無限の追手の名の無い枠が、同時に出る数の上限 {p.MumeiMax} より少ない`
@@ -537,7 +793,7 @@ function OiteMugen.check(settei: Settei?): { string }
 					)
 					continue
 				end
-				if butai.jonin == teigi.kirikae then
+				if butai.jonin == kirikae then
 					table.insert(
 						problems,
 						`{stageId} の無限の追手の枠 {id} の上忍が、切り替えの上忍と同じ`
