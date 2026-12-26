@@ -9,7 +9,9 @@ local YochoTemae = {}
 local gui = Instance.new("ScreenGui")
 gui.Name = "YochoTemae"
 gui.DisplayOrder = -1
-gui.ScreenInsets = Enum.ScreenInsets.None
+-- Camera.ViewportSize はノッチを除いた範囲なので、原点をそこにそろえる（None だとノッチの幅だけ左へずれる）。線はノッチの側まで出す
+gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+gui.ClipToDeviceSafeArea = false
 gui.ResetOnSpawn = false
 
 type Sen = { path: Path2D, ten: { Vector3 }, haba: number }
