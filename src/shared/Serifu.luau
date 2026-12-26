@@ -643,6 +643,8 @@ Serifu.monogatariIds = monogatariIds
 -- 発する側（サーバー）は印を送らず、台詞 ID で決まる。窮地の不覚の台詞（Kyuchi.luau の FUKAKU。全部ここに持つ。
 -- Kyuchi.spec.luau）と、総攻撃の前の首領の一言（#577）。足すときはこの表に ID を書くだけ
 local sakidashiIds: { [string]: true } = {
+	-- 甲賀1 の咲耶の苦戦の一言（#654）。ほかの台詞が並んでいても、続く「咲耶が危ない！ 救援を」より先に出す
+	Koga1Kusen = true,
 	-- 総攻撃の前の首領の一言（#577。本人 2026-12-19「総攻撃する前に、各ステージの首領から一言欲しい」。後ろへ回ると
 	-- 「敵軍が総攻撃を開始！」の札より後になるので、待っている台詞を追い越して出す）
 	Iga3Sokogeki = true,
