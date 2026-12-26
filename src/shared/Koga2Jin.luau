@@ -4,14 +4,15 @@
 -- tools/place/koga2_kukaku.luau（プレースの Workspace.Stages.Koga2 の Jin と Hashi）。
 --
 -- - 敵の陣の布は、甲賀1 と同じく拠点の所属の色と紋に替わる通常の布。名を伏せた敵軍のクランの布は置かない
--- - 橋向こうの陣は、段1 で落とし段4 で守る。逆茂木と楯を、橋の側（南）と平野の側（北）の両方に置く
+-- - 橋向こうの陣は、段1 で落とし段4 で守る。逆茂木と楯を、橋の側（南）と谷の側（北）の両方に置く
+-- - 谷の拠点（野営・谷・奥）は、谷の幅に収まる小さな陣。中の列は、夕陽を塞がないように低い建物だけにする（#670）
 -- - 門は無い
 
 local Iga4Jin = require("./Iga4Jin")
 
 local Koga2Jin = {}
 
-Koga2Jin.VERSION = "2026-12-26.1"
+Koga2Jin.VERSION = "2026-12-27.1"
 Koga2Jin.STAGE = "Koga2"
 Koga2Jin.FOLDER = "Jin"
 Koga2Jin.MARK = "Koga2Jin"
@@ -21,10 +22,10 @@ Koga2Jin.takasaOf = Iga4Jin.takasaOf
 Koga2Jin.kazuOf = Iga4Jin.kazuOf
 Koga2Jin.koseiOf = Iga4Jin.koseiOf
 
--- 部品の数の上限（橋は含まない）と、明かり（PointLight。炎を含む）・炎の数の上限。暮れていく平野で、篝火が拠点の目印になる
-Koga2Jin.BUHIN_MAX = 1200
+-- 部品の数の上限（橋は含まない）と、明かり（PointLight。炎を含む）・炎の数の上限。暮れていく谷で、篝火が拠点の目印になる
+Koga2Jin.BUHIN_MAX = 1500
 Koga2Jin.AKARI_MAX = 16
-Koga2Jin.HONOO_MAX = 14
+Koga2Jin.HONOO_MAX = 16
 
 -- 拠点ごとの並び（拠点 ID → 行。欄は Iga4Jin.Gyo）
 Koga2Jin.JIN = {
@@ -46,7 +47,7 @@ Koga2Jin.JIN = {
 		dogu = { "KagaribiHi", "KagaribiHi", "Sakamogi", "Sakamogi", "Tate" },
 		doguHen = "SN",
 	},
-	-- 中の陣（平野の真ん中の小さな陣。奥の本陣への眺めを塞がないよう、高い建物を置かない）
+	-- 中の陣（中の谷の入口の小さな陣。奥の本陣への眺めを塞がないよう、高い建物を置かない）
 	NakaJin = {
 		tatemono = { { mono = "Bakusha", hen = "WE" } },
 		dogu = { "KagaribiHi", "Tate", "Yaridate", "Tawara2", "Kibako" },
@@ -62,7 +63,7 @@ Koga2Jin.JIN = {
 		dogu = { "KagaribiHi", "Sakamogi", "Yaridate", "Tate", "Kibako" },
 		kusa = 10,
 	},
-	-- 東の野営・西の野営（幕舎と焚き火の薪）
+	-- 1 本目の横道の野営（幕舎と焚き火の薪）
 	HigashiYaei = {
 		tatemono = { { mono = "Bakusha", hen = "E" }, { mono = "Bakusha", hen = "N" } },
 		dogu = { "KagaribiHi", "Maki", "Oke", "Kuruma", "Tawara2" },
@@ -73,7 +74,44 @@ Koga2Jin.JIN = {
 		dogu = { "KagaribiHi", "Maki", "Ido", "Oke", "Tawara2" },
 		kusa = 12,
 	},
-	-- 敵の本陣（大櫓。橋のたもとからも見える、平野の奥の目印）
+	NakaYaei = {
+		tatemono = { { mono = "Bakusha", hen = "W" } },
+		dogu = { "KagaribiHi", "Maki", "Tate", "Tawara2", "Kibako" },
+		saku = 12,
+		kusa = 4,
+	},
+	-- 2 本目の横道の谷の陣（西は落石の口の奥の見張り、東は荷を積んだ陣）
+	NishiTani = {
+		tatemono = { { mono = "Monomi", hen = "W" } },
+		dogu = { "KagaribiHi", "Sakamogi", "Tate", "Yaridate", "Tawara2" },
+		saku = 12,
+	},
+	NakaTani = {
+		tatemono = { { mono = "Bakusha", hen = "W" } },
+		dogu = { "Maki", "Tate", "Yaridate", "Oke", "Tawara3" },
+		saku = 12,
+		kusa = 3,
+	},
+	HigashiTani = {
+		tatemono = { { mono = "Bakusha", hen = "E" } },
+		dogu = { "KagaribiHi", "KurumaNi", "Kibako", "Oke", "Tawara2" },
+		saku = 12,
+		kusa = 3,
+	},
+	-- 谷の奥の陣（敵の本陣の手前の備え）
+	NishiOku = {
+		tatemono = { { mono = "Bakusha", hen = "W" } },
+		dogu = { "KagaribiHi", "Takataba", "Sakamogi", "Yaridate", "Kibako" },
+		saku = 12,
+		kusa = 1,
+	},
+	HigashiOku = {
+		tatemono = { { mono = "Monomi", hen = "E" } },
+		dogu = { "KagaribiHi", "Sakamogi", "Tate", "Tawara2", "Maki" },
+		saku = 12,
+		kusa = 1,
+	},
+	-- 敵の本陣（大櫓。谷の奥の目印）
 	OkuHonjin = {
 		tatemono = {
 			{ mono = "Oyagura", hen = "WE" },
@@ -132,8 +170,8 @@ export type HashiBuhin = {
 -- 南北の長さ（勝った後のシーンで 1 枚ずつ落ちる）、uki は板の上の面を岸の地面から上げる高さ（地面とちらつかない）
 Koga2Jin.HASHI = {
 	x = 0,
-	z0 = 318,
-	z1 = 402,
+	z0 = 518,
+	z1 = 602,
 	haba = 40,
 	ita = 6,
 	atsumi = 1.2,
@@ -142,7 +180,7 @@ Koga2Jin.HASHI = {
 	hashira = { aida = 12, futosa = 1.7, takasa = 5.4 },
 	yokogi = { 2.2, 4.1 },
 	-- 橋脚の列の z と、1 列の柱の数・太さ
-	kyaku = { z = { 339, 360, 381 }, kazu = 4, futosa = 2.2 },
+	kyaku = { z = { 539, 560, 581 }, kazu = 4, futosa = 2.2 },
 }
 local HASHI_ITA = { { 112, 82, 54 }, { 102, 74, 48 }, { 120, 88, 58 } }
 local HASHI_KI = { 84, 60, 40 }

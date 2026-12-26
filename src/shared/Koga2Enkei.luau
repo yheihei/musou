@@ -2,8 +2,9 @@
 -- 甲賀2「岩爺の追撃」（Koga2）の遠景の部品の並び（#659）。並びの計算は共通の器 YamaEnkei.luau で、ここは甲賀2 の設定だけを持つ。
 -- 区画のフォルダの下の Model 1 つにまとめ、Persistent で読み込む。Roblox に依存しない。
 --
--- 夕日の中の低い山並みなので、層は霧の色（KASUMI。くすんだ金）へ寄せる。空を広く残すために、どの層も低い
--- - 北: 平野の先の低い丘（Naka）と、その奥の山並み（Oku）。東西: 2 層目の丘（Mae）と、その奥（Oku）
+-- 夕日の中の山並みなので、層は霧の色（KASUMI。くすんだ金）へ寄せる
+-- - 北: 敵の本陣の背の山（Naka）と、その奥の山並み（Oku）。日の沈む所（橋と橋向こうの陣から見て、北より西へ 3 度〜東へ 15 度）
+--   だけは、奥の山並みも裾も低い（#670）。東西: 2 層目の山（Mae）と、その奥（Oku）
 -- - 南は、甲賀の山（Mae）だけ。その奥には、甲賀1 の遠景の北の奥の山並み（どの遠景も Persistent）が見える
 -- - どの部品も区画の外で、歩けない・当たりなし・影を落とさない（YamaEnkei.kumu）
 
@@ -12,7 +13,7 @@ local YamaEnkei = require("./YamaEnkei")
 
 local Koga2Enkei = {}
 
-Koga2Enkei.VERSION = "2026-12-26.1"
+Koga2Enkei.VERSION = "2026-12-27.1"
 Koga2Enkei.STAGE = "Koga2"
 -- 区画のフォルダの下に置く Model の名前と、印の Attribute
 Koga2Enkei.MODEL = YamaEnkei.MODEL
@@ -51,77 +52,101 @@ Koga2Enkei.KASUMI = { 196, 150, 96 }
 
 -- 山並みの列（欄の意味は YamaEnkei.Nami）
 Koga2Enkei.NAMI = {
-	-- 北の平野の先の低い丘
+	-- 北の、敵の本陣の背の山（日の沈む所は地形が低いので、塊も低く沈む）
 	{
 		so = "Naka",
 		gawa = "N",
 		kara = -900,
 		made = 900,
-		kazu = 10,
+		kazu = 9,
 		haba = 190,
 		takasa = 62,
 		atsusa = 46,
-		sagasu = { 260, 460 },
+		sagasu = { 200, 420 },
 	},
-	-- 北の奥の山並み（地形の範囲の外）
+	-- 北の奥の山並み（地形の範囲の外）。西と東は高く、日の沈む所は低い
 	{
 		so = "Oku",
 		gawa = "N",
 		kara = -1500,
-		made = 1500,
-		kazu = 8,
-		haba = 340,
-		takasa = 130,
+		made = -560,
+		kazu = 3,
+		haba = 330,
+		takasa = 150,
 		atsusa = 220,
 		kyori = 900,
-		itadaki = { 170, 260 },
+		itadaki = { 190, 270 },
 	},
-	-- 東西の 2 層目の丘と、その奥の山並み
+	{
+		so = "Oku",
+		gawa = "N",
+		kara = -130,
+		made = 650,
+		kazu = 3,
+		haba = 240,
+		takasa = 60,
+		atsusa = 200,
+		kyori = 900,
+		itadaki = { 74, 96 },
+	},
+	{
+		so = "Oku",
+		gawa = "N",
+		kara = 1130,
+		made = 1560,
+		kazu = 2,
+		haba = 330,
+		takasa = 150,
+		atsusa = 220,
+		kyori = 900,
+		itadaki = { 190, 250 },
+	},
+	-- 東西の 2 層目の山と、その奥の山並み
 	{
 		so = "Mae",
 		gawa = "E",
-		kara = -560,
-		made = 620,
+		kara = -740,
+		made = 760,
 		kazu = 8,
-		haba = 135,
+		haba = 150,
 		takasa = 70,
 		atsusa = 30,
-		sagasu = { 340, 490 },
+		sagasu = { 100, 300 },
 	},
 	{
 		so = "Oku",
 		gawa = "E",
-		kara = -1150,
-		made = 560,
-		kazu = 5,
-		haba = 340,
+		kara = -1300,
+		made = 740,
+		kazu = 4,
+		haba = 370,
 		takasa = 170,
 		atsusa = 220,
 		kyori = 960,
-		itadaki = { 230, 330 },
+		itadaki = { 240, 330 },
 	},
 	{
 		so = "Mae",
 		gawa = "W",
-		kara = -560,
-		made = 620,
+		kara = -740,
+		made = 760,
 		kazu = 8,
-		haba = 135,
+		haba = 150,
 		takasa = 70,
 		atsusa = 30,
-		sagasu = { 340, 490 },
+		sagasu = { 100, 300 },
 	},
 	{
 		so = "Oku",
 		gawa = "W",
-		kara = -1150,
-		made = 560,
-		kazu = 5,
-		haba = 340,
+		kara = -1300,
+		made = 740,
+		kazu = 4,
+		haba = 370,
 		takasa = 170,
 		atsusa = 220,
 		kyori = 960,
-		itadaki = { 230, 330 },
+		itadaki = { 240, 330 },
 	},
 	-- 南の甲賀の山
 	{
@@ -139,9 +164,11 @@ Koga2Enkei.NAMI = {
 
 -- 裾（欄の意味は YamaEnkei.Fumoto）
 Koga2Enkei.FUMOTO = {
-	{ gawa = "N", kara = -1650, made = 1650, kazu = 2, kyori = 900, ue = 130, futosa = 190 },
-	{ gawa = "E", kara = -1300, made = 760, kazu = 2, kyori = 960, ue = 170, futosa = 190 },
-	{ gawa = "W", kara = -1300, made = 760, kazu = 2, kyori = 960, ue = 170, futosa = 190 },
+	{ gawa = "N", kara = -1650, made = -240, kazu = 1, kyori = 900, ue = 130, futosa = 190 },
+	{ gawa = "N", kara = -240, made = 760, kazu = 1, kyori = 900, ue = 72, futosa = 150 },
+	{ gawa = "N", kara = 760, made = 1650, kazu = 1, kyori = 900, ue = 130, futosa = 190 },
+	{ gawa = "E", kara = -1500, made = 960, kazu = 2, kyori = 960, ue = 170, futosa = 190 },
+	{ gawa = "W", kara = -1500, made = 960, kazu = 2, kyori = 960, ue = 170, futosa = 190 },
 } :: { YamaEnkei.Fumoto }
 
 -- 下地（地形の範囲の下に敷く板）の色と材質
