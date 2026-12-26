@@ -126,6 +126,7 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local HashiOchi = require(ReplicatedStorage.Shared.HashiOchi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Moji = require(ReplicatedStorage.Shared.Moji)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
@@ -677,8 +678,9 @@ end
 -- 通れない軍は、兵站線で通れない軍（落石なら相手の軍だけ）に、落石の岩のある区間の両軍を足す（RakusekiService.tsukoFukaOf。
 -- #114 の PM判断 2026-10-24。見えている岩は両軍の移動を止めるので、岩を横切る道をどちらの軍の経路にも選ばない）。
 -- 兵站線で通れない軍（HeitansenService.blockedOf）も heitansen に渡し、孤立・撤退の判断はそれで測る（#114 の PM判断
--- 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける。自軍の落石だけでは孤立・撤退にしない）
-local function tsunagariInputs(): { Hoshin.Tsunagari }
+-- 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける。自軍の落石だけでは孤立・撤退にしない）。橋が落ちた後の川（#666）も
+-- 同じ形で両軍の道だけを塞ぐ。hashiNashi が true なら、川を塞がない（増援の道筋。zoenMichiOf）
+local function tsunagariInputs(hashiNashi: boolean?): { Hoshin.Tsunagari }
 	local result = {}
 	local loaded = KyotenService.getHaichi()
 	if not loaded then
@@ -704,7 +706,7 @@ local function tsunagariInputs(): { Hoshin.Tsunagari }
 			kyotenA = tsunagari.kyotenA,
 			kyotenB = tsunagari.kyotenB,
 			length = length,
-			blocked = RakusekiService.tsukoFukaOf(tsunagari.kyotenA, tsunagari.kyotenB),
+			blocked = RakusekiService.tsukoFukaOf(tsunagari.kyotenA, tsunagari.kyotenB, hashiNashi),
 			heitansen = HeitansenService.blockedOf(tsunagari.kyotenA, tsunagari.kyotenB),
 			keiyuten = keiyuten,
 		})
@@ -1690,10 +1692,127 @@ local function rethinkIwa(gun: Gun.Gun)
 	end
 end
 
+-- 部隊 butaiId を point へ移し、拠点 kyotenId に着いたことにする（橋が落ちた時に岸の隊を移す。#666）。交戦をやめさせ、前の判断と
+-- 撤退の続きを捨てる。方針はそのまま。部隊がいなければ false
+function HoshinService.utsusu(butaiId: string, point: Butai.Point, kyotenId: string): boolean
+	if not ButaiService.utsusu(butaiId, point, kyotenId) then
+		return false
+	end
+	lastKyotenOf[butaiId] = kyotenId
+	prevKyotenOf[butaiId] = nil
+	decisions[butaiId] = nil
+	forgetTettai(butaiId)
+	return true
+end
+
+-- 部隊を失った上忍 joninId が、今の位置のまま拠点 kyotenId に着いたことにする（#666）。歩くのを止め、単騎の判断と離れた相手を
+-- 捨てる。部隊を失った上忍でなければ false
+function HoshinService.tsuitaKotoNi(joninId: string, kyotenId: string): boolean
+	local jonin = JoninService.get(joninId)
+	if not jonin or not JoninService.isStranded(joninId) then
+		return false
+	end
+	JoninService.stopKikan(joninId)
+	JoninService.walkToKyoten(joninId, kyotenId, { jonin.position }, nil)
+	JoninService.finishKikan(joninId)
+	joninLastKyotenOf[joninId] = kyotenId
+	joninPrevKyotenOf[joninId] = nil
+	tankiDecisions[joninId] = nil
+	walkGapOf[joninId] = nil
+	forgetTankiTettai(joninId)
+	JoninService.setTankiRidatsu(joninId, 0, {})
+	return true
+end
+
+-- 橋が落ちた後（#666）、川の向こうの拠点を最後に着いた拠点として覚えている部隊と上忍を、同じ岸の一番近い拠点（自分の軍の物を
+-- 先に見る）に着いたことにし、川の向こうへ向かう判断と目的地を捨てる。段の効果 TaiIdo で川の向こうへ向かわせていた隊
+-- （mukawaseru）は、行き先を同じ岸の一番近い拠点に替える。位置は変えない。直した部隊と上忍の ID を返す
+function HoshinService.kishiNaosu(): { string }
+	local kawa = KukakuService.kawaOf(StageService.getStage())
+	local function mukouKa(position: Butai.Point, kyotenId: string?): boolean
+		local center = if kyotenId then KyotenService.centerOf(kyotenId) else nil
+		return center ~= nil and Kawa.kakaru(kawa, position, { x = center.x, z = center.z })
+	end
+	local function chikaiOf(gun: Gun.Gun, position: Butai.Point): string?
+		local best: string? = nil
+		local bestKyori = math.huge
+		for _, jigun in { true, false } do
+			for _, kyoten in KyotenService.list() do
+				local center = KyotenService.centerOf(kyoten.id)
+				if center and (kyoten.gun == gun) == jigun and not mukouKa(position, kyoten.id) then
+					local kyori = Butai.distance(position, { x = center.x, z = center.z })
+					if kyori < bestKyori then
+						best, bestKyori = kyoten.id, kyori
+					end
+				end
+			end
+			if best then
+				return best
+			end
+		end
+		return nil
+	end
+	local function mukauNaosu(entry: Entry?, gun: Gun.Gun, position: Butai.Point)
+		local yusen = if entry then entry.yusen else nil
+		if entry and yusen and yusen.mukau and mukouKa(position, yusen.kyoten) then
+			local kyoten = chikaiOf(gun, position)
+			if kyoten then
+				yusen.kyoten = kyoten
+				entry.tanto = kyoten
+			end
+		end
+	end
+	local naoshita: { string } = {}
+	for _, butai in ButaiService.list() do
+		local id = butai.id
+		mukauNaosu(entries[id], butai.gun, butai.position)
+		if mukouKa(butai.position, prevKyotenOf[id]) then
+			prevKyotenOf[id] = nil
+		end
+		local kyoten = if mukouKa(butai.position, butai.kyoten) then chikaiOf(butai.gun, butai.position) else nil
+		if kyoten then
+			ButaiService.setKyoten(id, kyoten)
+			lastKyotenOf[id] = kyoten
+			table.insert(naoshita, id)
+		end
+		local saki = butai.mokutekichi
+		if kyoten or (saki and Kawa.kakaru(kawa, butai.position, saki)) then
+			decisions[id] = nil
+			forgetTettai(id)
+			-- 差し替えの行き先と増援の道筋は、それぞれを決めた所が引き直す
+			if entries[id] and not overrides[id] and not ButaiService.zoenOf(id) then
+				ButaiService.setMokutekichi(id, nil)
+			end
+		end
+	end
+	for _, jonin in JoninService.list() do
+		local haichiButai = haichiButaiOf[jonin.id]
+		if haichiButai and JoninService.isStranded(jonin.id) then
+			mukauNaosu(entries[haichiButai], jonin.gun, jonin.position)
+		end
+		if
+			mukouKa(jonin.position, JoninService.kyotenOf(jonin.id))
+			or mukouKa(jonin.position, JoninService.kikanKyotenOf(jonin.id))
+		then
+			local kyoten = chikaiOf(jonin.gun, jonin.position)
+			if kyoten and HoshinService.tsuitaKotoNi(jonin.id, kyoten) then
+				table.insert(naoshita, jonin.id)
+			end
+		end
+	end
+	return naoshita
+end
+
 -- 軍 gun を止める落石の岩（iwa）と、(x, z) からまっすぐ向かう道筋が岩を横切るかを見る関数（yokogiru）。岩が無ければ nil, nil
--- （増援の道筋と走る増援の迂回路の入力。方針で動く部隊の butaiInputOf と同じ。#99）
-local function iwaInputOf(gun: Gun.Gun, x: number, z: number): ({ Rakuseki.Fusagi }?, ((to: Hoshin.Point) -> boolean)?)
-	local iwa = RakusekiService.iwaListOf(gun)
+-- （増援の道筋と走る増援の迂回路の入力。方針で動く部隊の butaiInputOf と同じ。#99）。hashiNashi が true なら、橋が落ちた後の川
+-- （#666）を入れない
+local function iwaInputOf(
+	gun: Gun.Gun,
+	x: number,
+	z: number,
+	hashiNashi: boolean?
+): ({ Rakuseki.Fusagi }?, ((to: Hoshin.Point) -> boolean)?)
+	local iwa = RakusekiService.iwaListOf(gun, hashiNashi)
 	if #iwa == 0 then
 		return nil, nil
 	end
@@ -1703,12 +1822,12 @@ end
 -- 増援の道筋と走る増援の迂回路の、将の側の入力。上忍 joninId が部隊 butaiId を率いていれば部隊の位置・最後に着いた拠点・向かっている
 -- 拠点、率いていなければ上忍の位置（部隊を失った上忍の判断と同じ入力。岩を越えずに向かえる拠点 hashi も）。どちらも、将の軍を止める
 -- 落石の岩（iwa・yokogiru）を渡す（#99 の PM判断 2026-10-23 17:45。今いる道に岩があれば岩を越えずに向かえる端の拠点から測る）。
--- 上忍も部隊もいなければ nil
-local function shoWalkerOf(joninId: string, butaiId: string?): Hoshin.Butai?
+-- 上忍も部隊もいなければ nil。hashiNashi が true なら、橋が落ちた後の川（#666）を渡さない
+local function shoWalkerOf(joninId: string, butaiId: string?, hashiNashi: boolean?): Hoshin.Butai?
 	local butai = if butaiId then ButaiService.get(butaiId) else nil
 	if butai then
 		local kyoten = butai.kyoten
-		local iwa, yokogiru = iwaInputOf(butai.gun, butai.position.x, butai.position.z)
+		local iwa, yokogiru = iwaInputOf(butai.gun, butai.position.x, butai.position.z, hashiNashi)
 		return {
 			id = butai.id,
 			gun = butai.gun,
@@ -1730,7 +1849,7 @@ local function shoWalkerOf(joninId: string, butaiId: string?): Hoshin.Butai?
 		return nil
 	end
 	local input = joninInputOf(jonin)
-	local iwa, yokogiru = iwaInputOf(jonin.gun, jonin.position.x, jonin.position.z)
+	local iwa, yokogiru = iwaInputOf(jonin.gun, jonin.position.x, jonin.position.z, hashiNashi)
 	return {
 		id = jonin.id,
 		gun = jonin.gun,
@@ -1753,7 +1872,8 @@ end
 -- から、相手の拠点を通らずに本陣へ戻る道筋を求める。将の今いる道に、将の軍を止める落石の岩があれば、岩を越えずに向かえる側から
 -- 測る（#99 の PM判断 2026-10-23 17:45。増援を岩の向こうに出さない）。kyori は増援を出す道のりの目安。koritsuMinai を渡すと、
 -- 孤立として扱わないステージでは本陣へたどれなくても道筋を返す（#536。増援を出す時だけ渡す）。孤立（本陣へたどれない）か、
--- 上忍も部隊もいないか、戦闘のフェーズでなければ nil
+-- 上忍も部隊もいないか、戦闘のフェーズでなければ nil。橋が落ちた後（#666）は、橋を渡って戻る道筋を川の手前で切る（兵站は
+-- つながっているので増援は止めず、将と同じ岸に出す）
 function HoshinService.zoenMichiOf(
 	joninId: string,
 	butaiId: string?,
@@ -1763,11 +1883,31 @@ function HoshinService.zoenMichiOf(
 	if StageService.getPhase() ~= "Battle" then
 		return nil
 	end
-	local walker = shoWalkerOf(joninId, butaiId)
+	local ochita = KukakuService.hashiOchitaKa(StageService.getStage())
+	local walker = shoWalkerOf(joninId, butaiId, ochita)
 	if not walker then
 		return nil
 	end
-	return Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(), kyori, koritsuMinai)
+	local michi = Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(ochita), kyori, koritsuMinai)
+	if not ochita or not michi then
+		return michi
+	end
+	local kawa = KukakuService.kawaOf(StageService.getStage())
+	local kiri = Kawa.temae(kawa, michi.points, Config.HashiOchi.KishiYohaku)
+	if HashiOchi.nagasaOf(kiri) >= math.min(kyori, HashiOchi.nagasaOf(michi.points)) then
+		return { kyoten = michi.kyoten, points = kiri }
+	end
+	-- 将が岸の近くにいて、切った道筋では出す所が近すぎる。同じ岸の自分の軍の拠点への道筋と比べて、長い方にする
+	local kishi = shoWalkerOf(joninId, butaiId) :: Hoshin.Butai
+	local kyotenList = kyotenInputs()
+	for _, kyoten in kyotenList do
+		kyoten.koritsuNashi = if kyoten.gun == kishi.gun then true else kyoten.koritsuNashi
+	end
+	local hoka = Hoshin.zoenMichi(kishi, kyotenList, tsunagariInputs(), kyori, true)
+	if hoka and HashiOchi.nagasaOf(hoka.points) > HashiOchi.nagasaOf(kiri) then
+		return hoka
+	end
+	return { kyoten = michi.kyoten, points = kiri }
 end
 
 -- 増援の道筋（zoenMichiOf）が無いとき、それが孤立でなく、落石の岩（自軍が落とした岩も）で道が塞がれているだけか（Hoshin.zoenIwaDake。
@@ -2516,13 +2656,11 @@ local function registerDebugCommands()
 			if prev ~= nil and (type(prev) ~= "string" or not KyotenService.get(prev)) then
 				return `一つ前の拠点 {tostring(prev)} が出撃したステージに無い（部隊は移していない）`
 			end
-			if not ButaiService.placeAt(butaiId, kyotenId) then
+			local center = KyotenService.centerOf(kyotenId)
+			if not center or not HoshinService.utsusu(butaiId, center, kyotenId) then
 				return `拠点 {kyotenId} の目印が無い`
 			end
-			lastKyotenOf[butaiId] = kyotenId
 			prevKyotenOf[butaiId] = if type(prev) == "string" then prev else nil
-			decisions[butaiId] = nil
-			forgetTettai(butaiId)
 			local text = if type(prev) == "string" then `（一つ前の拠点 {prev}）` else ""
 			return `部隊 {butaiId} を {kyotenId} の中心へ移した{text}`
 		end
@@ -2547,14 +2685,8 @@ local function registerDebugCommands()
 			JoninService.stopKikan(joninId)
 			JoninService.setPosition(joninId, center)
 			-- 着いたことにする（最後に着いた拠点をその拠点にして、今の位置にとどめる）
-			JoninService.walkToKyoten(joninId, kyoten, { center }, nil)
-			JoninService.finishKikan(joninId)
-			joninLastKyotenOf[joninId] = kyoten
+			HoshinService.tsuitaKotoNi(joninId, kyoten)
 			joninPrevKyotenOf[joninId] = if type(prev) == "string" then prev else nil
-			tankiDecisions[joninId] = nil
-			walkGapOf[joninId] = nil
-			forgetTankiTettai(joninId)
-			JoninService.setTankiRidatsu(joninId, 0, {})
 			local jonin = JoninService.get(joninId) :: Jonin.Jonin
 			local text = if type(prev) == "string" then `（一つ前の拠点 {prev}）` else ""
 			return `{jonin.displayName} を {kyoten} の中心へ移した{text}`

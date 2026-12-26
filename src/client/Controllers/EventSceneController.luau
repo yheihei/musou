@@ -732,7 +732,7 @@ local function shigusa(playback: Playback, step: EventScenes.Step)
 	end
 end
 
--- 場の仕掛け（#660）。落とす物が区画に無ければ、出力に残して先へ進める
+-- 場の仕掛け（#660）。落とす物が区画に無ければ、出力に残して先へ進める。戦闘中にもう落ちた物（#666）は、爆発も出さずに先へ進める
 local function shikake(playback: Playback, step: EventScenes.Step)
 	local time = step.time or 0
 	if step.kind == "Yami" then
@@ -757,6 +757,9 @@ local function shikake(playback: Playback, step: EventScenes.Step)
 			end
 		end
 		ShiinDogu.hakobu(mono, step.x or 0, step.z or 0, time, noru)
+		return
+	end
+	if kukaku and step.mono and ShiinDogu.ochitaKa(kukaku, step.mono) then
 		return
 	end
 	local naka = if kukaku and step.mono then ShiinDogu.kuzusu(kukaku, step.mono, time) else nil

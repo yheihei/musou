@@ -1,0 +1,551 @@
+--!strict
+-- 戦闘中に橋を落とす段の効果 HashiOchi（#666）。Dankai の効果 HashiOchi を DankaiService.setKokaUke で受ける。
+-- 誰をどこへ移すかの計算は ReplicatedStorage.Shared.HashiOchi、値は Config.luau の HashiOchi 節。
+--
+-- - 効果が起きて okure 秒の後に爆ぜる。誰がどこにいるかは、爆ぜる時に見る。順番は、岸の人を移す → 川の壁を 1 枚に替える →
+--   道を塞ぐ（途中で待たない。壁の中や向こうに人を残さない）
+--   1. 川を、橋の所の空きをつないだ 1 枚にする（KukakuService.setHashiOchita）
+--   2. 橋の上と、味方の本陣の側の岸にいる人を移す。プレイヤー・味方の将と隊は橋向こうの陣へ、敵はその奥へ。手前の岸を守る隊は残す
+--   3. 川の壁を置き直す（ShogaiService.kawaNaosu）。橋の部品の当たりを消す
+--   4. 川を渡るつながりを、両軍とも通れなくする（RakusekiService.setHashiOchi。落石の岩と同じ見方で、兵站線は切らない）
+-- - 橋向こうの陣は、効果の欄 kyoten、段の欄 saishutsugeki、川を渡るつながりの向こうの端の拠点、の順に決める
+-- - 落ちる様子は、クライアントの HashiOchiController が、workspace の Attribute（区画の名前 HashiOchiKukaku と、爆ぜる時刻
+--   HashiOchiAt。サーバーの時計）を見て、爆ぜる前の火花から出す。落ち切る頃に、サーバーでも橋を透明にする（後から読み込んだ人の
+--   画面でも落ちたまま）。橋の Model の Attribute Ochita は、勝った後のシーンの Kuzusu が、もう落ちた橋を落とし直さないための印
+-- - 橋の Model が無い区画（灰箱）は、見た目を飛ばして、人の移動と壁だけを替える
+-- - 戦闘が終わっても落ちたまま。元へ戻すのは、待機中に戻った時と、出撃の始め
+-- - 今の段の欄 saishutsugeki を、再出撃を絞る拠点として SaishutsugekiService へ渡す（窓口の SetShiteiSaishutsugeki で差し替え）
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Butai = require(ReplicatedStorage.Shared.Butai)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local Ground = require(ReplicatedStorage.Shared.Ground)
+local Gun = require(ReplicatedStorage.Shared.Gun)
+local HashiOchi = require(ReplicatedStorage.Shared.HashiOchi)
+local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local Kawa = require(ReplicatedStorage.Shared.Kawa)
+local KukakuDogu = require(ReplicatedStorage.Shared.KukakuDogu)
+local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
+local Stages = require(ReplicatedStorage.Shared.Stages)
+local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local ButaiService = require(script.Parent.ButaiService)
+local DankaiService = require(script.Parent.DankaiService)
+local GeninKotaiService = require(script.Parent.GeninKotaiService)
+local HoshinService = require(script.Parent.HoshinService)
+local JoninKotaiService = require(script.Parent.JoninKotaiService)
+local JoninService = require(script.Parent.JoninService)
+local KukakuService = require(script.Parent.KukakuService)
+local KyotenService = require(script.Parent.KyotenService)
+local RakusekiService = require(script.Parent.RakusekiService)
+local SaishutsugekiService = require(script.Parent.SaishutsugekiService)
+local ShogaiService = require(script.Parent.ShogaiService)
+local ShuryoIdoService = require(script.Parent.ShuryoIdoService)
+local StageService = require(script.Parent.StageService)
+
+local HashiService = {}
+
+-- workspace の Attribute（冒頭のコメント）と、橋の Model の Attribute
+local KUKAKU_ATTRIBUTE = "HashiOchiKukaku"
+local AT_ATTRIBUTE = "HashiOchiAt"
+local OCHITA_ATTRIBUTE = "Ochita"
+-- 体を立たせる時に、地面から上げる高さ（足場を選べなかった時だけ）
+local TATSU_UE = 5
+
+-- 橋の部品の、落とす前の様子
+type Moto = { buhin: BasePart, transparency: number, canCollide: boolean, canQuery: boolean }
+-- 爆ぜた時の記録（窓口の DumpHashi）
+type Kiroku = {
+	jin: string,
+	kukan: { { kyotenA: string, kyotenB: string } },
+	player: { string },
+	jonin: { [string]: string },
+	butai: { [string]: string },
+	kotai: number,
+	modoshi: number,
+	naoshita: { string },
+	shippai: { string },
+}
+
+-- 待っている橋（爆ぜる時刻は os.clock）。無ければ nil
+local machi: { stageId: string, at: number, jin: string }? = nil
+-- 出撃と窓口の戻しごとに進める通し番号。待っている間に替わったら、前の橋を落とさない
+local kai = 0
+local motoList: { Moto } = {}
+local kiroku: Kiroku? = nil
+-- 窓口の SetShiteiSaishutsugeki で決めた、再出撃を絞る拠点
+local shiteiOverride: string? = nil
+
+local function kukakuOf(stageId: string?): string?
+	local stage = Stages.get(stageId)
+	return if stage then stage.kukaku else nil
+end
+
+-- 区画の橋の Model。無ければ nil
+local function modelOf(stageId: string?): Instance?
+	local name = kukakuOf(stageId)
+	local kukaku = if name then KukakuService.get(name) else nil
+	return if kukaku then kukaku:FindFirstChild(KukakuDogu.HASHI) else nil
+end
+
+local function honjinOf(): Butai.Point?
+	for _, kyoten in KyotenService.list() do
+		if kyoten.honjin and kyoten.gun == "Mikatagun" then
+			return KyotenService.centerOf(kyoten.id)
+		end
+	end
+	return nil
+end
+
+-- つながりを、端の拠点の中心と経由点の並びにした一覧
+local function michiList(): { HashiOchi.Michi }
+	local haichi = KyotenService.getHaichi()
+	local list: { HashiOchi.Michi } = {}
+	for _, tsunagari in if haichi then haichi.tsunagari else {} do
+		local a, b = KyotenService.centerOf(tsunagari.kyotenA), KyotenService.centerOf(tsunagari.kyotenB)
+		if a and b then
+			local ten: { Butai.Point } = { a }
+			for _, point in tsunagari.keiyuten do
+				table.insert(ten, { x = point.X, z = point.Z })
+			end
+			table.insert(ten, b)
+			table.insert(list, { kyotenA = tsunagari.kyotenA, kyotenB = tsunagari.kyotenB, ten = ten })
+		end
+	end
+	return list
+end
+
+-- 橋の Model の、上から見た範囲（川の四角からはみ出す橋の端も、橋の上に数える）。無ければ nil
+local function hashiHani(model: Instance?): Kawa.Shikaku?
+	if not model or not model:IsA("Model") then
+		return nil
+	end
+	local cframe, size = model:GetBoundingBox()
+	local muki = cframe.Rotation
+	local x = math.abs(muki.XVector.X) * size.X + math.abs(muki.YVector.X) * size.Y + math.abs(muki.ZVector.X) * size.Z
+	local z = math.abs(muki.XVector.Z) * size.X + math.abs(muki.YVector.Z) * size.Y + math.abs(muki.ZVector.Z) * size.Z
+	return { x = cframe.X, z = cframe.Z, sizeX = x, sizeZ = z }
+end
+
+-- 部隊 id が、手前の岸を守る隊か（防衛の方針か、拠点の守備の隊）
+local function mamoruKa(id: string): boolean
+	return HoshinService.hoshinOf(id) == "Boei" or ButaiService.shubiKyotenOf(id) ~= nil
+end
+
+local function playerWoUtsusu(player: Player, index: number, jin: string, naka: Butai.Point): boolean
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	if not character or not root then
+		return false
+	end
+	local tatsu = SaishutsugekiService.tatsuIchiOf(jin, index)
+	if tatsu then
+		local position = tatsu.Position
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local ue = if humanoid then humanoid.HipHeight + root.Size.Y / 2 else TATSU_UE
+		character:PivotTo(CFrame.new(position.X, position.Y + ue, position.Z) * tatsu.Rotation)
+	else
+		local ten = HashiOchi.waOf(naka, index, #StageService.getMembers(), Config.HashiOchi.PlayerWa)
+		local center = KyotenService.positionOf(jin)
+		local y = Ground.heightAt(ten.x, ten.z) or (if center then center.Y else root.Position.Y)
+		character:PivotTo(CFrame.new(ten.x, y + TATSU_UE, ten.z))
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	return true
+end
+
+-- 橋の上と手前の岸の人を移す（冒頭のコメントの 2）。kawa はつないだ川
+local function hitoWoUtsusu(
+	kawa: { Kawa.Shikaku },
+	kijun: Butai.Point,
+	jin: string,
+	naka: Butai.Point,
+	model: Instance?,
+	r: Kiroku
+)
+	local hani = hashiHani(model)
+	local function dokoOf(x: number, z: number): Kawa.Doko
+		return if hani and Kawa.naka({ hani }, x, z) then "Kawa" else Kawa.doko(kawa, kijun, x, z)
+	end
+
+	for index, player in StageService.getMembers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		-- 倒れている人は、再出撃で陣から出る
+		if root and humanoid and humanoid.Health > 0 and dokoOf(root.Position.X, root.Position.Z) ~= "Mukou" then
+			table.insert(if playerWoUtsusu(player, index, jin, naka) then r.player else r.shippai, player.Name)
+		end
+	end
+
+	-- 将と隊の移す先。将が移るなら、率いる隊・合流に向かう増援も同じ所へ移す
+	type Hito = { jonin: string?, butai: string?, shuryo: boolean }
+	local jinList: { { Hito } } = {}
+	local okuList: { { Hito } } = {}
+	local kishiList: { string } = {}
+	local kumiOf: { [string]: { Hito } } = {}
+	local function kumiFor(joninId: string?, saki: HashiOchi.Saki): { Hito }
+		local kumi = if joninId then kumiOf[joninId] else nil
+		if not kumi then
+			local atarashii: { Hito } = {}
+			table.insert(if saki == "Oku" then okuList else jinList, atarashii)
+			if joninId then
+				kumiOf[joninId] = atarashii
+			end
+			return atarashii
+		end
+		return kumi
+	end
+	for _, jonin in JoninService.list() do
+		if Jonin.isDefeated(jonin) then
+			continue
+		end
+		local doko = dokoOf(jonin.position.x, jonin.position.z)
+		local mamoru = jonin.butai ~= nil and mamoruKa(jonin.butai)
+		local saki = HashiOchi.sakiOf({ gun = jonin.gun, doko = doko, mamoru = mamoru })
+		-- 守る隊の将が橋の上にいる時は、隊のいる岸へ戻す先が無いので、橋向こうの陣へ移す
+		if saki == "Kishi" then
+			saki = "Jin"
+		end
+		if saki then
+			table.insert(kumiFor(jonin.id, saki), { jonin = jonin.id, shuryo = jonin.shuryo == true })
+			r.jonin[jonin.id] = saki
+		end
+	end
+	for _, butai in ButaiService.list() do
+		local saki = HashiOchi.sakiOf({
+			gun = butai.gun,
+			doko = dokoOf(butai.position.x, butai.position.z),
+			mamoru = mamoruKa(butai.id),
+		})
+		if saki == "Kishi" then
+			table.insert(kishiList, butai.id)
+		elseif saki then
+			local sho = butai.jonin or ButaiService.zoenOf(butai.id)
+			table.insert(kumiFor(sho, saki), { butai = butai.id, shuryo = false })
+		end
+		if saki then
+			r.butai[butai.id] = saki
+		end
+	end
+
+	local function utsusu(list: { { Hito } }, chushin: Butai.Point, hankei: number)
+		for index, kumi in list do
+			local ten = HashiOchi.waOf(chushin, index, #list, hankei)
+			for _, hito in kumi do
+				local id = hito.jonin or hito.butai :: string
+				local ok: boolean
+				if hito.butai then
+					ok = HoshinService.utsusu(hito.butai, ten, jin)
+				elseif hito.shuryo then
+					ok = ShuryoIdoService.utsusu(id, jin, ten)
+				else
+					ok = JoninKotaiService.utsusu(id, ten.x, ten.z)
+					HoshinService.tsuitaKotoNi(id, jin)
+				end
+				if not ok then
+					table.insert(r.shippai, id)
+				end
+			end
+		end
+	end
+	local range = KyotenService.rangeOf(jin)
+	local fuchi = if range then math.max(range.sizeX, range.sizeZ) / 2 else 0
+	utsusu(jinList, naka, Config.HashiOchi.ShoWa)
+	utsusu(okuList, HashiOchi.okuOf(naka, kawa, fuchi + Config.HashiOchi.OkuKyori), Config.HashiOchi.TaiWa)
+	for _, id in kishiList do
+		-- 守る隊は、最後に着いた手前の岸の拠点へ戻す（分からなければ本陣）
+		local butai = ButaiService.get(id)
+		local kyoten = ButaiService.shubiKyotenOf(id) or (if butai then butai.kyoten else nil)
+		local center = if kyoten then KyotenService.centerOf(kyoten) else nil
+		if not kyoten or not center or dokoOf(center.x, center.z) ~= "Kochira" then
+			kyoten = KyotenService.kyotenAt(kijun)
+			center = kijun
+		end
+		if not kyoten or not center or not HoshinService.utsusu(id, center, kyoten) then
+			table.insert(r.shippai, id)
+		end
+	end
+end
+
+-- 橋の部品の当たりを消し、落ち切る頃に透明にする
+local function buhinWoKesu(model: Instance?)
+	if not model then
+		return
+	end
+	table.clear(motoList)
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			table.insert(motoList, {
+				buhin = item,
+				transparency = item.Transparency,
+				canCollide = item.CanCollide,
+				canQuery = item.CanQuery,
+			})
+			item.CanCollide = false
+			item.CanQuery = false
+		end
+	end
+	model:SetAttribute(OCHITA_ATTRIBUTE, true)
+	local def = Config.EventSceneDogu.Kuzusu
+	local ima = kai
+	task.delay(Config.HashiOchi.Kuzureru * def.Okure + math.sqrt(2 * def.Fukasa / def.Omosa), function()
+		if kai ~= ima then
+			return
+		end
+		for _, moto in motoList do
+			moto.buhin.Transparency = 1
+		end
+	end)
+end
+
+-- 待っている橋を爆ぜさせる。途中で待たない
+local function hazeru(stageId: string, jin: string)
+	machi = nil
+	local kijun, naka = honjinOf(), KyotenService.centerOf(jin)
+	if not kijun or not naka then
+		warn(
+			`[HashiOchi] 味方の本陣か、橋向こうの拠点 {jin} が無いので、橋を落とせなかった`
+		)
+		return
+	end
+	local model = modelOf(stageId)
+	KukakuService.setHashiOchita(stageId)
+	local kawa = KukakuService.kawaOf(stageId)
+	local kukan = HashiOchi.wataruOf(kawa, kijun, michiList())
+	local r: Kiroku = {
+		jin = jin,
+		kukan = kukan,
+		player = {},
+		jonin = {},
+		butai = {},
+		kotai = 0,
+		modoshi = 0,
+		naoshita = {},
+		shippai = {},
+	}
+	kiroku = r
+	hitoWoUtsusu(kawa, kijun, jin, naka, model, r)
+	local zenbu: { [string]: boolean } = {}
+	for id in r.butai do
+		zenbu[id] = true
+	end
+	r.kotai, r.modoshi = GeninKotaiService.kishiNaosu(zenbu)
+	r.naoshita = HoshinService.kishiNaosu()
+	ShogaiService.kawaNaosu()
+	buhinWoKesu(model)
+	local narabi = {}
+	for _, shikaku in kawa do
+		table.insert(narabi, Kawa.narabiOf(shikaku))
+	end
+	RakusekiService.setHashiOchi(narabi, kukan)
+	print(
+		`[HashiOchi] 橋が落ちた。{jin} へ プレイヤー {#r.player} 人。個体 {r.kotai} 体を移し、{r.modoshi} 体を部隊へ戻した。`
+			.. `移せなかった {if #r.shippai > 0 then table.concat(r.shippai, "、") else "なし"}`
+	)
+end
+
+-- 橋を okure 秒の後に落とす。jinId は岸の味方を移す拠点（省くと、川を渡るつながりの向こうの端の拠点）。始めたら nil、
+-- 始められなければ理由（半角の文字）
+function HashiService.otosu(okure: number, jinId: string?): string?
+	local stageId = StageService.getStage()
+	if not stageId or StageService.getPhase() ~= "Battle" then
+		return "NotBattle"
+	elseif machi or KukakuService.hashiOchitaKa(stageId) then
+		return "Zumi"
+	end
+	local kawa = KukakuService.kawaOf(stageId, true)
+	local kijun = honjinOf()
+	if #kawa == 0 or not kijun then
+		return "KawaNashi"
+	end
+	local jin = jinId
+	if not jin then
+		local _, mukou = HashiOchi.wataruOf(kawa, kijun, michiList())
+		jin = mukou
+	end
+	local center = if jin then KyotenService.centerOf(jin) else nil
+	if not jin or not center or Kawa.doko(kawa, kijun, center.x, center.z) ~= "Mukou" then
+		return `KyotenNashi:{tostring(jin)}`
+	end
+	local byo = math.max(okure, 0)
+	machi = { stageId = stageId, at = os.clock() + byo, jin = jin }
+	workspace:SetAttribute(KUKAKU_ATTRIBUTE, kukakuOf(stageId))
+	workspace:SetAttribute(AT_ATTRIBUTE, workspace:GetServerTimeNow() + byo)
+	local ima, saki = kai, jin
+	task.delay(byo, function()
+		if kai == ima then
+			hazeru(stageId, saki)
+		end
+	end)
+	return nil
+end
+
+-- 橋を元へ戻す（待っている橋は取り消す）。当たりの置き直しは、出撃の始めと待機中は ShogaiService が自分で行う
+function HashiService.modosu()
+	kai += 1
+	machi = nil
+	kiroku = nil
+	for _, moto in motoList do
+		moto.buhin.Transparency = moto.transparency
+		moto.buhin.CanCollide = moto.canCollide
+		moto.buhin.CanQuery = moto.canQuery
+		local model = moto.buhin:FindFirstAncestor(KukakuDogu.HASHI)
+		if model then
+			model:SetAttribute(OCHITA_ATTRIBUTE, nil)
+		end
+	end
+	table.clear(motoList)
+	KukakuService.setHashiOchita(nil)
+	RakusekiService.setHashiOchi(nil)
+	workspace:SetAttribute(AT_ATTRIBUTE, nil)
+	workspace:SetAttribute(KUKAKU_ATTRIBUTE, nil)
+end
+
+-- 今の再出撃を絞る拠点（窓口の差し替えか、今の段の欄 saishutsugeki）。絞らなければ nil
+function HashiService.shiteiOf(): string?
+	return shiteiOverride or DankaiService.saishutsugekiOf()
+end
+
+local function r1(value: number): number
+	return math.round(value * 10) / 10
+end
+
+local function dump(): string
+	local stageId = StageService.getStage()
+	local kawa = KukakuService.kawaOf(stageId, true)
+	local kijun = honjinOf()
+	local model = modelOf(stageId)
+	local current = machi
+	-- 今どちらの岸に誰がいるか。butai と jonin は味方軍と敵軍に分ける（川を渡っていないかを見る）
+	local kishi: { [string]: { [string]: { string } } } = {}
+	local function tasu(x: number, z: number, shurui: string, id: string)
+		if not kijun or #kawa == 0 then
+			return
+		end
+		local doko = Kawa.doko(kawa, kijun, x, z)
+		kishi[doko] = kishi[doko] or {}
+		kishi[doko][shurui] = kishi[doko][shurui] or {}
+		table.insert(kishi[doko][shurui], id)
+	end
+	for _, player in StageService.getMembers() do
+		local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+		if root then
+			tasu(root.Position.X, root.Position.Z, "player", player.Name)
+		end
+	end
+	for _, jonin in JoninService.list() do
+		if not Jonin.isDefeated(jonin) then
+			tasu(jonin.position.x, jonin.position.z, `jonin{jonin.gun}`, jonin.id)
+		end
+	end
+	for _, butai in ButaiService.list() do
+		tasu(butai.position.x, butai.position.z, `butai{butai.gun}`, butai.id)
+	end
+	local fusagi = {}
+	for _, michi in if kijun then (HashiOchi.wataruOf(kawa, kijun, michiList())) else {} do
+		local blocked = RakusekiService.tsukoFukaOf(michi.kyotenA, michi.kyotenB)
+		local gunList = {}
+		for _, gun in Gun.list do
+			if blocked[gun] then
+				table.insert(gunList, gun)
+			end
+		end
+		table.insert(fusagi, { a = michi.kyotenA, b = michi.kyotenB, tsukoFuka = gunList })
+	end
+	return HttpService:JSONEncode({
+		stage = stageId,
+		phase = StageService.getPhase(),
+		ochita = KukakuService.hashiOchitaKa(stageId),
+		machi = if current then { nokori = r1(current.at - os.clock()), jin = current.jin } else nil,
+		model = if model then #model:GetDescendants() else nil,
+		buhin = #motoList,
+		kawa = KukakuService.kawaOf(stageId),
+		wataru = fusagi,
+		shitei = HashiService.shiteiOf(),
+		shiteiOverride = shiteiOverride,
+		kishi = kishi,
+		kiroku = kiroku,
+	})
+end
+
+local function registerDebugCommands()
+	DebugCommand.register(
+		"DumpHashi",
+		"",
+		"橋の様子（#666）を JSON で返す。ochita は落ちているか、machi は爆ぜるまでの残りの秒と人を移す拠点、model は区画の橋の部品の数"
+			.. "（無ければ灰箱）、kawa は今の川の四角、wataru は川を渡るつながりと通れない軍、shitei は再出撃を絞る拠点、kishi は"
+			.. "今どちらの岸（Kochira は味方の本陣の側・Kawa は川の上・Mukou は向こう）に誰がいるか、kiroku は爆ぜた時に移した人",
+		dump
+	)
+	DebugCommand.register(
+		"OtosuHashi",
+		"[秒] [拠点 ID]",
+		"段を待たずに、区画の橋を秒（省くと 2）の後に落とす。拠点 ID は岸の味方を移す拠点（省くと今の段の再出撃の拠点、それも無ければ"
+			.. "橋の向こうの端の拠点）。返すのは Ok か、できない理由（NotBattle・Zumi・KawaNashi・KyotenNashi）",
+		function(byo, kyotenId)
+			local okure = if byo == nil then Config.HashiOchi.Yokoku else DebugCommand.toNumber(byo, "秒")
+			local jin = if type(kyotenId) == "string" then kyotenId else HashiService.shiteiOf()
+			return HashiService.otosu(okure, jin) or "Ok"
+		end
+	)
+	DebugCommand.register(
+		"ModosuHashi",
+		"",
+		"落とした橋を元へ戻す（壁・通れる道・見た目。移した人は戻さない。続けて試す用）",
+		function()
+			HashiService.modosu()
+			ShogaiService.kawaNaosu()
+			return "Ok"
+		end
+	)
+	DebugCommand.register(
+		"SetShiteiSaishutsugeki",
+		"<拠点 ID|off>",
+		"戦闘中の再出撃を、段の欄（saishutsugeki）の代わりにその拠点の退避地点に絞る（off で段の欄に戻す）。待機中に戻るか出撃し直すと"
+			.. "外れる。行き先は DumpHeiryoku <プレイヤー名> で見る（1 人の出撃は SetSoloShibo false の後に出撃し直す）",
+		function(kyotenId)
+			if kyotenId == "off" then
+				shiteiOverride = nil
+				return "Ok off"
+			end
+			if type(kyotenId) ~= "string" or not KyotenService.get(kyotenId) then
+				return `KyotenNashi:{tostring(kyotenId)}`
+			end
+			shiteiOverride = kyotenId
+			return `Ok {kyotenId}`
+		end
+	)
+end
+
+function HashiService.start()
+	registerDebugCommands()
+	DankaiService.setKokaUke("HashiOchi", function(koka: Dankai.Koka, _stageId: string, danId: string): string?
+		-- 効果は段が済んだ時にも起きるので、今の段（次の段）の欄も見る
+		local jin = koka.kyoten or DankaiService.saishutsugekiOf(danId) or DankaiService.saishutsugekiOf()
+		local problem = HashiService.otosu(koka.okure or 0, jin)
+		if problem then
+			warn(`[HashiOchi] 段 {danId} の橋を落とせなかった: {problem}`)
+			return `Shippai:{problem}`
+		end
+		return `{danId}:{tostring(jin)}`
+	end)
+	SaishutsugekiService.setShiteiProvider(HashiService.shiteiOf)
+	StageService.started:Connect(function(_info: StageService.StartInfo)
+		shiteiOverride = nil
+		HashiService.modosu()
+	end)
+	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
+		if next == "Lobby" then
+			shiteiOverride = nil
+			HashiService.modosu()
+		elseif next ~= "Battle" and machi then
+			-- 待つ間に戦闘が終わったら落とさない（勝った後のシーンの橋に任せる）
+			HashiService.modosu()
+		end
+	end)
+end
+
+return HashiService

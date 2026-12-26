@@ -411,6 +411,27 @@ end
 
 type FusagiChiten = { chiten: HaichiService.LoadedRakuseki, narabi: Rakuseki.Narabi }
 
+-- 橋が落ちた後の川（#666。HashiService が渡す）。落石の岩と同じ形で両軍の移動を止めるが、兵站線は切らない。
+-- narabi は川の四角、kukan は川を渡るつながり
+type Hashi = { narabi: { Rakuseki.Narabi }, kukan: { Rakuseki.Kukan } }
+local hashiOchi: Hashi? = nil
+-- 岩の一覧に入れる時の ID（落石地点の ID と重ならない）
+local HASHI_ID = "HashiOchi"
+
+-- 橋が落ちた後の川を渡す（nil で外す）。渡したら、方針で動く部隊の行き先をすぐ決め直させる（岩を落とした時と同じ）
+function RakusekiService.setHashiOchi(narabi: { Rakuseki.Narabi }?, kukan: { Rakuseki.Kukan }?)
+	if not narabi or #narabi == 0 then
+		hashiOchi = nil
+		return
+	end
+	hashiOchi = { narabi = narabi, kukan = kukan or {} }
+	-- 間に川が来た交戦の組を解く
+	ButaiService.hanasu()
+	for _, gun in Gun.list do
+		otoshitaEvent:Fire(gun)
+	end
+end
+
 -- 軍 gun の移動を止める岩を落とした落石地点と、その岩の並び。gun を省くと、すべての岩（プレイヤーはどの岩にも止まる）。
 -- 岩はどちらの軍の移動も止める（#114 の PM判断 2026-10-24）ので、今はどの軍でもすべての岩
 local function fusagiChitenOf(gun: Gun.Gun?): { FusagiChiten }
@@ -434,14 +455,18 @@ local function narabiListOf(gun: Gun.Gun?): { Rakuseki.Narabi }
 	for _, item in fusagiChitenOf(gun) do
 		table.insert(list, item.narabi)
 	end
+	if hashiOchi then
+		table.move(hashiOchi.narabi, 1, #hashiOchi.narabi, #list + 1, list)
+	end
 	return list
 end
 
 -- 軍 gun の移動を止める岩を落とした落石地点（地点 ID・塞いだ区間・岩の並び・岩が兵站線を切る軍）。方針の判断（HoshinService が
 -- Hoshin の部隊の iwa に渡す）が、部隊のデータを岩を越えずに動かすのに使う（#99 の PM判断 2026-10-23 15:45。#114 の PM判断
 -- 2026-10-24 から両軍の部隊）。孤立・撤退の判断は、兵站線を切る軍（heitansen）が部隊の軍の岩だけを見る（#114 の PM判断
--- 2026-10-24 15:45）。無ければ空
-function RakusekiService.iwaListOf(gun: Gun.Gun): { Rakuseki.Fusagi }
+-- 2026-10-24 15:45）。橋が落ちた後の川（#666）も、兵站線を切らない岩（tsunagaru）として入れる。hashiNashi が true なら入れない
+-- （増援の道筋。橋の手前で切って使う）。無ければ空
+function RakusekiService.iwaListOf(gun: Gun.Gun, hashiNashi: boolean?): { Rakuseki.Fusagi }
 	local list: { Rakuseki.Fusagi } = {}
 	for _, item in fusagiChitenOf(gun) do
 		local entry = active[item.chiten.id]
@@ -453,6 +478,19 @@ function RakusekiService.iwaListOf(gun: Gun.Gun): { Rakuseki.Fusagi }
 			heitansen = if entry then entry.heitansenGun else nil,
 		})
 	end
+	if hashiOchi and not hashiNashi then
+		for _, kukan in hashiOchi.kukan do
+			for _, narabi in hashiOchi.narabi do
+				table.insert(list, {
+					chiten = HASHI_ID,
+					kyotenA = kukan.kyotenA,
+					kyotenB = kukan.kyotenB,
+					narabi = narabi,
+					tsunagaru = true,
+				})
+			end
+		end
+	end
 	return list
 end
 
@@ -460,10 +498,9 @@ end
 -- 個体として出ていない上忍の歩き（MichiShohekiService.aruku）が岩を越えないのに使う（#129。道の障壁を置いていない間も。#114）
 local function fusagiOf(gun: Gun.Gun): { MichiShoheki.Shikaku }
 	local result: { MichiShoheki.Shikaku } = {}
-	for _, item in fusagiChitenOf(gun) do
-		local narabi = item.narabi
+	local function tasu(id: string, narabi: Rakuseki.Narabi)
 		table.insert(result, {
-			id = `Fusagi:{item.chiten.id}`,
+			id = `Fusagi:{id}`,
 			kind = "Fusagi",
 			x = narabi.x,
 			z = narabi.z,
@@ -471,25 +508,43 @@ local function fusagiOf(gun: Gun.Gun): { MichiShoheki.Shikaku }
 			uz = narabi.uz,
 			hu = narabi.hu,
 			hv = narabi.hv,
-			ref = item.chiten.id,
+			ref = id,
 		})
+	end
+	for _, item in fusagiChitenOf(gun) do
+		tasu(item.chiten.id, item.narabi)
+	end
+	for index, narabi in if hashiOchi then hashiOchi.narabi else {} do
+		tasu(`{HASHI_ID}{index}`, narabi)
 	end
 	return result
 end
 
 -- 方針の判断の道のりで、つながり kyotenA-kyotenB を通れない軍（Rakuseki.tsukoFukaOf。HoshinService が Hoshin のつながりの
 -- blocked に渡す）。兵站線で通れない軍（HeitansenService.blockedOf。落石なら相手の軍だけ）に、区間に岩があれば岩が移動を止める軍
--- （両軍）を足す（#114 の PM判断 2026-10-24。見えている岩を横切る道を、どちらの軍の部隊の経路にも選ばない）
-function RakusekiService.tsukoFukaOf(kyotenA: string, kyotenB: string): { [Gun.Gun]: boolean }
+-- （両軍）を足す（#114 の PM判断 2026-10-24。見えている岩を横切る道を、どちらの軍の部隊の経路にも選ばない）。橋が落ちた後の川を
+-- 渡るつながりにも両軍を足す（#666。hashiNashi が true なら足さない）
+function RakusekiService.tsukoFukaOf(kyotenA: string, kyotenB: string, hashiNashi: boolean?): { [Gun.Gun]: boolean }
 	local iwa: { Rakuseki.Iwa } = {}
 	for id, entry in active do
 		table.insert(iwa, iwaOf(id, entry.kyotenA, entry.kyotenB, koukaOfEntry(entry)))
 	end
-	return Rakuseki.tsukoFukaOf(
+	local blocked = Rakuseki.tsukoFukaOf(
 		{ kyotenA = kyotenA, kyotenB = kyotenB },
 		HeitansenService.blockedOf(kyotenA, kyotenB),
 		iwa
 	)
+	for _, kukan in if hashiOchi and not hashiNashi then hashiOchi.kukan else {} do
+		if
+			(kukan.kyotenA == kyotenA and kukan.kyotenB == kyotenB)
+			or (kukan.kyotenA == kyotenB and kukan.kyotenB == kyotenA)
+		then
+			for _, gun in Gun.list do
+				blocked[gun] = true
+			end
+		end
+	end
+	return blocked
 end
 
 -- 窓口の DumpRakuseki の記録に足し、新しい YOSE_MAX 件だけを残す

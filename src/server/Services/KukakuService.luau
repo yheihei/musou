@@ -110,8 +110,22 @@ function KukakuService.bounds(name: string): BasePart?
 	return bounds
 end
 
--- ステージ stageId の渡れない川の四角（#658。配置の目印の欄 kawa）を、世界の位置に直した並び。川の無いステージは空
-function KukakuService.kawaOf(stageId: string?): { Kawa.Shikaku }
+-- 橋が落ちているステージ（#666。HashiService が落とした時に渡し、出撃の始めと待機中で外す）
+local hashiOchita: string? = nil
+
+-- ステージ stageId の橋が落ちたことにする（nil で橋のある川へ戻す）。kawaOf が返す川だけが変わる。壁は ShogaiService が作り直す
+function KukakuService.setHashiOchita(stageId: string?)
+	hashiOchita = stageId
+end
+
+-- ステージ stageId の橋が落ちているか
+function KukakuService.hashiOchitaKa(stageId: string?): boolean
+	return stageId ~= nil and hashiOchita == stageId
+end
+
+-- ステージ stageId の渡れない川の四角（#658。配置の目印の欄 kawa）を、世界の位置に直した並び。川の無いステージは空。
+-- 橋が落ちた後は、橋の所の空きをつないだ 1 枚（Kawa.tsunagu。#666）。tsunagu が true なら、落ちる前でもつないだ川を返す
+function KukakuService.kawaOf(stageId: string?, tsunagu: boolean?): { Kawa.Shikaku }
 	local kawa = Haichi.kawaOf(stageId)
 	local stage = if stageId and #kawa > 0 then Stages.get(stageId) else nil
 	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
@@ -127,7 +141,7 @@ function KukakuService.kawaOf(stageId: string?): { Kawa.Shikaku }
 			sizeZ = shikaku.sizeZ,
 		})
 	end
-	return list
+	return if tsunagu or KukakuService.hashiOchitaKa(stageId) then Kawa.tsunagu(list) else list
 end
 
 export type ShutsugekiChiten = {

@@ -1143,7 +1143,8 @@ end
 
 -- 孤立・撤退の判断に使う、兵站の見方（#114 の PM判断 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける）。
 -- つながりの通れない軍を兵站線で通れない軍（heitansen。省けば blocked のまま）に置き換えたつながりの一覧と、部隊の iwa を部隊の
--- 軍の兵站線を切る岩（heitansen が部隊の軍か、省いた岩）だけにした部隊を返す。自軍の落石の岩は、兵站の見方では道を塞がない。
+-- 軍の兵站線を切る岩（heitansen が部隊の軍か、省いた岩。落ちた橋の川 tsunagaru は切らない。#666）だけにした部隊を返す。
+-- 自軍の落石の岩は、兵站の見方では道を塞がない。
 -- 岩を外した部隊は、まっすぐの道筋が岩を横切るかを残した岩の線分で見る（yokogiru を外す。道の障壁の回り込みは見ない）。
 -- 置き換えるものが無ければ、渡した部隊とつながりの一覧をそのまま返す
 local function heitanViewOf(butai: Butai, tsunagariList: { Tsunagari }): (Butai, { Tsunagari })
@@ -1165,7 +1166,7 @@ local function heitanViewOf(butai: Butai, tsunagariList: { Tsunagari }): (Butai,
 	if iwa then
 		local kiru: { Rakuseki.Fusagi } = {}
 		for _, item in iwa do
-			if item.heitansen == nil or item.heitansen == butai.gun then
+			if not item.tsunagaru and (item.heitansen == nil or item.heitansen == butai.gun) then
 				table.insert(kiru, item)
 			end
 		end

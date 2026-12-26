@@ -48,3 +48,23 @@ test(
 		expect(Kawa.michi(KAWA, HASHI, MINAMI, { x = 60, z = -31 })).toEqual({ { x = 0, z = -40 }, { x = 0, z = 40 } })
 	end
 )
+
+test("橋の所で分けた川を 1 枚につなぐ。並んで流れる別の川とはつながない", function()
+	local betsu = { x = 0, z = 200, sizeX = 440, sizeZ = 40 }
+	expect(Kawa.tsunagu({ KAWA[1], betsu, KAWA[2] })).toEqual({ betsu, { x = 0, z = 0, sizeX = 440, sizeZ = 60 } })
+	expect(Kawa.tsunagu({})).toEqual({})
+end)
+
+test("つないだ川から見て、橋の上・同じ岸・向こう岸を見分ける", function()
+	local kawa = Kawa.tsunagu(KAWA)
+	expect(Kawa.doko(kawa, MINAMI, 0, 10)).toBe("Kawa")
+	expect(Kawa.doko(kawa, MINAMI, 90, 40)).toBe("Kochira")
+	expect(Kawa.doko(kawa, MINAMI, 90, -40)).toBe("Mukou")
+end)
+
+test("川を渡る道筋は岸の手前で切る。渡らない道筋はそのまま", function()
+	local kawa = Kawa.tsunagu(KAWA)
+	local michi = { { x = 0, z = -120 }, { x = 0, z = -40 }, { x = 0, z = 40 }, MINAMI }
+	expect(Kawa.temae(kawa, michi, 5)).toEqual({ { x = 0, z = -120 }, { x = 0, z = -40 }, { x = 0, z = -35 } })
+	expect(Kawa.temae(kawa, { michi[1], michi[2] }, 5)).toEqual({ michi[1], michi[2] })
+end)

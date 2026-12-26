@@ -11,6 +11,8 @@
 --   それも無ければ本陣の退避側（本陣の大きさで決まる）から出し、Config.luau の Stage 節の SaishutsugekiHogo 秒の保護を付ける
 --   （DamageService.protect。攻撃・奥義・秘計をサーバーが受け付けると外れる）。安全な拠点が無いことだけでは負けにしない
 -- - 所有・つながり・安全・足場は、出現し直す直前に選び直す（PlayerService.spawnAtSpot の resolve）
+-- - 再出撃を絞る拠点（段の欄 saishutsugeki。#666）があれば、ほかの拠点は見ずに、その拠点の退避地点（無ければ退避側）から同じ保護を
+--   付けて出す。敵が近くても、拠点が敵の物でも変えない。HashiService が setShiteiProvider で渡す
 -- - 負けの決まり（兵力0、本陣の陥落と首領の撃破による戦闘のフェーズの終わり）を先に見る。退避は味方軍の本陣があるときだけ
 -- - 再出撃のたびに、出した拠点・決め方・外した拠点と退避地点と理由を出力の [Saishutsugeki] の行に書き、窓口の DumpHeiryoku でも返す
 --
@@ -475,8 +477,15 @@ local function hasMikanryo(): boolean
 	return false
 end
 
--- 今の戦場での再出撃の行き先。index は出撃した順、position は倒れた位置
-local function ikisakiNow(index: number, position: Vector3): Saishutsugeki.Ikisaki
+-- 今の再出撃を絞る拠点を返す関数（#666。無ければ絞らない）
+local shiteiProvider: (() -> string?)? = nil
+
+function SaishutsugekiService.setShiteiProvider(provider: () -> string?)
+	shiteiProvider = provider
+end
+
+-- 今の戦場での再出撃の行き先。index は出撃した順、position は倒れた位置、shitei は絞る拠点（省くと shiteiProvider の物）
+local function ikisakiNow(index: number, position: Vector3, shitei: string?): Saishutsugeki.Ikisaki
 	return Saishutsugeki.ikisaki({
 		kyoten = candidatesNow(),
 		gun = PLAYER_GUN,
@@ -487,6 +496,7 @@ local function ikisakiNow(index: number, position: Vector3): Saishutsugeki.Ikisa
 		teki = tekiHonjinOf(),
 		taihiChiten = taihiChitenNow(),
 		probe = probeMen,
+		shitei = shitei or (if shiteiProvider then shiteiProvider() else nil),
 	})
 end
 
@@ -501,6 +511,17 @@ local function spotOf(ikisaki: Saishutsugeki.Ikisaki?, shutsugekiChiten: CFrame?
 		return { cframe = shutsugekiChiten, onGround = false }
 	end
 	return nil
+end
+
+-- 拠点 kyotenId の退避地点（無ければ退避側）で、出撃した順 index の人が立つ場所（橋が落ちた時に、岸の人を移す先。#666）。
+-- 選び方は、再出撃をその拠点に絞った時と同じ。立てる所が無ければ nil
+function SaishutsugekiService.tatsuIchiOf(kyotenId: string, index: number): CFrame?
+	local center = KyotenService.positionOf(kyotenId)
+	if not center then
+		return nil
+	end
+	local spot = spotOf(ikisakiNow(index, center, kyotenId), nil)
+	return if spot then spot.cframe else nil
 end
 
 -- 外した拠点と理由を、出力に書く形にする
@@ -537,15 +558,15 @@ local function report(player: Player, ikisaki: Saishutsugeki.Ikisaki, hogo: bool
 		print(`[Saishutsugeki] {player.Name} は {ikisaki.kyoten} から再出撃した（{rest}）`)
 	elseif ikisaki.kind == "Taihi" and ikisaki.taihi then
 		print(
-			`[Saishutsugeki] {player.Name} は本陣 {ikisaki.kyoten} の退避地点 {ikisaki.taihi} から再出撃した（{seconds}、{rest}）`
+			`[Saishutsugeki] {player.Name} は {ikisaki.kyoten} の退避地点 {ikisaki.taihi} から再出撃した（{seconds}、{rest}）`
 		)
 	elseif ikisaki.kind == "Taihi" and not shutsugeki then
 		print(
-			`[Saishutsugeki] {player.Name} は本陣 {ikisaki.kyoten} の退避側から再出撃した（{seconds}、{rest}）`
+			`[Saishutsugeki] {player.Name} は {ikisaki.kyoten} の退避側から再出撃した（{seconds}、{rest}）`
 		)
 	elseif ikisaki.kind == "Taihi" then
 		warn(
-			`[Saishutsugeki] {player.Name} は、本陣 {ikisaki.kyoten} の退避地点にも退避側にも立てないので、出撃地点から出した（{seconds}、{rest}）`
+			`[Saishutsugeki] {player.Name} は、{ikisaki.kyoten} の退避地点にも退避側にも立てないので、出撃地点から出した（{seconds}、{rest}）`
 		)
 	elseif ikisaki.kind == "Kiken" then
 		warn(
