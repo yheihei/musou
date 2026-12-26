@@ -691,6 +691,7 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Boei",
 				kyoten = "OkuHonjin",
 				machi = true,
+				yobiheiNashi = true,
 				deruZure = { x = -50, z = -120 },
 			},
 			{
@@ -700,6 +701,7 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Boei",
 				kyoten = "OkuHonjin",
 				machi = true,
+				yobiheiNashi = true,
 				deruZure = { x = 50, z = -120 },
 			},
 			-- 3 段の間に味方の 3 人を囲む伏兵（Dankai.luau の kyuchi）。兵は配置の数だけで、増援は来ない。1・2 は必ずの災難（大火計・
@@ -770,7 +772,7 @@ local definitions: { [string]: Haichi } = {
 				yobiheiNashi = true,
 			},
 			-- 4 段の後: 橋を爆破して攻めて来るシンラ。5 段の間の敵の上忍は、シンラ・先手 2 隊・この 2 隊を枠にして出し続ける
-			-- （Dankai.luau の oiteMugen）
+			-- （Dankai.luau の oiteMugen。再編で部隊の ID が替わると追えなくなるので、予備兵は持たせない）
 			{
 				id = "TekiShinra",
 				gun = "Tekigun",
@@ -778,6 +780,7 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Boei",
 				kyoten = "HashiMukou",
 				machi = true,
+				yobiheiNashi = true,
 				deruZure = { x = 0, z = -120 },
 			},
 			{
@@ -787,6 +790,7 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Boei",
 				kyoten = "NakaJin",
 				machi = true,
+				yobiheiNashi = true,
 			},
 			{
 				id = "TekiJin4",
@@ -795,6 +799,7 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Boei",
 				kyoten = "HigashiJin",
 				machi = true,
+				yobiheiNashi = true,
 			},
 			-- 5 段の後（船が着いた時）に、北から来る咲耶と狐白（倒せない）
 			{
@@ -902,8 +907,10 @@ local definitions: { [string]: Haichi } = {
 			eventScene = {
 				Koga2Kachi = {
 					camera = {
-						-- 落ちる橋と、向こう岸の岩爺
-						HashiOchi = { x = 58, y = 24, z = 598, lookX = -4, lookY = 2, lookZ = 538 },
+						-- 岸を離れる船（左）と、追手の前に残る岩爺（右）を東から
+						Funade = { x = 116, y = 8, z = 510, lookX = 62, lookY = 2.5, lookZ = 522 },
+						-- 岩爺の背中と、その先の追手
+						Nokoru = { x = 66, y = 5, z = 521, lookX = 61, lookY = 3, lookZ = 494 },
 						-- 闇の中の岩爺と咲耶を横から
 						Yami = { x = 13, y = 5, z = 504, lookX = -1.5, lookY = 3.2, lookZ = 492.5 },
 						-- 岩爺の前から、肩の後ろに立つ狐白（岩爺の体に隠れない側から）
@@ -920,6 +927,10 @@ local definitions: { [string]: Haichi } = {
 						KariKongaKo = { x = 0, z = 605, facing = 0 },
 						KariOtoKo = { x = -5, z = 607, facing = 0 },
 						KariUkaKo = { x = 5, z = 607, facing = 0 },
+						-- 岩爺の前の追手（大軍の陣頭）
+						KariNeJin1 = { x = 50, z = 484, facing = 170 },
+						KariNeJin2 = { x = 63, z = 480, facing = 180 },
+						KariNeJin3 = { x = 76, z = 485, facing = 190 },
 					},
 				},
 			},

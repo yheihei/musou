@@ -5,6 +5,7 @@
 -- - 落とす物は、ステージの区画（workspace.Stages.<区画>）の中の、名前 mono の置物（Model か部品）。部品を真ん中から順に落とし、
 --   落ちきったら見えなくする。サーバーの部品は変えないので、当たり判定は残る（シーンの間は操作を止めている）。
 --   落とした部品は、待機中に戻るまで（modosu）落ちたままにする（リザルトの後ろで橋が元に戻って見えない）
+-- - 動かす物（船。手順 Hakobu。#671）は、置物を平らに滑らせる。乗せた役者は、置物との位置を保って一緒に動く。落とした物と同じ時に戻す
 -- - 闇は、画面の色の効果 1 つと、出ている役者の明かり（PointLight）。型の間の闇（YamiController）とは別の効果で、混ざらない。
 --   動きを減らす設定の端末では、型の間の闇と同じく弱める（Yami.gamenOf）
 
@@ -28,6 +29,11 @@ type Buhin = { part: BasePart, moto: CFrame, okure: number, mawari: Vector3 }
 local otoshita: { Buhin } = {}
 local connection: RBXScriptConnection? = nil
 local effect: ColorCorrectionEffect? = nil
+-- 動かした置物と元の位置、動かしている間の処理
+local hakonda: { [PVInstance]: CFrame } = {}
+local hakobuConnection: RBXScriptConnection? = nil
+-- 置物に乗っている役者の体の中心と、置物から見た位置
+local noriZure: { [BasePart]: CFrame } = {}
 local akariList: { PointLight } = {}
 
 local function iroOf(rgb: { number }): Color3
@@ -51,6 +57,60 @@ function ShiinDogu.modosu()
 		end
 	end
 	table.clear(otoshita)
+	if hakobuConnection then
+		hakobuConnection:Disconnect()
+		hakobuConnection = nil
+	end
+	for mono, moto in hakonda do
+		if mono.Parent then
+			mono:PivotTo(moto)
+		end
+	end
+	table.clear(hakonda)
+	table.clear(noriZure)
+end
+
+-- 役者の体 karada を、動かしている置物から降ろす（下がった役者を、置物が連れ戻さないように）
+function ShiinDogu.oriru(karada: BasePart)
+	noriZure[karada] = nil
+end
+
+-- 区画 kukaku の直下の置物 mono（無ければ nil）
+function ShiinDogu.monoOf(kukaku: string?, mono: string?): PVInstance?
+	local stages = workspace:FindFirstChild("Stages")
+	local basho = if stages and kukaku then stages:FindFirstChild(kukaku) else nil
+	local item = if basho and mono then basho:FindFirstChild(mono) else nil
+	return if item and item:IsA("PVInstance") then item else nil
+end
+
+-- 置物 mono を、今の所から東へ x・南へ z、byo 秒で動かす（ゆっくり動き出す）。noru は一緒に動かす役者の体の中心
+function ShiinDogu.hakobu(mono: PVInstance, x: number, z: number, byo: number, noru: { BasePart })
+	local moto = mono:GetPivot()
+	if not hakonda[mono] then
+		hakonda[mono] = moto
+	end
+	table.clear(noriZure)
+	for _, karada in noru do
+		noriZure[karada] = moto:ToObjectSpace(karada.CFrame)
+	end
+	if hakobuConnection then
+		hakobuConnection:Disconnect()
+	end
+	local hajime = os.clock()
+	hakobuConnection = RunService.PreRender:Connect(function()
+		local t = math.clamp((os.clock() - hajime) / math.max(byo, 0.01), 0, 1)
+		local ima = moto + Vector3.new(x, 0, z) * (t * t)
+		mono:PivotTo(ima)
+		for karada, za in noriZure do
+			if karada.Parent then
+				karada.CFrame = ima * za
+			end
+		end
+		if t >= 1 and hakobuConnection then
+			hakobuConnection:Disconnect()
+			hakobuConnection = nil
+		end
+	end)
 end
 
 -- 区画 kukaku の直下の置物 mono を、byo 秒で落とす（下まで探すと、同じ名前のカメラの目印を拾うことがある）。落とす物の真ん中（地面の爆発を出す所）を返す。区画に置物が無ければ nil

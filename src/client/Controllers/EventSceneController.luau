@@ -34,7 +34,7 @@
 --   YakushaShigusa が動かす。
 --   倒れた姿は上空で待たせる間に作っておき、起き上がるか、下がると終わる
 -- - 場の仕掛け（橋を落とす Kuzusu・画面を闇に包む Yami。#660）は ShiinDogu が動かす。闇はシーンを片付ける時に消し、落とした物は
---   待機中に戻った時か、次のシーンを始める時に元へ戻す
+--   待機中に戻った時か、次のシーンを始める時に元へ戻す。船に乗せて出す（Appear の noru・za）・船ごと動かす（Hakobu）も同じ（#671）
 -- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -46,6 +46,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
+local Fune = require(ReplicatedStorage.Shared.Fune)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local KemuriDama = require(ReplicatedStorage.Shared.KemuriDama)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
@@ -127,6 +128,8 @@ type Actor = {
 	-- 素材の先読みが済んだか（読めなかった物があっても、読み終えたら true）と、読めなかった物の数
 	yometa: boolean,
 	shippai: number,
+	-- 乗っている置物（船）の名前（Appear の noru。#671）
+	noru: string?,
 	-- 台本の立ち位置に出ているか（出る前と退場の後は、上空で待たせる。machiaseru）
 	deta: boolean,
 	-- 体を workspace に入れた時刻（os.clock）
@@ -530,9 +533,24 @@ local function appear(playback: Playback, step: EventScenes.Step)
 	local actor = playback.actors[name]
 	local setting = playback.setting
 	local mark = if setting then setting.yakusha[name] else nil
+	if actor and step.noru then
+		-- 船の上に出す（#671）。船が無ければ出さない
+		local fune = ShiinDogu.monoOf(if setting then setting.kukaku else nil, step.noru)
+		if fune then
+			local za = Fune.zaOf(step.za or 1)
+			actor.root.CFrame = fune:GetPivot()
+				* CFrame.new(za.x, za.y + liftOf(actor), za.z)
+				* CFrame.Angles(0, math.rad(step.muki or 0), 0)
+			actor.home = actor.root.CFrame
+			actor.deta = true
+			actor.noru = step.noru
+		end
+		return
+	end
 	if not actor or not mark then
 		return
 	end
+	actor.noru = nil
 	local basho = CFrame.lookAt(mark.Position, mark.Position + flatten(mark.LookVector))
 		* CFrame.new(step.x or 0, 0, -(step.z or 0))
 	local position = basho.Position
@@ -558,6 +576,8 @@ local function exit(playback: Playback, step: EventScenes.Step)
 		KemuriDama.dasu(actor.root.Position, playback.folder)
 	end
 	shigusaYameru(actor)
+	ShiinDogu.oriru(actor.root)
+	actor.noru = nil
 	if actor.tween then
 		actor.tween:Cancel()
 	end
@@ -724,6 +744,21 @@ local function shikake(playback: Playback, step: EventScenes.Step)
 		return
 	end
 	local kukaku = if playback.setting then playback.setting.kukaku else nil
+	if step.kind == "Hakobu" then
+		local mono = ShiinDogu.monoOf(kukaku, step.mono)
+		if not mono then
+			warn(`EventSceneController: 区画 {tostring(kukaku)} に動かす物 {tostring(step.mono)} が無い`)
+			return
+		end
+		local noru: { BasePart } = {}
+		for _, actor in playback.actors do
+			if actor.deta and actor.noru == step.mono then
+				table.insert(noru, actor.root)
+			end
+		end
+		ShiinDogu.hakobu(mono, step.x or 0, step.z or 0, time, noru)
+		return
+	end
 	local naka = if kukaku and step.mono then ShiinDogu.kuzusu(kukaku, step.mono, time) else nil
 	if naka then
 		BakuhatsuController.dasu(naka, Config.EventSceneDogu.Kuzusu.Hankei)
@@ -743,7 +778,7 @@ local function execute(playback: Playback, step: EventScenes.Step)
 		move(playback, step)
 	elseif step.kind == "Okiru" or step.kind == "MeHikari" or step.kind == "Tsukamu" or step.kind == "UdeOrosu" then
 		shigusa(playback, step)
-	elseif step.kind == "Kuzusu" or step.kind == "Yami" then
+	elseif step.kind == "Kuzusu" or step.kind == "Hakobu" or step.kind == "Yami" then
 		shikake(playback, step)
 	elseif step.kind == "Serifu" then
 		say(playback, step)

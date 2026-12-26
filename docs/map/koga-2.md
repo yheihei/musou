@@ -86,7 +86,7 @@ z  800 └───────────────────────�
 | `TekiSakuya`・`TekiKohaku` | 咲耶 `KariSakuyaNe`・狐白 `KariKohakuNe`（倒せない） | 橋向こうの陣へ | 中の陣 (0, 288)・(0, 238) | 各 45 | 段5 の後 |
 
 - 兵は 1 人出撃の表の値。敵軍は 1.5 倍（甲賀1 と同じ）
-- 敵軍の将は再起しない（`tekiSaikiNashi`）。伏兵・分身・追手だけ予備兵なし（`yobiheiNashi`）
+- 敵軍の将は再起しない（`tekiSaikiNashi`）。段の途中で出る隊は、咲耶・狐白・ゴコウの隊のほかは予備兵なし（`yobiheiNashi`）
 
 ## 段
 

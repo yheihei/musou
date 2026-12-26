@@ -55,6 +55,7 @@ export type StepKind =
 	| "Tsukamu"
 	| "UdeOrosu"
 	| "Kuzusu"
+	| "Hakobu"
 	| "Yami"
 
 export type Step = {
@@ -63,7 +64,7 @@ export type Step = {
 	shot: string?,
 	-- Appear・Exit・Move・Okiru・MeHikari・Tsukamu・UdeOrosu の役者の名前
 	yakusha: string?,
-	-- Move で歩く先と、Appear でずらす先。役者の立ち位置から見て右へ x、前へ z スタッド
+	-- Move で歩く先と、Appear でずらす先。役者の立ち位置から見て右へ x、前へ z スタッド。Hakobu では、置物を東へ x、南へ z
 	x: number?,
 	z: number?,
 	-- Appear で立ち位置の向きから左へ回す角度（度）
@@ -77,14 +78,18 @@ export type Step = {
 	-- Tsukamu で手を取る相手の役者の名前
 	aite: string?,
 	-- Camera・Move・Okiru・Tsukamu・UdeOrosu にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数、MeHikari で光る秒数、
-	-- Kuzusu で落ちきるまでの秒数、Yami で濃さが変わる秒数
+	-- Kuzusu で落ちきるまでの秒数、Hakobu で動ききるまでの秒数、Yami で濃さが変わる秒数
 	time: number?,
 	-- Serifu の話者（役者の名前）・表情・文
 	speaker: string?,
 	hyojo: RemoteSchema.Hyojo?,
 	text: string?,
-	-- Kuzusu で落とす置物の名前（区画のフォルダの中の Model か部品）
+	-- Kuzusu で落とす・Hakobu で動かす置物の名前（区画のフォルダの中の Model か部品）
 	mono: string?,
+	-- Appear で、立ち位置の代わりに船の上に出す（#671。noru は船の置物の名前、za は立ち位置の番号。Fune.zaOf）。muki は船の
+	-- 舳先からの向き。Hakobu で船を動かすと、乗せた役者も一緒に動く
+	noru: string?,
+	za: number?,
 	-- Yami の濃さ（0〜1）
 	kosa: number?,
 	-- Narukami の動作
@@ -169,6 +174,7 @@ EventScenes.stepKinds = {
 	"Tsukamu",
 	"UdeOrosu",
 	"Kuzusu",
+	"Hakobu",
 	"Yami",
 } :: { StepKind }
 
@@ -517,20 +523,38 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Wait", time = 0.5 },
 		},
 	},
-	-- 甲賀2「岩爺の追撃」の勝った後のシーン（#660。文と流れは親 #656 の「勝った後のシーン」のまま）。皆が渡り終え、岩爺が橋を落として
-	-- 向こう岸に残る。闇の中で咲耶を前に手が止まり、狐白に捕まる。晴れると誰もいない。闇の中のことは、甲賀の岸の者には見えていない
-	-- （味方に「捕まった」と言わせない）。位置とカメラは配置の目印（Haichi.luau の Koga2 の eventScene）
+	-- 甲賀2「岩爺の追撃」の勝った後のシーン（#671。文と流れは親 #656 の「勝った後のシーン」のまま）。橋は 4 段で落ちたまま。皆を乗せた
+	-- 船が岸を離れ、岩爺が追手の前に残る。闇の中で咲耶を前に手が止まり、狐白に捕まる。晴れると誰もいない。闇の中のことは、船の者には
+	-- 見えていない（味方に「捕まった」と言わせない）。位置とカメラは配置の目印（Haichi.luau の Koga2 の eventScene）
 	Koga2Kachi = {
 		id = "Koga2Kachi",
 		sentoBgm = true,
 		steps = {
-			{ kind = "Camera", shot = "HashiOchi" },
-			{ kind = "Appear", yakusha = "KariGanziKo", muki = 180 },
-			{ kind = "Wait", time = 1 },
-			{ kind = "Kuzusu", mono = "Hashi", time = 1.8 },
-			{ kind = "Wait", time = 2.4 },
+			{ kind = "Camera", shot = "Funade" },
+			{ kind = "Appear", yakusha = "KariKongaKo", noru = "Fune", za = 1 },
+			{ kind = "Appear", yakusha = "KariOtoKo", noru = "Fune", za = 2, muki = 180 },
+			{ kind = "Appear", yakusha = "KariUkaKo", noru = "Fune", za = 3, muki = 180 },
+			{ kind = "Appear", yakusha = "KariGanziKo", x = 62, z = 6 },
+			{ kind = "Appear", yakusha = "KariNeJin1" },
+			{ kind = "Appear", yakusha = "KariNeJin2" },
+			{ kind = "Appear", yakusha = "KariNeJin3" },
+			{ kind = "Wait", time = 0.8 },
+			{ kind = "Hakobu", mono = "Fune", x = -16, z = 46, time = 7 },
+			{ kind = "Wait", time = 3.2 },
+			-- 岩爺の背中と、その先の追手
+			{ kind = "Camera", shot = "Nokoru" },
+			{ kind = "Move", yakusha = "KariNeJin1", x = 0, z = 6, time = 2.4 },
+			{ kind = "Move", yakusha = "KariNeJin2", x = 0, z = 6, time = 2.4 },
+			{ kind = "Move", yakusha = "KariNeJin3", x = 0, z = 6, time = 2.4 },
+			{ kind = "Wait", time = 1.6 },
 			{ kind = "Yami", kosa = 1, time = 1.2 },
 			{ kind = "Wait", time = 1.2 },
+			{ kind = "Exit", yakusha = "KariNeJin1" },
+			{ kind = "Exit", yakusha = "KariNeJin2" },
+			{ kind = "Exit", yakusha = "KariNeJin3" },
+			{ kind = "Exit", yakusha = "KariKongaKo" },
+			{ kind = "Exit", yakusha = "KariOtoKo" },
+			{ kind = "Exit", yakusha = "KariUkaKo" },
 			{ kind = "Camera", shot = "Yami" },
 			{ kind = "Appear", yakusha = "KariGanziKo", z = 14 },
 			{ kind = "Appear", yakusha = "KariSakuyaNe" },
@@ -823,6 +847,9 @@ function EventScenes.check(scene: EventScene): { string }
 			if step.kind == "Move" and (step.x == nil or step.z == nil or (step.time or 0) <= 0) then
 				table.insert(problems, `{where} に歩く先か秒数が無い`)
 			end
+			if (step.noru ~= nil or step.za ~= nil) and (step.kind ~= "Appear" or not step.noru or not step.za) then
+				table.insert(problems, `{where} の noru と za は、出す手順（Appear）に 2 つとも書く`)
+			end
 			if step.taoreta and step.kind ~= "Appear" then
 				table.insert(problems, `{where} の taoreta は、出す手順（Appear）にしか書けない`)
 			end
@@ -858,6 +885,10 @@ function EventScenes.check(scene: EventScene): { string }
 			-- 腕を下ろす（UdeOrosu）は、秒数を省くとすぐ下ろす
 			if (step.time or 0) <= 0 and step.kind ~= "UdeOrosu" then
 				table.insert(problems, `{where} に秒数が無い`)
+			end
+		elseif step.kind == "Hakobu" then
+			if not step.mono or (step.time or 0) <= 0 then
+				table.insert(problems, `{where} に動かす物か秒数が無い`)
 			end
 		elseif step.kind == "Kuzusu" or step.kind == "Yami" then
 			if step.kind == "Kuzusu" and not step.mono then
