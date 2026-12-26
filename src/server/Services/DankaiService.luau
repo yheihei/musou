@@ -112,6 +112,9 @@ local DankaiService = {}
 
 -- 段の欄 serifuSaki の、目標の文と指示を台詞の後に送るまでの秒
 local SERIFU_SAKI_BYO = 0.2
+-- 目標の文を台詞の後まで待たせている段（欄 serifuSaki）。この段が今の番の間、publish はどの道から呼ばれても書かない
+-- （段が済んだ直後に、見回りの torikaesuMinaosu も publish を呼ぶ）
+local bunTaiki: Dankai.Dan? = nil
 local sundaEvent = Instance.new("BindableEvent")
 -- 段が済んで、効果を起こし終えた（ステージ ID、段 ID、失敗で進んだか #405）
 DankaiService.sunda = sundaEvent.Event
@@ -316,6 +319,9 @@ end
 local function publish()
 	local current = state
 	local dan = if current then Dankai.imaOf(current) else nil
+	if dan and dan == bunTaiki then
+		return
+	end
 	local kyuchiBun, kyuchiTaisho = kyuchiOf(dan)
 	local torikaesu = if kyuchiBun then kyuchiTaisho else torikaesuOf(dan)
 	local bun = kyuchiBun
@@ -846,7 +852,9 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 	if tsugi and tsugi.serifuSaki then
 		-- 目標の文が替わると、クライアントは空いている帯へすぐ札を出すので、文も指示も、段が済んだ時の台詞が届いた後に送る。
 		-- 台詞は SenkyoSerifuService が sunda を受けた後の順番で送るので、順番の数で決めず少し待つ
+		bunTaiki = tsugi
 		task.delay(SERIFU_SAKI_BYO, function()
+			bunTaiki = nil
 			if state == current and StageService.getPhase() == "Battle" and Dankai.imaOf(current) == tsugi then
 				susumeru()
 			end
