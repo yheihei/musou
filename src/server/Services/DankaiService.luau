@@ -110,7 +110,7 @@ local TenkiService = require(script.Parent.TenkiService)
 
 local DankaiService = {}
 
--- 段の欄 serifuSaki の、目標の指示を台詞の後に送るまでの秒
+-- 段の欄 serifuSaki の、目標の文と指示を台詞の後に送るまでの秒
 local SERIFU_SAKI_BYO = 0.2
 local sundaEvent = Instance.new("BindableEvent")
 -- 段が済んで、効果を起こし終えた（ステージ ID、段 ID、失敗で進んだか #405）
@@ -830,11 +830,11 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 	end
 	local tsugi = kekka.tsugi
 	-- 今の段の Attribute を先に書く（クライアントは残して出す文を Attribute で決め、届いた指示が同じ文なら、届いた時に音を鳴らす。#314）
-	if #kekka.sunda > 0 or tsugi then
-		publish()
-	end
-	if tsugi then
-		local function okuru()
+	local function susumeru()
+		if #kekka.sunda > 0 or tsugi then
+			publish()
+		end
+		if tsugi then
 			if okuruMokuhyo(current, tsugi) then
 				nokosu("Mokuhyo", tsugi.id)
 				okuttaOboeru(tsugi)
@@ -842,17 +842,17 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 				nokosu("MokuhyoShippai", tsugi.id)
 			end
 		end
-		if tsugi.serifuSaki then
-			-- 段が済んだ時の台詞は、SenkyoSerifuService が sunda を受けた後の順番で送る。知らせの順によらずその後ろへ並ぶよう、
-			-- 順番の数で決めず、少し待って送る（次の順番を 2 つ重ねても、札が先に届いた。2026-12-26 の Studio）
-			task.delay(SERIFU_SAKI_BYO, function()
-				if state == current and StageService.getPhase() == "Battle" and Dankai.imaOf(current) == tsugi then
-					okuru()
-				end
-			end)
-		else
-			okuru()
-		end
+	end
+	if tsugi and tsugi.serifuSaki then
+		-- 目標の文が替わると、クライアントは空いている帯へすぐ札を出すので、文も指示も、段が済んだ時の台詞が届いた後に送る。
+		-- 台詞は SenkyoSerifuService が sunda を受けた後の順番で送るので、順番の数で決めず少し待つ
+		task.delay(SERIFU_SAKI_BYO, function()
+			if state == current and StageService.getPhase() == "Battle" and Dankai.imaOf(current) == tsugi then
+				susumeru()
+			end
+		end)
+	else
+		susumeru()
 	end
 	-- 番の来た耐える段の守る将を留め、番の過ぎた将を放す（#447。評価の間隔を待たない）
 	tomeruMinaosu()
