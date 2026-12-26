@@ -816,6 +816,17 @@ local function registerDebugCommands()
 	)
 end
 
+-- 将 id が今、窮地で囲まれているか（予兆の間は含まない。#664）
+function KyuchiService.kakomiChuKa(id: string): boolean
+	local current = state
+	for _, wana in if current then current.list else {} do
+		if wana.jotai == "Kakomi" and wana.sho == id then
+			return true
+		end
+	end
+	return false
+end
+
 function KyuchiService.start()
 	registerDebugCommands()
 	-- 伏兵の頭の現れの演出（見た目の種類）を、将の見た目の欄として渡す

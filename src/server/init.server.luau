@@ -46,6 +46,7 @@ local KyotekiService = require(Services:WaitForChild("KyotekiService"))
 local WanaService = require(Services:WaitForChild("WanaService"))
 local KyuchiService = require(Services:WaitForChild("KyuchiService"))
 local IkkiuchiService = require(Services:WaitForChild("IkkiuchiService"))
+local TaoretaraMakeService = require(Services:WaitForChild("TaoretaraMakeService"))
 local SokogekiService = require(Services:WaitForChild("SokogekiService"))
 local ShihaiAreaService = require(Services:WaitForChild("ShihaiAreaService"))
 local HeitanSetsudanService = require(Services:WaitForChild("HeitanSetsudanService"))
@@ -146,6 +147,8 @@ WanaService.start()
 KyuchiService.start()
 -- 首領との一騎打ち（#654）。門・拠点・上忍の後
 IkkiuchiService.start()
+-- 倒れたら負けになる味方の将（#664。窮地と勝ち負けの後）
+TaoretaraMakeService.start()
 -- 総攻撃（形勢が悪いままの相手の本陣へ、首領を除く将の部隊を攻め上がらせる）。方針・士気・軍団の後
 SokogekiService.start()
 -- 地域で使う秘計（#275。罠の落石・爆破罠）

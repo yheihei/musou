@@ -162,6 +162,8 @@ type Yusen = {
 	tokko: boolean?,
 	-- 段の効果 TaiIdo（mukawaseru。#657）で向かわせたか（配置の tokko と分ける。shirizokuKa）
 	mukau: boolean?,
+	-- 着いたら放して、この並びを新しい戦線にして攻めさせる（段の効果 TaiIdo の欄 sensen。#669）。省くと着いてとどまる
+	tsugi: { string }?,
 }
 
 -- 持ち場で待つ部隊（配置の mochiba。#367）の持ち場と、動き出したか。再編や増援の合流で作り直した部隊と、部隊を失った上忍は、
@@ -514,16 +516,24 @@ end
 -- 部隊 butaiId（配置の部隊 ID）の隊を、拠点 kyotenId へ向かわせる（段の効果 TaiIdo。#657）。次の判断から、途中の拠点の持ち主に
 -- よらず通り抜けて向かい、範囲に入るまで交戦を待ち、着いたらそこにとどまって戦う（配置の tokko と同じ動き）。持ち場で待つ部隊は
 -- 動き出す。再編や増援の合流で作り直した部隊と、部隊を失った上忍も同じ表を引くので、一緒に向かう。目的地の差し替え（窮地で
--- 囲まれた将など）は外さず、外れた時に向かう。部隊を失った上忍が自分の軍の拠点へ向かう間は、相手がいても足を止めない
+-- 囲まれた将など）は外さず、外れた時に向かう。sensen を渡すと、着いた時に放し、その並びを新しい戦線にして自力で攻めさせる
+-- （#669。tsuitaraHanasu。元の戦線には戻さない。通り過ぎた拠点へ引き返すため）。部隊を失った上忍が自分の軍の拠点へ向かう間は、相手がいても足を止めない
 -- （shirizokuKa）。方針で動かす部隊でないか、拠点が出撃したステージに無ければ false
-function HoshinService.mukawaseru(butaiId: string, kyotenId: string): boolean
+function HoshinService.mukawaseru(butaiId: string, kyotenId: string, sensen: { string }?): boolean
 	local entry = entries[butaiId]
 	if not entry or not KyotenService.get(kyotenId) then
 		return false
 	end
 	entry.hoshin = "Koryaku"
 	entry.tanto = kyotenId
-	entry.yusen = { kyoten = kyotenId, kaijo = nil, todomaru = true, tokko = true, mukau = true }
+	entry.yusen = {
+		kyoten = kyotenId,
+		kaijo = nil,
+		todomaru = true,
+		tokko = true,
+		mukau = true,
+		tsugi = if sensen and #sensen > 0 then sensen else nil,
+	}
 	-- 前の戦線・壊しに行く兵器・行き来は使わない
 	entry.sensen = nil
 	entry.sensenMon = nil
@@ -541,6 +551,24 @@ function HoshinService.mukawaseru(butaiId: string, kyotenId: string): boolean
 		end
 	end
 	return true
+end
+
+-- 向かわせた隊（mukawaseru）が行き先の範囲に着いていたら、渡しておいた戦線（tsugi）に替えて放す（#669）。渡していない隊と、
+-- まだ着いていない隊には何もしない。再編で作り直した部隊と、部隊を失った上忍も同じ表を引くので、誰か 1 人が着けばそろって放れる
+local function tsuitaraHanasu(entry: Entry?, position: Butai.Point)
+	local yusen = if entry then entry.yusen else nil
+	local tsugi = if yusen then yusen.tsugi else nil
+	if not entry or not yusen or not tsugi or not KyotenService.contains(yusen.kyoten, position) then
+		return
+	end
+	entry.yusen = nil
+	entry.sensen = tsugi
+	for id, other in entries do
+		if other == entry then
+			decisions[id] = nil
+			ButaiService.setKosenMachi(id, false)
+		end
+	end
 end
 
 -- 判断に渡す優先の攻略目標（外した後と、配置に書いていない部隊は nil）
@@ -1320,6 +1348,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 			-- 増援で進軍を続ける上忍は、配置で率いた部隊の方針と担当の拠点のまま（#181 の PM判断 2026-10-23 00:38）
 			local butaiId = haichiButaiOf[jonin.id]
 			local entry = if butaiId then entries[butaiId] else nil
+			tsuitaraHanasu(entry, { x = jonin.position.x, z = jonin.position.z })
 			-- 敵軍の将を再出撃させないステージ（Stages.luau の tekiSaikiNashi。#159）では、兵も予備兵も尽きた将は突撃に
 			-- なる。防衛・救援の将（五の砦の岩爺、七の砦の 3 人）が持ち場を離れて攻めに出ないよう、配置の方針と担当の拠点の
 			-- まま判断する（増援で進軍を続ける将と同じ判断。攻略の将は今までどおり突撃）
@@ -1510,6 +1539,7 @@ local function decideButai(
 	tsunagariList: { Hoshin.Tsunagari },
 	tekiList: { Hoshin.Teki }
 )
+	tsuitaraHanasu(entry, butai.position)
 	local input, semeagaru = butaiInputOf(butai, entry)
 	local decision = Hoshin.decide(input, kyotenList, tsunagariList, tekiList)
 	-- 総攻撃で攻め上がる部隊が、次の拠点へくぐる門が閉じていれば開ける（本人 2026-12-19「門も開けて出す」。門を開いて

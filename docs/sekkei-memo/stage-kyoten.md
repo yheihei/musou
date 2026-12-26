@@ -50,7 +50,7 @@
   - 援軍の門の将: 配置の拠点の欄 `engunMon` の省ける `jonin`。その将が戦場にいて倒れていない間だけ補充する（`DumpEngunMon` の `jonin`・`joninIru`、判断 `Inai`）
 - 隊を動かす段（#657。退く戦いのための共通の仕組みで、ステージ ID・人物 ID では分けない。表は `src/shared/Dankai.luau`）
   - 隊の到着: 条件 `{ shurui = "TaiTochaku", gundanList, kyoten, shimesu?, byo? }`。並べた軍団がみな `kyoten` の範囲に入ったら済む。1 度着いた隊は離れても着いたまま、将が倒れた隊も着いたと数える。囲まれている将の隊と、本陣から将へ走る増援は数えない。`shimesu` は目標の光と矢印を出す拠点（省くと `kyoten`）、`byo` は段が詰まらないための保険の秒。残りの隊の数は目標の行の右に「あと N 隊」と出る（`Dankai.nokoriTaiOf`）
-  - 隊を向かわせる: 効果 `{ shurui = "TaiIdo", butai, kyoten, okure? }`（`HoshinService.mukawaseru`）。配置の方針を「`kyoten` へ突っ込んでとどまる」（`yusen`・`tokko`・`todomaru`）に書き替えるので、途中の拠点の持ち主によらず進み、範囲に入るまで交戦を待つ。後の `TaiIdo` で行き先を替えられ、遅れ（`okure` 秒）の間に別の行き先を渡された隊は、遅れた方の指示を捨てる。部隊を失った将が自分の軍の拠点へ退く間は、個体も敵を狙わずに歩き、データの上の戦いにも加わらない（`JoninService.shirizokuKa`）。相手の軍の拠点へ攻め込む間は戦いながら進む
+  - 隊を向かわせる: 効果 `{ shurui = "TaiIdo", butai, kyoten, okure? }`（`HoshinService.mukawaseru`）。配置の方針を「`kyoten` へ突っ込んでとどまる」（`yusen`・`tokko`・`todomaru`）に書き替えるので、途中の拠点の持ち主によらず進み、範囲に入るまで交戦を待つ。後の `TaiIdo` で行き先を替えられ、遅れ（`okure` 秒）の間に別の行き先を渡された隊は、遅れた方の指示を捨てる。部隊を失った将が自分の軍の拠点へ退く間は、個体も敵を狙わずに歩き、データの上の戦いにも加わらない（`JoninService.shirizokuKa`）。相手の軍の拠点へ攻め込む間は戦いながら進む。欄 `sensen`（攻める先の並び。#669）を書くと、着いた時に放し、その並びを新しい戦線にして自力で攻めさせる（`tsuitaraHanasu`。元の戦線には戻さない）
   - 首領を移す: 効果 `{ shurui = "ShuryoIdo", gun, kyoten }`（ShuryoIdoService）。首領のとどまる範囲の中心を、つながりの経由点に沿って歩く速さで進める。体が `Config.Tsuiju.ShuryoOkure` より遅れたら、追いつくまで中心を止める
   - 将の隊を残す制圧: 効果 `Seiatsu` の欄 `joninNokosu = true`。範囲の中にいる元の軍の部隊のうち、将の率いる隊と、将へ走る増援は敗走させない
   - 窮地の相手は、操作キャラに選ばれて代わりの上忍になった将も読み替える（`Kyuchi.new(stageId, kawari)`）。囲まれている間に増援の合流や再編で部隊が替わったら、替わった部隊にも足止めを掛け直す
