@@ -3491,6 +3491,8 @@ export type KeshikiDef = {
 	DanSusumi: { [string]: number }?,
 	-- 進みが変わったときに、今の進みを目標へ寄せる速さ（0 から 1 まで動くのに掛かる秒。省くと 3）
 	SusumiByo: number?,
+	-- true なら、この景色の間は、ほかの区画の遠景（山並みの身代わり。どの遠景も遠くから見える）を隠す。省くと見せる（#659）
+	HokaEnkeiKakusu: boolean?,
 	-- 炎の見え方の基準（省くと無し。炎を描く物は自分の今までの色を使う）
 	Honoo: KeshikiHonoo?,
 	-- 足元の予兆の倍率（#318。省くと 1 倍で、今までどおりの見た目）
@@ -22549,13 +22551,17 @@ do
 	(kari.Stage :: { [string]: boolean }).Koga2 = true
 	-- 景色（#659。Keshiki 節の行）。国境の枯れ野の夕暮れ: 敵のいる北の低い空に金色の日があり、大軍はその前に黒い影で並ぶ。段が
 	-- 進むほど日が落ち、勝つと藍の夕闇になる（帰る側が暗くなる絵は甲賀2 だけ）。伊賀3・伊賀4 の赤橙の西日とは色（琥珀）と、日の
-	-- ある向き（進む先の正面）で分ける。値は見た目の仮
+	-- ある向き（進む先の正面）で分ける
 	Config.Keshiki.Koga2 = {
 		-- 逆光で足元が沈むので、敵の型の外周の縁を足す（甲賀1 と同じ）
 		Yocho = { Kara = 0, Made = 0, Futosa = 1, Akarusa = 1, Fuchi = 1 },
+		-- 南の空に甲賀1 の遠景の高い峰が白く浮くので隠す
+		HokaEnkeiKakusu = true,
+		-- 日の向き: 緯度 -53・9 時で、橋の正面から 10 度右（東）、高さ 10 度。緯度を下げるほど沈み、-65 で地平線（2026-12-26 に
+		-- Studio の GetSunDirection で測った。緯度 100 だと南に出る）
 		Hajime = {
-			ClockTime = 12,
-			GeographicLatitude = 100,
+			ClockTime = 9,
+			GeographicLatitude = -53,
 			Brightness = 2.6,
 			ExposureCompensation = 0.25,
 			Ambient = { 132, 118, 104 },
@@ -22563,39 +22569,39 @@ do
 			EnvironmentDiffuseScale = 0.7,
 			EnvironmentSpecularScale = 0.5,
 			Kiri = {
-				Density = 0.24,
+				Density = 0.26,
 				Offset = 0.2,
-				Color = { 236, 198, 140 },
-				Decay = { 196, 150, 96 },
-				Glare = 0.4,
-				Haze = 1.8,
+				Color = { 244, 176, 96 },
+				Decay = { 214, 140, 72 },
+				Glare = 0.3,
+				Haze = 2.2,
 			},
-			Iro = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.08, TintColor = { 255, 238, 208 } },
+			Iro = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.08, TintColor = { 255, 234, 204 } },
 			Bloom = { Intensity = 0.4, Size = 28, Threshold = 1.5 },
 			SunRays = { Intensity = 0.1, Spread = 0.7 },
-			Kumo = { Cover = 0.42, Density = 0.4, Color = { 255, 214, 160 } },
+			Kumo = { Cover = 0.42, Density = 0.4, Color = { 255, 204, 140 } },
 		},
 		Owari = {
-			ClockTime = 12,
-			GeographicLatitude = 112,
-			Brightness = 1.4,
-			ExposureCompensation = 0.3,
-			Ambient = { 92, 98, 128 },
-			OutdoorAmbient = { 118, 124, 158 },
+			ClockTime = 9,
+			GeographicLatitude = -67,
+			Brightness = 1.6,
+			ExposureCompensation = 0.35,
+			Ambient = { 100, 100, 128 },
+			OutdoorAmbient = { 126, 126, 158 },
 			EnvironmentDiffuseScale = 0.7,
 			EnvironmentSpecularScale = 0.5,
 			Kiri = {
-				Density = 0.27,
+				Density = 0.26,
 				Offset = 0.16,
-				Color = { 122, 122, 158 },
-				Decay = { 150, 108, 104 },
+				Color = { 160, 122, 140 },
+				Decay = { 150, 96, 100 },
 				Glare = 0.1,
-				Haze = 1.8,
+				Haze = 2.4,
 			},
-			Iro = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.02, TintColor = { 226, 230, 255 } },
+			Iro = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.04, TintColor = { 232, 228, 250 } },
 			Bloom = { Intensity = 0.45, Size = 28, Threshold = 1.4 },
 			SunRays = { Intensity = 0.02, Spread = 0.6 },
-			Kumo = { Cover = 0.5, Density = 0.5, Color = { 150, 130, 152 } },
+			Kumo = { Cover = 0.5, Density = 0.5, Color = { 196, 146, 152 } },
 		},
 		JikanSusumi = 0,
 		KattaByo = 12,

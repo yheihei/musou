@@ -17,6 +17,7 @@
 -- - 体がいる所の行が当たりきるまで（別の行を当てている・重みが 1 に届いていない間）、戦場へ出るときの暗転に待ってもらう
 --   （AntenClient.matsu。#352。切り替わる途中の空と光を見せない。Keshiki.matsuKa）。景色の無い所へ出るときと、書くのを
 --   止めている間は待たせない
+-- - 行の欄 HokaEnkeiKakusu が true の間は、ほかの区画の遠景（<区画>.Enkei）をこの画面で隠す（#659）
 -- - 画面が描かれていない間も値が進むよう Heartbeat で動かす。確かめるときは Lighting.Keshiki の Enabled と Attribute の
 --   KeshikiKukaku（当てている行の名前）・KeshikiOmomi（入れ替えの重み）・KeshikiSusumi（進み）を読む
 -- - 見た目の値を Studio で試すときは、Lighting の Attribute の KeshikiTomeru を true にすると、ここは書くのを止める
@@ -41,6 +42,7 @@ local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Tenki = require(ReplicatedStorage.Shared.Tenki)
+local YamaEnkei = require(ReplicatedStorage.Shared.YamaEnkei)
 local AntenClient = require(script.Parent.Parent.AntenClient)
 
 local KeshikiController = {}
@@ -394,6 +396,19 @@ local function susumiMokuhyoOf(current: Keshiki.Def, kattaKara: number?): number
 	})
 end
 
+-- 今の行 kukaku の間、ほかの区画の遠景を隠す（行の欄 HokaEnkeiKakusu。欄の無い行へ替わったら全部見せる）。隠すのはこの画面だけ
+local function enkeiKakusu(kukaku: string?, kakusu: boolean)
+	local stages = workspace:FindFirstChild("Stages")
+	for _, stage in if stages then stages:GetChildren() else {} do
+		local enkei = stage:FindFirstChild(YamaEnkei.MODEL)
+		for _, part in if enkei then enkei:GetDescendants() else {} do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = if kakusu and stage.Name ~= kukaku then 1 else 0
+			end
+		end
+	end
+end
+
 local function step(dt: number)
 	-- 体がいる所（範囲の中か）は、書くのを止めている間も読む（雨の粒と音の TenkiController が hannai を読む）
 	local iru = iruOf()
@@ -430,6 +445,7 @@ local function step(dt: number)
 		end
 		ima = tsugi
 		def = Keshiki.of(tsugi)
+		enkeiKakusu(tsugi, def ~= nil and def.HokaEnkeiKakusu == true)
 		-- 進みの状態を始めに戻す（前の戦闘の時間・段・勝ちの進みを、ロビーと次の出撃へ持ち越さない）
 		susumi = 0
 		miseru = 0
