@@ -645,6 +645,14 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariUkaKo",
 			hyojo = "Tsujo",
 		},
+		-- 砦の中で狐白と戦い続けている咲耶（配置の ikkiuchi。#654）が押され始めた時。続けて「咲耶が危ない！ 救援を」の知らせが出る
+		{
+			id = "Koga1Kusen",
+			kikkake = "TairyokuHanbun",
+			jonin = "KariSakuyaKo",
+			speaker = "KariSakuyaKo",
+			hyojo = "Kumon",
+		},
 		{ id = "Koga1Goryu1", kikkake = "Dankai", dan = "Goryu", speaker = "KariSakuyaKo", hyojo = "Yorokobi" },
 		{ id = "Koga1Goryu2", kikkake = "Dankai", dan = "Goryu", speaker = "KariSakuyaKo", hyojo = "Kumon" },
 		{ id = "Koga1Goryu3", kikkake = "Dankai", dan = "Goryu", speaker = "KariKohakuKo", hyojo = "Tsujo" },

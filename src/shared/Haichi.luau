@@ -48,6 +48,13 @@ export type Tsunagari = {
 -- 上忍が部隊を率いて目指すこと
 export type Hoshin = "Koryaku" | "Boei" | "Kyuen"
 
+-- 首領との一騎打ち（#654）。aite は相手の軍の首領、kyoten は戦う拠点、mon はそこへ入る門の ID
+export type Ikkiuchi = {
+	aite: string,
+	kyoten: string,
+	mon: string,
+}
+
 export type Butai = {
 	id: string,
 	gun: Gun.Gun,
@@ -106,6 +113,11 @@ export type Butai = {
 	-- （Hoshin.luau の mochibaOf）、率いる上忍の個体は、拠点の範囲と持ち場の円を合わせた広さの中の相手を距離によらず狙う
 	-- （JoninKotaiService）。動き出した後は今までどおり。持ち場で待つ部隊（mochiba）にだけ書ける。省くと今までどおり
 	mochibaKyoten: boolean?,
+	-- 率いる上忍が、開始時から相手の軍の首領と戦い続ける部隊か（#654 の本人の依頼 2026-12-26「砦の中に最初からコハクがいるように
+	-- しといて。ずっとこはくと咲耶は戦ってるの」。Ikkiuchi.luau・IkkiuchiService）。書くと、率いる上忍の体は首領を先に狙い、首領の
+	-- 体が出ていない間は、将どうしの式で首領の体力が下限まで減る。門 mon が閉じている間は、2 人とも下限より下へ減らず、拠点 kyoten
+	-- の耐久も減らない。持ち場で待つ部隊（mochiba）にだけ書ける。省くと今までどおり
+	ikkiuchi: Ikkiuchi?,
 	-- 待つ部隊（machi）が出る場所か、持ち場で待つ部隊（mochiba。#367）の持ち場の、配置の拠点 kyoten の中心からのずれ
 	-- （スタッド。x は東、z は南が +。#244 の PM判断
 	-- 2026-12-03 20:15「出る場所を門の口の側へ移してよい」）。書くと、拠点の中心でなくこの場所に出る（率いる上忍も。同じ拠点に
@@ -375,9 +387,10 @@ local definitions: { [string]: Haichi } = {
 	-- 北へ、谷口の陣 → 東西に分かれて沢・林 → 東の陣・西の陣 → 砦前の陣（敵軍の本陣）→ 門 → 奥の砦（味方。咲耶）。
 	-- - 於兎は東、宇迦は西の筋を攻め上がり（戦線 sensen）、コンガは真ん中で谷口の陣を攻めてから近い相手の拠点へ向かう
 	-- - 東の陣の狐白の分身と西の陣のゴコウは持ち場で待ち（mochiba）、1 段が済むと攻めに動き出す（Dankai.luau の Ugokidasu）
-	-- - 砦の門は 2 段が済むまで閉じていて、閉じている間は両軍とも通さない（tojiTomeru。囲む兵は砦の中へ入らず、咲耶の体力と
-	--   砦の耐久は減らない。#559）
-	-- - 狐白は 3 段の効果で奥の砦の中（門の内側）に出る（machi と deruZure。攻略の部隊として咲耶と砦を攻める）
+	-- - 砦の門は 2 段が済むまで閉じていて、閉じている間は両軍とも通さない（tojiTomeru。囲む兵は砦の中へ入らず、砦の
+	--   耐久は減らない。#559・#654）
+	-- - 狐白は開始時から奥の砦の中（門の内側）の持ち場にいて、咲耶と戦い続ける（mochiba・deruZure・ikkiuchi。#654）。門が閉じて
+	--   いる間は 2 人とも体力が下限で止まり、門が開くと（2 段）攻略の部隊として砦を攻める
 	-- - 分身とゴコウは、倒れた後に 1 回だけ再出撃する（saikiKaisu。#652 の本人の依頼 2026-12-26「敵将、一回ぐらい再出撃できるぐらいの
 	--   兵力に」。兵力は Config.luau の Gundan 節の YobiheiRateStage）。再起先は自分の陣、落ちていれば 1 つ後ろの柵、砦前の陣の順
 	-- - 東の柵・西の柵は、東西の陣と砦前の陣の間の、敵のもう一段の拠点（#652「もう一段敵拠点増やして」）
@@ -466,11 +479,12 @@ local definitions: { [string]: Haichi } = {
 				gun = "Tekigun",
 				jonin = "KariKohakuKo",
 				hoshin = "Koryaku",
-				-- 配置の拠点は自分の軍の砦前の陣（部隊は自分の軍の拠点から始める決まり）。出る場所を北へ 190 ずらして、奥の砦の
-				-- 中（南の縁 z -390 のすぐ内側の z -410）にする
+				-- 配置の拠点は自分の軍の砦前の陣（部隊は自分の軍の拠点から始める決まり）。持ち場を北へ 208 ずらして、奥の砦の
+				-- 中（咲耶のいる中心 z -450 の 22 手前）にする。開始時からいて、門が開くと攻めに動き出す
 				kyoten = "ToridMae",
-				machi = true,
-				deruZure = { x = 0, z = -190 },
+				mochiba = true,
+				deruZure = { x = 0, z = -208 },
+				ikkiuchi = { aite = "KariSakuyaKo", kyoten = "OkuToride", mon = "ToridMon" },
 				-- 倒すと勝ち（4 段）なので、再出撃しない
 				saikiNashi = true,
 			},
@@ -515,12 +529,12 @@ local definitions: { [string]: Haichi } = {
 				{ kyotenA = "ToridMae", kyotenB = "OkuToride", keiyuten = {} },
 			},
 			rakusekiChiten = {},
-			-- 東西の道の途中の、草の道（#653 の本人の依頼 2026-12-26「両サイドに草多めの道を1箇所ずつ作って。で、そこでだいかけいを
-			-- 使えるようにして」）。東の沢と東の陣の間・西の林と西の陣の間で、1 段の後に敵の将の隊が下りてくる。地面の枠と火の板は
-			-- 平らなので、地形も同じ範囲を平らにする（Koga1Chikei.luau の HIRABA。検査は道具の check）
+			-- 東の沢と西の林の、拠点の範囲の全部（#654 の本人の依頼 2026-12-26「大火計地点、両サイドの一個目の拠点全部にしようか。
+			-- で拠点内に燃えそうな草いっぱい生やしといて」。前は、その先の道の途中の草の道 2 つ。#653）。草は Koga1Chikei.luau の
+			-- KUSA と Koga1Jin.luau の kusa。拠点の位置か大きさを変えたら、ここもそろえる
 			daikakeiChiiki = {
-				{ id = "KusaHigashi", x = 302, z = -52, sizeX = 60, sizeZ = 60 },
-				{ id = "KusaNishi", x = -302, z = -52, sizeX = 60, sizeZ = 60 },
+				{ id = "KusaHigashi", x = 260, z = 60, sizeX = 80, sizeZ = 80 },
+				{ id = "KusaNishi", x = -260, z = 60, sizeX = 80, sizeZ = 80 },
 			},
 			-- 味方軍の本陣（谷の入口）の退避地点。本陣の範囲（南の縁は z 535）の南の外に、北を向けて置く
 			taihiChiten = {
@@ -2780,6 +2794,19 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				problems,
 				`部隊 {butai.id} の mochibaKyoten は、持ち場で待つ部隊（mochiba）にしか書けない`
 			)
+		end
+		local ikkiuchi = butai.ikkiuchi
+		if ikkiuchi then
+			local aite = if butai.gun == "Mikatagun" then stage.shuryo.tekigun else stage.shuryo.mikatagun
+			if not butai.mochiba or aite ~= ikkiuchi.aite then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の一騎打ち（ikkiuchi）は、持ち場で待つ部隊（mochiba）に、相手の軍の首領を書く`
+				)
+			end
+			if not byId[ikkiuchi.kyoten] or ikkiuchi.mon == "" then
+				table.insert(problems, `部隊 {butai.id} の一騎打ちの拠点 {ikkiuchi.kyoten} か門が無い`)
+			end
 		end
 		if butai.machi and not butai.jonin then
 			table.insert(

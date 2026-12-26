@@ -610,6 +610,11 @@ local gyo: { { string } } = {
 		"Hyahah, here they come! Let's play, Koga!",
 	},
 	{ "Serifu.Koga1Goko2", "え？ 誰？", "Huh? Who are you?" },
+	{
+		"Serifu.Koga1Kusen",
+		"くっ…押されてる…！ みんな、早く来て…！",
+		"Ngh... I'm being pushed back...! Everyone, please hurry...!",
+	},
 	{ "Serifu.Koga1Goryu1", "みんな！ 来てくれたんだね！", "Everyone! You came for me!" },
 	{
 		"Serifu.Koga1Goryu2",

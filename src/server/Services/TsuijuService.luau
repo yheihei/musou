@@ -339,6 +339,12 @@ local function folderOf(): Folder
 	return created
 end
 
+-- 「<名前>が危ない！ 救援を」の知らせを出す（守る人物の瀕死と、一騎打ちの首領の苦戦 = IkkiuchiService。#654）。id はキャラクター ID
+function TsuijuService.shiraseHinshi(id: string)
+	hinshiKaisu += 1
+	folderOf():SetAttribute(Tsuiju.HINSHI_ATTRIBUTE, Tsuiju.hinshiTextOf(hinshiKaisu, id))
+end
+
 local function kesu(kiroku: Kiroku)
 	local karada = kiroku.karada
 	kiroku.karada = nil
@@ -411,8 +417,7 @@ local function ukeru(kiroku: Kiroku, ryo: number, moto: string): boolean
 	utsusuTairyoku(kiroku)
 	if not kiroku.hinshi and Tsuiju.hinshiKa(nokori) then
 		kiroku.hinshi = true
-		hinshiKaisu += 1
-		folderOf():SetAttribute(Tsuiju.HINSHI_ATTRIBUTE, Tsuiju.hinshiTextOf(hinshiKaisu, id))
+		TsuijuService.shiraseHinshi(id)
 	end
 	return true
 end
@@ -3105,6 +3110,9 @@ local function registerDebugCommands()
 end
 
 function TsuijuService.start()
+	-- フォルダは起動の時に作っておく。画面は最初に見た Attribute の値を出さないので、守る人物のいないステージで、危ない知らせ
+	-- （shiraseHinshi）と同時に作ると、最初の知らせが出ない（#654）
+	folderOf()
 	-- 体の重なりをよける計算（#196。Kasanari.luau）に、倒れていない人物の体を渡す（下忍と上忍がよける）
 	Kasanari.register("Goei", function(): { Kasanari.Karada }
 		local list = {}

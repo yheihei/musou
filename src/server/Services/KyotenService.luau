@@ -211,6 +211,8 @@ type Entry = {
 	fugo: string?,
 	-- 閉じている間の、開く拠点の並び（配置の tojiru。本人 2026-12-16）。開いたら nil
 	tojiru: { string }?,
+	-- 耐久を減らさない間か（setMamori。#654）
+	mamori: boolean?,
 }
 
 local KyotenService = {}
@@ -1381,7 +1383,7 @@ end
 function KyotenService.damage(id: string, amount: number, riyu: GenshoRiyu?): boolean
 	local entry = find(id)
 	-- 閉じた拠点（配置の tojiru）は、開くまで耐久が減らない（本人 2026-12-16）
-	if not entry or amount <= 0 or entry.tojiru then
+	if not entry or amount <= 0 or entry.tojiru or entry.mamori then
 		return false
 	end
 	beforeChange(entry, math.max(entry.state.taikyu - amount, 0))
@@ -1402,6 +1404,14 @@ function KyotenService.damage(id: string, amount: number, riyu: GenshoRiyu?): bo
 	end
 	afterChange(entry, previous, captured, riyu)
 	return captured
+end
+
+-- 拠点 id の耐久を減らさないか（#654。首領の一騎打ちの拠点へ入る門が閉じている間。IkkiuchiService）。拠点ができ直すと外れる
+function KyotenService.setMamori(id: string, mamori: boolean)
+	local entry = find(id)
+	if entry then
+		entry.mamori = if mamori then true else nil
+	end
 end
 
 -- 耐久を value にする（0 から今の所属の上限までに収める）。0 にしたら相手の軍に制圧させ、true を返す。拠点が無ければ false

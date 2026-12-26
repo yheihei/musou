@@ -56,6 +56,7 @@
 | `Serifu.Koga1Goko2` | 宇迦 | え？ 誰？ | Huh? Who are you? |  |
 | `Serifu.TaihiGoko1` | ゴコウ | ヒャハッ、やるじゃん！ まだ遊び足りねえから、待ってろよ！ | Hyahah, not bad! I'm not done playing, so wait right there! | 開発の文（#652） |
 | `Serifu.SaigoGoko1` | ゴコウ | ちぇっ、いいとこだったのに！ ま、足止めは済んだし、狐白先生に任せるか！ | Tch, just as it got fun! Well, I stalled them enough. Your turn, Master Kohaku! |  |
+| `Serifu.Koga1Kusen` | 咲耶 | くっ…押されてる…！ みんな、早く来て…！ | Ngh... I'm being pushed back...! Everyone, please hurry...! | 開発の文（#654） |
 | `Serifu.Koga1Goryu1` | 咲耶 | みんな！ 来てくれたんだね！ | Everyone! You came for me! |  |
 | `Serifu.Koga1Goryu2` | 咲耶 | 狐白、どうしちゃったの…？ いつもの狐白じゃない！ | Kohaku, what happened to you...? This isn't the Kohaku I know! |  |
 | `Serifu.Koga1Goryu3` | 狐白 | …咲耶。来て | ...Sakuya. Come. |  |

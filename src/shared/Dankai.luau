@@ -684,20 +684,23 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "TaniguchiJin" } },
 				koka = { { shurui = "Ugokidasu", butai = { "TekiBunshin", "TekiGoko" } } },
 			},
-			-- 2 囲み: 狐白の分身とゴコウを 1 度ずつ倒す（順は問わない）→ 砦の門が開く。2 人は 1 回だけ再出撃する（#652）ので、
-			-- 1 度目は共通の「一時退避」の札にする（撃破の札をその場で出す gekihaSugu は付けない。伊賀3 の 2 段と同じ）
+			-- 2 囲み: 砦前の陣を落とす → 砦の門が開き、開始時から砦の中で咲耶と戦っている狐白が、持ち場を離れて攻めに動き出す
+			-- （#654 の本人の依頼 2026-12-26「扉が開くタイミングを、砦前の拠点を落としたときにして」「砦の中に最初からコハクが
+			-- いるようにしといて」。前は、狐白の分身とゴコウの 2 人を倒すと開き、狐白は 3 段の後に出た）。分身とゴコウは倒さなくてよい
 			{
 				id = "Kakomi",
 				mokuhyo = "DankaiKoga1Kakomi",
-				joken = { shurui = "JoninZenin", joninList = { "KariKohakuBun", "KariGoko" } },
-				koka = { { shurui = "MonAkeru", mon = "ToridMon" } },
+				joken = { shurui = "Seiatsu", kyotenList = { "ToridMae" } },
+				koka = {
+					{ shurui = "MonAkeru", mon = "ToridMon" },
+					{ shurui = "Ugokidasu", butai = { "TekiKohaku" } },
+				},
 			},
-			-- 3 合流: 奥の砦へたどり着く → 砦の中に狐白が出る
+			-- 3 合流: 奥の砦へたどり着く
 			{
 				id = "Goryu",
 				mokuhyo = "DankaiKoga1Goryu",
 				joken = { shurui = "Totatsu", kyoten = "OkuToride" },
-				koka = { { shurui = "Shutsugen", butai = { "TekiKohaku" } } },
 			},
 			-- 4 決着: 狐白を倒す → 勝ち
 			{

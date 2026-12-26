@@ -764,7 +764,8 @@ function JoninService.setHealth(id: string, value: number, attacker: Player?, mo
 		return true
 	end
 	local before = jonin.health
-	local defeated = Jonin.setHealth(jonin, value)
+	local defeated =
+		Jonin.setHealth(jonin, require(ReplicatedStorage.Shared.Ikkiuchi).tomeru(before, value, JoninService.shita[id]))
 	if jonin.health < before then
 		local kiroku = hidame.kiroku[id]
 		if not kiroku then
@@ -1463,6 +1464,14 @@ end
 -- モジュールの表に持つ
 JoninService.neraiSho = {} :: { [string]: string }
 
+-- 体力の下限 → 将の ID（#654。一騎打ちの 2 人に、助けに入れない間だけ IkkiuchiService が付ける。setHealth がこれより下へ
+-- 減らさない。戦闘が終わると消える）
+JoninService.shita = {} :: { [string]: number }
+
+function JoninService.setShita(id: string, shita: number?)
+	JoninService.shita[id] = shita
+end
+
 -- 敵軍の将 id に、先に狙う味方軍の将 sho を付ける（nil で外す）
 function JoninService.setNeraiSho(id: string, sho: string?)
 	JoninService.neraiSho[id] = sho
@@ -1572,6 +1581,7 @@ end
 local function clear()
 	table.clear(JoninService.kieta)
 	table.clear(JoninService.neraiSho)
+	table.clear(JoninService.shita)
 	table.clear(JoninService.kieKemuri)
 	table.clear(JoninService.todome)
 	table.clear(JoninService.saigoTaoreta)
@@ -2140,6 +2150,17 @@ local function tankiShikiOf(gun: Gun.Gun): number
 		end
 	end
 	return Shiki.shokiOf(StageService.getStage(), gun)
+end
+
+-- 将か首領 jonin の、将どうしの計算に渡す今の値（士気は軍全体の士気。遠くの交戦の倍率は掛けない。#654）
+function JoninService.sideOf(jonin: Jonin.Jonin): Kosen.JoninSide
+	return {
+		gun = jonin.gun,
+		health = jonin.health,
+		attack = jonin.stats.Attack,
+		defense = jonin.stats.Defense,
+		shiki = tankiShikiOf(jonin.gun),
+	}
 end
 
 local function tankiSide(jonin: Jonin.Jonin, points: { Enkei.Point }?): Kosen.JoninSide

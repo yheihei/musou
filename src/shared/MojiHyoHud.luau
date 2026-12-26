@@ -297,8 +297,8 @@ local gyo: { { string } } = {
 	{ "Serifu.DankaiKoga1Kyuen", "谷口の陣を落とせ！", "Capture the Valley Camp!" },
 	{
 		"Serifu.DankaiKoga1Kakomi",
-		"砦を囲む二人の将を撃破せよ！",
-		"Defeat the two officers besieging the fort!",
+		"砦前の陣を落とし、門を開けろ！",
+		"Take the Fort Gate Camp!",
 	},
 	{ "Serifu.DankaiKoga1Goryu", "咲耶のもとへ急げ！", "Hurry to Sakuya!" },
 	{ "Serifu.DankaiKoga1Kecchaku", "狐白を撃破せよ！", "Defeat Kohaku!" },

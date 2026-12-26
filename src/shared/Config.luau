@@ -3121,6 +3121,12 @@ export type KyuchiSection = {
 	Mitame: { [string]: KyuchiMitame },
 }
 
+export type IkkiuchiSection = {
+	Interval: number,
+	Bai: number,
+	ShitaRate: number,
+}
+
 export type KyotekiSection = {
 	Byo: number,
 	ShikiSage: number,
@@ -4506,6 +4512,7 @@ export type Config = {
 	Kyoteki: KyotekiSection,
 	Wana: WanaSection,
 	Kyuchi: KyuchiSection,
+	Ikkiuchi: IkkiuchiSection,
 	Jakutai: JakutaiSection,
 	OiteMugen: OiteMugenSection,
 	Raishu: RaishuSection,
@@ -19532,6 +19539,15 @@ local Config: Config = {
 		MutekiYoyu = 10,
 	},
 
+	-- 首領との一騎打ち（#654 の本人の依頼 2026-12-26。Ikkiuchi.luau・IkkiuchiService）。どれも仮の値で、遊んで決める
+	Ikkiuchi = {
+		Interval = 0.5, -- 首領の体力を進める間隔（秒）
+		-- 将どうしの式（Kosen.joninDamage）に掛ける倍率。甲賀1 の狐白と咲耶（1350）は、士気が同じなら 1 秒に約 4.8 減り、開始から
+		-- 約 140 秒で半分（苦戦の台詞）、約 195 秒で下限に着く
+		Bai = 0.66,
+		ShitaRate = 0.3, -- 見ていない所の戦いと、門が閉じている間の、体力の下限（上限に対する割合）
+	},
+
 	-- 窮地（#339 の本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる」。表は Kyuchi.luau、動かすのは
 	-- KyuchiService）。制限時間は無く、囲まれた将が伏兵に倒されるかどうかで決まる（本人 2026-12-05 12:03）。どれも仮の値で、
 	-- 遊んで決める。伏兵の兵数は Butai 節の Heisu の伏兵の頭の部隊の行
@@ -22315,13 +22331,19 @@ do
 	-- では 1 度倒すと尽きて再出撃できない。1 回は戻れる 5 倍にする（#652 の本人の依頼 2026-12-26。伊賀1 の敵軍と同じ。湧き方は
 	-- 変わらない。回数は Haichi.luau の saikiKaisu で 1 回まで）
 	Config.Gundan.YobiheiRateStage.Koga1 = { Tekigun = 5 }
-	-- 砦前の陣（敵軍の本陣）の耐久は 200（#652 の本人の依頼 2026-12-26「咲耶の砦の前の拠点、耐久力200ぐらいにして」。ほかの
-	-- ステージの敵軍の本陣と同じ 300 だった）。ほかの敵の拠点は Taikyu と同じ 80
+	-- 砦前の陣（敵軍の本陣）の耐久は 160（本人の依頼 2026-12-26「砦前の拠点の耐久力を160に減らして」。#654。ほかのステージの
+	-- 敵軍の本陣は 300）。ほかの敵の拠点は Taikyu と同じ 80。咲耶のいる奥の砦は、味方軍のものの間だけ 160（本人 2026-12-26
+	-- 「サクヤの砦、ちょっと耐久力厳しいので上げた方がいいかも」。#654。仮の値で、前は味方軍の既定の 60）
 	Config.Kyoten.StageTaikyu.Koga1 = {
 		Tekigun = {
 			Kyoten = Config.Kyoten.Taikyu.Tekigun.Kyoten,
 			Honjin = Config.Kyoten.Taikyu.Tekigun.Honjin,
-			ById = { ToridMae = 200 },
+			ById = { ToridMae = 160 },
+		},
+		Mikatagun = {
+			Kyoten = Config.Kyoten.Taikyu.Mikatagun.Kyoten,
+			Honjin = Config.Kyoten.Taikyu.Mikatagun.Honjin,
+			ById = { OkuToride = 160 },
 		},
 	}
 	-- 咲耶・於兎・宇迦・コンガ・狐白は過去のステージと同じ人物なので、人物の型（Kata 節の Kojin）・はめの見張り（Hamari）・

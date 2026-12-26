@@ -110,7 +110,7 @@ local definitions: { [string]: string } = {
 	DankaiIga2ShinDasshutsu = "六の門を抜けて脱出地点へ急げ！",
 	-- 甲賀1「消えた咲耶」の段階の目標（#586。親 #585 の段の表の文）
 	DankaiKoga1Kyuen = "谷口の陣を落とせ！",
-	DankaiKoga1Kakomi = "砦を囲む二人の将を撃破せよ！",
+	DankaiKoga1Kakomi = "砦前の陣を落とし、門を開けろ！",
 	DankaiKoga1Goryu = "咲耶のもとへ急げ！",
 	DankaiKoga1Kecchaku = "狐白を撃破せよ！",
 	-- 甲賀1「消えた咲耶」の台詞（#590。親 #585 の表の文のまま。変えるときは親の表と一緒に直す）。出し方は SenkyoSerifu.luau の
@@ -124,6 +124,7 @@ local definitions: { [string]: string } = {
 	Koga1Bunshin2 = "変わり身…。なら本物は、砦の中ね",
 	Koga1Goko1 = "ヒャハッ、来た来た！ 遊ぼうぜ、甲賀！",
 	Koga1Goko2 = "え？ 誰？",
+	Koga1Kusen = "くっ…押されてる…！ みんな、早く来て…！",
 	Koga1Goryu1 = "みんな！ 来てくれたんだね！",
 	Koga1Goryu2 = "狐白、どうしちゃったの…？ いつもの狐白じゃない！",
 	Koga1Goryu3 = "…咲耶。来て",
@@ -628,6 +629,7 @@ local monogatariIds: { [string]: true } = {
 	Koga1Bunshin2 = true,
 	Koga1Goko1 = true,
 	Koga1Goko2 = true,
+	Koga1Kusen = true,
 	Koga1Goryu1 = true,
 	Koga1Goryu2 = true,
 	Koga1Goryu3 = true,
