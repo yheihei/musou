@@ -66,30 +66,32 @@ Sound effects by OtoLogic (CC BY 4.0), partly edited.
 
 ## 4. 掲載画像
 
-2026-12-14、[詳細ページの画像](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails)を差し替えた（本人の指示。#443）。日本語のゲームページで 7 枚の読み込みを確認し、順番と英語の代替テキストを保存後に照合した。2〜6 は[伊賀4 のマルチプレイの録画](../../assets/store/screens/README.md#伊賀4-のマルチプレイの録画から2026-12-14)から切り出した日本語の画面。
+2026-12-14、[詳細ページの画像](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails)を差し替えた（本人の指示。#443）。日本語のゲームページで 7 枚の読み込みを確認し、順番と英語の代替テキストを保存後に照合した。3〜6 は[伊賀4 のマルチプレイの録画](../../assets/store/screens/README.md#伊賀4-のマルチプレイの録画から2026-12-14)から切り出した日本語の画面。
+
+2026-12-26、古い出撃準備の画面を外し、今の[ステージ選択](../../assets/store/screens/README.md#ステージ選択2026-12-26)を先頭に置いた（本人の指示。表紙は 2 枚目へ下がった）。保存後に公開側の API で 7 枚の順番・審査・代替テキストを照合した。
 
 | 用途 | 画像 | アセット ID |
 |---|---|---|
 | [アイコン](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/icon) | [刃の顔](../../assets/store/icon/face.png) | `85528479380894` |
-| 詳細 1 | [ロゴ入りの表紙](../../assets/store/title/cover-1920x1080.jpg) | `107191160306089` |
-| 詳細 2 | [300撃破](../../assets/store/screens/09-iga4-300-kos.jpg) | `102290792528913` |
-| 詳細 3 | [会話](../../assets/store/screens/05-iga4-kaiwa.jpg) | `118849231591728` |
-| 詳細 4 | [伏兵](../../assets/store/screens/07-iga4-fukuhei.jpg) | `78885643689159` |
-| 詳細 5 | [雨乞いの成功](../../assets/store/screens/08-iga4-ame.jpg) | `137789262790118` |
-| 詳細 6 | [2 人での出撃準備](../../assets/store/screens/06-lobby-party.jpg) | `136831272224987` |
+| 詳細 1 | [ステージ選択](../../assets/store/screens/10-stage-select.jpg) | `107019897109244` |
+| 詳細 2 | [ロゴ入りの表紙](../../assets/store/title/cover-1920x1080.jpg) | `107191160306089` |
+| 詳細 3 | [300撃破](../../assets/store/screens/09-iga4-300-kos.jpg) | `102290792528913` |
+| 詳細 4 | [会話](../../assets/store/screens/05-iga4-kaiwa.jpg) | `118849231591728` |
+| 詳細 5 | [伏兵](../../assets/store/screens/07-iga4-fukuhei.jpg) | `78885643689159` |
+| 詳細 6 | [雨乞いの成功](../../assets/store/screens/08-iga4-ame.jpg) | `137789262790118` |
 | 詳細 7 | [刃とカルマ](../../assets/store/thumbnail/warning.png) | `135499131709010` |
 
-1. Jin clashes with the horned Atoza as Iga ninja charge in and the fox-masked Kohaku looms before the moon, beside the CryptoNinja 1000 Slash logo.
-2. A 300 KO banner flashes across the screen as Jin's explosions blow away a crowd of enemy ninja.
-3. Ganzi and Rei stand by a shrine light while Atoza speaks in a story scene.
-4. Enemies spring an ambush in tall grass. Karma calls out as Jin and Torika rush to save three allies.
-5. Rain pours over the battlefield after Ganzi's prayer succeeds, and Jin stands before a heap of fallen enemies.
-6. The party screen with two players ready, showing a choice of one to four players, stages, ninja and stratagems.
+1. The stage select screen with four illustrated Iga stages: a ninja with a hawk at a moonlit gate, a burning castle, a castle siege, and a gunfight in the rain.
+2. Jin clashes with the horned Atoza as Iga ninja charge in and the fox-masked Kohaku looms before the moon, beside the CryptoNinja 1000 Slash logo.
+3. A 300 KO banner flashes across the screen as Jin's explosions blow away a crowd of enemy ninja.
+4. Ganzi and Rei stand by a shrine light while Atoza speaks in a story scene.
+5. Enemies spring an ambush in tall grass. Karma calls out as Jin and Torika rush to save three allies.
+6. Rain pours over the battlefield after Ganzi's prayer succeeds, and Jin stands before a heap of fallen enemies.
 7. Jin faces a white-haired ninja. A glowing red circle marks the reach of the next attack.
 
-- 詳細ページの画像は Open Use でないと登録できない。1〜6 は本人の了承を得て Open Use にした（元には戻せない）
+- API で上げた画像は Open Use でないと詳細ページに登録できない。2〜6 は本人の了承を得て Open Use にした（元には戻せない）。Creator Hub の詳細ページのタブから上げた画像（1・7）は、Open Use の操作なしで登録できた。上げると先頭に入り、保存を押さなくても公開側に出る
 - 差し替えは Studio MCP の `open_cloud_invoke` で `PATCH /assets/v1/assets/<プレースの ID>?updateMask=previews`。全部の画像を並べ直して送る。受け付けた後の成否は operation で見る
-- 外した画像は消していない: 刃と大軍 `97965870254881`、打ち上げ `99390702524116`、100撃破 `117871325403792`、伊賀3 `88923833456243`
+- 外した画像は消していない: [2 人での出撃準備](../../assets/store/screens/06-lobby-party.jpg) `136831272224987`、刃と大軍 `97965870254881`、打ち上げ `99390702524116`、100撃破 `117871325403792`、伊賀3 `88923833456243`
 
 ホームは 3 枚を出し分ける（2026-12-17、本人が[ホームのサムネイル](https://create.roblox.com/dashboard/creations/experiences/10768324706/places/115094692564083/thumbnails)に上げた。審査は 3 枚とも Approved）。
 
