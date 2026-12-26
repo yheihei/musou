@@ -90,8 +90,16 @@ export type Narabi = { x: number, z: number, ux: number, uz: number, hu: number,
 -- ある軍を止める岩を落とした落石地点（方針の判断に渡す。#99 の PM判断 2026-10-23 15:45）。chiten は落石地点 ID、
 -- kyotenA・kyotenB は塞いだ区間（つながりの両端の拠点 ID）、narabi は岩の並び、heitansen はその岩が兵站線を切る軍（発動者の
 -- 相手の軍。Kouka の heitansen）。heitansen を省いた岩は、どの軍の兵站線も切る岩とみなす（孤立・撤退の判断でも岩を見る。
--- Hoshin の兵站の見方。#114 の PM判断 2026-10-24 15:45）
-export type Fusagi = { chiten: string, kyotenA: string, kyotenB: string, narabi: Narabi, heitansen: Gun.Gun? }
+-- Hoshin の兵站の見方。#114 の PM判断 2026-10-24 15:45）。tsunagaru は、道だけを塞いでどの軍の兵站線も切らない物（落ちた橋の
+-- 川。#666）
+export type Fusagi = {
+	chiten: string,
+	kyotenA: string,
+	kyotenB: string,
+	narabi: Narabi,
+	heitansen: Gun.Gun?,
+	tsunagaru: boolean?,
+}
 
 -- 並びの中の岩の、上から見た円。並ぶ向きの位置 u と半径 r
 export type Maru = { u: number, r: number }
