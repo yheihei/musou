@@ -84,12 +84,13 @@ local CHIGIRE_BYO = 0.45
 local CHIGIRE_ICHI = 0.6
 -- チャージの墨の飛沫（絵の札 1 枚）: 札の 1 辺（判定の幅の倍率。絵の濃い所の幅は札の 0.7）、絵を回す角度（度。長い飛沫を上へ
 -- 向ける）、絵の真ん中から見た飛沫の根もと（絵の 1 辺の割合。右・上が正）、字のあった所から奥へずらす長さ（体の前へ字を書く距離に
--- 足す。将の体のすぐ後ろに出て、体を隠さない）、縁に敷く薄墨の大きさと明るさ（墨を白へ寄せる割合。夜の地面でも形が読める）
+-- 足す。将の体のすぐ後ろに出て、体を隠さない）、縁に敷く紫の墨の大きさと色（夜の地面でも形が読める。灰色だと真ん中に星の形が透ける）
 local SHIBUKI_OKISA = 1.1
 local SHIBUKI_KAITEN = -38
 local SHIBUKI_NE = Vector2.new(-0.11, -0.12)
 local SHIBUKI_OKU = 0.8
-local SHIBUKI_USUZUMI = { 1.07, 0.42 }
+local SHIBUKI_FUCHI = 1.07
+local SHIBUKI_FUCHI_IRO = Color3.fromRGB(92, 52, 138)
 -- 飛沫の動き（出てから消えるまでの割合）: 出る時の大きさ、伸びきる、薄れ始める
 local SHIBUKI_HAJIME = 0.55
 local SHIBUKI_NOBIRU = 0.16
@@ -430,7 +431,7 @@ local function kakiHajime(dogu: Dogu, bamen: Bamen, katachi: Katachi)
 	end)
 end
 
--- チャージの墨の飛沫の札を作り、見えない濃さで出しておく。下に薄墨の少し大きい同じ形を敷く。置く所は dai の CFrame
+-- チャージの墨の飛沫の札を作り、見えない濃さで出しておく。下に紫の墨の少し大きい同じ形を敷く。置く所は dai の CFrame
 local function shibukiWoTsukuru(dogu: Dogu, bamen: Bamen): Shibuki
 	local hit = bamen.kata.Hits[1]
 	local sumi = dogu.iroOf(bamen.def.Iro)
@@ -463,7 +464,7 @@ local function shibukiWoTsukuru(dogu: Dogu, bamen: Bamen): Shibuki
 		label.Parent = gui
 		return label
 	end
-	local shita = eOf(sumi:Lerp(Color3.new(1, 1, 1), SHIBUKI_USUZUMI[2]), SHIBUKI_USUZUMI[1], 1)
+	local shita = eOf(SHIBUKI_FUCHI_IRO, SHIBUKI_FUCHI, 1)
 	local ue = eOf(sumi, 1, 2)
 	gui.Parent = dai
 	return { dai = dai, gui = gui, shita = shita, ue = ue, okisa = okisa }

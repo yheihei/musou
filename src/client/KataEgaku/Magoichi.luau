@@ -74,7 +74,8 @@ local SHITA_OKU = 0.2
 local UE_OKU = 0.3
 -- 銃床打ち: 筆の幅、判定の箱の奥行きに対する距離、箱の横の縁から内へ空ける幅、真ん中の高さ、右上がりの傾き（度）、操作キャラの
 -- 手前に重なる所の透明度と、重なりを見る幅
-local JUDAI_HABA = 2.2
+local JUDAI_HABA = { 0.9, 2.5 }
+local JUDAI_HIKARI = 0.25
 local JUDAI_OKU = 0.55
 local JUDAI_FUCHI = 0.1
 local JUDAI_TAKASA = 3.5
@@ -105,11 +106,11 @@ local TAME_YURE = { 26, 0.14, 9 }
 -- 込め撃ちの地面の一筆: 上の筆の幅（判定の幅の割合）、先の細り（幅の割合。カメラに近いほど広く見える分を戻す）、始まる所（体の
 -- 真ん中から前へ）、判定の先から内へ空ける幅、上の筆の長さ（下の濃い筆の割合。9 スタッド先の相手の足もとの手前に、払いの毛先が
 -- 出る）、地面からの高さ（下・上）、帯の節の数
-local SUJI_HABA = 0.6
+local SUJI_HABA = 0.5
 local SUJI_HOSORI = 0.75
 local SUJI_HAJIME = 2.4
 local SUJI_FUCHI = 1
-local SUJI_UE = 0.46
+local SUJI_UE = 0.72
 local SUJI_UKI = { 0.2, 0.27 }
 local SUJI_FUSHI = 12
 -- 込め撃ちの煙（ArashiDogu.KEMURI_SUJI。頭が右を向いた筋）: 色、札のスタッド、昇り始め（撃ってから）と消えるまでの秒、上から左右へ
@@ -431,18 +432,20 @@ local judai: KataEgakuDogu.Egakite = {
 		local hankei = range * JUDAI_OKU
 		local katamuki = math.rad(JUDAI_KATAMUKI)
 		-- 弧の端の横の位置と、傾いた濃い筆の幅が横へ出る分を合わせて、箱の幅の半分に収める
-		local yoko = width / 2 - JUDAI_FUCHI - JUDAI_HABA * SHITA_HABA / 2 * math.sin(katamuki)
+		local yoko = width / 2 - JUDAI_FUCHI - JUDAI_HABA[2] * SHITA_HABA / 2 * math.sin(katamuki)
 		local hiraki = math.asin(math.clamp(yoko / (hankei * math.cos(katamuki)), 0, 1)) * 2
 		local base = kijunOf(bamen.root, bamen.ashimoto)
 			* CFrame.new(0, JUDAI_TAKASA, 0)
 			* CFrame.Angles(0, 0, katamuki)
-		local function fude(haba: number, iro: Color3, oku: number): KataKazari.Obi
-			local one = KataKazari.koObi(dogu, base, hankei, 0, hiraki, haba, haba, KataKazari.E.HITO_OMOI, iro, 0)
+		local function fude(bai: number, iro: Color3, oku: number, hikari: number): KataKazari.Obi
+			local haba0, haba1 = JUDAI_HABA[1] * bai, JUDAI_HABA[2] * bai
+			local one =
+				KataKazari.koObi(dogu, base, hankei, 0, hiraki, haba0, haba1, KataKazari.E.HITO_YAIBA, iro, hikari)
 			one.beam.ZOffset = oku
 			return one
 		end
-		local shita = fude(JUDAI_HABA * SHITA_HABA, dogu.iroOf(def.Iro2), SHITA_OKU)
-		local ue = fude(JUDAI_HABA, dogu.iroOf(def.Iro), UE_OKU)
+		local shita = fude(SHITA_HABA, dogu.iroOf(def.Iro2), SHITA_OKU, 0)
+		local ue = fude(1, dogu.iroOf(def.Iro), UE_OKU, JUDAI_HIKARI)
 		-- 操作キャラの手前に重なる所だけ少し透かす（始めから終わりへ 9 点）
 		local usuiShita: { number }, usuiUe: { number } = {}, {}
 		for index = 0, 8 do

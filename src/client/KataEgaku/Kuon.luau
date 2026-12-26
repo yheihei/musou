@@ -40,17 +40,18 @@ local ATATAME = 0.98
 local SHITA_OKU = 0.2
 local UE_OKU = 0.3
 local SHITA_TOUMEI = 0.15
--- 猫の爪: 三本ぶんの帯の幅（始めと終わり）、箱の奥行きに対する弧の半径、箱の横の縁から内へ空ける幅、真ん中の高さ（操作キャラの
--- 頭の上に出す）、右上がりの傾き（度）、両端の透明度（絵の端が四角いので薄れさせる）、下の藍を上下へずらす幅、
--- 帯の幅に対する、いちばん外の筋までの割合、走りきってから消え始めるまで（Nokori の割合）
-local TSUME_HABA = { 5, 4.2 }
+-- 猫の爪: 1 本の筆の幅（始めと終わり。絵の入りは太く切れているので、始めを細くして爪の形にする）、下の藍の幅の倍率、隣の爪との間、箱の奥行きに対する弧の半径、箱の横の縁から内へ空ける幅、
+-- 真ん中の高さ（操作キャラの頭の上に出す）、右上がりの傾き（度）、真ん中の爪の開きの上限（度。外の 2 本は箱の幅で短くなる）、
+-- 外の爪が遅れて走る割合（Nobi に対して）、走りきってから消え始めるまで（Nokori の割合）
+local TSUME_HABA = { 0.45, 1.1 }
+local TSUME_SHITA_HABA = 1.7
+local TSUME_AIDA = 1.1
 local TSUME_OKU = 0.55
 local TSUME_FUCHI = 0.2
-local TSUME_TAKASA = 5.3
-local TSUME_KATAMUKI = 36
-local TSUME_HASHI = 0.75
-local TSUME_ZURE = 0.16
-local TSUME_SOTO = 0.38
+local TSUME_TAKASA = 4.6
+local TSUME_KATAMUKI = 48
+local TSUME_HIRAKI = 110
+local TSUME_OKURE = 0.35
 local TSUME_TOMARU = 0.25
 -- 鬼火払い: 筆の幅（始めと終わり）、下の藍の幅の倍率、右の終わりへ上がる傾き（度）、筆が消えきる所（Nokori の割合）
 local HARAI_HABA = { 2.4, 2.8 }
@@ -254,7 +255,7 @@ local function fudaWoKatazukeru(dogu: Dogu, fudaList: { ArashiDogu.Fuda }, dais:
 	ArashiDogu.katazukeru(dogu, list)
 end
 
--- 猫の爪: 三本の太い爪痕が、体の前を右上から左下へ走って、始めの側から消える
+-- 猫の爪: 先の細い筆の一筆 3 本（真ん中が長い）が、体の前を右上から左下へ走って、始めの側から消える
 local function tsume(dogu: Dogu, bamen: Bamen)
 	local def = bamen.def
 	local hit = bamen.kata.Hits[1]
@@ -262,51 +263,59 @@ local function tsume(dogu: Dogu, bamen: Bamen)
 	if not range or not width then
 		return
 	end
-	-- 傾けた帯の外の筋まで、箱の幅の内に収まる開き
 	local katamuki = math.rad(TSUME_KATAMUKI)
 	local hankei = range * TSUME_OKU
-	local yoko = (width / 2 - TSUME_FUCHI - TSUME_HABA[1] * TSUME_SOTO * math.sin(katamuki)) / math.cos(katamuki)
-	local hiraki = math.asin(math.clamp(yoko / hankei, 0.1, 1)) * 2
-	local base = kijunOf(bamen.root, bamen.ashimoto) * CFrame.new(0, TSUME_TAKASA, 0) * CFrame.Angles(0, 0, katamuki)
-	local function sujiWo(zure: number, color: Color3, oku: number): KataKazari.Obi
-		local obi = KataKazari.koObi(
-			dogu,
-			base * CFrame.new(0, zure, 0),
-			hankei,
-			0,
-			hiraki,
-			TSUME_HABA[1],
-			TSUME_HABA[2],
-			KataKazari.E.TSUME,
-			color,
-			0
-		)
-		obi.beam.ZOffset = oku
-		-- 両端の薄れが出るように、節を細かくする
-		obi.beam.Segments = 12
-		return obi
-	end
+	local moto = kijunOf(bamen.root, bamen.ashimoto) * CFrame.new(0, TSUME_TAKASA, 0) * CFrame.Angles(0, 0, katamuki)
 	local iro, iro2 = dogu.iroOf(def.Iro), dogu.iroOf(def.Iro2)
-	local shita = { sujiWo(-TSUME_ZURE, iro2, SHITA_OKU), sujiWo(TSUME_ZURE, iro2, SHITA_OKU) }
-	local ue = sujiWo(0, iro, UE_OKU)
-	local toumei = koNoToumei(dogu, base, hankei, hiraki, 0, TSUME_HASHI)
+	local kazu = math.max(math.floor(def.Kazu), 1)
+	local list: { { shita: KataKazari.Obi, ue: KataKazari.Obi, toumei: { number }, okure: number } } = {}
+	for index = 1, kazu do
+		local ban = index - (kazu + 1) / 2
+		-- 傾けた筆の端が、箱の幅の内に収まる開き
+		local atsumi = math.abs(ban) * TSUME_AIDA + TSUME_HABA[2] * TSUME_SHITA_HABA / 2
+		local yoko = (width / 2 - TSUME_FUCHI - atsumi * math.sin(katamuki)) / math.cos(katamuki)
+		local hiraki = math.min(math.asin(math.clamp(yoko / hankei, 0.1, 1)) * 2, math.rad(TSUME_HIRAKI))
+		local base = moto * CFrame.new(0, ban * TSUME_AIDA, 0)
+		local function fude(bai: number, color: Color3, oku: number): KataKazari.Obi
+			local obi = KataKazari.koObi(
+				dogu,
+				base,
+				hankei,
+				0,
+				hiraki,
+				TSUME_HABA[1] * bai,
+				TSUME_HABA[2] * bai,
+				KataKazari.E.HITO_YAIBA,
+				color,
+				0
+			)
+			obi.beam.ZOffset = oku
+			return obi
+		end
+		list[index] = {
+			shita = fude(TSUME_SHITA_HABA, iro2, SHITA_OKU),
+			ue = fude(1, iro, UE_OKU),
+			toumei = koNoToumei(dogu, base, hankei, hiraki, 0, 0),
+			okure = def.Nobi * TSUME_OKURE * math.abs(ban),
+		}
+	end
 	dogu.tasu({
 		hajime = os.clock(),
 		nagasa = KataEnshutsu.nagasaOf(def),
 		koshin = function(t: number)
-			local saki = math.clamp(t / def.Nobi, 0, 1)
 			local kie = def.Nobi + def.Nokori * TSUME_TOMARU
 			local ato = math.clamp((t - kie) / (def.Nokori * (1 - TSUME_TOMARU)), 0, 1)
-			for _, obi in shita do
-				KataKazari.hitoWoMiseru(obi, 0, 1, saki, ato, toumei)
+			for _, one in list do
+				local saki = math.clamp((t - one.okure) / def.Nobi, 0, 1)
+				KataKazari.hitoWoMiseru(one.shita, 0, 1, saki, ato, one.toumei)
+				KataKazari.hitoWoMiseru(one.ue, 0, 1, saki, ato, one.toumei)
 			end
-			KataKazari.hitoWoMiseru(ue, 0, 1, saki, ato, toumei)
 		end,
 		kesu = function()
-			for _, obi in shita do
-				obi.dai:Destroy()
+			for _, one in list do
+				one.shita.dai:Destroy()
+				one.ue.dai:Destroy()
 			end
-			ue.dai:Destroy()
 		end,
 	})
 end
