@@ -28,10 +28,10 @@ local MakiHen = {}
 local IRO = MakiKit.IRO
 -- 札の絵（1024 × 1536。下の 3 割は題のための黒い地面）
 local HATA: { [string]: string } = {
-	Iga = "rbxassetid://114894533883366",
-	Koga = "rbxassetid://88423272588441",
+	Iga = "rbxassetid://139397057577796",
+	Koga = "rbxassetid://79142128879052",
 	Fuma = "rbxassetid://70585405806028",
-	Saika = "rbxassetid://127450809256187",
+	Saika = "rbxassetid://109782667502739",
 }
 -- 絵の縦横比（幅 ÷ 高さ）と、札の幅に対する絵の幅の上限。細長い札（PC の 16:9）で、旗竿の端や旗の角が切れないようにする。
 -- 絵が札の下まで届かない分は、札の地の黒がそのまま続く

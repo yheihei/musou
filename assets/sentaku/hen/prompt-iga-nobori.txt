@@ -1,0 +1,12 @@
+画像生成で1枚作り、作業用の場所に iga-n.png として保存する（縦長 2:3。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Edit Image 1 (a story-select card: a clan war banner). Image 2 is another finished card of the same set: match the look of its upright wooden pole at the left (thickness, wood, black iron bands, outline).
+
+The banner in Image 1 hangs from a central post like a medieval European gonfalon. Change ONLY the way the banner is held, so that it becomes a Japanese war banner of the Sengoku period (a nobori):
+- Remove the central post completely, both above the crossbar and below the cloth.
+- Put ONE upright dark wooden pole along the LEFT side of the banner, exactly vertical, its centre at 11% of the picture width, from about 3% of the picture height down into the black ground.
+- A thin horizontal wooden rod starts from the top of this pole and runs to the right along the top edge of the cloth, ending just past its right corner (at about 90% of the picture width).
+- The cloth is fastened with short loops of the same cloth, evenly spaced: five loops along the left edge around the upright pole, and four loops along the top edge around the thin rod.
+- The left edge of the cloth hangs straight and close to the pole; the right edge hangs free. The cloth spans from about 15% to about 87% of the picture width. The lower edge of the cloth stays level and straight: a plain tall rectangle.
+
+Keep everything else as it is in Image 1: the crest (same shape, same size, same off-white colour, its centre exactly on the vertical centre line of the picture at the same height), the colour of the cloth, the thin black edge, the bold cel-shaded folds, the thick black outlines, the sky and weather, the calm black ground in the bottom quarter. Portrait 2:3, full bleed. No person, no animal outside the crest, no torii, no text, no letters, no signature, no border.
