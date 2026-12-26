@@ -399,7 +399,7 @@ function KukakuDogu.new(api: Api, settei: Settei)
 		jin:SetAttribute("Chikei", env.chikei.versionOf(dan))
 		jin.Parent = kukaku
 
-		-- 橋（#659。建物の表に hashiOf がある区画だけ）。区画の直下の Model 1 つにまとめる（勝った後のシーンが名前で探して落とす）。
+		-- 橋（#659。建物の表に hashiOf がある区画だけ）。区画の直下の Model 1 つにまとめる（HashiService が名前で探して落とす）。
 		-- 歩く面の板だけ、体の当たりと光線の当たりがある。遠くからも途切れて見えないよう、いつも読み込む
 		local hashiList = if Jin.hashiOf then Jin.hashiOf(D.takasaOf(env, dan)) else {}
 		if #hashiList > 0 then

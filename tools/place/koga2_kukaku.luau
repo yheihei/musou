@@ -3,7 +3,7 @@
 -- （#659・#670）。中身は伊賀4 の道具と共通の部品 src/shared/KukakuDogu.luau（置く物と置かない物の説明もそこ）で、建物の部品の並びは
 -- src/shared/Koga2Jin.luau、地面の高さは Koga2Chikei.luau から読む。拠点の座標は、地形の設定表（Koga2Chikei の KYOTEN。地図の
 -- 表の写し）が配置の構成と合うかを照らす。外周の壁は見えない（川と山が区画の外へ続いて見える。当たりはある）。
--- 橋は区画の直下の Model「Hashi」1 つ（Koga2Jin.hashiOf。歩ける板だけ当たりがある。勝った後のシーンが名前で探して落とす）。
+-- 橋は区画の直下の Model「Hashi」1 つ（Koga2Jin.hashiOf。歩ける板だけ当たりがある。HashiService が名前で探して落とす）。
 -- ゲームには入らない（Rojo の同期の外）。中身をそのまま流して使う。Lune から読むと、道具の関数の表を返す。
 --
 -- 使い方

@@ -182,7 +182,7 @@ Koga2Chikei.KI_TAKASA_MAX = 240
 Koga2Chikei.KI_OKISA = { Sugi = 50, Matsu = 27, Momiji = 20, Take = 36 } :: { [string]: number }
 
 -- 夕陽を残す扇。日は段が進むほど沈みながら、真北へ寄る（Config の景色の Koga2 の式の値で、段1 は高さ 9.5 度・東へ 9.7 度、
--- 段6 は高さ 2.4 度・東へ 2.4 度）。見る所 MIRU から、北より東へ nishi〜higashi 度の間は、地形も木も、目（地面 + me）から見た
+-- 段6 は高さ 3.6 度・東へ 3.6 度）。見る所 MIRU から、北より東へ nishi〜higashi 度の間は、地形も木も、目（地面 + me）から見た
 -- 仰角 gyokaku 度より上へ出さない。扇の外は、1 度離れるごとに hiraku 度ずつ高くしてよい
 Koga2Chikei.HI = {
 	MIRU = {

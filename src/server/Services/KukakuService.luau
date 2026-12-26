@@ -124,7 +124,8 @@ function KukakuService.hashiOchitaKa(stageId: string?): boolean
 end
 
 -- ステージ stageId の渡れない川の四角（#658。配置の目印の欄 kawa）を、世界の位置に直した並び。川の無いステージは空。
--- 橋が落ちた後は、橋の所の空きをつないだ 1 枚（Kawa.tsunagu。#666）。tsunagu が true なら、落ちる前でもつないだ川を返す
+-- 橋が落ちた後は、橋の所の空きをつないだ 1 枚（Kawa.tsunagu。#666）。tsunagu が true なら落ちる前でもつないだ川、
+-- false なら落ちた後でも橋の所を空けた川を返す（船の来る向きは、橋のどちら側の岸かで決める）
 function KukakuService.kawaOf(stageId: string?, tsunagu: boolean?): { Kawa.Shikaku }
 	local kawa = Haichi.kawaOf(stageId)
 	local stage = if stageId and #kawa > 0 then Stages.get(stageId) else nil
@@ -141,7 +142,10 @@ function KukakuService.kawaOf(stageId: string?, tsunagu: boolean?): { Kawa.Shika
 			sizeZ = shikaku.sizeZ,
 		})
 	end
-	return if tsunagu or KukakuService.hashiOchitaKa(stageId) then Kawa.tsunagu(list) else list
+	if tsunagu == nil then
+		tsunagu = KukakuService.hashiOchitaKa(stageId)
+	end
+	return if tsunagu then Kawa.tsunagu(list) else list
 end
 
 export type ShutsugekiChiten = {

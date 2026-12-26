@@ -202,7 +202,8 @@ local function dasu(ichi: Butai.Point): Watashi?
 	local stageId = StageService.getStage()
 	local stage = Stages.get(stageId)
 	local kukaku = if stage then KukakuService.get(stage.kukaku) else nil
-	local tsuku = Fune.tsukuOf(ichi, KukakuService.kawaOf(stageId))
+	-- 橋が落ちた後も、橋の所を空けた川で決める（つないだ川だと、橋の跡から来る）
+	local tsuku = Fune.tsukuOf(ichi, KukakuService.kawaOf(stageId, false))
 	local kishi = Ground.heightAt(ichi.x, ichi.z)
 	if not kukaku or not tsuku or not kishi then
 		return nil
