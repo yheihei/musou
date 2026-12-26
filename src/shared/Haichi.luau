@@ -800,9 +800,9 @@ local definitions: { [string]: Haichi } = {
 						-- 落ちる橋と、向こう岸の岩爺
 						HashiOchi = { x = 58, y = 24, z = 398, lookX = -4, lookY = 2, lookZ = 338 },
 						-- 闇の中の岩爺と咲耶を横から
-						Yami = { x = 19, y = 6, z = 306, lookX = -2, lookY = 3.6, lookZ = 289 },
-						-- 岩爺の前から、後ろに立つ狐白
-						Ushiro = { x = -7, y = 5, z = 288, lookX = 1, lookY = 3.6, lookZ = 302 },
+						Yami = { x = 13, y = 5, z = 304, lookX = -1.5, lookY = 3.2, lookZ = 292.5 },
+						-- 岩爺の前から、肩の後ろに立つ狐白（岩爺の体に隠れない側から）
+						Ushiro = { x = 4.4, y = 4.6, z = 290.5, lookX = 1.4, lookY = 3.2, lookZ = 301.5 },
 						-- 甲賀の岸から見る向こう岸
 						Taigan = { x = 16, y = 11, z = 412, lookX = 0, lookY = 4, lookZ = 300 },
 						-- 甲賀の岸の 3 人
@@ -811,7 +811,7 @@ local definitions: { [string]: Haichi } = {
 					yakusha = {
 						KariGanziKo = { x = 0, z = 314, facing = 0 },
 						KariSakuyaNe = { x = 0, z = 264, facing = 180 },
-						KariKohakuNe = { x = 1.6, z = 304, facing = 0 },
+						KariKohakuNe = { x = 2.8, z = 302.6, facing = 0 },
 						KariKongaKo = { x = 0, z = 405, facing = 0 },
 						KariOtoKo = { x = -5, z = 407, facing = 0 },
 						KariUkaKo = { x = 5, z = 407, facing = 0 },

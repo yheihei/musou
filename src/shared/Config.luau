@@ -12522,7 +12522,7 @@ local Config: Config = {
 		Takasa = 600, -- 出番の前の役者を待たせる、立ち位置からの高さ（スタッド。カメラに写らない上空）
 	},
 
-	-- イベントシーンの場の仕掛け（#660。ShiinDogu）。値は見た目の仮（画面で合わせる前）
+	-- イベントシーンの場の仕掛け（#660。ShiinDogu）
 	EventSceneDogu = {
 		-- 置物を落とす（手順 Kuzusu）。Okure は端の部品が落ち始めるまでの秒の、手順の秒に対する割合、Omosa は落ちる速さの増え方
 		-- （スタッド/秒²）、Fukasa はこの深さまで落ちたら見えなくするスタッド、Mawari は回る速さの上限（度/秒）、Hankei は爆発の輪の半径
@@ -12530,12 +12530,12 @@ local Config: Config = {
 		-- 画面を包む闇（手順 Yami。漆黒）。型の間の闇（Kata 節の YamiMitame）より暗い。戦わない画なので、つぶれない下限を気にせず、
 		-- 出ている役者だけ明かりで読ませる
 		Yami = {
-			Iro = { 120, 95, 190 },
+			Iro = { 142, 124, 186 },
 			Akarusa = -0.3,
 			Kontorasuto = 0.2,
 			Azayaka = -0.5,
 			HerasuBai = 0.8,
-			Akari = { Iro = { 225, 205, 255 }, Hikari = 2.4, Todoku = 14 },
+			Akari = { Iro = { 255, 238, 218 }, Hikari = 0.9, Todoku = 16 },
 		},
 	},
 
@@ -22586,8 +22586,8 @@ do
 			GeographicLatitude = -67,
 			Brightness = 1.6,
 			ExposureCompensation = 0.35,
-			Ambient = { 100, 100, 128 },
-			OutdoorAmbient = { 126, 126, 158 },
+			Ambient = { 116, 112, 136 },
+			OutdoorAmbient = { 146, 140, 168 },
 			EnvironmentDiffuseScale = 0.7,
 			EnvironmentSpecularScale = 0.5,
 			Kiri = {
