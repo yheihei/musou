@@ -10,6 +10,7 @@
 -- - Jin: 建物と、門の壁の化粧・門の構え（部品の並びは <ステージ>Jin.luau、組み立ては Iga2ShinShiroKumitate.luau。見た目だけ）。
 --   拠点・門の位置は配置の構成から、地面の高さは地形の高さの関数（<ステージ>Chikei.takasaOf(DAN)）から読むので、構成か地形の
 --   版が変わったら、地形の道具の後に区画の道具を流し直す
+-- - Hashi: 橋（<ステージ>Jin.luau に hashiOf がある区画だけ。#659）。歩く面の板だけ当たりがある
 -- 置かない物（今までどおりコードが作る）
 -- - 拠点・つながり・出撃地点の目印（HaichiService が配置の構成 shikenMejirushi から作る）と、門の壁と扉（MonService）
 -- - 地形と林・竹束・沢の水面・見えない壁・遠景（景色の道具。KeshikiDogu.luau）。区画の道具は、置き直しのとき前の区画の
@@ -36,6 +37,8 @@ KukakuDogu.YUKA_ATSUMI = 4
 KukakuDogu.YUKA_COLOR = { 107, 140, 71 }
 KukakuDogu.BOUNDS_TAKASA = 100
 KukakuDogu.BOUNDS_COLOR = { 120, 180, 255 }
+-- 橋の Model の名前（建物の表に hashiOf がある区画。#659）
+KukakuDogu.HASHI = "Hashi"
 
 -- Roblox の型（道具が渡す。Lune では @lune/roblox。組み立て Iga2ShinShiroKumitate.kumu にもそのまま渡す）
 export type Api = {
@@ -316,6 +319,7 @@ function KukakuDogu.new(api: Api, settei: Settei)
 		iro: number,
 		mon: number,
 		tooku: number,
+		hashi: number,
 	})
 		local mejirushi = env.haichi.shikenMejirushi
 		local chushin = mejirushi.kariKukaku
@@ -394,6 +398,32 @@ function KukakuDogu.new(api: Api, settei: Settei)
 		local jin, naiyo = env.kumitate.kumu(api, Jin, list, chushin.x, 0, chushin.z)
 		jin:SetAttribute("Chikei", env.chikei.versionOf(dan))
 		jin.Parent = kukaku
+
+		-- 橋（#659。建物の表に hashiOf がある区画だけ）。区画の直下の Model 1 つにまとめる（勝った後のシーンが名前で探して落とす）。
+		-- 歩く面の板だけ、体の当たりと光線の当たりがある。遠くからも途切れて見えないよう、いつも読み込む
+		local hashiList = if Jin.hashiOf then Jin.hashiOf(D.takasaOf(env, dan)) else {}
+		if #hashiList > 0 then
+			local model = Instance.new("Model")
+			model.Name = KukakuDogu.HASHI
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+			for _, item in hashiList do
+				local part = Instance.new("Part")
+				part.Name = item.name
+				part.Anchored = true
+				part.CanCollide = item.ataru == true
+				part.CanQuery = item.ataru == true
+				part.CanTouch = false
+				part.CastShadow = math.max(item.sx, item.sy, item.sz) >= 2.5
+				part.Size = Vector3.new(item.sx, item.sy, item.sz)
+				part.CFrame = CFrame.new(chushin.x + item.x, item.y, chushin.z + item.z)
+				part.Color = rgb(item.color)
+				part.Material = (Enum.Material :: any)[item.material]
+				part.TopSurface = Enum.SurfaceType.Smooth
+				part.BottomSurface = Enum.SurfaceType.Smooth
+				part.Parent = model
+			end
+			model.Parent = kukaku
+		end
 		return kukaku,
 			{
 				yuka = 1,
@@ -406,6 +436,7 @@ function KukakuDogu.new(api: Api, settei: Settei)
 				iro = naiyo.iro,
 				mon = naiyo.mon,
 				tooku = naiyo.tooku,
+				hashi = #hashiList,
 			}
 	end
 
@@ -593,6 +624,9 @@ function KukakuDogu.new(api: Api, settei: Settei)
 				then " (terrain mark matches)"
 				else ""}`
 		)
+		if naiyo.hashi > 0 then
+			table.insert(lines, `hashi {naiyo.hashi} parts`)
+		end
 		table.insert(lines, `jin kyoten {kyotenWa}: {kyotenNarabi}`)
 		table.insert(lines, `jin mon {monWa}: {monNarabi}`)
 		table.insert(lines, `jin kabe {kabeWa}: {kabeNarabi}`)

@@ -37,7 +37,8 @@ export type Tsunagari = {
 export type Okimono = { kind: string, x: number, z: number, yaw: number, nagasa: number }
 -- 沢。soko は底の半分の幅、kishi は岸までの半分の幅、fukasa は岸からの底の深さ、mizu は岸から水面までの深さ、haba は水面の
 -- 部品の幅。hani の外は沢から遠いとみなす（読む数を減らす）。点の takasa は岸の高さ（どの点にも書くと、沢は坂に沿って
--- 流れ、水面の板も傾ける。省くと岸は平野の高さ HEIYA で、水面は 1 つの高さ）
+-- 流れ、水面の板も傾ける。省くと岸は平野の高さ HEIYA で、水面は 1 つの高さ）。soto を true にすると、区画の外の点も同じ形に
+-- 掘り、岸に木を植えない（区画をまたいで流れる川。#659。省くと、掘った溝は区画の縁から先で平らに戻る）
 export type Sawa = {
 	ten: { { x: number, z: number, takasa: number? } },
 	soko: number,
@@ -47,6 +48,7 @@ export type Sawa = {
 	haba: number,
 	atsumi: number,
 	hani: { x0: number, x1: number, z0: number, z1: number },
+	soto: boolean?,
 }
 -- 高さを留める線の点（takasa は、線のどの点にも書くと点ごとの高さ。省くと平野の高さ）
 export type TomeTen = { x: number, z: number, takasa: number? }
@@ -730,8 +732,15 @@ function YamaChikei.new(S: Settei)
 	------------------------------------------------------------------------------------------------------------------
 	-- 高さの図
 
-	-- 区画の中の高さ
-	local function nakaTakasa(k: number, x: number, z: number): number
+	-- 沢の底の、岸からの深さ（岸より外は 0）
+	local function sawaFukasa(x: number, z: number): number
+		local sawa = S.SAWA
+		local ds = U.sawaKyori(x, z)
+		return if ds < sawa.kishi then sawa.fukasa * (1 - nameraka(sawa.soko, sawa.kishi, ds)) else 0
+	end
+
+	-- 区画の中の高さ（sawaNashi は沢を掘らない高さ）
+	local function nakaTakasa(k: number, x: number, z: number, sawaNashi: boolean?): number
 		local s, e = U.narasu(k, x, z)
 		local h = s
 		local a = S.yamaHaba(x, z)
@@ -748,10 +757,8 @@ function YamaChikei.new(S: Settei)
 			if dorui > 0 then
 				h += dorui * hanareru
 			end
-			local sawa = S.SAWA
-			local ds = U.sawaKyori(x, z)
-			if ds < sawa.kishi then
-				h -= sawa.fukasa * (1 - nameraka(sawa.soko, sawa.kishi, ds)) * hanareru
+			if not sawaNashi then
+				h -= sawaFukasa(x, z) * hanareru
 			end
 		end
 		return h
@@ -774,12 +781,16 @@ function YamaChikei.new(S: Settei)
 			end
 			-- 区画の外: 縁の高さを 260 までに平野の高さへ戻し、山並みを縁から 110 までに立ち上げる
 			local base = S.HEIYA
+			local soto = S.SAWA.soto == true
 			if d < 260 then
-				local fuchi = nakaTakasa(k, math.clamp(x, -hanX, hanX), math.clamp(z, -hanZ, hanZ))
+				local fuchi = nakaTakasa(k, math.clamp(x, -hanX, hanX), math.clamp(z, -hanZ, hanZ), soto)
 				base += (fuchi - S.HEIYA) * (1 - nameraka(40, 260, d))
 			end
 			local h = math.max(base, S.sotoOf(x, z) * nameraka(0, 110, d))
 			h += math.noise(x / 110, z / 110, 9.1) * (1.5 + 0.03 * h) * nameraka(0, 30, d)
+			if soto then
+				h -= sawaFukasa(x, z)
+			end
 			return math.max(h, 1.5)
 		end
 		return function(x: number, z: number): (number, number?)
@@ -1132,7 +1143,8 @@ function YamaChikei.new(S: Settei)
 			kazu = S.KI_KAZU,
 			kyori = function(x: number, z: number): number
 				if not U.naka(x, z) then
-					return U.kyori(x, z) - 10
+					local soto = U.kyori(x, z) - 10
+					return if sawa.soto then math.min(soto, U.sawaKyori(x, z) - sawa.kishi + S.MORI_YOYU - 3) else soto
 				end
 				local _, e = U.narasu(dan, x, z)
 				local hanX, hanZ = hanOf()
