@@ -19,7 +19,8 @@
 | ゴコウと交戦 | 1 | きっかけ `Soguu` |
 | ゴコウを倒す | 3 | 本人は `TaihiSerifu.luau` のステージの組 `GokoKoga2`。続くコンガと岩爺はきっかけ `Gekiha`（`habukanai`） |
 | 於兎と宇迦が囲まれる | 3 | 不覚の一言は `Kyuchi.luau` の `FUKAKU`。「囲まれた！」の知らせの後にコンガ（きっかけ `Kyuchi`） |
-| 於兎・宇迦を救う | 2 | `Kyuchi.luau` の `OREI` |
+| 落石・大火計・分身・追手で囲まれる（#665） | 4 | `Kyuchi.luau` の `FUKAKU`（見た目 `Rakuseki`・`Hinote`・`Bunshin`・`Fukuhei`） |
+| 於兎・宇迦・コンガを救う | 3 | `Kyuchi.luau` の `OREI`（行の欄 `oreiNashi` で出さない） |
 | シンラと交戦 | 1 | きっかけ `Soguu` |
 | シンラを倒し、咲耶が来る | 3 | きっかけ `Dankai`（3 段 `Tairo`） |
 | 3 隊が渡り切る | 2 | きっかけ `Dankai`（4 段 `Shingari`） |
