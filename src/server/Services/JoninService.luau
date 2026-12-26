@@ -1514,11 +1514,11 @@ function JoninService.setNeraiSho(id: string, sho: string?)
 	JoninService.neraiSho[id] = sho
 end
 
--- 将 id を、敵軍の将に先に狙わせてよいか（#667。戦場にいて、倒れていない）。戦場を離れた将・乗り物の上の将など、いても狙えない将が
--- 増えたら、ここで外す
+-- 将 id を、敵軍の将に先に狙わせてよいか（#667。戦場にいて、倒れていない）。船に乗る・戦場を離れる将（下の
+-- ridatsu。#668）は狙わせない
 function JoninService.neraeruKa(id: string): boolean
 	local jonin = JoninService.get(id)
-	return jonin ~= nil and not Jonin.isDefeated(jonin)
+	return jonin ~= nil and not Jonin.isDefeated(jonin) and not JoninService.ridatsu[id]
 end
 
 -- 敵軍の将 id が先に狙う味方軍の将（いなければ nil）
