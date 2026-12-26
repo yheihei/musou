@@ -515,7 +515,13 @@ local definitions: { [string]: Haichi } = {
 				{ kyotenA = "ToridMae", kyotenB = "OkuToride", keiyuten = {} },
 			},
 			rakusekiChiten = {},
-			daikakeiChiiki = {},
+			-- 東西の道の途中の、草の道（#653 の本人の依頼 2026-12-26「両サイドに草多めの道を1箇所ずつ作って。で、そこでだいかけいを
+			-- 使えるようにして」）。東の沢と東の陣の間・西の林と西の陣の間で、1 段の後に敵の将の隊が下りてくる。地面の枠と火の板は
+			-- 平らなので、地形も同じ範囲を平らにする（Koga1Chikei.luau の HIRABA。検査は道具の check）
+			daikakeiChiiki = {
+				{ id = "KusaHigashi", x = 302, z = -52, sizeX = 60, sizeZ = 60 },
+				{ id = "KusaNishi", x = -302, z = -52, sizeX = 60, sizeZ = 60 },
+			},
 			-- 味方軍の本陣（谷の入口）の退避地点。本陣の範囲（南の縁は z 535）の南の外に、北を向けて置く
 			taihiChiten = {
 				{ id = "T1", kyoten = "TaniIriguchi", x = 0, z = 570, facing = 0 },

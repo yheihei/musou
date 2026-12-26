@@ -3,10 +3,11 @@
 -- ここはステージの違い（範囲・拠点の台・門・道・沢・山の形・材質・木の種類）だけを持つ。プレースへ描くのは道具
 -- tools/place/koga1_keshiki.luau。決まりと高さの表は docs/map/koga-1.md の「地形」。
 --
--- 甲賀の山あいの砦。南の谷の入口（高さ 4）から登り、谷口の陣（28）で道が東西に分かれ、東の陣（55）と西の陣（73）が北の
+-- 甲賀の山あいの砦。南の谷の入口（高さ 4）から登り、谷口の陣（28）で道が東西に分かれ、東の陣（52）と西の陣（70）が北の
 -- 奥の砦（84）を挟む。朝霧の杉山で、田畑は無い
 -- - 東の沢の筋: 見通しのよい緩い登り。源の湧き水から沢が谷の入口へ流れ、道は沢を平らな土の橋で越える
 -- - 西の林の筋: 杉の林を抜けて登り、高台の西の陣から砦前の陣を見下ろす（間に山と木を置かない。NAGAME）
+-- - 東西の陣の手前（z -50 のあたり）: 道の途中の平らな草の道。大火計地域（#653。HIRABA と KUSA）
 -- - 真ん中: 低い尾根 2 つ。間の鞍（谷口の陣から見て北）には木を置かず、出撃の向きから砦の門が見える
 
 local Hayashi = require("./Hayashi")
@@ -14,7 +15,7 @@ local YamaChikei = require("./YamaChikei")
 
 local Koga1Chikei = {}
 
-Koga1Chikei.VERSION = "2026-12-26.1"
+Koga1Chikei.VERSION = "2026-12-26.2"
 Koga1Chikei.STAGE = "Koga1"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Koga1Chikei.MARK = "Koga1KeshikiChikei"
@@ -55,12 +56,12 @@ Koga1Chikei.KABE = { atsusa = 4, takasa = 24, shizumi = 3 }
 Koga1Chikei.KYOTEN = {
 	{ id = "TaniIriguchi", x = 0, z = 480, sizeX = 110, sizeZ = 110, takasa = 4 },
 	{ id = "TaniguchiJin", x = 0, z = 220, sizeX = 90, sizeZ = 90, takasa = 28 },
-	-- 東の筋（緩い登り）
-	{ id = "HigashiSawa", x = 260, z = 60, sizeX = 80, sizeZ = 80, takasa = 36 },
-	{ id = "HigashiJin", x = 300, z = -160, sizeX = 90, sizeZ = 90, takasa = 55 },
+	-- 東の筋（緩い登り）。沢と陣の間に平らな草の道（46）を挟むので、沢を 5 高く、陣を 3 低くしてある（#653。西も同じ）
+	{ id = "HigashiSawa", x = 260, z = 60, sizeX = 80, sizeZ = 80, takasa = 41 },
+	{ id = "HigashiJin", x = 300, z = -160, sizeX = 90, sizeZ = 90, takasa = 52 },
 	-- 西の筋（登りきった先が高台）
-	{ id = "NishiHayashi", x = -260, z = 60, sizeX = 80, sizeZ = 80, takasa = 54 },
-	{ id = "NishiJin", x = -300, z = -160, sizeX = 90, sizeZ = 90, takasa = 73 },
+	{ id = "NishiHayashi", x = -260, z = 60, sizeX = 80, sizeZ = 80, takasa = 59 },
+	{ id = "NishiJin", x = -300, z = -160, sizeX = 90, sizeZ = 90, takasa = 70 },
 	-- 東西の陣と砦前の陣の間の柵（#652。前の経由点の高さのまま）
 	{ id = "HigashiSaku", x = 150, z = -220, sizeX = 80, sizeZ = 80, takasa = 58 },
 	{ id = "NishiSaku", x = -150, z = -220, sizeX = 80, sizeZ = 80, takasa = 66 },
@@ -85,9 +86,20 @@ Koga1Chikei.TSUNAGARI = {
 	{ a = "TaniIriguchi", b = "TaniguchiJin", tochu = { { s = 95, takasa = 4 } } },
 	-- 経由点は沢の土の橋
 	{ a = "TaniguchiJin", b = "HigashiSawa", keiyu = { { x = 150, z = 150, takasa = 33 } } },
-	{ a = "TaniguchiJin", b = "NishiHayashi", keiyu = { { x = -150, z = 150, takasa = 41 } } },
-	{ a = "HigashiSawa", b = "HigashiJin", keiyu = { { x = 310, z = -50, takasa = 46 } } },
-	{ a = "NishiHayashi", b = "NishiJin", keiyu = { { x = -310, z = -50, takasa = 64 } } },
+	{ a = "TaniguchiJin", b = "NishiHayashi", keiyu = { { x = -150, z = 150, takasa = 43 } } },
+	-- 草の道（KUSA。z -22〜-82）の間は平らで、その前後だけ登る（tochu の s 80 が z -13、155 が z -84。道が斜めなので、範囲の縁より先まで平ら）
+	{
+		a = "HigashiSawa",
+		b = "HigashiJin",
+		keiyu = { { x = 310, z = -50, takasa = 46 } },
+		tochu = { { s = 80, takasa = 46 }, { s = 155, takasa = 46 } },
+	},
+	{
+		a = "NishiHayashi",
+		b = "NishiJin",
+		keiyu = { { x = -310, z = -50, takasa = 64 } },
+		tochu = { { s = 80, takasa = 64 }, { s = 155, takasa = 64 } },
+	},
 	{ a = "HigashiJin", b = "HigashiSaku" },
 	{ a = "NishiJin", b = "NishiSaku" },
 	{ a = "HigashiSaku", b = "ToridMae" },
@@ -95,10 +107,16 @@ Koga1Chikei.TSUNAGARI = {
 	{ a = "ToridMae", b = "OkuToride", mon = "ToridMon" },
 } :: { YamaChikei.Tsunagari }
 
--- そのほかの平らな所。谷の入口の南の退避地点 3 つ（配置の構成の taihiChiten）が立つ所
+-- そのほかの平らな所。谷の入口の南の退避地点 3 つ（配置の構成の taihiChiten）が立つ所と、東西の草の道（大火計地域。配置の構成の
+-- daikakeiChiiki の範囲の写し。地面の枠と火の板が平らなので、範囲ごと平らにする。#653）
 Koga1Chikei.HIRABA = {
 	{ name = "Taihi", x0 = -112, x1 = 112, z0 = 540, z1 = 590, takasa = 4 },
+	{ name = "KusaHigashi", x0 = 272, x1 = 332, z0 = -82, z1 = -22, takasa = 46 },
+	{ name = "KusaNishi", x0 = -332, x1 = -272, z0 = -82, z1 = -22, takasa = 64 },
 }
+-- 草の道の草（背の高い草が生えるのは材質 Grass だけ）。範囲の縁から fuchi 内側までを草で埋め、縁は地面の枠が見えるように
+-- 刈った下草（LeafyGrass）にする。michi は、草の中に残る踏み跡の半分の幅
+Koga1Chikei.KUSA = { fuchi = 3, soto = 4, michi = 3 }
 
 -- 高さを留める線。西の陣から砦前の陣を見下ろす谷（山肌が無く、間の地面が上がらない）
 Koga1Chikei.FUCHI = {
@@ -276,6 +294,17 @@ end
 ----------------------------------------------------------------------------------------------------------------------
 -- 材質（Chikei.IRO の表の名前。色はどの区画も同じ）
 
+-- 草の道の範囲の縁から内への距離（外は負）。どの範囲からも遠ければ -math.huge
+local function kusaOku(x: number, z: number): number
+	local oku = -math.huge
+	for _, hira in Koga1Chikei.HIRABA do
+		if hira.name == "KusaHigashi" or hira.name == "KusaNishi" then
+			oku = math.max(oku, math.min(x - hira.x0, hira.x1 - x, z - hira.z0, hira.z1 - z))
+		end
+	end
+	return oku
+end
+
 function Koga1Chikei.zairyo(x: number, z: number, h: number, katamuki: number, _mizu: number?): string
 	if not U.naka(x, z) then
 		return U.sotoZairyo(x, z, h, katamuki)
@@ -289,6 +318,15 @@ function Koga1Chikei.zairyo(x: number, z: number, h: number, katamuki: number, _
 			return "Sand"
 		end
 		return if math.noise(x / 9, z / 9, 61.7) > -0.1 then "Rock" else "Mud"
+	end
+	-- 草の道（大火計地域）。背の高い草の中に、切れ切れの踏み跡が 1 本
+	local kusa = Koga1Chikei.KUSA
+	local oku = kusaOku(x, z)
+	if oku >= kusa.fuchi then
+		return if dm < kusa.michi and math.noise(x / 10, z / 10, 71.9) > -0.1 then "Ground" else "Grass"
+	end
+	if oku > -kusa.soto and dm >= 8 then
+		return "LeafyGrass"
 	end
 	-- 道（踏み固めた土。縁はむら）と拠点の中
 	if dm < 8 + 3 * math.noise(x / 14, z / 14, 65.1) then

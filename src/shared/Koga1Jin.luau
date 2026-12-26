@@ -12,7 +12,7 @@ local Iga4Jin = require("./Iga4Jin")
 
 local Koga1Jin = {}
 
-Koga1Jin.VERSION = "2026-12-26.1"
+Koga1Jin.VERSION = "2026-12-26.2"
 Koga1Jin.STAGE = "Koga1"
 Koga1Jin.FOLDER = "Jin"
 Koga1Jin.MARK = "Koga1Jin"
