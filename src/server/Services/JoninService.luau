@@ -1689,8 +1689,10 @@ function JoninService.kesu(id: string, kemuri: string?): boolean
 	JoninService.kieKemuri[id] = kemuri
 	require(ReplicatedStorage.Shared.Tojo).hazusu(JoninService.tojo, id)
 	mutekiMade[id] = nil
-	-- 体力の下限（#654 #665）が付いていても消す
-	JoninService.shita[id], JoninService.shitaKagi[id] = nil, nil
+	-- 一騎打ち（#654）のほかの体力の下限（#665）は、付いていても消す
+	local ikkiuchi = (JoninService.shitaKagi[id] or {}).Ikkiuchi
+	JoninService.shita[id] = ikkiuchi
+	JoninService.shitaKagi[id] = if ikkiuchi then { Ikkiuchi = ikkiuchi } else nil
 	return JoninService.setHealth(id, 0, nil, "Sonota:Kesu")
 end
 
@@ -2245,13 +2247,18 @@ local function fightJonin(dt: number)
 	local nerai = Atozusari.neraiOf(kumiatta, JoninService.isAtozusari)
 	local sides: { [string]: Kosen.JoninSide } = {}
 	local points = enkeiPoints()
+	local kumiNaka: { [string]: boolean } = {}
+	for kashira, sho in JoninService.kakomiKumi do
+		kumiNaka[kashira], kumiNaka[sho] = true, true
+	end
 	for _, pair in nerai do
 		for _, id in { pair.a, pair.b } do
 			local jonin = if sides[id] then nil else find(id)
 			local butai = if jonin and jonin.butai then ButaiService.get(jonin.butai) else nil
 			if jonin and butai then
 				sides[id] = joninSide(jonin, butai, points)
-			elseif jonin then
+			elseif jonin and kumiNaka[id] then
+				-- 隊の尽きた、窮地の頭か囲まれた将（#665）
 				local side = JoninService.sideOf(jonin)
 				side.songaiBai = Enkei.baiAt(jonin.position, points)
 				sides[id] = side

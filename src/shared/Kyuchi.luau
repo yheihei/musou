@@ -53,7 +53,7 @@
 -- - 弱体（#372）: 見た目の種類の欄 Jakutai（jakutaiOf）を持つ行に囲まれた将に掛ける。掛け外しは Jakutai.luau
 -- - 行の省ける欄（#665。省いた行は今までどおり。動かす側は KyuchiService）
 --   - fukuhei2: 2 隊で囲む。頭は将をはさんで反対側に出し（kashiraIchiOf）、輪の席は 1 つおきに分ける（narabiOf）。両方の頭を
---     倒すまで救えない（fukuheiMatome。兵は 2 隊の合計）
+--     倒すまで救えない（fukuheiMatome。兵は 2 隊の合計）。書かなくても kashiraDake と同じ決まりになる（kashiraDakeKa）
 --   - kashiraDake: 囲む兵が尽きても救えたにしない（頭を倒した時だけ）。どちらの隊が尽きても、頭と将の斬り合いは続く
 --     （JoninService の kakomiKumi）
 --   - kaifuku: 救えた時に、将の体力を最大のこの割合まで戻す（kaifukuOf。段の効果 JoninKaifuku も同じ計算）
@@ -496,6 +496,11 @@ local function erabu(state: State, wana: Wana, input: Nyuryoku, chushin: Point):
 	return erabi
 end
 
+-- 行 teigi が、囲む兵が尽きても頭を倒すまで救えない行か（欄 kashiraDake。2 隊で囲む行 fukuhei2 は、書かなくてもこの決まり。#665）
+function Kyuchi.kashiraDakeKa(teigi: Dankai.Kyuchi): boolean
+	return teigi.kashiraDake == true or teigi.fukuhei2 ~= nil
+end
+
 -- 見回りを 1 回進める。state を書き換え、起きたことを順に返す
 function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Dekigoto }
 	local p = params or Config.Kyuchi
@@ -544,7 +549,7 @@ function Kyuchi.susumeru(state: State, input: Nyuryoku, params: Params?): { Deki
 				end
 			elseif not fukuhei.kashira then
 				table.insert(dekigoto, owaru(wana, "Tasuketa", "Kashira", now))
-			elseif fukuhei.heisu <= 0 and not wana.teigi.kashiraDake then
+			elseif fukuhei.heisu <= 0 and not Kyuchi.kashiraDakeKa(wana.teigi) then
 				table.insert(dekigoto, owaru(wana, "Tasuketa", "Zenmetsu", now))
 			else
 				wana.hajimeHeisu = math.max(wana.hajimeHeisu or 0, fukuhei.heisu)
