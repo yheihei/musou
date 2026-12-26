@@ -889,12 +889,13 @@ local definitions: { [string]: Character } = {
 	-- 甲賀2「岩爺の追撃」（#658。Stages.luau の Koga2）の出会いの ID。岩爺・咲耶・狐白は過去のステージに出た人物の別の出会いで
 	-- （honnin）、体・型・動きは ID で引く表に同じ表を指す行を足してある。於兎・宇迦・コンガ・ゴコウは甲賀1 と同じ ID
 	-- - KariGanziKo: 味方軍（甲賀）の首領。首領の格の人物（shuryoKaku）
-	-- - KariSakuyaNe・KariKohakuNe: 大軍の先頭に出る、倒せない咲耶と狐白（Dankai.luau の kyoteki）。敵軍は根の国で、2 人は
+	-- - KariSakuyaNe・KariKohakuNe: 船が着いた時に出る、倒せない咲耶と狐白（Dankai.luau の kyoteki）。敵軍は根の国で、2 人は
 	--   風魔の人物なので、敵軍の連合のクラン（Stages.luau の rengo）に風魔を書く
 	-- - KariShinra: シンラ（NINJAMCP #041。根の国の発明家）。名乗らないので名前の表示は「？？？」（#656 の PM仮）。体は #661、
 	--   型は #662 で入れる。それまでは根の国の下忍の体と、名の無い上忍の共通の型
-	-- - KariNe*: 名の無い根の国の上忍。中の陣の番頭 2 人・大軍の陣頭 4 人・於兎と宇迦を囲む伏兵の頭 2 人。同じ戦場に出るので
-	--   名前と頭文字を分ける（名前は 3 字まで）
+	-- - KariNe*: 名の無い根の国の上忍。中の陣の番頭 2 人・大軍の陣頭 4 人・於兎と宇迦を囲む伏兵の頭 2 人・谷の奥の追手の頭 3 人。
+	--   同じ戦場に出るので名前と頭文字を分ける（名前は 3 字まで）
+	-- - KariKohakuBunNe1・2: コンガを囲む狐白の分身 2 体（#665。体・型・強さの組は甲賀1 の分身と同じ）
 	KariGanziKo = {
 		id = "KariGanziKo",
 		displayName = "岩爺",
@@ -1014,6 +1015,60 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "潜",
 		yaku = true,
+	},
+	KariNeFuse3 = {
+		id = "KariNeFuse3",
+		displayName = "東追頭",
+		clan = "NeNoKuni",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "追",
+		yaku = true,
+	},
+	KariNeFuse4 = {
+		id = "KariNeFuse4",
+		displayName = "西追頭",
+		clan = "NeNoKuni",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "駆",
+		yaku = true,
+	},
+	KariNeFuse5 = {
+		id = "KariNeFuse5",
+		displayName = "中追頭",
+		clan = "NeNoKuni",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "迫",
+		yaku = true,
+	},
+	KariKohakuBunNe1 = {
+		id = "KariKohakuBunNe1",
+		displayName = "狐白",
+		honnin = "KariKohaku",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "影",
+		-- 甲賀1 の分身と同じく、倒すと煙を残して丸太に変わる（#588）
+		taore = "Maruta",
+	},
+	KariKohakuBunNe2 = {
+		id = "KariKohakuBunNe2",
+		displayName = "狐白",
+		honnin = "KariKohaku",
+		clan = "Fuma",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "幻",
+		-- 甲賀1 の分身と同じく、倒すと煙を残して丸太に変わる（#588）
+		taore = "Maruta",
 	},
 	-- 9 段の裏切り（#415）で絵巻蔵に現れる狐白（狐白の陣の狐白 KariKohakuSai とは別の出会いの ID。体・型・動きは同じ表を指す）
 	KariKohakuUra = {

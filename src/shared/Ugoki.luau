@@ -243,6 +243,8 @@ Ugoki.HITO = {
 	KariGanziKo = "Ganzi",
 	KariSakuyaNe = "Sakuya",
 	KariKohakuNe = "Kohaku",
+	KariKohakuBunNe1 = "Kohaku",
+	KariKohakuBunNe2 = "Kohaku",
 	-- 伊賀4 の雑賀の敵将（#463）
 	KariNagisa = "Nagisa",
 	KariIchiya = "Ichiya",

@@ -22496,41 +22496,56 @@ end
 
 -- 甲賀2「岩爺の追撃」（#658。Stages.luau の Koga2）の値。広さ・兵数・難しさは甲賀1 並みから始める（#656 の PM仮）
 do
-	-- 部隊の兵数（Butai 節の Heisu）。敵軍は下の倍率を掛ける前の値
+	-- 部隊の兵数（Butai 節の Heisu）。敵軍は下の倍率を掛ける前の値。谷の拠点は簡単に落とせるように少なくする（本人 2026-12-27
+	-- 「途中の拠点は簡単に落とせるように」）
 	Config.Butai.Heisu.Koga2 = {
 		MikataHonjin = 48,
 		MikataOto = 36,
 		MikataUka = 36,
 		MikataKonga = 36,
 		TekiHashi = 45,
-		TekiNaka = 30,
-		TekiHigashi = 30,
-		TekiNishi = 30,
-		TekiHigashiYaei = 30,
-		TekiNishiYaei = 30,
+		TekiNishi = 20,
+		TekiNaka = 20,
+		TekiHigashi = 20,
+		TekiNishiYaei = 20,
+		TekiNakaYaei = 20,
+		TekiHigashiYaei = 20,
+		TekiNishiTani = 20,
+		TekiNakaTani = 20,
+		TekiHigashiTani = 20,
+		TekiNishiOku = 20,
+		TekiHigashiOku = 20,
 		TekiHonjin = 60,
 		TekiHira1 = 36,
 		TekiHira2 = 36,
 		TekiGoko = 45,
-		TekiShinra = 45,
 		TekiJin1 = 45,
 		TekiJin2 = 45,
 		TekiFuse1 = 30,
 		TekiFuse2 = 30,
+		TekiBunshin1 = 20,
+		TekiBunshin2 = 20,
+		TekiFuse3 = 20,
+		TekiFuse4 = 20,
+		TekiFuse5 = 20,
+		TekiShinra = 30,
+		TekiJin3 = 30,
+		TekiJin4 = 30,
 		TekiSakuya = 45,
 		TekiKohaku = 45,
-		TekiJin3 = 45,
-		TekiJin4 = 45,
-	}
+	} -- 船を待つ間に出し直す隊の兵数（OiteMugen 節）
+	(Config.OiteMugen.Heisu :: { [string]: { [string]: number } }).Koga2 =
+		{ TekiJin1 = 30, TekiJin2 = 30, TekiJin3 = 30, TekiJin4 = 30 }
 	Config.Butai.HeisuBairitsu.Koga2 = { Tekigun = 1.5 }
 	-- 敵の将の予備兵（甲賀1 と同じ 5 倍）。再出撃はしない（Stages.luau の tekiSaikiNashi）が、大軍の隊は減っても兵の補充が続く
 	Config.Gundan.YobiheiRateStage.Koga2 = { Tekigun = 5 }
-	-- 岩爺と守る橋向こうの陣は、味方軍のものの間だけ 160（甲賀1 の奥の砦と同じ仮の値）。敵の本陣は甲賀1 と同じ 160
+	-- 谷の拠点は 40（ふだんの半分）。岩爺と守る橋向こうの陣は、味方軍のものの間だけ 160（甲賀1 の奥の砦と同じ仮の値）。敵の本陣は
+	-- 甲賀1 と同じ 160
 	Config.Kyoten.StageTaikyu.Koga2 = {
 		Tekigun = {
-			Kyoten = Config.Kyoten.Taikyu.Tekigun.Kyoten,
+			Kyoten = 40,
 			Honjin = Config.Kyoten.Taikyu.Tekigun.Honjin,
-			ById = { OkuHonjin = 160 },
+			ById = { HashiMukou = Config.Kyoten.Taikyu.Tekigun.Kyoten, OkuHonjin = 160 },
 		},
 		Mikatagun = {
 			Kyoten = Config.Kyoten.Taikyu.Mikatagun.Kyoten,
@@ -22546,7 +22561,15 @@ do
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
 	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
 	local kari = Config.Kata.Kari :: KariKataSection
-	for ko, moto in { KariGanziKo = "KariGanzi", KariSakuyaNe = "KariSakuya", KariKohakuNe = "KariKohaku" } do
+	for ko, moto in
+		{
+			KariGanziKo = "KariGanzi",
+			KariSakuyaNe = "KariSakuya",
+			KariKohakuNe = "KariKohaku",
+			KariKohakuBunNe1 = "KariKohaku",
+			KariKohakuBunNe2 = "KariKohaku",
+		}
+	do
 		kojin[ko] = kojin[moto]
 		hamari[ko] = hamari[moto]
 		kari.Yaku[ko] = kari.Yaku[moto]
@@ -22610,7 +22633,7 @@ do
 		KattaByo = 12,
 		Kirikae = 1.2,
 		SusumiMoto = "Dan",
-		DanSusumi = { Toka = 0, Tsuigeki = 0.12, Tairo = 0.4, Shingari = 0.6, Dasshutsu = 0.72 },
+		DanSusumi = { Toka = 0, Tsuigeki = 0.12, Kyushutsu = 0.3, Goryu = 0.45, Funamachi = 0.55, Jousen = 0.72 },
 		SusumiByo = 30,
 		Tadayoi = {
 			-- 大軍の足が立てる土煙。北から南へ、低く薄く流れる

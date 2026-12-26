@@ -610,9 +610,10 @@ local definitions: { [string]: Stage } = {
 	},
 	-- 甲賀2「岩爺の追撃」（#656・#658。配置と座標の決め方は docs/map/koga-2.md）。行きは追い詰め、帰りは逃がす撤退戦
 	-- - 甲賀1 と同じく、本編に入れるまでは試験用ステージで、Studio でだけ出撃前の画面から選べる（本編入りは #593）
-	-- - 首領の岩爺は本陣（甲賀の岸）にいて、3 段の後に橋向こうの陣へ進む（段の効果 ShuryoIdo）。倒れると負け
-	-- - 敵軍の首領は置かない。敵の本陣を落としても勝ちにならず、最後の段の脱出で勝つ（Dankai.luau の shori）
-	-- - 2 段の後に橋向こうの陣が敵のものになり、奥の味方の拠点が本陣と切れるので、どの拠点も孤立として扱わない（koritsuNashi）
+	-- - 首領の岩爺は本陣（甲賀の岸）にいて、2 段の後に橋向こうの陣へ進む（段の効果 ShuryoIdo）。倒れると負け。2 段の後は、
+	--   於兎・宇迦・コンガの誰が倒れても負け（Dankai.luau の taoretaraMake）
+	-- - 敵軍の首領は置かない。敵の本陣を落としても勝ちにならず、最後の段で船に乗ると勝つ（Dankai.luau の shori）
+	-- - 橋が落ちると、谷の拠点が本陣と切れるので、どの拠点も孤立として扱わない（koritsuNashi）
 	-- - 敵の将は再出撃しない（tekiSaikiNashi。倒したゴコウの後にすぐ罠が開く）。隊の兵は予備兵で補う（Config.luau）
 	Koga2 = {
 		id = "Koga2",
@@ -644,7 +645,14 @@ local definitions: { [string]: Stage } = {
 			"KariNeJin4",
 			"KariNeFuse1",
 			"KariNeFuse2",
+			"KariNeFuse3",
+			"KariNeFuse4",
+			"KariNeFuse5",
+			"KariKohakuBunNe1",
+			"KariKohakuBunNe2",
 		},
+		-- 分身は何も言わない（甲賀1 と同じ）
+		mugon = { "KariKohakuBunNe1", "KariKohakuBunNe2" },
 		kukaku = "Koga2",
 		eventScenes = { victory = "Koga2Kachi" },
 		shiken = true,
@@ -659,6 +667,8 @@ local definitions: { [string]: Stage } = {
 			KariGoko = "Goko",
 			KariSakuyaNe = "Sakuya",
 			KariKohakuNe = "Kohaku",
+			KariKohakuBunNe1 = "Kohaku",
+			KariKohakuBunNe2 = "Kohaku",
 		},
 		koritsuNashi = true,
 		kyotenBan = true,
