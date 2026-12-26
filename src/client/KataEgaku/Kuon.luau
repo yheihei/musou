@@ -52,9 +52,11 @@ local TSUME_TAKASA = 4.6
 local TSUME_KATAMUKI = 48
 local TSUME_HIRAKI = 110
 local TSUME_OKURE = 0.35
+-- 開きの狭い筆でも、走る透明度の 9 点が読まれる節の数
+local TSUME_FUSHI = 8
 local TSUME_TOMARU = 0.25
 -- 鬼火払い: 筆の幅（始めと終わり）、下の藍の幅の倍率、右の終わりへ上がる傾き（度）、筆が消えきる所（Nokori の割合）
-local HARAI_HABA = { 2.4, 2.8 }
+local HARAI_HABA = { 1.9, 2.2 }
 local HARAI_SHITA_HABA = 1.35
 local HARAI_KATAMUKI = 4
 local HARAI_KIERU = 0.8
@@ -290,6 +292,7 @@ local function tsume(dogu: Dogu, bamen: Bamen)
 				0
 			)
 			obi.beam.ZOffset = oku
+			obi.beam.Segments = math.max(obi.beam.Segments, TSUME_FUSHI)
 			return obi
 		end
 		list[index] = {

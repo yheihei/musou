@@ -29,7 +29,7 @@ export type Ten = { mae: number, migi: number, takasa: number }
 -- 払いの弧の半径（扇の半径に対する割合）・開き（扇の開きに対する割合）・高さ
 local HARAI_HANKEI = 0.75
 local HARAI_HIRAKI = 0.85
-local HARAI_TAKASA = 4
+local HARAI_TAKASA = 3
 -- 爆ぜの鬼火の、手の位置（始め）・頭の上に掲げる所・落ちる所（終わり）と、掲げきる時と落とし始める時（予備動作の割合。体の動き
 -- （UgokiKuon の KuonHaze）の、両手を上げきる時と振り下ろす時に合わせる）
 local HAZE_TE: Ten = { mae = 1.2, migi = 0.8, takasa = 4.2 }

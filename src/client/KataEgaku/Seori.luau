@@ -49,7 +49,7 @@ type Waza = {
 local UCHI: Waza = { fuda = 3.2, tobu = 1, hane = 2.2, shibuki = { 1.05, 0.9 }, suji = 0, usureru = 0.5, kasa = false }
 local KUIUCHI: Waza =
 	{ fuda = 3.8, tobu = 1, hane = 3.4, shibuki = { 1.2, 0.7 }, suji = 0, usureru = 0.55, kasa = false }
-local HARAE: Waza = { fuda = 3.9, tobu = 1.3, hane = 2, shibuki = { 1, 0.55 }, suji = 0.8, usureru = 0.55, kasa = true }
+local HARAE: Waza = { fuda = 3.9, tobu = 1.3, hane = 2, shibuki = { 1, 0.55 }, suji = 0.5, usureru = 0.55, kasa = true }
 
 -- 頭上の扇: 真ん中の高さ、横と縦の半径、体の後ろへずらす幅（体を隠さない）、いちばん外と真ん中の札の角度（真上から。度）
 local KASA_TAKASA = 3.9

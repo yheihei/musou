@@ -75,8 +75,8 @@ local TEMAE_ATAMA = 2.2
 local CHIKAI = { 6, 4 }
 -- 墨の切れ端（絵 4 種の 2×2 の格子）: 大きさ、飛ぶ距離、散る角度（度）、減速、消えるまでの秒。通常・チャージ
 local CHIGIRE_E: ArashiDogu.E = { image = KataKazari.E.CHIGIRE, koma = 2, layout = Enum.ParticleFlipbookLayout.Grid2x2 }
-local CHIGIRE_OKISA = { 1.1, 1.7 }
-local CHIGIRE_TODOKU = { 1.4, 3 }
+local CHIGIRE_OKISA = { 1.1, 1 }
+local CHIGIRE_TODOKU = { 1.4, 5 }
 local CHIGIRE_CHIRU = { 34, 66 }
 local CHIGIRE_GENSOKU = 4
 local CHIGIRE_BYO = 0.45
@@ -663,8 +663,9 @@ local function tobasu(dogu: Dogu, bamen: Bamen)
 			shibuki.dai:Destroy()
 		end,
 	})
-	-- 真上から少し後ろへ
-	chigireWoTobasu(dogu, def, men.Position, (Vector3.yAxis - muki * 0.3).Unit, shibuki.shita.ImageColor3, 2)
+	-- 飛沫と同じ体の後ろから、真上より少し後ろへ（字のあった所から出すと、将の頭と体力の帯を塗りつぶす）
+	local ushiro = men.Position - muki * (Config.Kata.Moji.Mae + SHIBUKI_OKU)
+	chigireWoTobasu(dogu, def, ushiro, (Vector3.yAxis - muki * 0.3).Unit, shibuki.shita.ImageColor3, 2)
 	dogu.shime(def, root.Position, bamen.hankei)
 end
 

@@ -80,14 +80,16 @@ local JUDAI_OKU = 0.55
 local JUDAI_FUCHI = 0.1
 local JUDAI_TAKASA = 3.5
 local JUDAI_KATAMUKI = 30
+-- 走る透明度の 9 点が読まれる節の数
+local JUDAI_FUSHI = 8
 local JUDAI_TEMAE = { 0.45, 2 }
 -- 銃口の火（ArashiDogu.HONOO_AKA の横に広い炎）。大きさは札のスタッド（炎はその 8 割ほど）。炎の根もとの、札の真ん中からの下がり
 -- （札の高さの割合）、撃つ向きが画面の真横の時の傾き（度）、撃つ手の側へ開く割合
 local HI_KOMA = 4
-local HI_OKISA = { MagoichiNicho = 2.7, MagoichiRensha = 2.7, MagoichiKomeuchi = 5.4 }
+local HI_OKISA = { MagoichiNicho = 3.4, MagoichiRensha = 3.4, MagoichiKomeuchi = 5.4 }
 local HI_NEMOTO = 0.3
 local HI_KATAMUKI = 45
-local HI_TE = 0.3
+local HI_TE = 0.8
 -- 火の姿（出てから消えるまでの割合）: 出た瞬間の大きさの倍率、開ききる所、薄れ始める所
 local HI_HAJIME = 0.65
 local HI_HIRAKU = 0.3
@@ -442,6 +444,7 @@ local judai: KataEgakuDogu.Egakite = {
 			local one =
 				KataKazari.koObi(dogu, base, hankei, 0, hiraki, haba0, haba1, KataKazari.E.HITO_YAIBA, iro, hikari)
 			one.beam.ZOffset = oku
+			one.beam.Segments = math.max(one.beam.Segments, JUDAI_FUSHI)
 			return one
 		end
 		local shita = fude(SHITA_HABA, dogu.iroOf(def.Iro2), SHITA_OKU, 0)
