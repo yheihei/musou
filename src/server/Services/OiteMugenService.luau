@@ -91,8 +91,8 @@ local OiteMugenService = {}
 
 -- 判断を進める間隔（秒。間隔は実際にたった秒で数える）
 local TICK = 0.5
--- 窓口に残す記録の件数（新しいものを残す。3 体が 180 秒出続ける分が入る数。#667）
-local KIROKU_MAX = 120
+-- 窓口に残す記録の件数（新しいものを残す。3 体が 300 秒出続ける分が入る数。#673）
+local KIROKU_MAX = 240
 
 -- この出撃の記録
 type Shutsugeki = {

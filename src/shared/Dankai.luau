@@ -231,7 +231,7 @@ export type Koka = {
 		| "TaiIdo"
 		| "ShuryoIdo"
 		-- 甲賀2 の作り直し（#656）。どれもほかのサービスが setKokaUke で受ける
-		-- JoninKaifuku: 将 jonin の体力を割合 wariai まで戻す（#665。KyuchiService）
+		-- JoninKaifuku: 将 jonin の体力を割合 wariai まで戻す（#665。KyuchiService）。味方軍の首領も書ける（#673）
 		| "JoninKaifuku"
 		-- HashiOchi: 区画の橋を落とす（#666。HashiService）。okure 秒の後に爆ぜ、橋の上と手前の岸の味方を拠点 kyoten へ移す
 		| "HashiOchi"
@@ -2944,7 +2944,8 @@ end
 -- mochikomiOf は stageId から引く、上忍のキャラクター ID → 持ち込む秘計 ID（Haichi.mochikomiOf。省くと、効果 HikeiTsukau の
 -- 秘計が持ち込みにあるかを見ない）。butaiOf は stageId から引く、配置の部隊の ID の集合（省くと、効果 HeisuSongai の部隊を
 -- 配置と照らさない。#405）。tobidoguOf は stageId から引く、配置の飛び道具の欄（tobidogu）のある部隊の ID の集合（省くと、
--- 効果 TobidoguKarauchi の部隊を配置と照らさない。#405）
+-- 効果 TobidoguKarauchi の部隊を配置と照らさない。#405）。mikataShuryoOf は stageId から引く、味方軍の首領（効果 JoninKaifuku に
+-- だけ書ける。省くと、首領は配置の部隊の上忍に無いので弾く。#673）
 function Dankai.check(
 	joninOf: (stageId: string) -> { [string]: boolean }?,
 	kyotenOf: (stageId: string) -> { [string]: boolean }?,
@@ -2957,7 +2958,8 @@ function Dankai.check(
 	mochikomiOf: ((stageId: string) -> { [string]: { string } })?,
 	mochibaOf: ((stageId: string) -> { [string]: boolean })?,
 	butaiOf: ((stageId: string) -> { [string]: boolean })?,
-	tobidoguOf: ((stageId: string) -> { [string]: boolean })?
+	tobidoguOf: ((stageId: string) -> { [string]: boolean })?,
+	mikataShuryoOf: ((stageId: string) -> string?)?
 ): { string }
 	local problems = {}
 	local mokuhyoIds: { [string]: string } = {}
@@ -2983,6 +2985,7 @@ function Dankai.check(
 		local mon = monOf(stageId)
 		local machi = machiOf(stageId)
 		local shuryo = if shuryoOf then shuryoOf(stageId) else nil
+		local mikataShuryo = if mikataShuryoOf then mikataShuryoOf(stageId) else nil
 		local mochikomi = if mochikomiOf then mochikomiOf(stageId) else nil
 		-- 配置の持ち場で待つ部隊（Haichi.luau の mochiba。#367）。渡さなければ、効果 Ugokidasu の部隊を配置と照らさない
 		local mochiba = if mochibaOf then mochibaOf(stageId) else nil
@@ -3446,7 +3449,7 @@ function Dankai.check(
 						table.insert(problems, `{stageId} の段 {dan.id} の効果 {koka.shurui} の将が無い`)
 					end
 					for _, id in koka.jonin or {} do
-						if not jonin[id] then
+						if not jonin[id] and not (koka.shurui == "JoninKaifuku" and id == mikataShuryo) then
 							table.insert(
 								problems,
 								`{stageId} の段 {dan.id} の効果 {koka.shurui} の将 {id} が配置の部隊の上忍に無い`
