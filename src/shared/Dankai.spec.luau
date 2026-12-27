@@ -79,6 +79,7 @@ test("目標の行に残りを出す秒は、制限時間のある段と、欄�
 	local taeru: Dankai.Joken = { shurui = "Taeru", kyoten = "A", byo = 180 }
 	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = taeru })).toBe(nil)
 	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = taeru, nokoriByo = true })).toBe(180)
+	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = taeru, nokoriByo = true, nokoriTasu = 120 })).toBe(300)
 	local totatsu: Dankai.Joken = { shurui = "Totatsu", kyoten = "A" }
 	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = totatsu, seigenByo = 60 })).toBe(60)
 	expect(Dankai.gyoByoOf(nil)).toBe(nil)

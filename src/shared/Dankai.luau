@@ -351,6 +351,8 @@ export type Dan = {
 	mamoruKyoten: { string }?,
 	-- Taeru の段の残りの秒を、制限時間と同じ所（目標の行の右）に出す（#667）。省くと出さない
 	nokoriByo: boolean?,
+	-- 出す残りの秒に足す秒（#679。nokoriByo の段だけ）。続く耐える段の秒の合計を書くと、段が替わっても残りが通しで減る。省くと 0
+	nokoriTasu: number?,
 }
 
 -- 助けた後にリーダーへ付いてくる人物。dan か seiatsu のどちらか 1 つを書く
@@ -2774,12 +2776,18 @@ function Dankai.shippaiSuruKa(dan: Dan): boolean
 end
 
 -- 段 dan の番の間、目標の行の右に残りを出す秒。制限時間のある段（#473）はその秒、欄 nokoriByo のある耐える段（#667）は耐える秒。
--- ほかの段は nil
+-- に欄 nokoriTasu を足した秒（#679）。ほかの段は nil
 function Dankai.gyoByoOf(dan: Dan?): number?
 	if not dan then
 		return nil
 	end
-	return dan.seigenByo or (if dan.nokoriByo and dan.joken.shurui == "Taeru" then dan.joken.byo else nil)
+	if dan.seigenByo then
+		return dan.seigenByo
+	end
+	if dan.nokoriByo and dan.joken.shurui == "Taeru" and dan.joken.byo then
+		return dan.joken.byo + (dan.nokoriTasu or 0)
+	end
+	return nil
 end
 
 -- 段 danId の番号（1 から）。無ければ nil
@@ -3208,6 +3216,12 @@ function Dankai.check(
 				table.insert(
 					problems,
 					`{stageId} の段 {dan.id} の残りの秒（nokoriByo）は、耐える条件にだけ書く`
+				)
+			end
+			if dan.nokoriTasu ~= nil and (not dan.nokoriByo or dan.nokoriTasu < 0) then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の足す秒（nokoriTasu）は、nokoriByo と一緒に 0 以上で書く`
 				)
 			end
 			if dan.saishutsugeki ~= nil and not kyoten[dan.saishutsugeki] then
