@@ -3643,6 +3643,10 @@ export type KeshikiSection = { [string]: KeshikiDef }
 export type SoundSection = {
 	Volume: { [string]: number },
 	Hajime: { [string]: number },
+	-- 効果音ごとの鳴らす速さ（無い名前は 1。小さいほど低く長い）と、小さくなり始める距離・聞こえなくなる距離（無い名前は
+	-- RollOffMinDistance・RollOffMaxDistance）
+	Hayasa: { [string]: number },
+	Todoku: { [string]: { number } },
 	RollOffMinDistance: number,
 	RollOffMaxDistance: number,
 	HitInterval: number,
@@ -21280,6 +21284,7 @@ local Config: Config = {
 			ZanbatoHit = 0.55,
 			DokuSwing = 0.4,
 			DokuHit = 0.45,
+			MonHiraku = 0.7, -- 門が開く音（#675）。まだ誰も聞いていない
 			-- ロビーの庭の環境音（#338）。音を聞いて合わせる前の仮の値。BGM の邪魔をしないよう、ロビーの曲（Bgm 節の
 			-- Volume.Lobby）より小さくする。水と鳥は鳴り続けるので特に小さく、鹿威しは時々の一打なので少し前に出す
 			NiwaMizu = 0.1,
@@ -21306,6 +21311,9 @@ local Config: Config = {
 			ZanbatoChargeKogeki = 0.44, -- 0.53 から音が立ち上がる（0.77）
 			HikeiHatsudo = 0.62, -- 0.65 まで無音（1.29）
 		},
+		Hayasa = { MonHiraku = 0.6 },
+		-- 門は、離れた所で戦っている間に開くので、遠くまで届かせる（甲賀2 の橋向こうの陣から関まで約 130）
+		Todoku = { MonHiraku = { 40, 320 } },
 		RollOffMinDistance = 10, -- 戦闘の効果音が小さくなり始める距離（スタッド）
 		RollOffMaxDistance = 150, -- 戦闘の効果音が聞こえなくなる距離（スタッド）
 		HitInterval = 0.06, -- 上忍の攻撃が下忍に当たった音（Hit）を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように

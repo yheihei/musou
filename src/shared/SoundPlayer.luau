@@ -72,6 +72,7 @@ local function create(name: string, definition: Sounds.Definition): Sound
 	sound.Name = name
 	sound.SoundId = `rbxassetid://{definition.id}`
 	sound.Volume = Config.Sound.Volume[name] or 0.5
+	sound.PlaybackSpeed = Config.Sound.Hayasa[name] or 1
 	local hajime = Sounds.hajimeOf(name)
 	if hajime > 0 then
 		sound.TimePosition = hajime
@@ -92,8 +93,9 @@ end
 -- 作った Sound を where（パーツか位置）で鳴らし、lifetime 秒で消す
 local function narasu(name: string, sound: Sound, lifetime: number, where: BasePart | Vector3)
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = Config.Sound.RollOffMinDistance
-	sound.RollOffMaxDistance = Config.Sound.RollOffMaxDistance
+	local todoku = Config.Sound.Todoku[name]
+	sound.RollOffMinDistance = if todoku then todoku[1] else Config.Sound.RollOffMinDistance
+	sound.RollOffMaxDistance = if todoku then todoku[2] else Config.Sound.RollOffMaxDistance
 	local place: string
 	if typeof(where) == "Vector3" then
 		local attachment = Instance.new("Attachment")

@@ -53,6 +53,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local IkikiTobi = require(ReplicatedStorage.Shared.IkikiTobi)
 local Mon = require(ReplicatedStorage.Shared.Mon)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Push = require(script.Parent.Parent.Combat.Push)
@@ -461,7 +462,7 @@ local function shiraberu()
 end
 
 -- 門 id を開ける。出撃しているステージにその門があれば true（もう開いていても true。changed は変わったときだけ出す）。
--- 無ければ false
+-- 無ければ false。変わったときに、門の場所で開く音を 1 回鳴らす（#675。どのステージの門も同じ）
 function MonService.akeru(id: string): boolean
 	local placed = current
 	local jotai = if placed then placed.mon[id] else nil
@@ -482,6 +483,7 @@ function MonService.akeru(id: string): boolean
 		HeitansenService.unblock(jotai.ichi.kyotenA, jotai.ichi.kyotenB, gun)
 	end
 	table.clear(jotai.tojiTometa)
+	SoundPlayer.playAt("MonHiraku", jotai.tobira.Position)
 	print(`[Mon] 門 {id} を開けた`)
 	changedEvent:Fire(id, true)
 	return true
