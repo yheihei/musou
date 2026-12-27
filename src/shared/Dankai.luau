@@ -612,6 +612,8 @@ export type Kyoteki = {
 	ou: { [string]: KyotekiOu }?,
 	-- 倒せない間は、当たっても飛ばず・のけぞらず、弾く音と火花を返すか（#673）。省くと今までどおり
 	hajiku: boolean?,
+	-- 現れた時に、その場所で鳴らす音（Sounds.luau の名前。#675）。知らせ「強敵 現る」の太鼓とは別に鳴る。省くと鳴らさない
+	deruOto: string?,
 }
 
 export type KyotekiOu = { kyoten: string, okure: number?, nerai: string? }
@@ -1193,6 +1195,7 @@ local definitions: { [string]: Teigi } = {
 				byoDeSaru = false,
 				aura = "Kyoteki",
 				hajiku = true,
+				deruOto = "KyotekiDeru",
 				ou = {
 					Funamachi3 = { kyoten = "HashiMukou", nerai = "KariGanziKo" },
 					Jousen = { kyoten = "HashiMukou" },

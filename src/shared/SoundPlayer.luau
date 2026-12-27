@@ -72,7 +72,6 @@ local function create(name: string, definition: Sounds.Definition): Sound
 	sound.Name = name
 	sound.SoundId = `rbxassetid://{definition.id}`
 	sound.Volume = Config.Sound.Volume[name] or 0.5
-	sound.PlaybackSpeed = Config.Sound.Hayasa[name] or 1
 	local hajime = Sounds.hajimeOf(name)
 	if hajime > 0 then
 		sound.TimePosition = hajime

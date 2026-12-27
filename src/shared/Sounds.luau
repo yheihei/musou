@@ -192,9 +192,20 @@ local definitions: { [string]: Definition } = {
 	ZanbatoChargeKogeki = proSoundEffects(9120727623, "Whoosh Giant Swish By 6 (SFX)", 1.8),
 	-- 斬馬刀の命中（低い打撃の後に響きが残る）
 	ZanbatoHit = proSoundEffects(9113551901, "Boom Thump Rattling Impacts Light Crunch 3 (SFX)", 1.2),
-	-- 門が開く音（#675。素材は斬馬刀の命中と同じ。遅くして重い木の扉に聞かせる。Config.luau の Sound 節の Hayasa。
-	-- 長さは遅くした後の秒）
-	MonHiraku = proSoundEffects(9113551901, "Boom Thump Rattling Impacts Light Crunch 3 (SFX)", 2),
+	-- 門が開く音（#675。assets/oto/kukyo）。閂と蝶番の軋みの後、0.9 秒で重い扉が止まる
+	MonHiraku = jisaku(73927443286251, "kanmon hiraku", 1.35),
+	-- 橋の爆破の見せ場の音（#674。assets/oto/kukyo。鳴らす時刻は Config.luau の HashiOchi 節の Miseba.Oto）。導火線は終わりの 0.12 秒が
+	-- 無音、爆発の山は 0.005・0.256・0.46 秒
+	HashiDoukasen = jisaku(73791657024099, "hashi doukasen", 2.2),
+	HashiBakuhatsu = jisaku(92352267638775, "hashi bakuhatsu", 2.02),
+	HashiOreru = jisaku(85854078291698, "hashi oreru", 1.29),
+	HashiMizu = jisaku(108485731317304, "hashi mizu", 1.56),
+	-- 遠くの大軍の鬨の声（山は 1.53 秒）
+	TokiNoKoe = jisaku(112856706100797, "toki no koe", 3.56),
+	-- 倒せない強敵が現れる音（低い息から 0.5 秒で狐火が立つ。段の表の強敵の欄 deruOto）と、強敵が当たりを弾く音の別テイク 2 本（#673）
+	KyotekiDeru = jisaku(77508613267051, "kyoteki deru", 1.51),
+	Hajiku1 = jisaku(79410877729425, "hajiku 1", 0.3),
+	Hajiku2 = jisaku(123892309129652, "hajiku 2", 0.32),
 	-- 毒の手裏剣の振り（細い筒のような風切りとシューという音）。敵将カルマの瞳術の閃きに使う（酉花の振りは DokuFuri）
 	DokuSwing = proSoundEffects(9125647857, "Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX)", 0.7),
 	-- 毒の手裏剣の命中（小さい水音）

@@ -4172,7 +4172,7 @@ local function onKogekiKikai(player: Player, action: string)
 	end
 end
 
--- 倒せない強敵の個体 kotai が、当たり hit を弾く（#673。表の欄 hajiku）。攻撃元の側へ散る火花と、盾の金属音を、間隔をあけて出す
+-- 倒せない強敵の個体 kotai が、当たり hit を弾く（#673。表の欄 hajiku）。攻撃元の側へ散る火花と、弾く音を、間隔をあけて出す
 -- （値は Config の Kyoteki 節の Hajiku）。attacker は当てたプレイヤー（兵と将の当たりは nil。音は出さず、火花も減らす）
 function JoninKotaiService.hajikuWoDasu(kotai: Kotai, hit: JoninService.Hit, attacker: Player?, now: number)
 	local p = Config.Kyoteki.Hajiku
@@ -4184,7 +4184,7 @@ function JoninKotaiService.hajikuWoDasu(kotai: Kotai, hit: JoninService.Hit, att
 	end
 	if attacker and now - (kotai.hajikuOtoAt or 0) >= p.OtoKankaku then
 		kotai.hajikuOtoAt = now
-		SoundPlayer.playAt(p.Oto, root)
+		SoundPlayer.playAt(p.Oto[random:NextInteger(1, #p.Oto)], root)
 	end
 end
 

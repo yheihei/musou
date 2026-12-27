@@ -61,9 +61,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DanGoto = require(ReplicatedStorage.Shared.DanGoto)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
+local Ground = require(ReplicatedStorage.Shared.Ground)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KawariJonin = require(ReplicatedStorage.Shared.KawariJonin)
 local Kyoteki = require(ReplicatedStorage.Shared.Kyoteki)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local ChokkoService = require(script.Parent.ChokkoService)
@@ -151,6 +153,15 @@ local function serifu(narabi: SerifuNarabi.Narabi?)
 	})
 end
 
+-- 現れた所で、表の音（deruOto）を 1 回鳴らす。欄が無ければ何もしない
+local function deruOtoWoNarasu(teigi: Dankai.Kyoteki)
+	local ichi = if teigi.deruOto then ChokkoService.ichiOf(teigi.jonin) else nil
+	if teigi.deruOto and ichi then
+		local y = if Ground.hasGroundAt(ichi.x, ichi.z) then Ground.heightAt(ichi.x, ichi.z) or 0 else 0
+		SoundPlayer.playAt(teigi.deruOto, Vector3.new(ichi.x, y + 3, ichi.z))
+	end
+end
+
 -- 表の強敵が戦場に出ていれば数え始める
 local function mitsukeru()
 	for _, jotai in list do
@@ -185,6 +196,7 @@ local function mitsukeru()
 		else
 			nokosu("Shizuka", jotai.teigi.jonin)
 		end
+		deruOtoWoNarasu(jotai.teigi)
 		serifu(jotai.teigi.deru)
 		local itsu = if saruByo then `{saruByo} 秒で去る` else "秒では去らない"
 		local dan = jotai.teigi.taoseruDan

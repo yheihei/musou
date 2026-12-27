@@ -3279,7 +3279,7 @@ export type KyotekiSection = {
 	ShikiSage: number,
 	OiKankaku: number,
 	MutekiYoyu: number,
-	Hajiku: { Kankaku: number, HokaKankaku: number, Oto: string, OtoKankaku: number },
+	Hajiku: { Kankaku: number, HokaKankaku: number, Oto: { string }, OtoKankaku: number },
 }
 
 export type EngunMonSection = {
@@ -3645,7 +3645,6 @@ export type SoundSection = {
 	Hajime: { [string]: number },
 	-- 効果音ごとの鳴らす速さ（無い名前は 1。小さいほど低く長い）と、小さくなり始める距離・聞こえなくなる距離（無い名前は
 	-- RollOffMinDistance・RollOffMaxDistance）
-	Hayasa: { [string]: number },
 	Todoku: { [string]: { number } },
 	RollOffMinDistance: number,
 	RollOffMaxDistance: number,
@@ -12827,16 +12826,13 @@ local Config: Config = {
 			Suimen = -2.65, -- 水面の高さ（橋の面から。スタッド）
 			-- 曲。爆ぜる Mae 秒前から Bai 倍へ Iri 秒で下げ、カメラが替わる時（Miseba.Mae）に Ma 秒で切り、Ato で Modoshi 秒で戻す
 			Kyoku = { Mae = 5.5, Bai = 0.35, Iri = 0.8, Ma = 0.15, Modoshi = 0.25 },
-			-- 音（Okure は爆ぜてからの秒、Onryo は音量）。爆発は頭に山が来る音を重ねる。導火線は火遁の音で代える
+			-- 音（Okure は爆ぜてからの秒、Onryo は音量）。導火線の終わりの 0.12 秒の無音の後に爆ぜ、折れる音・水柱・敵の大軍の鬨の声と続く
 			Oto = {
-				{ Okure = -2.5, Na = "OugiKaton", Onryo = 0.14 },
-				{ Okure = 0, Na = "Ougi", Onryo = 0.9 },
-				{ Okure = 0, Na = "ZanbatoHit", Onryo = 0.7 },
-				{ Okure = 0, Na = "TenkiKaminari", Onryo = 0.35 },
-				{ Okure = 0.2, Na = "Ougi", Onryo = 0.55 },
-				{ Okure = 0.45, Na = "Ougi", Onryo = 0.7 },
-				{ Okure = 0.5, Na = "ZanbatoHit", Onryo = 0.6 },
-				{ Okure = 0.95, Na = "DokuHit", Onryo = 0.6 },
+				{ Okure = -2.2, Na = "HashiDoukasen", Onryo = 0.3 },
+				{ Okure = 0, Na = "HashiBakuhatsu", Onryo = 1 },
+				{ Okure = 0.3, Na = "HashiOreru", Onryo = 0.5 },
+				{ Okure = 0.6, Na = "HashiMizu", Onryo = 0.55 },
+				{ Okure = 1.9, Na = "TokiNoKoe", Onryo = 0.5 },
 			},
 			-- 導火線の火。封鎖の俵（橋の口）から橋の上を、爆ぜる Mae 秒前に走り始め、Owari 秒前に一番遠い橋脚へ着く。Suji は橋の
 			-- 真ん中からの横のずれ（火の筋の数）、Futosa は焼けた筋の幅、Tama は火の玉の大きさ、Uki は橋の面からの高さ、
@@ -12856,8 +12852,8 @@ local Config: Config = {
 			-- 爆発 3 つ（Naga は橋の真ん中から向こう岸へのずれ。橋脚の列の所。Yure は揺れ、Hikari は画面の光の強さ）
 			Bakuhatsu = {
 				{ Okure = 0, Naga = 21, Yure = 2.2, Hikari = 0.3 },
-				{ Okure = 0.2, Naga = 0, Yure = 1.4, Hikari = 0.18 },
-				{ Okure = 0.45, Naga = -21, Yure = 1.3, Hikari = 0.18 },
+				{ Okure = 0.25, Naga = 0, Yure = 1.4, Hikari = 0.18 },
+				{ Okure = 0.46, Naga = -21, Yure = 1.3, Hikari = 0.18 },
 			},
 			-- 爆発 1 つの火球の札（Okisa は始めと一番大きい時のスタッド、Nobiru はそこまでの秒、Kieru は消える秒、Chiru は散らす幅）
 			Hinotama = { Kazu = 3, Okisa = { 10, 34 }, Nobiru = 0.26, Kieru = 0.75, Chiru = 9 },
@@ -20157,8 +20153,8 @@ local Config: Config = {
 		-- #310 で Kyoteki.luau の MUTEKI_YOYU から移した。値は同じ）
 		MutekiYoyu = 10,
 		-- 倒せない間の当たりを弾く火花と音（強敵の表の欄 hajiku。#673）。1 体あたり、火花は Kankaku 秒（プレイヤーの当たり）か
-		-- HokaKankaku 秒（兵と将の当たり）に 1 回、音 Oto（Sounds.luau の登録名。盾の金属音）は OtoKankaku 秒に 1 回でプレイヤーの当たりだけ
-		Hajiku = { Kankaku = 0.12, HokaKankaku = 0.6, Oto = "Guard", OtoKankaku = 0.24 },
+		-- HokaKankaku 秒（兵と将の当たり）に 1 回、音 Oto（Sounds.luau の登録名。並びから 1 本を選ぶ）は OtoKankaku 秒に 1 回でプレイヤーの当たりだけ
+		Hajiku = { Kankaku = 0.12, HokaKankaku = 0.6, Oto = { "Hajiku1", "Hajiku2" }, OtoKankaku = 0.24 },
 	},
 
 	-- 首領との一騎打ち（#654 の本人の依頼 2026-12-26。Ikkiuchi.luau・IkkiuchiService）。どれも仮の値で、遊んで決める
@@ -21329,7 +21325,11 @@ local Config: Config = {
 			ZanbatoHit = 0.55,
 			DokuSwing = 0.4,
 			DokuHit = 0.45,
-			MonHiraku = 0.7, -- 門が開く音（#675）。まだ誰も聞いていない
+			-- 門・橋の爆破・鬨の声・強敵の登場と弾き（#673〜#675）。本人が聴く前の仮の値。橋と鬨の声は HashiOchi 節の Miseba.Oto の Onryo で鳴らす
+			MonHiraku = 0.7,
+			KyotekiDeru = 0.7,
+			Hajiku1 = 0.6,
+			Hajiku2 = 0.6,
 			-- ロビーの庭の環境音（#338）。音を聞いて合わせる前の仮の値。BGM の邪魔をしないよう、ロビーの曲（Bgm 節の
 			-- Volume.Lobby）より小さくする。水と鳥は鳴り続けるので特に小さく、鹿威しは時々の一打なので少し前に出す
 			NiwaMizu = 0.1,
@@ -21356,9 +21356,17 @@ local Config: Config = {
 			ZanbatoChargeKogeki = 0.44, -- 0.53 から音が立ち上がる（0.77）
 			HikeiHatsudo = 0.62, -- 0.65 まで無音（1.29）
 		},
-		Hayasa = { MonHiraku = 0.6 },
-		-- 門は、離れた所で戦っている間に開くので、遠くまで届かせる（甲賀2 の橋向こうの陣から関まで約 130）
-		Todoku = { MonHiraku = { 40, 320 } },
+		-- 効果音ごとの届く距離（小さくなり始める・聞こえなくなる。スタッド）。無い名前は下の共通の距離。門と橋は離れた所で戦っている間に
+		-- 動くので遠くまで届かせ、鬨の声と強敵の登場は戦場のどこでも聞こえるようにする
+		Todoku = {
+			MonHiraku = { 40, 320 },
+			HashiDoukasen = { 60, 320 },
+			HashiBakuhatsu = { 150, 700 },
+			HashiOreru = { 150, 700 },
+			HashiMizu = { 120, 500 },
+			TokiNoKoe = { 250, 1200 },
+			KyotekiDeru = { 200, 900 },
+		},
 		RollOffMinDistance = 10, -- 戦闘の効果音が小さくなり始める距離（スタッド）
 		RollOffMaxDistance = 150, -- 戦闘の効果音が聞こえなくなる距離（スタッド）
 		HitInterval = 0.06, -- 上忍の攻撃が下忍に当たった音（Hit）を続けて鳴らす最短の間隔（秒）。まとめて当てたときに重ならないように
