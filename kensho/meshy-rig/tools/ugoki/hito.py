@@ -117,9 +117,10 @@ class Clip:
     （lgf・rgf）を「始めに立っていた地面から」の値として読み、体が進んだ分を引いて書き出す（地面に着けた足が滑らない）。
     秒は画面で体が進む時刻（サーバーの時刻より少し遅れて届く）で書く。
     tsunagu は次の段へつなぐ動きか（終わりで構えへ戻さない。Ugoki.luau の TSUNAGI）。ashi は始めの足の踏み替え
-    （(秒, 足のチャンネルの値の表) の並び）で、最後の秒までの足のキーをこれに置き換える"""
+    （(秒, 足のチャンネルの値の表) の並び）で、最後の秒までの足のキーをこれに置き換える。de は終わりで抜ける秒
+    （無ければ Ugoki.DE。溜めの姿の TAME が短く抜ける）"""
 
-    def __init__(self, name, length_s, keys, utsu=None, loop=False, lag=None, fps=20, memo="", furi=None, adv=None, tsunagu=False, ashi=None):
+    def __init__(self, name, length_s, keys, utsu=None, loop=False, lag=None, fps=20, memo="", furi=None, adv=None, tsunagu=False, ashi=None, de=None):
         self.name = name
         # 刃の軌跡を引く間（始めと終わりの秒。武器を振っている間。無ければ引かない）
         self.furi = furi
@@ -133,6 +134,7 @@ class Clip:
         self.adv = adv
         self.tsunagu = tsunagu
         self.ashi = ashi
+        self.de = de
 
     def susumi(self, t):
         """秒 t までに体が前へ進んだ長さ（脚の長さを 1 とした比。adv が無ければ 0）"""

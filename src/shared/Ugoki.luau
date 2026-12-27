@@ -33,6 +33,7 @@ local UgokiGanzi = require("./UgokiGanzi")
 local UgokiHayate = require("./UgokiHayate")
 local UgokiIchiya = require("./UgokiIchiya")
 local UgokiIzuna = require("./UgokiIzuna")
+local UgokiJinTame = require("./UgokiJinTame")
 local UgokiKohaku = require("./UgokiKohaku")
 local UgokiKonga = require("./UgokiKonga")
 local UgokiKuon = require("./UgokiKuon")
@@ -155,6 +156,7 @@ Ugoki.KATSUGU = {
 -- 続けて当たる動き（乱舞）は utsu が最初の時刻で、utsuRetsu に全部の時刻を持つ。
 -- furi は武器の刃の軌跡を引く間（始めと終わりの秒。武器を振っている間。無い動きは引かない。#210）。
 -- tsunagu は次の段へつなぐ動きか（終わりで構えへ戻さない。TSUNAGI）。
+-- de は終わりで元の姿へ戻す秒（省くと DE。溜めの姿 TAME は短く抜ける）。
 -- koshi は 1 コマに 3 つの Hips の位置、koma は 1 コマ 1 行の文字列（回転の値を 2 文字ずつ）
 export type Clip = {
 	fps: number,
@@ -164,6 +166,7 @@ export type Clip = {
 	utsuRetsu: { number }?,
 	furi: { number }?,
 	tsunagu: boolean?,
+	de: number?,
 	koshi: { number },
 	koma: { string },
 }
@@ -277,6 +280,14 @@ Ugoki.SOSA = {
 	Uka = UgokiUkaSosa,
 	Nemu = UgokiNemuSosa,
 	Shaoran = UgokiShaoranSosa,
+} :: { [string]: { [string]: Clip } }
+
+-- 操作キャラクターのチャージ攻撃の溜めの姿（キャラクター ID ごと。2026-12-27 本人「発生前に溜めがあったり」「一旦刃で試してみて」）。
+-- 攻撃の本体は公開したモーションのままで、振る前だけこの動きを全身に重ね、当たりの前の de 秒で本体へ溶けて抜ける。動きの名前は
+-- ChargeKogeki1〜6（actionMeiOf）、長さは Config.luau の Bukishu 節の発生（Startup。攻撃の速さで割る前の秒）と同じ。
+-- 本体も骨の表で動かすキャラクター（SOSA）は、溜めも SOSA の動きに書く
+Ugoki.TAME = {
+	Jin = UgokiJinTame,
 } :: { [string]: { [string]: Clip } }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
@@ -443,6 +454,17 @@ function Ugoki.actionClipOf(characterId: string, action: string, step: number?):
 	return hyo[Ugoki.actionMeiOf(action, step)] or (if step then hyo[Ugoki.actionMeiOf(action, 1)] else nil)
 end
 
+-- 操作キャラクター characterId の、行動 action（段 step）の溜めの姿（TAME）。無ければ nil。公開したモーションは止めない
+function Ugoki.tameClipOf(characterId: string, action: string, step: number?): Clip?
+	local hyo = Ugoki.TAME[characterId]
+	return if hyo then hyo[Ugoki.actionMeiOf(action, step)] else nil
+end
+
+-- 操作キャラクター characterId が、骨の表で動く所を持つか（UgokiController が毎フレーム見る体か）
+function Ugoki.sosaKa(characterId: string): boolean
+	return Ugoki.HITO[characterId] ~= nil or Ugoki.TAME[characterId] ~= nil
+end
+
 -- キャラクター characterId が型 kataId で流す動きの名前。無ければ nil
 function Ugoki.kataMeiOf(characterId: string, kataId: string): string?
 	local mei = Ugoki.KATA[kataId]
@@ -599,7 +621,7 @@ function Ugoki.mazeru(out: { number }, mae: { number }, wari: number)
 	end
 end
 
--- 動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒で抜ける。範囲の外は 0。
+-- 動き clip を始めてから t 秒の重み（0〜1）。IRI 秒で入り、終わりの DE 秒（clip の de があればその秒）で抜ける。範囲の外は 0。
 -- tsuzuki は前の段から続けて始めたか（入りの溶かし込みをしない）。次の段へつなぐ動き（tsunagu）は終わりで抜けず、合図を待つ間
 -- （TSUNAGI.MACHI）も 1 のまま。くり返す動き（ガード）は、行動が続く間ずっと 1 のまま
 function Ugoki.omomiOf(clip: Clip, t: number, tsuzuki: boolean?): number
@@ -613,7 +635,7 @@ function Ugoki.omomiOf(clip: Clip, t: number, tsuzuki: boolean?): number
 	if t < 0 or t > clip.length then
 		return 0
 	end
-	local de = math.clamp((clip.length - t) / Ugoki.DE, 0, 1)
+	local de = math.clamp((clip.length - t) / (clip.de or Ugoki.DE), 0, 1)
 	return math.min(iri, de)
 end
 

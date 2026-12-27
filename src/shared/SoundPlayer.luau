@@ -112,17 +112,22 @@ local function narasu(name: string, sound: Sound, lifetime: number, where: BaseP
 	log(name, place)
 end
 
--- 効果音 name を where（パーツか位置）で鳴らす。サーバーから呼ぶと全員に聞こえる。volume を渡すと、登録表の音量の代わりにそれで鳴らす
-function SoundPlayer.playAt(name: string, where: BasePart | Vector3, volume: number?)
+-- 効果音 name を where（パーツか位置）で鳴らす。サーバーから呼ぶと全員に聞こえる。volume を渡すと、登録表の音量の代わりにそれで鳴らす。
+-- kara を渡すと素材のその秒から鳴らす（Config の Sound 節の Hajime の代わり）。鳴らした Sound を返す（途中で止める時に使う）
+function SoundPlayer.playAt(name: string, where: BasePart | Vector3, volume: number?, kara: number?): Sound?
 	local definition = definitionOf(name)
 	if not definition then
-		return
+		return nil
 	end
 	local sound = create(name, definition)
 	if volume then
 		sound.Volume = volume
 	end
+	if kara then
+		sound.TimePosition = kara
+	end
 	narasu(name, sound, definition.duration + CLEANUP_MARGIN, where)
+	return sound
 end
 
 -- 無双乱舞の発動音のアセット ID。試す音があればそれ、無ければ登録した素材。どちらも無ければ nil

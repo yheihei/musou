@@ -452,6 +452,19 @@ export type WazaMitameSoDef = {
 	Nokori: number,
 }
 
+-- チャージ攻撃の溜めの合図（2026-12-27。クライアントの WazaEgaku/Tame が描く）。押した時から最初の判定の Owari 秒前まで、筆の線が Kazu 本、
+-- 体の周りの Kyori（スタッド）離れた所から、その段の骨 Hone（段ごとに 1 つ以上。線が順に分かれて向かう）へ吸い込まれる。Nami 回に
+-- 分けて出す。Haba は太さ、Hashiru は 1 本が走る秒（溜めの全体に対する割合）
+export type WazaTameDef = {
+	Hone: { { string } },
+	Kazu: number,
+	Nami: number,
+	Kyori: number,
+	Haba: number,
+	Hashiru: number,
+	Owari: number,
+}
+
 export type WazaMitameKumiDef = {
 	Iro: { number },
 	Iro2: { number },
@@ -459,6 +472,8 @@ export type WazaMitameKumiDef = {
 	Hito: ("Omoi" | "Yaiba")?,
 	Attack: { { WazaMitameSoDef } }?,
 	ChargeKogeki: { { WazaMitameSoDef } }?,
+	-- チャージ攻撃の溜めの合図（省くと出さない）
+	Tame: WazaTameDef?,
 	-- ガードカウンター（判定は 1 つなので Hit は 1）。書いた武器種は、返しの弧（GuardCounter 節の C4.Ko）を持たず、この層だけを描く
 	GuardCounter: { WazaMitameSoDef }?,
 	Ougi: { WazaMitameSoDef }?,
@@ -3560,6 +3575,8 @@ export type SoundSection = {
 		Uchi: { [string]: boolean },
 	},
 	FuriMae: { [string]: number },
+	-- チャージ攻撃の溜めと放つ音（Sounds.tameOtoOf）。登録表の名前の並び（段ごとに順に使う）と、それぞれの素材の山の秒
+	Tame: { [string]: { Tame: { string }, TameYama: number, Hanatsu: { string }, HanatsuYama: number } },
 	HokokuKankaku: number,
 	-- 環境音（#338。Sounds.luau の kankyo の表）。Fade は場面が変わったときに上げきる・下げきる秒、Kankaku は時々鳴らす
 	-- 効果音の、次に鳴らすまでの秒の下限と上限（登録表の名前ごと）
@@ -5400,13 +5417,17 @@ local Config: Config = {
 				},
 			},
 			ChargeKogeki = {
+				-- 発生（Startup）は溜め（2026-12-27 本人「発生前に溜めがあったり」「一旦刃で試してみて」。試作）。前は C1 から順に 0.18・0.14・
+				-- 0.14・0.2・0.12・0.15 秒で、延ばした分だけ戻り（Recovery）を縮め、技の長さと CancelFrom は変えない。溜めの姿は
+				-- Ugoki.TAME、合図は WazaMitame 節の Tame、音は Sound 節の Tame。C1・C2 は溜めの間は進まず、振り始めから出る
 				-- C1 踏み込んで蹴り飛ばす。右足の軌跡で見せる（#49）
 				{
-					Startup = 0.18,
+					Startup = 0.36,
 					Active = 0.1,
-					Recovery = 0.42,
+					Recovery = 0.24,
 					CancelFrom = 0.7,
 					Advance = 2.5,
+					AdvanceFrom = 0.26,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 8 },
@@ -5419,11 +5440,12 @@ local Config: Config = {
 				},
 				-- C2 蹴り上げて打ち上げる。左足の軌跡で見せる（#49）
 				{
-					Startup = 0.14,
+					Startup = 0.32,
 					Active = 0.1,
-					Recovery = 0.46,
+					Recovery = 0.28,
 					CancelFrom = 0.7,
 					Advance = 1.5,
+					AdvanceFrom = 0.22,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 8, Angle = 120 },
@@ -5436,9 +5458,9 @@ local Config: Config = {
 				},
 				-- C3 蹴り上げてから跳んで追い打ちする。その場で蹴り上げて跳ぶ。両足の軌跡で見せる（#49）
 				{
-					Startup = 0.14,
+					Startup = 0.32,
 					Active = 0.5,
-					Recovery = 0.4,
+					Recovery = 0.22,
 					CancelFrom = 1.04,
 					Advance = 0,
 					InPlace = true,
@@ -5465,9 +5487,9 @@ local Config: Config = {
 				-- C4 煙玉を炸裂させて周りを吹き飛ばす。その場で溜めて炸裂させる。判定の半径に広がる煙で見せる（#49）。
 				-- 半径は 11 から 14 へ（2026-12-20 本人「チャージ4の範囲を少し大きめに」。酉花の毒の C4 は 11 のまま）
 				{
-					Startup = 0.2,
+					Startup = 0.42,
 					Active = 0.1,
-					Recovery = 0.5,
+					Recovery = 0.28,
 					CancelFrom = 0.8,
 					Advance = 0,
 					InPlace = true,
@@ -5485,9 +5507,9 @@ local Config: Config = {
 				},
 				-- C5 八方へ手裏剣を3回撒く。その場で止まって撒く。撒いた手裏剣は武器の手裏剣のモデルで見せる（#49）
 				{
-					Startup = 0.12,
+					Startup = 0.32,
 					Active = 0.45,
-					Recovery = 0.4,
+					Recovery = 0.2,
 					CancelFrom = 0.97,
 					Advance = 0,
 					InPlace = true,
@@ -5576,9 +5598,9 @@ local Config: Config = {
 				},
 				-- C6 手裏剣の雨を前へ浴びせ、最後に周りを吹き飛ばす。その場で止まって投げる。投げた手裏剣は武器の手裏剣のモデルで見せる（#49）
 				{
-					Startup = 0.15,
+					Startup = 0.42,
 					Active = 0.6,
-					Recovery = 0.55,
+					Recovery = 0.28,
 					CancelFrom = 1.3,
 					Advance = 0,
 					InPlace = true,
@@ -20988,6 +21010,12 @@ local Config: Config = {
 			OugiRiri = 0.26,
 			-- 手裏剣（刃）・巻物・護符・絵筆・太極拳。振りは軽い当たり、チャージは重い当たりより小さい。刃の振りは一番多く鳴るので少し下げる
 			ShurikenSwing = 0.15,
+			-- 刃のチャージの溜めと放つ音（2026-12-27 の試作。聞いて合わせる前の仮の値）
+			ShurikenTame1 = 0.3,
+			ShurikenTame2 = 0.3,
+			ShurikenTame3 = 0.3,
+			ShurikenHanatsu1 = 0.34,
+			ShurikenHanatsu2 = 0.34,
 			MakimonoSwing = 0.17,
 			MakimonoChargeKogeki = 0.29,
 			GofuSwing = 0.2,
@@ -21068,6 +21096,16 @@ local Config: Config = {
 			Efude = 0.12,
 			Taikyoku = 0.12,
 			Doku = 0.12,
+		},
+		-- 溜めのあるチャージ攻撃の専用の音（2026-12-27 本人「無双のチャージは専用のSE」。刃の試作）。行のある武器種は、チャージの音の
+		-- 代わりに、押した瞬間からせり上がる溜めの音と、当たる瞬間に山の来る放つ音を鳴らす。溜めの間に行動が替われば溜めの音を止める
+		Tame = {
+			Shuriken = {
+				Tame = { "ShurikenTame1", "ShurikenTame2", "ShurikenTame3" },
+				TameYama = 0.45,
+				Hanatsu = { "ShurikenHanatsu1", "ShurikenHanatsu2" },
+				HanatsuYama = 0.07,
+			},
 		},
 		-- 右上の戦況報告の良報（Seiatsu）・悪報（Kanraku）の音を続けて鳴らす最短の間隔（秒。判断は HokokuOto.luau）。同じ系統は
 		-- この間に1回まで、悪報の後は良報も、秘計の発動の音（HikeiHatsudo）の後は両方とも鳴らさない。#138 の PM判断（10/22）の
@@ -22369,6 +22407,11 @@ do
 	-- 刃の C4 だけ半径 14 へ広げた（#579）。酉花の C4 は半径 11 のまま、見た目は同じ爆煙の毒の様式（WazaEgaku/Bakuen。#581）
 	local dokuC4 = doku.ChargeKogeki[4].Hits[1]
 	dokuC4.Shape.Radius = 11
+	-- チャージの溜め（2026-12-27）は刃だけの試作なので、酉花は延ばす前の発生と戻りのまま（C1〜C6）
+	for step, byo in { { 0.18, 0.42 }, { 0.14, 0.46 }, { 0.14, 0.4 }, { 0.2, 0.5 }, { 0.12, 0.4 }, { 0.15, 0.55 } } do
+		local waza = doku.ChargeKogeki[step]
+		waza.Startup, waza.Recovery, waza.AdvanceFrom = byo[1], byo[2], nil
+	end
 	Config.Bukishu.Doku = doku
 end
 
@@ -23026,6 +23069,23 @@ do
 		Config.WazaMitame.Bukishu.Shuriken = {
 			Iro = { 120, 205, 255 },
 			Iro2 = { 235, 248, 255 },
+			-- 溜めの合図（試作）。蹴る技は蹴る足へ、投げる技は投げる手へ集まる
+			Tame = {
+				Hone = {
+					{ "RightFoot" },
+					{ "LeftFoot" },
+					{ "LeftFoot", "RightFoot" },
+					{ "RightHand" },
+					{ "RightHand" },
+					{ "RightHand", "LeftHand" },
+				},
+				Kazu = 6,
+				Nami = 2,
+				Kyori = 6.4,
+				Haba = 1.5,
+				Hashiru = 0.66,
+				Owari = 0.05,
+			},
 			Attack = {
 				{ nihon(yoko, 1, 68, -60, { Katamuki = -10 }) },
 				{ nihon(yoko, 1, -68, 60, { Katamuki = 16 }) },

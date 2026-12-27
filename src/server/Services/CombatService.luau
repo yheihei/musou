@@ -761,6 +761,36 @@ local function advanceOf(player: Player, timeline: ActionState.Timeline): number
 	return if bukishuOf(player).Fumikomi then timeline.Advance * fumikomiBai else timeline.Advance
 end
 
+-- 時刻 t に始めたチャージ攻撃の、溜めの音と放つ音（Sounds.tameOtoOf）を鳴らす。溜めの間に行動が替わったら、溜めの音を止めて放つ音は出さない
+local function narasuTame(
+	player: Player,
+	t: number,
+	root: BasePart,
+	oto: { tame: string, kara: number, hanatsu: string, machi: number }
+)
+	local sound = SoundPlayer.playAt(oto.tame, root, nil, oto.kara)
+	local character = root.Parent
+	local tsunagi: RBXScriptConnection? = nil
+	if sound and character then
+		tsunagi = character:GetAttributeChangedSignal("ActionStartedAt"):Connect(function()
+			local _, startedAt = ActionService.current(player)
+			if startedAt ~= t then
+				sound:Stop()
+			end
+		end)
+	end
+	task.delay(oto.machi, function()
+		if tsunagi then
+			tsunagi:Disconnect()
+		end
+		local _, startedAt = ActionService.current(player)
+		local current = getRoot(player)
+		if startedAt == t and current then
+			SoundPlayer.playAt(oto.hanatsu, current)
+		end
+	end)
+end
+
 -- 時刻 t に始めた行動 waza の前進と判定を出し、技の効果音を鳴らす。判定の時刻までに別の行動に変わっていたら出さない。
 -- steer を渡すと（地上の攻撃の段）、前進が 0 でも拘束を置き、クライアントが向きの補正と横の調整をする。
 -- step は通常攻撃の段とチャージ攻撃の C の番号（斬る・蹴る判定の見た目を決める。kisekiKariOf）
@@ -779,8 +809,12 @@ local function perform(
 		local bukishu = bukishuNameOf(player)
 		local name = Sounds.bukishuOtoOf(bukishu, styleSound)
 		local first = ActionState.hits(timeline)[1]
-		local machi = Sounds.furiOtoMachiOf(bukishu, styleSound, if first then first.at else nil)
-		if machi > 0 then
+		local firstAt = if first then first.at else nil
+		local tame = Sounds.tameOtoOf(bukishu, styleSound, firstAt, step)
+		local machi = Sounds.furiOtoMachiOf(bukishu, styleSound, firstAt)
+		if tame then
+			narasuTame(player, t, root, tame)
+		elseif machi > 0 then
 			task.delay(machi, function()
 				local _, startedAt = ActionService.current(player)
 				local current = getRoot(player)

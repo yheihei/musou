@@ -419,7 +419,8 @@ local function aizuOf(model: Model, characterId: string, sosa: boolean): (string
 	end
 	local step = model:GetAttribute("ActionStep")
 	local dan = if type(step) == "number" then step else nil
-	local clip = Ugoki.actionClipOf(characterId, action, dan)
+	-- 公開したモーションで攻撃する人物は、チャージの溜めの姿だけを重ねる（Ugoki.TAME）
+	local clip = Ugoki.actionClipOf(characterId, action, dan) or Ugoki.tameClipOf(characterId, action, dan)
 	if not clip then
 		return nil, nil, nil, nil
 	end
@@ -622,7 +623,7 @@ local function sosaSubete(serverNow: number, now: number, dt: number)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local characterId = if character then character:GetAttribute("CharacterId") else nil
-		if character and character.Parent and type(characterId) == "string" and Ugoki.hitoOf(characterId) then
+		if character and character.Parent and type(characterId) == "string" and Ugoki.sosaKa(characterId) then
 			step(character, characterId, serverNow, now, dt, true)
 		end
 	end
