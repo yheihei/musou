@@ -50,9 +50,9 @@ local mokutekichiOf: { [string]: () -> Ten? } = {}
 local oikakeOf: { [string]: OikakeKiroku } = {}
 -- 今の出撃の逃げる道（段の表の oikakeMichi。初めて使う時に作り、clear で捨てる）と、作ったステージ
 local michi: Oikake.Michi? = nil
+local michiStage: string? = nil
 -- 将の ID から引く、向かわせられなかった拠点（同じ警告を繰り返さない）
 local shippaiOf: { [string]: string } = {}
-local michiStage: string? = nil
 
 -- 将 joninId の今の位置（隊を率いていれば隊の位置）。いないか倒れていれば nil
 function ChokkoService.ichiOf(joninId: string): Ten?
@@ -84,8 +84,8 @@ local function tomeru(joninId: string)
 	end
 end
 
--- 将 joninId が道をたどって追うのをやめ、隊と兵をふだんの速さへ戻す（#682）。追っていた直行も今の所で終える。追っていなければ
--- 何もしない。続けて呼ぶ側が、次の追い方を書く
+-- 将 joninId が道をたどって追うのをやめ、隊と兵をふだんの速さへ戻す（#682）。追っていた直行も今の所で終え、1 人で追わせていた先も
+-- 外す（残すと、続けて呼ぶ側の差し替えが掛からず、最後の位置で止まる）。追っていなければ何もしない。続けて呼ぶ側が、次の追い方を書く
 function ChokkoService.oikakeOwaru(joninId: string)
 	local oikake = oikakeOf[joninId]
 	if not oikake then
@@ -96,6 +96,7 @@ function ChokkoService.oikakeOwaru(joninId: string)
 		ButaiService.setSpeed(oikake.hayasaButai, nil)
 	end
 	tomeru(joninId)
+	hanasuHitori(joninId)
 end
 
 -- hajimeru の中身（道をたどって追っている間の、次の拠点への直行にも使う）。向かわせられなければ false
@@ -202,7 +203,11 @@ local function michiNow(stageId: string): Oikake.Michi?
 			keiyuten = keiyuten,
 		})
 	end
-	michi = Oikake.michiOf(narabi, KyotenService.centerOf, tsunagariList)
+	local zenbu: { string } = {}
+	for _, kyoten in haichi.kyoten do
+		table.insert(zenbu, kyoten.id)
+	end
+	michi = Oikake.michiOf(narabi, KyotenService.centerOf, tsunagariList, zenbu)
 	if not michi then
 		warn(`[Chokko] {stageId} の逃げる道を、置いてある目印から作れなかった`)
 	end

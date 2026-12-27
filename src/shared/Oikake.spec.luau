@@ -13,6 +13,8 @@ local TEN: { [string]: Oikake.Ten } = {
 	Nishi = { x = 0, z = 400 },
 	Yama = { x = 200, z = 100 },
 	Higashi = { x = 400, z = 400 },
+	-- 道の外の拠点（始めの口の北）
+	Kita = { x = -200, z = 180 },
 }
 local TSUNAGARI: { Butai.Tsunagari } = {
 	{ kyotenA = "Kuchi", kyotenB = "Nishi", keiyuten = {} },
@@ -25,7 +27,7 @@ local PARAMS: Oikake.Params = { OiHanare = 75, OiModori = 60, KadoHanare = 48, M
 local function michiOf(narabi: { string }): Oikake.Michi?
 	return Oikake.michiOf(narabi, function(id: string): Oikake.Ten?
 		return TEN[id]
-	end, TSUNAGARI)
+	end, TSUNAGARI, { "Kita", "Kuchi", "Nishi", "Yama", "Higashi" })
 end
 local MICHI = michiOf({ "Kuchi", "Nishi", "Yama", "Higashi" }) :: Oikake.Michi
 
@@ -93,14 +95,18 @@ test(
 )
 
 test(
-	"道の外とは始めの拠点でつながり、最後の拠点の先の相手へは、そのまま向かう",
+	"道の外の相手へは、いちばん近い拠点を経て向かい、最後の拠点の先の相手へは、そのまま向かう",
 	function()
-		local soto = { x = 40, z = 200 }
 		-- 自分だけ道の外なら、近い腕でなく始めの拠点から入る
-		expect((handan(soto, nil, { x = 400, z = 250 }))).toBe("Kuchi")
-		-- 相手だけ道の外なら、始めの拠点へ戻ってから
-		expect((handan({ x = 200, z = 250 }, nil, soto))).toBe("Nishi")
-		expect({ handan({ x = -200, z = 390 }, "Kuchi", soto) } :: { any }).toEqual({ nil, soto, false } :: { any })
+		expect((handan({ x = 40, z = 200 }, nil, { x = 400, z = 250 }))).toBe("Kuchi")
+		-- 相手が道の外なら、相手にいちばん近い拠点へ。始めの拠点の範囲を出た所でも、そこへ戻らない
+		local soto = { x = -150, z = 120 }
+		expect((handan({ x = 200, z = 250 }, nil, soto))).toBe("Kita")
+		expect((handan({ x = -200, z = 400 }, "Kuchi", soto))).toBe("Kita")
+		expect((handan({ x = -190, z = 335 }, nil, soto))).toBe("Kita")
+		-- 同じ拠点のそばに来たら、範囲の中でも外でも、まっすぐ
+		expect({ handan({ x = -200, z = 215 }, "Kita", soto) } :: { any }).toEqual({ nil, soto, false } :: { any })
+		expect({ handan({ x = -200, z = 260 }, nil, soto) } :: { any }).toEqual({ nil, soto, false } :: { any })
 		expect({ handan({ x = 400, z = 400 }, "Higashi", { x = 400, z = 500 }) } :: { any }).toEqual(
 			{ nil, { x = 400, z = 500 }, true } :: { any }
 		)

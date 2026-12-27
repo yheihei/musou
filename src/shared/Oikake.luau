@@ -13,7 +13,10 @@
 --   - 次の拠点との間に閉じた関がある時と、その先に拠点が無い時は、道の曲がり角をたどって相手へ向かう。閉じた関の向こうへは行かず、
 --     口の手前（MonMae）で待つ
 -- - 折れ線から MichiHanare より離れた人は、道の外にいる。道の外とつながる口は道の始めの拠点だけとみなす（甲賀2 の橋向こうの陣）
---   - 自分だけ外なら始めの拠点へ直行し、相手だけ外なら始めの拠点へ戻ってからまっすぐ追う。両方外ならまっすぐ追う
+--   - 自分だけ外なら始めの拠点へ直行する
+--   - 相手が外なら（自分は外でも中でも）、ステージの全部の拠点のうち相手にいちばん近い拠点へ直行し、自分のいちばん近い拠点も同じに
+--     なったら、まっすぐ追う。まっすぐだけだと尾根に当たり、始めの拠点へ戻してから追うと、その範囲を出るたびに戻って往復した。
+--     いちばん近い拠点が同じ場所は凸なので、まっすぐ追う間に、判断が元へ戻らない
 --   - 道の終わりより先へ出た人（いちばん近い所が道の終わり）は、離れていても道の上とみなす（始めの拠点へ戻らない）
 -- - 相手が何人もいる時は、いちばん近い人（近ければまっすぐ、離れていれば道のりで測る）。道のりで選ぶので、向かっている間に相手が
 --   入れ替わって行ったり来たりしない
@@ -27,8 +30,12 @@ local Oikake = {}
 
 export type Ten = OiteMugen.Ten
 
--- 逃げる道。ten は拠点の中心と経由点を順につないだ折れ線、s は ten ごとの始めからの道のり、kyoten は拠点の道のり（逃げる順）
-export type Michi = { ten: { Ten }, s: { number }, kyoten: { { id: string, s: number } } }
+-- 拠点の中心
+export type Center = { id: string, x: number, z: number }
+
+-- 逃げる道。ten は拠点の中心と経由点を順につないだ折れ線、s は ten ごとの始めからの道のり、kyoten は拠点の道のり（逃げる順）。
+-- zenbu はステージの全部の拠点の中心（道の外の相手へ向かう時に使う）
+export type Michi = { ten: { Ten }, s: { number }, kyoten: { { id: string, s: number } }, zenbu: { Center } }
 
 export type Params = { OiHanare: number, OiModori: number, KadoHanare: number, MonMae: number, MichiHanare: number }
 
@@ -55,13 +62,20 @@ local function kiteiParams(): Params
 end
 
 -- 拠点 ID の並び narabi を逃げる道にする。centerOf は拠点の中心、tsunagariList は経由点の入ったつながり。拠点が 2 つより少ない・
--- 配置に無い・隣どうしがつながっていなければ nil（表の検査は OiteMugen.check）
+-- 配置に無い・隣どうしがつながっていなければ nil（表の検査は OiteMugen.check）。zenbu はステージの全部の拠点の ID
 function Oikake.michiOf(
 	narabi: { string },
 	centerOf: (kyoten: string) -> Ten?,
-	tsunagariList: { Butai.Tsunagari }
+	tsunagariList: { Butai.Tsunagari },
+	zenbu: { string }
 ): Michi?
-	local michi: Michi = { ten = {}, s = {}, kyoten = {} }
+	local michi: Michi = { ten = {}, s = {}, kyoten = {}, zenbu = {} }
+	for _, id in zenbu do
+		local center = centerOf(id)
+		if center then
+			table.insert(michi.zenbu, { id = id, x = center.x, z = center.z })
+		end
+	end
 	local function tasu(ten: Ten)
 		local mae = michi.ten[#michi.ten]
 		table.insert(michi.s, if mae then michi.s[#michi.s] + Butai.distance(mae, ten) else 0)
@@ -88,6 +102,19 @@ function Oikake.michinoriOf(michi: Michi, ten: Ten, hanare: number): number?
 	local kukan, saki, gap = Butai.utsusu(michi.ten, ten)
 	local s = michi.s[kukan] + saki
 	return if gap <= hanare or s >= michi.s[#michi.s] then s else nil
+end
+
+-- 位置 ten にいちばん近い拠点（ステージの全部の拠点の中心から）。拠点が無ければ nil
+local function moyoriOf(michi: Michi, ten: Ten): string?
+	local id: string? = nil
+	local chikasa = math.huge
+	for _, kyoten in michi.zenbu do
+		local kyori = Butai.distance(ten, kyoten)
+		if kyori < chikasa then
+			id, chikasa = kyoten.id, kyori
+		end
+	end
+	return id
 end
 
 -- 道のり s から道のり made まで（どちら向きでも）の間にある折れ線の点を、たどる順に返す（両端は含まない）
@@ -164,12 +191,21 @@ function Oikake.handan(
 	if math.min(Butai.distance(jibun, mato), sa) <= (if maeChikai then p.OiHanare else p.OiModori) then
 		return ou(mato, true)
 	end
+	if not aiteS then
+		-- 道の外の相手: いちばん近い拠点まで直行し、同じ拠点のそばに来たら、まっすぐ
+		local moyori = moyoriOf(michi, mato)
+		return if not moyori
+				or moyori == naka
+				or moyori == moyoriOf(michi, jibun)
+			then ou(mato, false)
+			else chokko(moyori)
+	end
 	if not jibunS then
-		return if aiteS then chokko(michi.kyoten[1].id) else ou(mato, false)
+		return chokko(michi.kyoten[1].id)
 	end
 
 	-- 相手の側の、次の拠点。途中に閉じた関が無ければ直行する
-	local mae = aiteS ~= nil and aiteS > jibunS
+	local mae = aiteS > jibunS
 	local tsugi: { id: string, s: number }? = nil
 	for _, kyoten in michi.kyoten do
 		if kyoten.id == naka or (if mae then kyoten.s <= jibunS else kyoten.s >= jibunS) then
@@ -196,7 +232,7 @@ function Oikake.handan(
 		end
 	end
 	-- 直行できる拠点が無い: 曲がり角をたどって相手へ。もう着く角は飛ばして、その次へ
-	for _, ten in aidaOf(michi, jibunS, aiteS or 0) do
+	for _, ten in aidaOf(michi, jibunS, aiteS) do
 		if Butai.distance(jibun, ten) > p.KadoHanare then
 			return ou(ten, false)
 		end

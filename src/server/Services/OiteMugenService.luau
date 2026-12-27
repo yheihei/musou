@@ -128,6 +128,8 @@ type Shutsugeki = {
 	fumei: { [string]: boolean },
 	-- 上忍 ID から引く、単騎で追わせている上忍の追う先（OiKankaku ごとに書き直す。差し替えた目的地の関数が読む）
 	tankiSaki: { [string]: OiteMugen.Ten },
+	-- 上忍 ID から引く、単騎で追わせるために差し替えた目的地の関数（外す時に、ほかの差し替えを外さないために見る）
+	tankiMokutekichi: { [string]: () -> OiteMugen.Ten? },
 	-- 上忍 ID から引く、単騎の上忍が道を切られ始めた時刻（os.clock。どの出撃メンバーへも歩いて行けない間だけ。#334）
 	tankiKireta: { [string]: number? },
 	-- 出し直した数（出す位置をずらすのに使う）
@@ -360,11 +362,12 @@ local function ouTanki(
 		return
 	end
 	local id = jonin.id
-	local okita = JoninService.overrideMokutekichi(id, function(): OiteMugen.Ten?
+	local function mokutekichi(): OiteMugen.Ten?
 		-- 出撃が替わった後に残った関数は、とどまらせる（差し替えは倒れた時と出撃のたびに外れる）
 		return if current == c then c.tankiSaki[id] else nil
-	end)
-	if okita then
+	end
+	if JoninService.overrideMokutekichi(id, mokutekichi) then
+		c.tankiMokutekichi[id] = mokutekichi
 		nokosu(c, "TankiOu", id)
 	end
 end
@@ -373,10 +376,14 @@ end
 -- （相手がいない）false
 local function oikake(c: Shutsugeki, waku: OiteMugen.Waku, members: { OiteMugen.Ten }, mon: { Mon.Kabe }): boolean
 	if c.tankiSaki[waku.jonin] then
-		-- 単騎で追わせていた目的地の差し替え（ouTanki）は、この先を読まないので外す
+		-- 単騎で追わせていた目的地の差し替え（ouTanki）は、この先を読まないので外す（プレイヤーの挑発などの差し替えは残す）
 		c.tankiSaki[waku.jonin] = nil
 		c.tankiKireta[waku.jonin] = nil
-		JoninService.releaseMokutekichi(waku.jonin)
+		local mokutekichi = c.tankiMokutekichi[waku.jonin]
+		if mokutekichi and JoninService.sashikaeKa(waku.jonin, mokutekichi) then
+			JoninService.releaseMokutekichi(waku.jonin)
+		end
+		c.tankiMokutekichi[waku.jonin] = nil
 	end
 	local mato = neraiIchi(c, waku.jonin)
 	local ok, kawatta =
@@ -968,6 +975,7 @@ function OiteMugenService.start()
 			hazushita = {},
 			fumei = {},
 			tankiSaki = {},
+			tankiMokutekichi = {},
 			tankiKireta = {},
 			naoshi = 0,
 			oiNokori = Config.OiteMugen.OiKankaku,
