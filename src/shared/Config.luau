@@ -5040,6 +5040,10 @@ local Config: Config = {
 			KariGoko = { Dan = "Hayai" }, -- ゴコウ
 			-- シンラ（#662）。余裕を見せる発明家なので、型の秒は表のまま（予兆を読めるように縮めない）
 			KariShinra = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
+			-- 甲賀編の代わりの上忍（操作する人物の代わりに立つ。KawariJonin.luau）。歩く速さだけを宇迦と同じ段にする（#682。上忍の
+			-- 14 のままだと、甲賀2 の退き道で 1 人だけ置いていかれる）。仮の値
+			KawariKoga1 = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
+			KawariKoga2 = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
 		},
 		-- 同じ人物の別の出会いの ID。元の ID の段を使う（新しい出会いの ID を作ったらここに足す）
 		HitoHayasaOnaji = {
