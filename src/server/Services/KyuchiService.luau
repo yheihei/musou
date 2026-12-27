@@ -91,6 +91,7 @@ local Shiki = require(ReplicatedStorage.Shared.Shiki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local GundanService = require(script.Parent.GundanService)
@@ -824,6 +825,10 @@ local function susumeru(dt: number)
 	local current = state
 	wakuAwaseru()
 	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は進めない
+	if SentoTomari.chuKa() then
 		return
 	end
 	if not current then

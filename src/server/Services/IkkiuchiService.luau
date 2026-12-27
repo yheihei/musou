@@ -23,6 +23,7 @@ local JoninHidame = require(ReplicatedStorage.Shared.JoninHidame)
 local SenkyoSerifu = require(ReplicatedStorage.Shared.SenkyoSerifu)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local JoninService = require(script.Parent.JoninService)
 local KyotenService = require(script.Parent.KyotenService)
 local MonService = require(script.Parent.MonService)
@@ -55,6 +56,10 @@ end
 
 local function susumeru(dt: number)
 	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は進めない
+	if SentoTomari.chuKa() then
 		return
 	end
 	for _, kumi in kumiList do

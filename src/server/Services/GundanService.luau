@@ -117,6 +117,7 @@ local RaishuNotice = require(ReplicatedStorage.Shared.RaishuNotice)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local FukuheiService = require(script.Parent.FukuheiService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
@@ -1407,6 +1408,10 @@ local function step()
 	end
 	if StageService.getPhase() ~= "Battle" then
 		unpublish()
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は進めない（上の条件に混ぜると、総兵力の表示が消える）
+	if SentoTomari.chuKa() then
 		return
 	end
 	local now = os.clock()

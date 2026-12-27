@@ -45,6 +45,7 @@ local Saishutsugeki = require(ReplicatedStorage.Shared.Saishutsugeki)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local UtaretaMuki = require(ReplicatedStorage.Shared.UtaretaMuki)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ActionService = require(script.Parent.ActionService)
 local PartyService = require(script.Parent.PartyService)
 local PlayerService = require(script.Parent.PlayerService)
@@ -63,7 +64,7 @@ type Record = {
 local DamageService = {}
 
 local records: { [Player]: Record } = {}
--- 見せ場でカメラを奪う間、当たりを通さない期限（ActionService.now の時計。#674）
+-- 見せ場でカメラを奪う間と、戦場が戻った直後に、当たりを通さない期限（ActionService.now の時計。#674）
 local mamoruMade: { [Player]: number } = {}
 -- 撃たれた向きの知らせ（#476。UtaretaMuki.ATTRIBUTE）を書いた回数。同じ出どころからの続けての当たりでも値を変える
 local utaretaKaisu = 0
@@ -419,7 +420,7 @@ local function isNoFlinch(player: Player): boolean
 	return false
 end
 
--- 見せ場でカメラを奪う間（#674。HashiService）、プレイヤーへの当たりを byo 秒だけ通さない。再出撃の保護（泡・HUD の「再出撃保護中」・
+-- 見せ場でカメラを奪う間（#674。HashiService）と、止めていた戦場が戻った直後（#680）、プレイヤーへの当たりを byo 秒だけ通さない。再出撃の保護（泡・HUD の「再出撃保護中」・
 -- 攻撃すると外れる）とは別で、画面には何も出さず、攻撃しても外れない。出現し直したら消える
 function DamageService.mamoru(player: Player, byo: number)
 	mamoruMade[player] = ActionService.now() + byo
@@ -430,7 +431,8 @@ function DamageService.mamoruNokori(player: Player): number
 	return math.max((mamoruMade[player] or 0) - ActionService.now(), 0)
 end
 
--- 攻撃をプレイヤーに当てて、その結果を返す。倒れているか、キャラクターが無いか、見せ場で守られている（mamoru）なら nil
+-- 攻撃をプレイヤーに当てて、その結果を返す。倒れているか、キャラクターが無いか、見せ場で守られている（mamoru）か、見せ場で戦場を
+-- 止めている間なら nil
 function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Outcome?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -438,8 +440,9 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	if not character or not humanoid or humanoid.Health <= 0 or not record then
 		return nil
 	end
-	-- 決着の演出の間は、飛んでいた攻撃が当たっても受けない（#126 の「決着後被弾なし」）
-	if PartyService.getPhase() == "Ketchaku" then
+	-- 決着の演出の間は、飛んでいた攻撃が当たっても受けない（#126 の「決着後被弾なし」）。見せ場で戦場を止めている間（#680）は、
+	-- カメラを奪われていない人も受けない
+	if PartyService.getPhase() == "Ketchaku" or SentoTomari.chuKa() then
 		return nil
 	end
 

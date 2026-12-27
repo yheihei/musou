@@ -125,6 +125,7 @@ local Shiki = require(ReplicatedStorage.Shared.Shiki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local HaichiService = require(script.Parent.HaichiService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
 local StageService = require(script.Parent.StageService)
@@ -1836,6 +1837,10 @@ end
 -- #99 の PM判断 2026-10-23 15:45・17:45。#114 の PM判断 2026-10-24 から、差し替え・窓口で動かす部隊も止める）
 local function tick(dt: number)
 	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は進めない
+	if SentoTomari.chuKa() then
 		return
 	end
 	refreshShiki()

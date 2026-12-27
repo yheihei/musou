@@ -4147,6 +4147,10 @@ local function onKogekiKikai(player: Player, action: string)
 	if not aiEnabled or StageService.getPhase() ~= "Battle" or not TekiGuard.fusegeru(params, action) then
 		return
 	end
+	-- 見せ場で戦場を止めている間（#680）は、先に出ていた攻撃に構えない
+	if require(script.Parent.Parent.SentoTomari).chuKa() then
+		return
+	end
 	local root = rootOf(player)
 	local timeline = kogekiTimelineOf(player, action)
 	if not root or not timeline then
@@ -4409,6 +4413,14 @@ local function tick()
 		return
 	end
 	local now = os.clock()
+	-- 見せ場で戦場を止めている間（#680）も、出し入れと判断をせずに立たせておく。明けたのけぞりは Hanno.busy で消し、のけぞりの姿の
+	-- まま残さない。このファイルはローカル変数の数が上限に近いので、require をその場に書く
+	if require(script.Parent.Parent.SentoTomari).chuKa() then
+		for _, kotai in kotaiOf do
+			Hanno.busy(kotai.body, now)
+		end
+		return
+	end
 	local points = memberPoints()
 	local alive: { [string]: boolean } = {}
 	for _, jonin in JoninService.list() do
@@ -5264,6 +5276,36 @@ function JoninKotaiService.tomeruAll()
 	end
 end
 
+-- 見せ場で戦場を止める始めに（#680）、出ている個体の型・構え・反撃・拠点の攻撃をやめさせ、その場で止める。型をここでやめるので、
+-- 予約済みの判定は出ず（fireHit）、予備動作の範囲と光も残らない。狙っている相手は覚えたままにする
+function JoninKotaiService.tomeruKata()
+	local now = os.clock()
+	for _, kotai in kotaiOf do
+		if not kotai.dying then
+			cancelRun(kotai, now)
+			Kamae.yameru(kotai, now)
+			kotai.hangeki = nil
+			yameKyotenKogeki(kotai)
+			Hanno.stopWalking(kotai.body)
+		end
+	end
+end
+
+-- 戦場を止めていた byo 秒だけ、次に型を選べる時刻と型ごとの待ちを後ろへずらす（#680）。止めている間に間隔が明けた将が、戻った瞬間に
+-- 一斉に型を出さないようにする
+function JoninKotaiService.zurasuKata(byo: number)
+	for _, kotai in kotaiOf do
+		kotai.nextKataAt += byo
+		local furiAt = kotai.kosenFuriAt
+		if furiAt then
+			kotai.kosenFuriAt = furiAt + byo
+		end
+		for kataId, at in kotai.machi do
+			kotai.machi[kataId] = at + byo
+		end
+	end
+end
+
 -- 守る人物の体の相手を登録する（nil で外す。TsuijuService が登録する。#159）
 function JoninKotaiService.setGoeiAite(aite: GoeiAite?)
 	JoninKotaiService.goeiAite = aite
@@ -5279,6 +5321,10 @@ function JoninKotaiService.start()
 
 	JoninService.damaged:Connect(JoninKotaiService.onDamaged)
 	JoninService.defeated:Connect(onDefeated)
+	-- 見せ場で戦場を止める始めと終わり（#680）
+	local SentoTomari = require(script.Parent.Parent.SentoTomari)
+	SentoTomari.onHajime(JoninKotaiService.tomeruKata)
+	SentoTomari.onOwari(JoninKotaiService.zurasuKata)
 	-- 敵のガード（#108）。構えの正面で受ける入口と、プレイヤーの攻撃の段の開始ごとの抽選
 	JoninService.setGuardProvider(tekiGuardWoUkeru)
 	ActionService.started:Connect(onKogekiKikai)

@@ -197,6 +197,8 @@ return game:GetService("ServerStorage").DebugCommand:GetAttribute("Response")
 凪紗の影分身の術（#411。型の欄 `Kagebunshin`。`UseKata KariNagisa NagisaKagebunshin <プレイヤー名>` で出せる）は、`DumpKagebunshin` で読む（将ごとの型 `kata`・出すまでの秒 `deru`・消えるまでの秒 `nokoriByo`・残っている写し `nokori`（`1` が残る）と、最近の記録 `kiroku`（`kekka` は `Deta`・`Kieta`（攻撃が届いた写しの番 `kieta`）・`Mikiri`（本体に届いて全部消えた）・`Zenbu`・`Owari`・`Hontai`（本体が倒れた・個体が消えた）・`Yameta`・`Kakinaoshi`））。写しの描画はクライアントの `workspace.BunshinMitame` の `Bunshin`（Attribute `Moto`）と本体の足元の印 `KageShirushi`。久遠の猫の目・鬼火（#413。型の欄 `Oki`。`UseKata KariKuon KuonNekonome <プレイヤー名>`・`UseKata KariKuon KuonOnibi <プレイヤー名>`）は、`DumpKataOki` で読む（将ごとの型 `kata`・種類 `kind`・様子 `jotai`（`Yobi`・`Oi`・`Shirushi`）・当たるまでの秒 `nokori`・鬼火の位置 `tama` と、最近の結果 `kiroku`（`Hanatta`・`Atari`（`ateta` にプレイヤー名と受け方）・`Hazure`・`Yameta`・`Kieta`・`Nashi`））。
 斉射の音と煙だけ（#405。段の効果 `TobidoguKarauchi`。伊賀4 は 1 段が済んだ時の、柵の列の 3 隊）は、`KarauchiTobidogu <部隊 ID> [部隊 ID…]` で段を待たずに出せる（返り値は出した隊の数と ID「3:TekiTeppo1,TekiTeppo2,TekiTeppo3」。戦場にいない隊・飛び道具の欄の無い隊・雨で撃てない隊は入らない。射線の帯は出ず、誰にも当たらない）。段の効果で出した時は `DumpDankai` の `kiroku` の `TobidoguKarauchi` に同じ形で残る。
 
+見せ場の間に戦場を止める様子（#680。甲賀2 の橋の爆破。決まりは [設計メモ](docs/sekkei-memo/stage-kyoten.md) の「見せ場の間は戦場を止める」）は、`DumpSentoTome` で、止めているか（`chu`）・戻るまでの秒（`nokori`）・止めた回数（`kaisu`）・始まりと終わりの処理の失敗の数（`shippai`。0 でなければ警告を見る）・最後に止めた間（`saigo`。予定の秒 `yotei`・止めていた秒 `byo`・終わり方 `owari` の `Yotei` か `Tochu`）を読む。`MisebaHashi 4` で、橋を落とさずに見せ場だけを出して、敵味方が止まるかを見られる。
+
 ## ディレクトリ構成
 
 ```

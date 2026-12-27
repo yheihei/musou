@@ -109,6 +109,7 @@ local Stages = require(ReplicatedStorage.Shared.Stages)
 local TaihiSerifu = require(ReplicatedStorage.Shared.TaihiSerifu)
 local Uchitori = require(ReplicatedStorage.Shared.Uchitori)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local FukuheiService = require(script.Parent.FukuheiService)
 local HeitansenService = require(script.Parent.HeitansenService)
@@ -852,6 +853,10 @@ end
 
 local function patrol()
 	if not active then
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は見回らない（間の変化は、戻った後の見回りで拾う）
+	if SentoTomari.chuKa() then
 		return
 	end
 	-- 接触の礼を、遭遇の一言より先に見る（同じ見回りで両方が合えば、礼が先に並ぶ）

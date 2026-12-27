@@ -162,6 +162,7 @@ local Tanki = require(ReplicatedStorage.Shared.Tanki)
 local TankiSenjo = require(ReplicatedStorage.Shared.TankiSenjo)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local HaichiService = require(script.Parent.HaichiService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
@@ -854,6 +855,10 @@ function JoninService.damage(
 	local jonin = find(id)
 	-- 決着の演出の間は、飛んでいた攻撃が当たっても減らさない（#126）
 	if not jonin or Jonin.isDefeated(jonin) or power <= 0 or StageService.getPhase() == "Ketchaku" then
+		return 0, false
+	end
+	-- 見せ場で戦場を止めている間（#680）は、プレイヤーの攻撃（先に出した技）だけを通す
+	if attacker == nil and SentoTomari.chuKa() then
 		return 0, false
 	end
 	-- 船に乗る・戦場を離れる将（#668）には当たらない（反応も起こさない。船の上の体を飛ばさない）
@@ -3032,25 +3037,31 @@ function JoninService.start()
 			if not atozusariOk then
 				warn(`JoninService: 伏兵の奇襲のきっかけの隙を終えられなかった: {atozusariErr}`)
 			end
-			local ok, err = pcall(follow, now - last)
-			if not ok then
-				warn(`JoninService: 上忍を部隊に合わせられなかった: {err}`)
+			-- 見せ場で戦場を止めている間（#680）は、追従と戦いを進めない（毒と支配エリアは続ける）
+			local tomaru = SentoTomari.chuKa()
+			if not tomaru then
+				local ok, err = pcall(follow, now - last)
+				if not ok then
+					warn(`JoninService: 上忍を部隊に合わせられなかった: {err}`)
+				end
 			end
 			local areaOk, areaErr = pcall(refreshShihaiArea)
 			if not areaOk then
 				warn(`JoninService: 支配エリアの補正を求め直せなかった: {areaErr}`)
 			end
-			local fightOk, fightErr = pcall(fightJonin, now - last)
-			if not fightOk then
-				warn(`JoninService: 上忍同士を戦わせられなかった: {fightErr}`)
-			end
-			local tankiOk, tankiErr = pcall(fightTanki, now - last)
-			if not tankiOk then
-				warn(`JoninService: 単騎の上忍を戦わせられなかった: {tankiErr}`)
-			end
-			local tsuigekiOk, tsuigekiErr = pcall(fightTsuigeki, now - last)
-			if not tsuigekiOk then
-				warn(`JoninService: 将を追う伏兵部隊に攻めさせられなかった: {tsuigekiErr}`)
+			if not tomaru then
+				local fightOk, fightErr = pcall(fightJonin, now - last)
+				if not fightOk then
+					warn(`JoninService: 上忍同士を戦わせられなかった: {fightErr}`)
+				end
+				local tankiOk, tankiErr = pcall(fightTanki, now - last)
+				if not tankiOk then
+					warn(`JoninService: 単騎の上忍を戦わせられなかった: {tankiErr}`)
+				end
+				local tsuigekiOk, tsuigekiErr = pcall(fightTsuigeki, now - last)
+				if not tsuigekiOk then
+					warn(`JoninService: 将を追う伏兵部隊に攻めさせられなかった: {tsuigekiErr}`)
+				end
 			end
 			local poisonOk, poisonErr = pcall(updatePoison, now)
 			if not poisonOk then

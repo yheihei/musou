@@ -223,6 +223,7 @@ local Stages = require(ReplicatedStorage.Shared.Stages)
 local TekiShutsugenJogen = require(ReplicatedStorage.Shared.TekiShutsugenJogen)
 local Zoen = require(ReplicatedStorage.Shared.Zoen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local CameraViewService = require(script.Parent.CameraViewService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -2420,6 +2421,10 @@ end
 local function tick()
 	local bounds = battleBounds()
 	if not bounds then
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は、体を出し入れしない
+	if SentoTomari.chuKa() then
 		return
 	end
 	local started = os.clock()

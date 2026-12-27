@@ -90,7 +90,8 @@
 --   |           | 負けの決まりは変えない |
 --   | HashiOchi | 区画の橋を okure 秒の後に爆ぜさせて落とす（#666。HashiService が setKokaUke で受ける）。橋の上と手前の岸に |
 --   |           | いる味方を拠点 kyoten（省くと、今の段の欄 saishutsugeki、それも無ければ橋の向こうの端の拠点）へ、敵をその奥へ |
---   |           | 移し、川の壁を 1 枚につなぐ。待機中に戻るまで落ちたまま。miseba が true なら、爆ぜる所を見せ場にする（#674） |
+--   |           | 移し、川の壁を 1 枚につなぐ。待機中に戻るまで落ちたまま。miseba が true なら、爆ぜる所を見せ場にし（#674）、 |
+--   |           | その間は戦場を止める（#680） |
 -- - 量の名前（効果の欄 ryo・komenaoshi・nerai。#405）は、Config.luau の Dankai 節の Ryo の、そのステージの行の名前（ryoOf）。
 --   数値は表に書かず、名前で引く。ShikiAgeru は、欄 ryo を書けばその値、省けば今までどおり ShikiAge のその段の値
 -- - 条件つきの効果（効果の欄 moshi。#405）: moshi = { dan, shippai } を書いた効果は、段 dan（同じ段か前の段）が、shippai が
@@ -253,8 +254,8 @@ export type Koka = {
 	joninNokosu: boolean?,
 	-- TaiIdo: 効果が起きてからこの秒（0 以上）だけ待って向かわせる（#657。隊ごとに出発をずらす）。省くとすぐ
 	okure: number?,
-	-- HashiOchi: true なら、橋が爆ぜる所を見せ場にする（#674。カメラを橋へ向け、操作と HUD を止める。秒は Config.HashiOchi の
-	-- Miseba）。省くと今までどおり戦いを止めずに落とす
+	-- HashiOchi: true なら、橋が爆ぜる所を見せ場にする（#674。カメラを橋へ向け、操作と HUD を止め、その間は戦場も止める（#680）。
+	-- 秒は Config.HashiOchi の Miseba）。省くと今までどおり戦いを止めずに落とす
 	miseba: boolean?,
 	-- ShikiAgeru: 士気を上げる軍。ShikiSageru: 士気を下げる軍。SetsudanMenjo: 兵站切断の弱体を掛けない軍。Seiatsu: 拠点を取らせる軍。
 	-- ShuryoIdo: 首領を進める軍
@@ -3098,6 +3099,17 @@ function Dankai.setNokoriByo(state: State, now: number, nokori: number): boolean
 		return false
 	end
 	state.banAt = now - (byo - math.max(nokori, 0))
+	return true
+end
+
+-- 戦場を止めていた byo 秒だけ、今の番の段の番の時刻を後ろへずらす（#680。見せ場の間、段の秒を進めない）。番の時刻をまだ覚えて
+-- いなければ何もせず false
+function Dankai.zurasu(state: State, byo: number): boolean
+	local banAt = state.banAt
+	if not banAt then
+		return false
+	end
+	state.banAt = banAt + byo
 	return true
 end
 

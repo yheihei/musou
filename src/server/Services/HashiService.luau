@@ -22,6 +22,10 @@
 -- - 見せ場（効果の欄 miseba。#674）: 爆ぜる時刻より先に workspace の MISEBA_ATTRIBUTE を書く。カメラを奪う Erabu 秒前に、生きていて
 --   再出撃の保護の間でない出撃メンバーを選び、本人の UBAU_ATTRIBUTE に爆ぜる時刻を書いて、戻った HogoAto 秒後まで当たりを通さない
 --   （DamageService.mamoru）。選ばれなかった人（倒れている・再出撃の直後・途中参加）は、爆発と音だけになる
+-- - 見せ場の間は、サーバーの戦場も止める（#680。本人 2026-12-27。SentoTomari）: カメラを奪う Mae 秒前から、手元へ戻る Ato 秒後まで。
+--   将と兵が止まり、攻撃は誰にも当たらず、段の秒も進まない。1 人もカメラを奪われなければ止めない。橋が爆ぜる時の人の移動と、封鎖の
+--   見回りは、止めている間も動く。戻った後の HogoAto 秒は、出撃メンバー全員への当たりを通さない（下忍の斬りの待ちは止めている間も
+--   明けるので、戻った瞬間の斬りを受けないようにする）
 -- - 今の段の欄 saishutsugeki を、再出撃を絞る拠点として SaishutsugekiService へ渡す（窓口の SetShiteiSaishutsugeki で差し替え）
 
 local HttpService = game:GetService("HttpService")
@@ -41,6 +45,7 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Push = require(script.Parent.Parent.Combat.Push)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local HashiTome = require(script.Parent.Parent.HashiTome)
 local ButaiService = require(script.Parent.ButaiService)
 local DamageService = require(script.Parent.DamageService)
@@ -533,10 +538,10 @@ local function bashoWoKaku(stageId: string)
 	workspace:SetAttribute(HashiOchi.BASHO_ATTRIBUTE, basho)
 end
 
--- 見せ場でカメラを奪う人を選んで知らせ、戻った少し後まで守る。at は爆ぜる時刻
-local function misebaErabu(at: number)
+-- 見せ場でカメラを奪う人を選んで知らせ、戻った少し後まで守る。at は爆ぜる時刻。選んだ人数を返す
+local function misebaErabu(at: number): number
 	if StageService.getPhase() ~= "Battle" then
-		return
+		return 0
 	end
 	local def = Config.HashiOchi.Miseba
 	table.clear(misebaKiroku)
@@ -549,6 +554,21 @@ local function misebaErabu(at: number)
 			table.insert(misebaKiroku, player.Name)
 		end
 	end
+	return #misebaKiroku
+end
+
+-- 見せ場を始める（カメラを奪う Erabu 秒前に呼ぶ）。奪う人を選び、奪う間だけ戦場を止める予約をする（#680。1 人も選ばれなければ
+-- 止めない）。at は爆ぜる時刻、ima は呼んだ時の通し番号
+local function misebaHajimeru(at: number, ima: number)
+	if misebaErabu(at) == 0 then
+		return
+	end
+	local def = Config.HashiOchi.Miseba
+	task.delay(math.max(at - def.Mae - workspace:GetServerTimeNow(), 0), function()
+		if kai == ima and StageService.getPhase() == "Battle" then
+			SentoTomari.tomeru(at + def.Ato - workspace:GetServerTimeNow())
+		end
+	end)
 end
 
 -- 橋を okure 秒の後に落とす。miseba なら、爆ぜる所を見せ場にする。jinId は岸の味方を移す拠点（省くと、川を渡るつながりの向こうの端の拠点）。始めたら nil、
@@ -588,7 +608,7 @@ function HashiService.otosu(okure: number, jinId: string?, miseba: boolean?): st
 		local def = Config.HashiOchi.Miseba
 		task.delay(math.max(byo - def.Mae - def.Erabu, 0), function()
 			if kai == ima then
-				misebaErabu(bakuhatsuAt)
+				misebaHajimeru(bakuhatsuAt, ima)
 			end
 		end)
 	end
@@ -605,6 +625,7 @@ function HashiService.modosu()
 	kai += 1
 	machi = nil
 	kiroku = nil
+	SentoTomari.owaru()
 	tomeHazusu()
 	for _, moto in motoList do
 		moto.buhin.Transparency = moto.transparency
@@ -625,7 +646,7 @@ function HashiService.modosu()
 	workspace:SetAttribute(HashiOchi.MOU_ATTRIBUTE, nil)
 end
 
--- 見せ場だけをもう 1 度出す（窓口用。橋・川・人・段は変えない）。始めたら nil、始められなければ理由（半角の文字）
+-- 見せ場だけをもう 1 度出す（窓口用。橋・川・人は変えない。本物と同じく戦場を止め、段の秒も進めない）。始めたら nil、始められなければ理由（半角の文字）
 function HashiService.mouIchido(okure: number): string?
 	local stageId = StageService.getStage()
 	if not stageId or StageService.getPhase() ~= "Battle" then
@@ -643,7 +664,7 @@ function HashiService.mouIchido(okure: number): string?
 	local ima = kai
 	task.delay(math.max(okure - def.Mae - def.Erabu, 0), function()
 		if kai == ima then
-			misebaErabu(at)
+			misebaHajimeru(at, ima)
 		end
 	end)
 	return nil
@@ -773,11 +794,23 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"MisebaHashi",
 		"[秒]",
-		"橋が爆ぜる見せ場（#674）だけを、秒（省くと 4）の後にもう 1 度出す。橋・川・人・段は変えない（橋は写しで見せる。落ちた後でもよい）。"
+		"橋が爆ぜる見せ場（#674）だけを、秒（省くと 4）の後にもう 1 度出す。橋・川・人は変えない（橋は写しで見せる。落ちた後でもよい）。"
+			.. "カメラを奪う間は、本物と同じく戦場を止め、段の秒も進めない（#680。様子は DumpSentoTome）。"
 			.. "カメラを奪うかは本物と同じ決まり（倒れている・再出撃の保護の間は奪わない）。返すのは Ok か、できない理由（NotBattle・Machi・"
 			.. "HashiNashi）。戻ったかは、クライアントの workspace.CurrentCamera.CameraType と PlayerGui.MisebaKuroobi の Attribute で見る",
 		function(byo)
 			return HashiService.mouIchido(if byo == nil then 4 else DebugCommand.toNumber(byo, "秒")) or "Ok"
+		end
+	)
+	DebugCommand.register(
+		"DumpSentoTome",
+		"",
+		"見せ場で戦場を止める様子（#680）を JSON で返す。chu は止めているか、nokori は戻るまでの秒、kaisu は止めた回数、shippai は始まりと"
+			.. "終わりの処理の失敗の数（0 でなければ警告を見る）、uke は登録した処理の数、saigo は最後に止めた間（at は始めた時刻（サーバーの"
+			.. "時計）、yotei は予定の秒、byo は止めていた秒（段の秒と将の型の間隔をずらした分。止めている間は無い）、owari は"
+			.. "終わり方（Yotei 予約どおり・Tochu 戦闘が終わったか橋を戻した））。止まったかは MisebaHashi の間に見る",
+		function()
+			return HttpService:JSONEncode(SentoTomari.yosu())
 		end
 	)
 	DebugCommand.register(
@@ -822,6 +855,19 @@ function HashiService.start()
 		return `{danId}:{tostring(jin)}`
 	end)
 	SaishutsugekiService.setShiteiProvider(HashiService.shiteiOf)
+	-- 止めていた戦場が戻ったら、少しの間、カメラを奪われていなかった人も当たりを通さない（#680）
+	SentoTomari.onOwari(function(_byo: number)
+		if StageService.getPhase() ~= "Battle" then
+			return
+		end
+		for _, player in StageService.getMembers() do
+			local character = player.Character
+			local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+			if humanoid and humanoid.Health > 0 then
+				DamageService.mamoru(player, Config.HashiOchi.Miseba.HogoAto)
+			end
+		end
+	end)
 	local function hajimeNiModosu()
 		shiteiOverride = nil
 		tomeOverride = nil

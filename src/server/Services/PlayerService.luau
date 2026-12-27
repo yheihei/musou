@@ -38,6 +38,7 @@ local Shizenkaifuku = require(ReplicatedStorage.Shared.Shizenkaifuku)
 local Stats = require(ReplicatedStorage.Shared.Stats)
 local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local KaradaService = require(script.Parent.KaradaService)
 local KukakuService = require(script.Parent.KukakuService)
 local PartyService = require(script.Parent.PartyService)
@@ -462,7 +463,10 @@ local function shizenkaifuku(character: Model, humanoid: Humanoid)
 	while character.Parent do
 		while character.Parent and Shizenkaifuku.matsu(humanoid.Health, humanoid.MaxHealth, params) do
 			local dt = task.wait(params.Kankaku)
-			humanoid.Health = Shizenkaifuku.tsugi(humanoid.Health, humanoid.MaxHealth, dt, params)
+			-- 見せ場で戦場を止めている間（#680）は回復しない
+			if not SentoTomari.chuKa() then
+				humanoid.Health = Shizenkaifuku.tsugi(humanoid.Health, humanoid.MaxHealth, dt, params)
+			end
 		end
 		humanoid.HealthChanged:Wait()
 	end

@@ -82,6 +82,22 @@ test("守る将を省いた耐える段は、秒が過ぎれば済み、失敗�
 	Dankai.definitions.TameshiTaeru = nil :: any
 end)
 
+test("戦場を止めていた秒だけ、今の段の残りの秒が減らない", function()
+	local joken: Dankai.Joken = { shurui = "Taeru", kyoten = "A", byo = 180 }
+	Dankai.definitions.TameshiTome =
+		{ dan = { { id = "Machi", mokuhyo = "X", joken = joken, nokoriByo = true } }, shori = "Dasshutsu" }
+	local state = Dankai.new("TameshiTome") :: Dankai.State
+	-- 番の時刻をまだ覚えていない間は、ずらさない
+	expect(Dankai.zurasu(state, 3)).toBe(false)
+	expect(state.banAt).toBe(nil)
+	Dankai.susumu(state, false, 100)
+	expect(Dankai.zurasu(state, 3)).toBe(true)
+	expect(Dankai.nokoriByoOf(state, 113)).toBe(170)
+	expect(Dankai.susumu(state, false, 282).sunda).toEqual({})
+	expect(Dankai.susumu(state, false, 283).sunda).toEqual({ "Machi" })
+	Dankai.definitions.TameshiTome = nil :: any
+end)
+
 test("目標の行に残りを出す秒は、制限時間のある段と、欄のある耐える段だけ", function()
 	local taeru: Dankai.Joken = { shurui = "Taeru", kyoten = "A", byo = 180 }
 	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = taeru })).toBe(nil)

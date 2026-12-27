@@ -138,6 +138,7 @@ local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local HeitansenService = require(script.Parent.HeitansenService)
@@ -1647,6 +1648,10 @@ end
 -- 方針で動かす部隊の目的地と、部隊を失った上忍の合流先を決め直す
 local function think()
 	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は判断しない。判断を止める窓口（enabled）の枝には入れない（理由を書き換え、差し替えを外す）
+	if SentoTomari.chuKa() then
 		return
 	end
 	if not enabled then

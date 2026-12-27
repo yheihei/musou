@@ -33,6 +33,7 @@ local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local DankaiService = require(script.Parent.DankaiService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
@@ -471,7 +472,8 @@ function FuneService.start()
 	task.spawn(function()
 		while true do
 			task.wait(Config.Fune.Kankaku)
-			if StageService.getPhase() ~= "Battle" then
+			-- 見せ場で戦場を止めている間（#680）も、将を進めない
+			if StageService.getPhase() ~= "Battle" or SentoTomari.chuKa() then
 				continue
 			end
 			local now = os.clock()

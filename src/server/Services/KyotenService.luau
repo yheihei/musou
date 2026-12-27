@@ -158,6 +158,7 @@ local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local EnemyService = require(script.Parent.EnemyService)
 local HaichiService = require(script.Parent.HaichiService)
@@ -1580,6 +1581,10 @@ end
 -- 補充のテンポの比較の設定（#134。攻めている拠点の補充 B と、守備のいない拠点の制圧の加速 C と、それぞれの対象）で決める
 local function tick(dt: number)
 	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は進めない
+	if SentoTomari.chuKa() then
 		return
 	end
 	local settei = tempoOf()

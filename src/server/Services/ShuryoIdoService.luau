@@ -20,6 +20,7 @@ local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local Tsuiju = require(ReplicatedStorage.Shared.Tsuiju)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local DankaiService = require(script.Parent.DankaiService)
 local JoninKotaiService = require(script.Parent.JoninKotaiService)
 local JoninService = require(script.Parent.JoninService)
@@ -121,6 +122,10 @@ end
 local function susumeru(id: string, ido: Ido, now: number)
 	local dt = math.clamp(now - ido.at, 0, 1)
 	ido.at = now
+	-- 見せ場で戦場を止めている間（#680）は進めない。時刻は上で進めておき、戻った時に止めていた分を進めない
+	if SentoTomari.chuKa() then
+		return
+	end
 	local jonin = JoninService.get(id)
 	if not jonin or Jonin.isDefeated(jonin) then
 		return

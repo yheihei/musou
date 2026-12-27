@@ -98,6 +98,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local GundanService = require(script.Parent.GundanService)
 local HeitansenService = require(script.Parent.HeitansenService)
@@ -786,6 +787,10 @@ local function shikiJoninSusumeru()
 	if not current or StageService.getPhase() ~= "Battle" then
 		return
 	end
+	-- 見せ場で戦場を止めている間（#680）は進めない
+	if SentoTomari.chuKa() then
+		return
+	end
 	local now = os.clock()
 	for index, gyo in Dankai.shikiJoninOf(current.stageId) do
 		local jonin = JoninService.get(gyo.jonin)
@@ -880,6 +885,11 @@ end
 local function hyoka(kyosei: boolean?, shippai: boolean?)
 	local current = state
 	if not current or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	-- 見せ場で戦場を止めている間（#680）は、段を進めない（窓口の SusumeDankai は進める）。間の撃破と制圧は覚えてあるので、戻った後の
+	-- 評価で進む。番の秒は、戻る時に止めていた分だけずらす（start の onOwari）
+	if not kyosei and SentoTomari.chuKa() then
 		return
 	end
 	-- 隊の到着の段（#657）は、今の番の隊が着いたかを先に見て覚える
@@ -1282,6 +1292,13 @@ function DankaiService.start()
 					end
 				end)
 			end
+		end
+	end)
+	-- 見せ場で戦場を止めていた秒だけ、今の段の番の時刻をずらし、画面の残りの秒も合わせ直す（#680）
+	SentoTomari.onOwari(function(byo: number)
+		local current = state
+		if current and Dankai.zurasu(current, byo) then
+			seigenKaku()
 		end
 	end)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)

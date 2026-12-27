@@ -107,6 +107,7 @@ local HikeiNoticeFuda = require(ReplicatedStorage.Shared.HikeiNoticeFuda)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local PartyService = require(script.Parent.PartyService)
 local PlayerService = require(script.Parent.PlayerService)
 local Push = require(script.Parent.Parent.Combat.Push)
@@ -694,9 +695,10 @@ local function remember(player: Player, action: unknown, argument: unknown, vali
 	return entry
 end
 
--- 戦闘の行動を受け付けるか。戦闘のフェーズの、待機中でない人だけ（ロビー・リザルト・イベントシーンと待機中の人は受け付けない）
+-- 戦闘の行動を受け付けるか。戦闘のフェーズの、待機中でない人だけ（ロビー・リザルト・イベントシーンと待機中の人は受け付けない）。
+-- 見せ場で戦場を止めている間（#680）は、カメラを奪われていない人の行動も受け付けない（先に出した行動は最後まで進む）
 local function acceptsBattleInput(player: Player): boolean
-	return PartyService.getPhase() == "Battle" and not PartyService.isWaiting(player)
+	return PartyService.getPhase() == "Battle" and not PartyService.isWaiting(player) and not SentoTomari.chuKa()
 end
 
 -- 行動を受ける。受け付けたら true（行動を始められるかは状態遷移が決める）、検証で捨てたか戦闘の外で捨てたら false。
@@ -1368,12 +1370,14 @@ function ActionService.start()
 	end)
 
 	-- 終わった行動を待機に戻し、続きの行動と先行入力を始める。待機でガードを押したままならガードに戻る。
-	-- 戦闘の行動を受け付けない間（イベントシーン・リザルト・ロビーと待機中の人）は、受けておいた先行入力を捨てる。
+	-- 戦闘の行動を受け付けない間（イベントシーン・リザルト・ロビーと待機中の人と、見せ場で戦場を止めている間 #680）は、受けておいた
+	-- 先行入力を捨てる。
 	-- 決着の止めの一撃の最中に入れた次の攻撃や奥義を、リザルトのフェーズで始めず奥義ゲージも使わない（#109 の PM判断 2026-10-29 09:45）
 	RunService.Heartbeat:Connect(function()
 		local inScene = PartyService.getPhase() == "EventScene"
 		for player, machine in machines do
-			if GuardCounterJikan.uchikiru(machine.action, acceptsBattleInput(player)) then
+			-- 見せ場で戦場を止めている間（#680）は、先に出した反撃を打ち切らない
+			if GuardCounterJikan.uchikiru(machine.action, acceptsBattleInput(player) or SentoTomari.chuKa()) then
 				machine = counterWoUchikiru(player)
 			end
 			local buffered = machine.buffered

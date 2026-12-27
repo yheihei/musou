@@ -141,6 +141,7 @@ local Kamae = require(script.Parent.Parent.Combat.Kamae)
 local ShoUke = require(script.Parent.Parent.Combat.ShoUke)
 local Vfx = require(script.Parent.Parent.Combat.Vfx)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -2132,6 +2133,19 @@ end
 
 -- 間隔ごとの見直し。体を出し、落ちた体を消し、付いてくる人物を進める（片付けはロビーへ戻った知らせで行う）
 local function minaosu(now: number)
+	-- 見せ場で戦場を止めている間（#680）は進めない。前に見た時刻だけを進め、戻った時に、止めていた秒の分をまとめて減らさない・
+	-- 歩かせない
+	if SentoTomari.chuKa() then
+		if dokoJotai.at then
+			dokoJotai.at = now
+		end
+		for _, kiroku in kirokuList do
+			if kiroku.kakomareAt then
+				kiroku.kakomareAt = now
+			end
+		end
+		return
+	end
 	-- 落石の岩の並びが変わったら（落ちた・消えた）、部隊へ渡した行き先を忘れて、この見直しで道筋を引き直させる（#334。
 	-- 行き先が変わらない間は渡し直さないので、忘れないと、岩が落ちる前の道筋のまま岩の手前で止まる）
 	local iwaKagi = MichiShohekiService.iwaKagi(GUN)
@@ -3135,6 +3149,16 @@ function TsuijuService.start()
 		for _, kiroku in kirokuList do
 			if Tsuiju.seiatsuDeTsuku(kiroku.hito.teigi, kyotenId, gun) then
 				kirikaeru(kiroku, true, "Seiatsu")
+			end
+		end
+	end)
+
+	-- 見せ場で戦場を止める始めに、歩いている人物をその場で止める（#680）
+	SentoTomari.onHajime(function()
+		for _, kiroku in kirokuList do
+			local karada = kiroku.karada
+			if karada and not kiroku.taoreta then
+				Hanno.stopWalking(karada.body)
 			end
 		end
 	end)

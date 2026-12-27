@@ -297,6 +297,7 @@ local Stages = require(ReplicatedStorage.Shared.Stages)
 local Tanki = require(ReplicatedStorage.Shared.Tanki)
 local Zoen = require(ReplicatedStorage.Shared.Zoen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local DamageService = require(script.Parent.DamageService)
 local KaradaService = require(script.Parent.KaradaService)
 local MichiShohekiService = require(script.Parent.MichiShohekiService)
@@ -1481,8 +1482,10 @@ local function kiru(enemy: Enemy, kiri: Kiri, kotaisen: boolean, onKiru: (origin
 		enemies[enemy.model] ~= enemy
 		or enemy.humanoid.Health <= 0
 		or Hanno.busy(enemy.body, os.clock())
-		-- 振り始めていた斬りも、決着の演出の間は当てない（下忍どうしの斬りは damage を通らない。#126）
+		-- 振り始めていた斬りも、決着の演出の間は当てない（下忍どうしの斬りは damage を通らない。#126）。見せ場で戦場を止めている間
+		-- （#680）も当てない
 		or StageService.getPhase() == "Ketchaku"
+		or SentoTomari.chuKa()
 	then
 		enemy.kiri = nil
 		FumikomiDosa.stop(kiri.dosa)
@@ -1781,7 +1784,8 @@ local function updateEnemy(enemy: Enemy, now: number, aim: Target?, mochiba: Moc
 	if enemy.humanoid.Health <= 0 then
 		return
 	end
-	if not aiEnabled then
+	-- 見せ場で戦場を止めている間（#680）も、窓口で動きを止めている時と同じく、その場に立たせる
+	if not aiEnabled or SentoTomari.chuKa() then
 		-- 明けたのけぞりは Hanno.busy で消える。止めている間も消して、のけぞりの姿のまま残さない（#88）
 		Hanno.busy(enemy.body, now)
 		if not enemy.body.state then
@@ -2741,7 +2745,7 @@ local function thinkOnce(now: number)
 		end
 		return true
 	end
-	if aiEnabled then
+	if aiEnabled and not SentoTomari.chuKa() then
 		-- 単騎の味方軍の上忍の個体の近くで、近くのプレイヤーを狙わなかった体（斬りかかる枠に入らなければ、ふだんの距離で狙い直す）
 		local yobi: { Enemy } = {}
 		for _, enemy in enemies do
@@ -2790,7 +2794,8 @@ local function thinkOnce(now: number)
 		assignKasei(aims, kosenOf, now)
 		updateTokens(candidates, now)
 	else
-		-- 動きを止めている間は斬りかからない（上忍がデータの上の戦いを止めたままにならないよう、選んだ上忍も外す）
+		-- 動きを止めている間（窓口か、見せ場で戦場を止めている間 #680）は斬りかからない（上忍がデータの上の戦いを止めたままに
+		-- ならないよう、選んだ上忍も外す）
 		for _, enemy in enemies do
 			enemy.seme = nil
 			enemy.kasei = nil
@@ -3946,7 +3951,8 @@ end
 -- 攻撃側から呼ばれる被ダメージ処理。撃破数はとどめを刺したプレイヤーに付く。
 -- hit を渡すと、反応（のけぞり・吹き飛び・打ち上げ）を始める。当てたら true。
 -- silent なら、とどめになったときの部隊の兵数の減少を拠点の耐久に数えない（秘計の爆破罠。ButaiService.changeHeisu の silent）。
--- sho は攻撃した将（上忍・首領）のキャラクター ID（JoninKotaiService の型。とどめになったら kotaiDefeated に添える。#102）
+-- sho は攻撃した将（上忍・首領）のキャラクター ID（JoninKotaiService の型。とどめになったら kotaiDefeated に添える。#102）。
+-- 見せ場で戦場を止めている間（#680）は、プレイヤーの攻撃（先に出した技）だけを通す
 function EnemyService.damage(
 	model: Model,
 	amount: number,
@@ -3957,6 +3963,9 @@ function EnemyService.damage(
 ): boolean
 	local enemy = enemies[model]
 	if not enemy or enemy.humanoid.Health <= 0 or StageService.getPhase() == "Ketchaku" then
+		return false
+	end
+	if attacker == nil and SentoTomari.chuKa() then
 		return false
 	end
 
@@ -3985,7 +3994,8 @@ function EnemyService.damage(
 	return true
 end
 
--- 決着の演出の始めに、全部の体の歩く先を消してその場で止める（#126）。飛んでいる体と倒れていく体はそのまま落ちる
+-- 決着の演出の始め（#126）と、見せ場で戦場を止める始め（#680）に、全部の体の歩く先を消してその場で止める。飛んでいる体と倒れて
+-- いく体はそのまま落ちる
 function EnemyService.tomeruAll()
 	for _, enemy in enemies do
 		stopWalking(enemy)
@@ -4180,6 +4190,8 @@ local function prewarm(stageId: string, touchAri: boolean)
 end
 
 function EnemyService.start()
+	-- 見せ場で戦場を止める始めに、歩いている体をその場で止める（#680）
+	SentoTomari.onHajime(EnemyService.tomeruAll)
 	enemiesFolder = Instance.new("Folder")
 	enemiesFolder.Name = "Enemies"
 	enemiesFolder.Parent = workspace

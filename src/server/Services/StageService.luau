@@ -88,6 +88,7 @@ local Ketchaku = require(ReplicatedStorage.Shared.Ketchaku)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local CameraViewService = require(script.Parent.CameraViewService)
 local KukakuService = require(script.Parent.KukakuService)
 local PartyService = require(script.Parent.PartyService)
@@ -371,6 +372,10 @@ local function transition(event: StagePhase.Event): boolean
 	end
 	phase = next
 	PartyService.setPhase(StagePhase.toPartyPhase(next))
+	-- 戦闘のフェーズを抜けたら、見せ場で戦場を止めていても終える（#680）
+	if next ~= "Battle" then
+		SentoTomari.owaru()
+	end
 	phaseChangedEvent:Fire(next)
 	return true
 end
