@@ -32,7 +32,10 @@
   - 歩く速さは部隊の速さ（`Config.Butai.Speed`）のまま。将の足の速さが出るのは、戦う間・追う間・1 人になった後だけ
   - 追手の `danGoto` は、段の番の間だけ `nerai`・`doji`・`kyotenList` を替える（`OiteMugen.danTeigiOf`。`nerai = {}` なら誰も先に狙わない）。行の無い段はもとの表。`doji` が減っても今いる将は消さず、出し足さないだけ。`owari` の後は、着いていない隊は着くまで直行し、着いた隊は近い出撃メンバーを追う
   - 強敵の `ou` は、段ごとの向かう拠点 `kyoten`・遅れ `okure`・先に狙う将 `nerai`。行の無い段は前の段の行を続ける（`DanGoto.saigo`）。`okure` の間は今の所で戦い、着いたら `nerai` の将（省くか、狙えなければ近い出撃メンバー）を追う
-  - 強敵の `hajiku` は、倒せない間の当たりで飛ばず・のけぞらず、火花（`HibanaHade.Hamon.Hajiku`）と弾く音（`Hajiku1`・`Hajiku2`）を返す。間隔は `Config.Kyoteki.Hajiku`。倒せるようになったら、ふつうの反応に戻る
+  - 倒せない間の強敵も、のけぞり・打ち上げ・吹き飛び・型の中断・はめの見張りはふつうの将と同じ（減らないのは体力だけ）。無敵の間なので、ガードの構えと反撃はしない
+    - 強敵の `tegotae = true`（#681）は、当てた手応え（白い光・当たりの音・火花・体の止めとカメラの揺れ・奥義のゲージ・毒の煙）もふつうの将と同じに返す。`JoninService.damage` の 4 つ目の返り値が「体力は減らないが当たった」で、CombatService・味方の将の加勢（`shoWoUtsu`）・兵の斬り（`semeAtaru`）が読む
+    - 無双の途中と、戦場を離れる・船に乗る将は、今までどおり当たらない（強敵の理由だけで無敵の間に限る。`Muteki.dakeKa`）
+    - 省いた行（伊賀3・伊賀4 の強敵）は、のけぞるが、光・音・火花・手応えは出ない
   - 強さの組 `KyotekiOu` は移動 22/14・型の速さ 1.2・型の間隔 0.7。人物の速さ（`HitoHayasa`）を持つ将は、移動だけ人物の値が勝つ（咲耶は約 20 のまま）
   - 窓口: `DumpOiteMugen` の枠の `chokko` と `DumpKyoteki` の `ouYosu`（`yosu` = Mukau・Machi・Tsuita、着くまでの秒 `byo`、位置 `ichi`、追う先 `saki`、先に狙う将 `nerai`、体が狙う相手 `taisho`）。記録は `TsuitaKyoten`・`DanGoto` と `Ou`・`OuHajime`・`OuTsuita`
 - 窮地の行の省ける欄（#665。`Dankai.Kyuchi`。省いた行は今までどおり。ステージ・人物では分けない）

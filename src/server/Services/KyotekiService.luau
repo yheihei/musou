@@ -45,8 +45,8 @@
 --   将を追う。省いた行と、その将が倒れた・戦場を離れた間は、いちばん近い出撃メンバーを追う（OiteMugenService.oiSakiOf。閉じた門の
 --   手前で待つのも同じ）。体の戦いの相手選びにも渡す（JoninService.setNeraiSho）
 -- - 欄の無い行には何もしない（配置の方針のまま）
--- - 倒せない間の当たりを弾く行（#673。表の hajiku）は、強敵の理由の無敵と一緒に印（JoninService.hajiku）を付け外しする。飛ばず・
---   のけぞらず、弾く火花と音を返すのは JoninKotaiService
+-- - 倒せない間も手応えを返す行（#681。表の tegotae）は、強敵の理由の無敵と一緒に印（JoninService.tegotae）を付け外しする。当たりを
+--   「減らないが当たった」と返すのは JoninService.damage で、光・音・火花・手応えは当てた側（CombatService など）が出す
 --
 -- 窓口
 -- - DumpKyoteki で、強敵ごとの出たか・残り秒・体力・無敵か・去ったか・倒せないか・倒されたかと、記録を JSON で返す。
@@ -182,7 +182,7 @@ local function mitsukeru()
 		local muteki = Kyoteki.mutekiByoOf(jotai.teigi, byo, sunda)
 		if muteki then
 			JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", now + muteki)
-			JoninService.hajiku[jotai.teigi.jonin] = if jotai.teigi.hajiku then true else nil
+			JoninService.tegotae[jotai.teigi.jonin] = if jotai.teigi.tegotae then true else nil
 		end
 		if Kyoteki.zuttoTaosenaiKa(jotai.teigi) then
 			JoninService.taosenai[jotai.teigi.jonin] = true
@@ -213,7 +213,7 @@ local function tokeru(jotai: Jotai)
 	end
 	jotai.taosenai = false
 	JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", nil)
-	JoninService.hajiku[jotai.teigi.jonin] = nil
+	JoninService.tegotae[jotai.teigi.jonin] = nil
 	nokosu("Taoseru", jotai.teigi.jonin)
 	serifu(jotai.teigi.taoseru)
 	print(
@@ -284,7 +284,7 @@ end
 local function taosareta(jotai: Jotai)
 	jotai.taosareta = true
 	JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", nil)
-	JoninService.hajiku[jotai.teigi.jonin] = nil
+	JoninService.tegotae[jotai.teigi.jonin] = nil
 	nokosu("Taosareta", jotai.teigi.jonin)
 	ouOwaru(jotai)
 	local ashidome = jotai.teigi.ashidome
@@ -298,7 +298,7 @@ end
 -- 方針の判断へ戻す。秒で去る時（saru）と、段の効果 JoninKieru で消された時（kieru）の両方が通る
 local function atoshimatsu(jotai: Jotai)
 	ouOwaru(jotai)
-	JoninService.hajiku[jotai.teigi.jonin] = nil
+	JoninService.tegotae[jotai.teigi.jonin] = nil
 	if jotai.butai then
 		local kazu = GundanService.haisoSaseru(jotai.butai)
 		nokosu("Haiso", `{jotai.butai}:{kazu}`)
@@ -405,7 +405,7 @@ local function registerDebugCommands()
 			.. "今残っている無敵の理由 mutekiRiyu（#310。Kyoteki 強敵・Musou 無双の判定の終わりまで）・去ったか satta・"
 			.. "全身のオーラの種類 aura・現れの演出の種類 araware（#331）・"
 			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）・"
-			.. "当たりを弾くか hajiku（#673）・"
+			.. "倒せない間も手応えを返すか tegotae（#681）・"
 			.. "静かに出る行か shizukaniDeru（#406。記録は ShikiSageru・Shirase の代わりに Shizuka）と、記録を JSON で返す。"
 			.. "記録の台詞の並びの行（#369）は Serifu 送った・SerifuShippai・SerifuTobashi 飛ばした（riyu Gekiha 撃破中・"
 			.. "TochakuMachi 到着待ち）・SerifuYame 残りを送らなかった（id は台詞 ID）。段ごとの追い方（#673。表の ou のある行だけ）は"
@@ -440,7 +440,7 @@ local function registerDebugCommands()
 					aura = jotai.teigi.aura,
 					araware = jotai.teigi.araware,
 					taosenai = jotai.taosenai,
-					hajiku = JoninService.hajiku[jotai.teigi.jonin],
+					tegotae = JoninService.tegotae[jotai.teigi.jonin],
 					taosareta = jotai.taosareta,
 					shizukaniDeru = jotai.teigi.shizukaniDeru == true,
 				})

@@ -80,3 +80,24 @@ test("無双だけの将は今までどおり: 判定の終わりまで無敵で
 	Muteki.kakeru(jotai, "Kyoteki", nil)
 	expect(Muteki.ka(jotai, 0)).toBe(false)
 end)
+
+test(
+	"残っている理由がその 1 つだけの間だけ true。ほかの理由が切れたら戻り、自分の期限で切れる（#681）",
+	function()
+		local jotai: Muteki.Jotai = {}
+		Muteki.kakeru(jotai, "Kyoteki", 70)
+		expect(Muteki.dakeKa(jotai, "Kyoteki", 0)).toBe(true)
+		-- 乱舞の途中は 2 つ残るので false。乱舞の期限が切れたら、外していなくても true に戻る
+		Muteki.kakeru(jotai, "Musou", 34)
+		expect(Muteki.dakeKa(jotai, "Kyoteki", 33)).toBe(false)
+		expect(Muteki.dakeKa(jotai, "Kyoteki", 34)).toBe(true)
+		-- 自分の期限ちょうどで切れる
+		expect(Muteki.dakeKa(jotai, "Kyoteki", 70)).toBe(false)
+	end
+)
+
+test("理由が無いか、残っているのがほかの理由だけなら false（#681）", function()
+	expect(Muteki.dakeKa(nil, "Kyoteki", 0)).toBe(false)
+	expect(Muteki.dakeKa({}, "Kyoteki", 0)).toBe(false)
+	expect(Muteki.dakeKa({ Musou = 12 }, "Kyoteki", 0)).toBe(false)
+end)

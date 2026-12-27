@@ -540,9 +540,6 @@ type Kotai = {
 	-- 最後に受けた当たり（os.clock の時刻・反応・吹き飛ばす強さ・当たりの種類）。持ち場に留めている将が持ち場の外へ出た時の
 	-- 記録に書く（#447。onDamaged が書く）
 	saigoUke: { at: number, reaction: string, force: number, kogeki: string? }?,
-	-- 当たりを弾く火花と音を最後に出した時刻（hajikuWoDasu。#673）
-	hajikuAt: number?,
-	hajikuOtoAt: number?,
 	-- 持ち場に留めている将（#447）の、前の判断で持ち場から留める半径の外にいたか soto・持ち場へ歩いて戻っているか modoru・
 	-- 外へ出た時の記録 deta とその時刻 detaAt（JoninKotaiService.tomeruKoeWoKaku・tomeruDeUgoku。留めていなければ nil）
 	tomeruYosu: { soto: boolean, modoru: boolean, deta: { [string]: any }?, detaAt: number? }?,
@@ -859,11 +856,11 @@ JoninKotaiService.hitKarada = hitKarada
 -- 将の個体 id に、将を止めない当たりを当てる（味方軍の将の加勢の型 engunAiteOf と、付いてくる人物の攻撃。#215）。
 -- 下忍の体の斬り（semeAtaru）と同じ反応（のけぞらせず押し戻すだけ。飛んでいる・倒れている・起き上がる間はダメージだけ。型は
 -- 止めない）を添えて、将への正規の被ダメージの受け口（JoninService.damage）へ防御で軽減する前の威力 power を渡し、体力が
--- 減ったら白く光らせて命中の音を鳴らす。当たりの種類（kogeki）を付けないので構えでは防がれず、攻撃したプレイヤーも渡さない
--- （撃破数に数えず、将の狙う相手も変えない）。威力と当てる回数は呼ぶ側が決める（ここでは変えない）。moto は当てた側の名札。
--- 与えたダメージを返す（当たらなければ 0）
+-- 減ったら白く光らせて命中の音を鳴らす（倒せない強敵は、減らなくても当たったと返せば同じに出す。表の欄 tegotae。#681）。当たりの種類
+-- （kogeki）を付けないので構えでは防がれず、攻撃したプレイヤーも渡さない（撃破数に数えず、将の狙う相手も変えない）。威力と当てる回数は
+-- 呼ぶ側が決める（ここでは変えない）。moto は当てた側の名札。与えたダメージを返す（減らなければ 0）
 function JoninKotaiService.shoWoUtsu(id: string, power: number, origin: Vector3, moto: string): number
-	local amount = JoninService.damage(
+	local amount, _, _, atatta = JoninService.damage(
 		id,
 		power,
 		nil,
@@ -871,7 +868,7 @@ function JoninKotaiService.shoWoUtsu(id: string, power: number, origin: Vector3,
 		moto
 	)
 	local teki = kotaiOf[id]
-	if amount > 0 and teki then
+	if (amount > 0 or atatta) and teki then
 		Vfx.hit(teki.model)
 		playHitSound(teki.root.Position)
 	end
@@ -4044,8 +4041,9 @@ end
 -- のけぞりの攻撃として渡し、空中なら上へ浮かせ直した）。飛んでいるかは、斬った時でなく onDamaged に届いた時の状態で決める
 -- （hit の dakeIfBusy。damaged は遅れて届くので、同じフレームにプレイヤーが打ち上げると、斬った時は立っていても届く前に
 -- 飛び始め、打ち上げを上へ 8 の浮き直しに替えていた）。斬りかかった体を最後に攻撃してきた相手として覚える（プレイヤーに
--- AttackerMemory 秒以内に攻撃されていれば、プレイヤーを覚えたままにする）。当てたら true
-local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: Model): boolean
+-- AttackerMemory 秒以内に攻撃されていれば、プレイヤーを覚えたままにする）。当てたら true。トップレベルのローカルを増やさないよう、
+-- モジュールの表に持つ
+function JoninKotaiService.semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: Model): boolean
 	if kotaiOf[kotai.id] ~= kotai or kotai.dying or StageService.getPhase() ~= "Battle" then
 		return false
 	end
@@ -4059,18 +4057,20 @@ local function semeAtaru(kotai: Kotai, butaiId: string, origin: Vector3, model: 
 		kotai.lastAttacker = model
 		kotai.lastAttackedAt = now
 	end
-	-- 無敵の間（無双の予兆から判定の終わりまで）は減らないので、光と音も出さない。プレイヤーの攻撃と同じ
-	if not JoninService.isMuteki(kotai.id) then
-		Vfx.hit(kotai.model)
-		playHitSound(kotai.root.Position)
-	end
-	JoninService.damage(
+	-- 無敵の間（無双の予兆から判定の終わりまで）は減らないので、光と音も出さない。倒せない強敵は、減らなくても当たったと返せば出す
+	-- （表の欄 tegotae。#681）。プレイヤーの攻撃と同じ
+	local muteki = JoninService.isMuteki(kotai.id)
+	local _, _, _, atatta = JoninService.damage(
 		kotai.id,
 		power,
 		nil,
 		{ reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true },
 		"Hei:" .. butaiId
 	)
+	if not muteki or atatta then
+		Vfx.hit(kotai.model)
+		playHitSound(kotai.root.Position)
+	end
 	return true
 end
 
@@ -4105,7 +4105,7 @@ local function tankiMatoList(): { EnemyService.TankiMato }
 				root = kotai.root,
 				radius = kotai.radius,
 				ataru = function(butaiId: string, origin: Vector3, model: Model): boolean
-					return semeAtaru(kotai, butaiId, origin, model)
+					return JoninKotaiService.semeAtaru(kotai, butaiId, origin, model)
 				end,
 				waku = if tanki then nil else Config.Engun.HeiWaku,
 			})
@@ -4172,27 +4172,12 @@ local function onKogekiKikai(player: Player, action: string)
 	end
 end
 
--- 倒せない強敵の個体 kotai が、当たり hit を弾く（#673。表の欄 hajiku）。攻撃元の側へ散る火花と、弾く音を、間隔をあけて出す
--- （値は Config の Kyoteki 節の Hajiku）。attacker は当てたプレイヤー（兵と将の当たりは nil。音は出さず、火花も減らす）
-function JoninKotaiService.hajikuWoDasu(kotai: Kotai, hit: JoninService.Hit, attacker: Player?, now: number)
-	local p = Config.Kyoteki.Hajiku
-	local root = kotai.root
-	if now - (kotai.hajikuAt or 0) >= (if attacker then p.Kankaku else p.HokaKankaku) then
-		kotai.hajikuAt = now
-		local direction = require(ReplicatedStorage.Shared.Oshimodoshi).direction
-		Vfx.hajiku(root.Position, direction(root.Position, hit.origin, root.CFrame.LookVector), kotai.radius)
-	end
-	if attacker and now - (kotai.hajikuOtoAt or 0) >= p.OtoKankaku then
-		kotai.hajikuOtoAt = now
-		SoundPlayer.playAt(p.Oto[random:NextInteger(1, #p.Oto)], root)
-	end
-end
-
 -- 攻撃を受けたら、体力を合わせてから反応を始める。攻撃したプレイヤーを覚え（狙う相手の選択に使う）、
 -- 吹き飛びか打ち上げで飛ぶか、のけぞったら出している型をやめる。出している型が明示的に耐える間なら踏ん張らせ、
 -- 下忍の体の斬りはのけぞらせずに押し戻すだけにする。のけぞりの窓が踏ん張る間に入ったら、次の型を選べる時刻を早める
--- （Hirumi.tsugiKata。#99 の PM判断 2026-10-30）。倒せない間の、当たりを弾く強敵は、反応を始めずに弾く（型も歩きも止めない）
-local function onDamaged(id: string, amount: number, hit: JoninService.Hit?, attacker: Player?)
+-- （Hirumi.tsugiKata。#99 の PM判断 2026-10-30）。倒せない強敵も、体力が減らないだけで反応は同じ（#681）。トップレベルのローカルを
+-- 増やさないよう、モジュールの表に持つ
+function JoninKotaiService.onDamaged(id: string, _amount: number, hit: JoninService.Hit?, attacker: Player?)
 	local kotai = kotaiOf[id]
 	local jonin = JoninService.get(id)
 	if not kotai or not jonin then
@@ -4205,11 +4190,6 @@ local function onDamaged(id: string, amount: number, hit: JoninService.Hit?, att
 			kotai.lastAttacker = attacker
 			kotai.lastAttackedAt = now
 		end
-	end
-	if hit and amount <= 0 and JoninService.hajiku[id] and not kotai.dying then
-		kotai.saigoUke = { at = now, reaction = "Hajiku", force = 0, kogeki = hit.kogeki }
-		JoninKotaiService.hajikuWoDasu(kotai, hit, attacker, now)
-		return
 	end
 	-- 下忍の体の斬りは、届いた時に飛んでいる・倒れている・起き上がる間ならダメージだけにする（semeAtaru）
 	if hit and hit.dakeIfBusy then
@@ -4987,7 +4967,7 @@ local function registerDebugCommands()
 			local atatta = 0
 			for _ = 1, n do
 				local origin = kotai.root.Position + kotai.root.CFrame.LookVector * 4
-				if semeAtaru(kotai, butaiId, origin, kotai.model) then
+				if JoninKotaiService.semeAtaru(kotai, butaiId, origin, kotai.model) then
 					atatta += 1
 				end
 			end
@@ -5297,7 +5277,7 @@ function JoninKotaiService.start()
 	-- 飛んでいる個体の光線を、ほかの個体に当てない
 	Hanno.excludeFolder(folder)
 
-	JoninService.damaged:Connect(onDamaged)
+	JoninService.damaged:Connect(JoninKotaiService.onDamaged)
 	JoninService.defeated:Connect(onDefeated)
 	-- 敵のガード（#108）。構えの正面で受ける入口と、プレイヤーの攻撃の段の開始ごとの抽選
 	JoninService.setGuardProvider(tekiGuardWoUkeru)

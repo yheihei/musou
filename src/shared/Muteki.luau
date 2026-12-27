@@ -48,4 +48,11 @@ function Muteki.riyuOf(jotai: Jotai?, now: number): { string }
 	return list
 end
 
+-- 時刻 now に残っている理由が riyu だけか（#681）。強敵の無敵だけの間は「当たったが減らない」、乱舞の途中や戦場を離れる間（ほかの
+-- 理由も残っている）は「当たらない」と分けるのに使う
+function Muteki.dakeKa(jotai: Jotai?, riyu: string, now: number): boolean
+	local list = Muteki.riyuOf(jotai, now)
+	return #list == 1 and list[1] == riyu
+end
+
 return Muteki

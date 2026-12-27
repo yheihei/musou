@@ -32,7 +32,7 @@
   - 確かめ方: `SoundService.Bgm` の Attribute の `Kyoku`（戦闘の曲の Sound の名前）・`Volume`・`Scene`
 - 演出の間だけ曲を下げるときは `src/client/BgmOnryo.luau` の `sageru` に名前と倍率を渡す（#632。曲の Sound を SoundGroup `BgmOnryo` に束ね、その音量だけを動かす。場面の切り替えのフェードとはぶつからない）。自分の奥義では、発動から最後の一撃の 0.2 秒後まで 0.5 倍（名前 `Ougi`。#634）、最後の一撃の直前 0.18 秒は 0.25 倍にする（名前 `OugiMa`。#642）。続けて出した奥義と危機の間は下げない。途中で戻す時は `modosu`。敵将の討ち取りでは 0.45 倍を約 1.2 秒、首領の最後の一撃では 0.3 倍を約 1.9 秒（名前 `Uchitori`。#635）
 - 門が開く音（#675）は、`MonService.akeru` が門の状態を変えた時に、扉の場所で 1 回鳴らす（登録表の `MonHiraku`。どのステージの門も同じ）。効果音ごとの届く距離は `Config.luau` の Sound 節の `Todoku`（省くと共通の距離）
-- 門・橋の爆破・鬨の声・強敵の登場と弾きの音（#673〜#675。`assets/oto/kukyo`。素材なしの計算の合成で、Codex が作った）
+- 門・橋の爆破・鬨の声・強敵の登場の音（#673〜#675。`assets/oto/kukyo`。素材なしの計算の合成で、Codex が作った）
   - 橋の爆破は `Config.HashiOchi.Miseba.Oto` の並びを、爆ぜる時刻からの秒で鳴らす。導火線（2.2 秒。終わりの 0.12 秒は無音）→ 爆発（山 0.005・0.256・0.46 秒。`Miseba.Bakuhatsu` の `Okure` をこれに合わせてある）→ 折れる → 水柱 → 鬨の声
   - 強敵の登場 `KyotekiDeru` は、段の表の強敵の欄 `deruOto` に名前を書いた行だけ、現れた所で 1 回鳴らす。「強敵 現る」の知らせの太鼓とは別
 - 環境音（#338）は `src/shared/Sounds.luau` の `kankyo` の表に、BGM の場面ごとに登録表の名前で置く（鳴らし続ける音と、時々鳴らす音。音量は `Config.luau` の Sound 節の `Volume`、上げ下げの秒と時々鳴らす間隔は同じ節の `Kankyo`）。BgmController が BGM と同じ場面を `SoundPlayer.setKankyo` に渡し、その場面の間だけ本人に鳴らす。今はロビーの庭の音（池へ注ぐ水 `NiwaMizu`・鳥の声 `NiwaTori` が鳴り続け、鹿威しの一打 `NiwaShishiodoshi` が 14〜24 秒おき）だけで、出撃してイベントシーン・戦闘の場面になると `Fade` 秒で下げて止まる。場所には依らない。音量はロビーの曲（0.3）より小さい。素材は Pro Sound Effects（Creator Store の名前と説明から選んだ。まだ誰も聞いていない。鹿威しそのものの素材は無く、柔らかく響く木の一打で代えている）。鳴らしている場面は `SoundService.Kankyo` の Attribute `Scene`（環境音の無い場面は空）、各 Sound の `IsPlaying`・`Volume` で確かめる。アセット ID を 0 にした効果音は欄だけで鳴らさない

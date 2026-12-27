@@ -203,10 +203,8 @@ local definitions: { [string]: Definition } = {
 	HashiMizu = jisaku(108485731317304, "hashi mizu", 1.56),
 	-- 遠くの大軍の鬨の声（山は 1.53 秒）
 	TokiNoKoe = jisaku(112856706100797, "toki no koe", 3.56),
-	-- 倒せない強敵が現れる音（低い息から 0.5 秒で狐火が立つ。段の表の強敵の欄 deruOto）と、強敵が当たりを弾く音の別テイク 2 本（#673）
+	-- 倒せない強敵が現れる音（#673。低い息から 0.5 秒で狐火が立つ。段の表の強敵の欄 deruOto）
 	KyotekiDeru = jisaku(77508613267051, "kyoteki deru", 1.51),
-	Hajiku1 = jisaku(79410877729425, "hajiku 1", 0.3),
-	Hajiku2 = jisaku(123892309129652, "hajiku 2", 0.32),
 	-- 毒の手裏剣の振り（細い筒のような風切りとシューという音）。敵将カルマの瞳術の閃きに使う（酉花の振りは DokuFuri）
 	DokuSwing = proSoundEffects(9125647857, "Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX)", 0.7),
 	-- 毒の手裏剣の命中（小さい水音）

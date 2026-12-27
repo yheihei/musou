@@ -484,9 +484,10 @@ local function hitOne(
 	local landed
 	local killed = false
 	if joninId then
-		-- 上忍と首領は、威力（技の倍率 × 攻撃）を被ダメージの受け口が防御で軽減する
-		local amount = JoninService.damage(joninId, hit.Power * attack, player, reaction)
-		landed = amount > 0
+		-- 上忍と首領は、威力（技の倍率 × 攻撃）を被ダメージの受け口が防御で軽減する。倒せない強敵は、体力が減らなくても当たったと
+		-- 返せば（表の欄 tegotae。#681）、普通の将と同じ光・音・火花・手応えを出す
+		local amount, _, _, atatta = JoninService.damage(joninId, hit.Power * attack, player, reaction)
+		landed = amount > 0 or atatta == true
 	else
 		landed = EnemyService.damage(model, Stats.damage(hit.Power, attack, 0), player, reaction)
 		killed = landed and not EnemyService.isAlive(model)
@@ -1545,8 +1546,8 @@ function CombatService.start()
 				local joninId = JoninKotaiService.idOf(target.ref)
 				local landed
 				if joninId then
-					local amount = JoninService.damage(joninId, 1, player, hit, "Sonota:Madoguchi")
-					landed = amount > 0
+					local amount, _, _, atatta = JoninService.damage(joninId, 1, player, hit, "Sonota:Madoguchi")
+					landed = amount > 0 or atatta == true
 				else
 					landed = EnemyService.damage(target.ref, 1, player, hit)
 				end

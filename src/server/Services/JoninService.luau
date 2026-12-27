@@ -706,8 +706,9 @@ end
 JoninService.kieta = {} :: { [string]: boolean }
 -- 最後まで倒せず去りもしない強敵の印（#657。KyotekiService が現れた時に付け、出撃が終わると消える）
 JoninService.taosenai = {} :: { [string]: boolean }
--- 倒せない間、当たりを弾く強敵の印（#673。KyotekiService が付け外しし、出撃が終わると消える）
-JoninService.hajiku = {} :: { [string]: boolean }
+-- 倒せない間も、当たりの手応えを普通の将と同じに返す強敵の印（#681。体力だけ減らない。damage の 4 つ目の返り値。KyotekiService が
+-- 付け外しし、出撃が終わると消える）
+JoninService.tegotae = {} :: { [string]: boolean }
 -- 消える時の煙の種類（kesu の kemuri。段の表の JoninKieru の欄。#415 の side②）。無ければ幻の紫の煙
 JoninService.kieKemuri = {} :: { [string]: string }
 -- 将が最後に倒れた時の、倒した人の UserId（撃破の帰属。人が倒していなければ nil）と時刻（os.clock）。将の ID から引く（#635。
@@ -839,6 +840,8 @@ end
 -- 与えたダメージ（実際に減った体力。damaged で知らせる量も同じ）と、これで倒れたかを返す。いないか倒れていれば 0 と false。
 -- 個体が構えの正面で防いだら（#108 の PM判断 2026-11-04 20:48）、減らさず、反応も起こさず（damaged も知らせない）、0 と false と3つ目の true を返す。
 -- 呼ぶ側は 0 を当たらなかったものとして扱う（CombatService の奥義ゲージ・当たりの音・火花・毒は出ない。撃破にも数えない）。
+-- 4つ目は、体力は減らないが当たったか（#681）。手応えを返す強敵（JoninService.tegotae）が、強敵の理由だけで無敵の間に true。呼ぶ側は
+-- 0 でも当たったものとして光・音・火花・手応えを出す。無双の途中や戦場を離れる間（ほかの理由の無敵）は、今までどおり当たらない
 -- 前は体力で切る前の値を返して知らせ、止めの一撃では首領戦の記録（HonjinBunriService）の damage に超過分が入った。
 -- moto は当てた側の名札（setHealth へそのまま渡す。確認用の集計だけが読む）
 function JoninService.damage(
@@ -847,7 +850,7 @@ function JoninService.damage(
 	attacker: Player?,
 	hit: Hit?,
 	moto: string?
-): (number, boolean, boolean?)
+): (number, boolean, boolean?, boolean?)
 	local jonin = find(id)
 	-- 決着の演出の間は、飛んでいた攻撃が当たっても減らさない（#126）
 	if not jonin or Jonin.isDefeated(jonin) or power <= 0 or StageService.getPhase() == "Ketchaku" then
@@ -857,10 +860,17 @@ function JoninService.damage(
 	if JoninService.ridatsu[id] then
 		return 0, false
 	end
-	-- 無敵の間は減らさず、当たったことだけ知らせる（個体は踏ん張りの波紋を見せる）
+	-- 無敵の間は減らさず、当たったことだけ知らせる（個体は、のけぞり・吹き飛び・踏ん張りの反応を始める）
 	if JoninService.isMuteki(id) then
 		damagedEvent:Fire(id, 0, hit, attacker)
-		return 0, false
+		return 0,
+			false,
+			false,
+			JoninService.tegotae[id] == true and require(ReplicatedStorage.Shared.Muteki).dakeKa(
+				mutekiMade[id],
+				"Kyoteki",
+				os.clock()
+			)
 	end
 	local fusegu = guardProvider
 	if hit and fusegu and fusegu(id, hit, attacker) then
@@ -1712,7 +1722,7 @@ end
 local function clear()
 	table.clear(JoninService.kieta)
 	table.clear(JoninService.taosenai)
-	table.clear(JoninService.hajiku)
+	table.clear(JoninService.tegotae)
 	table.clear(JoninService.neraiSho)
 	table.clear(JoninService.ridatsu)
 	table.clear(JoninService.hanareta)

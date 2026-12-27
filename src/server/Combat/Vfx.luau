@@ -103,7 +103,6 @@ local SLASH_LIFETIME = 0.15
 -- 名前と、体の縁から攻撃元の側へ出す距離（スタッド）。色と大きさは Config の HibanaHade.Hamon の Funbari・TekiGuard
 local FUNBARI_NAME = "Funbari"
 local TEKI_GUARD_NAME = "TekiGuard"
-local HAJIKU_NAME = "Hajiku"
 local UKE_OUT = 0.3
 -- 投げた手裏剣（#49）。クライアントが写す武器のモデルの ID
 local SHURIKEN_BUKI = "Shuriken"
@@ -1173,14 +1172,13 @@ local function hibanaHade(model: Model, moto: Vector3, hantei: Hantei, akusento:
 	container.Parent = workspace
 end
 
--- 受けた側の印（踏ん張り・敵のガード・弾いた火花）を、胸 chest から攻撃元の側 toward（水平の単位ベクトル）の体の縁に出す。radius は
--- 体の半径、muki は飛沫が跳ねる向き（輪だけの印は省く）
-local function ukeNoShirushi(name: string, chest: Vector3, toward: Vector3, radius: number, muki: Vector3?)
+-- 受けた側の印（踏ん張り・敵のガード）を、胸 chest から攻撃元の側 toward（水平の単位ベクトル）の体の縁に出す。radius は体の半径
+local function ukeNoShirushi(name: string, chest: Vector3, toward: Vector3, radius: number)
 	local flat = Vector3.new(toward.X, 0, toward.Z)
 	if flat.Magnitude < 1e-6 then
 		return
 	end
-	shirushi(name, name, chest + flat.Unit * (radius + UKE_OUT), muki).Parent = workspace
+	shirushi(name, name, chest + flat.Unit * (radius + UKE_OUT), nil).Parent = workspace
 end
 
 -- 踏ん張りの見た目（#99 の PM判断 2026-10-23。のけぞらない状態の上忍・首領と、のけぞりの窓（Hirumi）で踏ん張る間の
@@ -1195,11 +1193,6 @@ end
 -- 白い光と命中の印は出さない）
 function Vfx.tekiGuard(chest: Vector3, toward: Vector3, radius: number)
 	ukeNoShirushi(TEKI_GUARD_NAME, chest, toward, radius)
-end
-
--- 倒せない強敵が当たりを弾いた見た目（#673）。攻撃元の側へ散る火花を出す
-function Vfx.hajiku(chest: Vector3, toward: Vector3, radius: number)
-	ukeNoShirushi(HAJIKU_NAME, chest, toward, radius, toward)
 end
 
 -- 派手な版の煙玉の炸裂（C4）。今までより濃い灰色の外の玉を判定の半径の手前まで広げ、内に暗い玉を足して煙に厚みを付け、

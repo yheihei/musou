@@ -610,8 +610,10 @@ export type Kyoteki = {
 	-- 止まらずに来る（ChokkoService。追手の tsukiKyoten と同じ）。入ったら nerai の将（味方の将か首領。本人の ID）を追い、省くか狙えない間は
 	-- 近い出撃メンバーを追う。okure の間は今の所にとどまって戦う。行の無い段は前の行のまま。省くと配置の方針のまま
 	ou: { [string]: KyotekiOu }?,
-	-- 倒せない間は、当たっても飛ばず・のけぞらず、弾く音と火花を返すか（#673）。省くと今までどおり
-	hajiku: boolean?,
+	-- 倒せない間も、当てた手応え（白い光・当たりの音・火花・体の止め・奥義のゲージ）を普通の将と同じに返すか（#681 の本人の指摘 2026-12-27
+	-- 「被弾音は普通のものにして」）。体力だけは減らない。のけぞり・吹き飛びは、書かなくても普通の将と同じ。乱舞の途中は、普通の将と同じく
+	-- 手応えなし。省くと、倒せない間は手応えなし（#249 のまま）
+	tegotae: boolean?,
 	-- 現れた時に、その場所で鳴らす音（Sounds.luau の名前。#675）。知らせ「強敵 現る」の太鼓とは別に鳴る。省くと鳴らさない
 	deruOto: string?,
 }
@@ -1276,7 +1278,8 @@ local definitions: { [string]: Teigi } = {
 				mitame = "Fukuhei",
 			},
 		},
-		-- 残り 1 分半で北から来る咲耶と狐白は倒せず、去りもしない。当たっても弾く（hajiku）。「強敵 現る」と士気の下げは咲耶の 1 回だけ。
+		-- 残り 1 分半で北から来る咲耶と狐白は倒せず、去りもしない。当てれば普通の将と同じに怯み、体力だけ減らない（tegotae。#681）。
+		-- 「強敵 現る」と士気の下げは咲耶の 1 回だけ。
 		-- 船待ちの間は咲耶が岩爺を、狐白がプレイヤーを追う。関の段からは、関が開くたびに遅れて次の拠点へ来て、2 人ともプレイヤーを追う（手早く
 		-- 抜ければ会わず、もたつくと挟まれ、船の前では必ず追いつく。岩爺を狙い続けると、見ていない所で倒れて負ける）
 		kyoteki = {
@@ -1284,7 +1287,7 @@ local definitions: { [string]: Teigi } = {
 				jonin = "KariSakuyaNe",
 				byoDeSaru = false,
 				aura = "Kyoteki",
-				hajiku = true,
+				tegotae = true,
 				deruOto = "KyotekiDeru",
 				ou = {
 					Funamachi3 = { kyoten = "HashiMukou", nerai = "KariGanziKo" },
@@ -1299,7 +1302,7 @@ local definitions: { [string]: Teigi } = {
 				byoDeSaru = false,
 				aura = "Kyoteki",
 				shizukaniDeru = true,
-				hajiku = true,
+				tegotae = true,
 				ou = {
 					Funamachi3 = { kyoten = "HashiMukou" },
 					Seki1 = { kyoten = "Kawa1", okure = 20 },
