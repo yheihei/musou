@@ -2,7 +2,7 @@
 -- ステージの結果の画面（#636 の PM判断 2026-12-25 で作り直した）。Remotes.StageResult を受けて KekkaGamen に書かせ、順に出す。
 -- ここは、いつ出していつ閉じるか、残りを飛ばす入力、次の行動（ロビーへ戻る）の押し方だけを持つ。見た目と出すものは KekkaGamen、
 -- 並びと時刻は ReplicatedStorage.Shared.KekkaNarabi、文は ReplicatedStorage.Shared.ResultMessage、値は Config.luau の Kekka 節。
--- 評価の印「天・地・人」はサーバーが決めて結果に載せる（ReplicatedStorage.Shared.Hyoka）。
+-- 評価の印「S・A・B・C」はサーバーが決めて結果に載せる（ReplicatedStorage.Shared.Hyoka）。
 --
 -- - 出すのは StageResult を受けた人（出撃して残っているメンバー）だけ。待機中の人には届かないので出さない
 -- - StageResult と PartyState（PartyClient）は届く順が決まっていない。両方がそろってから開き、開いた時から流す。フェーズが

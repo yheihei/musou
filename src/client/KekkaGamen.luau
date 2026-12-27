@@ -12,7 +12,7 @@
 -- - 立ち絵は公式原画の透過版（KaoGraphic.tachieOf）をそのまま置き、地は原画の地の色（KaoGraphic.jiOf）。胸から下の絵の切れ目は
 --   下から上がる墨で隠す。敗北は、右の面の上に墨を重ねて沈める
 -- - 確認用に、ScreenGui の Attribute で読める。Nagashi は始めから流した回数、Dan は今の段、Tobashita は残りを飛ばしたか、
---   Hyoka は出した印（Ten・Chi・Jin。出さなければ無し）、Kata と Bairitsu は配置の型と倍率
+--   Hyoka は出した印（S・A・B・C。出さなければ無し）、Kata と Bairitsu は配置の型と倍率
 
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
@@ -48,9 +48,11 @@ local KAZOE_OTO = "KekkaKazoe"
 local MATOME_OTO = { "KekkaHanko", "KekkaTome" }
 local susumi = KekkaNarabi.susumi
 
--- 評価の印の字（英語の表示でも同じ字）と、印の一辺に対する字の大きさ、傾き（度）
-local HANKO_JI: { [string]: string } = { Ten = "天", Chi = "地", Jin = "人" }
-local HANKO_JI_BAI = 0.66
+-- 評価の印の字（英語の表示でも同じ字）と、印の一辺に対する字の大きさ（欧文の大文字は字の枠より小さいので、1 より大きい）、
+-- 字を上げる分（欧文は枠の中で下に寄る）、傾き（度）
+local HANKO_JI: { [string]: string } = { S = "S", A = "A", B = "B", C = "C" }
+local HANKO_JI_BAI = 1.1
+local HANKO_JI_AGE = 0.04
 local HANKO_KATAMUKI = -6
 -- 印の飛沫。中心からの向き（度）と、散る距離・大きさ（印の一辺に対する割合）
 local SHIBUKI = {
@@ -380,6 +382,7 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 	-- 評価の印。朱の角印に白抜きの 1 字と、捺した時の光と飛沫
 	local hankoScale: UIScale = Ui.create("UIScale", {})
 	local hankoJi = MakiKit.tate("Ji")
+	hankoJi.frame.Position = UDim2.fromScale(0, -HANKO_JI_AGE)
 	hankoJi.frame.Size = UDim2.fromScale(1, 1)
 	hankoJi.frame.ZIndex = 2
 	local hankoWaFuchi = MakiKit.fuchi(4, IRO.Kami)
@@ -835,11 +838,11 @@ function KekkaGamen.build(onOwari: (tobashita: boolean) -> ()): Gamen
 		sho.kazu.Text = tostring(taishosu or 0)
 		toki.kazu.Text = ResultMessage.formatElapsed(kekka.elapsed)
 		kizu.kazu.Text = tostring(math.floor((hidan or 0) + 0.5))
-		-- 印の光と飛沫は、天だけ金にする
-		local ten = hyoka == "Ten"
-		hankoHikari.BackgroundColor3 = if ten then IRO.Kin else IRO.Kami
+		-- 印の光と飛沫は、S だけ金にする
+		local saijo = hyoka == "S"
+		hankoHikari.BackgroundColor3 = if saijo then IRO.Kin else IRO.Kami
 		for _, item in tsubu do
-			item.BackgroundColor3 = if ten then IRO.Kin else IRO.Shu
+			item.BackgroundColor3 = if saijo then IRO.Kin else IRO.Shu
 		end
 
 		local images: { Instance } = { haikei }

@@ -32,7 +32,7 @@
 --   受け付けるのは戦闘のフェーズの間の最初の1回だけ。時間切れはここで決め、ほかの勝敗は ShohaiService が判定して呼ぶ
 -- - 勝ったら、出撃して残っている全員にクリアを記録し（対象は Progress.clearTargets。抜けた人と待機中の人は入れない）、
 --   新しく開放したステージを StageResult のメンバーごとに書く
--- - 勝った時は、本人の数（撃破数・討ち取った敵将・時間・受けた傷）から出撃の評価「天・地・人」（ReplicatedStorage.Shared.Hyoka。
+-- - 勝った時は、本人の数（撃破数・討ち取った敵将・時間・受けた傷）から出撃の評価「S・A・B・C」（ReplicatedStorage.Shared.Hyoka。
 --   #636）を決めて、StageResult のメンバーごとに書く。出た敵将の数は setTekishoProvider で登録した関数（JoninService）に聞く
 -- - 巻物と熟練度は渡さない（#150・#151 の 2026-11-16 の PM判断）。StageResult の character・makimono・jukurendo・newlyLearned は
 --   形を保ち、今のキャラクターと 0 と空を書く。特技の補正の固定（TokugiService.lock）は呼ぶが、能力値には足されない

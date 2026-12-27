@@ -2943,8 +2943,9 @@ export type HyokaKijun = {
 	ShoWariai: number,
 	Soku: { number },
 	Kizu: { number },
-	Ten: number,
-	Chi: number,
+	S: number,
+	A: number,
+	B: number,
 }
 
 export type HyokaSection = HyokaKijun & {
@@ -19431,7 +19432,7 @@ local Config: Config = {
 		TitleIn = 0.25, -- 勝敗の表示が大きな文字から収まる秒数
 	},
 
-	-- 出撃の評価「天・地・人」（#636 の PM判断 2026-12-25。全部仮の値で、遊んで決める）。計算は Hyoka.luau。
+	-- 出撃の評価「S・A・B・C」（#636。全部仮の値で、遊んで決める）。計算は Hyoka.luau。
 	-- 境目の表は、1 つ届くごとに 1 点
 	Hyoka = {
 		Bu = { 60, 100 }, -- 武。1 分あたりの撃破数がこの数以上
@@ -19440,8 +19441,9 @@ local Config: Config = {
 		ShoWariai = 0.5, -- 将。戦場に出た敵将の、この割合以上で 2 点
 		Soku = { 0.5, 0.3 }, -- 速。かかった時間 ÷ 制限時間がこの割合以下
 		Kizu = { 3 }, -- 傷。受けた傷の合計 ÷ 体力の最大がこの数以下
-		Ten = 5, -- 合計がこの点以上で天（満点は 7）
-		Chi = 3, -- 合計がこの点以上で地。届かなければ人
+		S = 5, -- 合計がこの点以上で S（満点は 7）
+		A = 3, -- 合計がこの点以上で A
+		B = 2, -- 合計がこの点以上で B。届かなければ C
 		-- ステージごとの上書き（ステージ ID → 上の値のうち替えるもの）。今は無い
 		Stage = {},
 	},

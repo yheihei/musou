@@ -12,9 +12,10 @@ local SETSU = {
 	ShoWariai = 0.5,
 	Soku = { 0.5, 0.2 },
 	Kizu = { 2 },
-	Ten = 5,
-	Chi = 3,
-	Stage = { Kari = { Bu = { 100 }, Ten = 4 } },
+	S = 5,
+	A = 3,
+	B = 2,
+	Stage = { Kari = { Bu = { 100 }, S = 4 } },
 }
 
 -- どの点も付かない数に、moto の値を重ねる
@@ -63,22 +64,24 @@ test("速と傷は小さいほど点が付く。割る数が 0 なら付けな�
 	expect(tenOf({ hidan = 0, saidai = 0 }).kizu).toBe(0)
 end)
 
-test("点の合計で天・地・人を分ける", function()
+test("点の合計で S・A・B・C を分ける", function()
+	-- 速 1
+	expect(Hyoka.inOf(kazuOf({ elapsed = 300 }), SETSU)).toBe("C")
 	-- 速 2
-	expect(Hyoka.inOf(kazuOf({ elapsed = 60 }), SETSU)).toBe("Jin")
+	expect(Hyoka.inOf(kazuOf({ elapsed = 60 }), SETSU)).toBe("B")
 	-- 速 2・傷 1
-	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0 }), SETSU)).toBe("Chi")
+	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0 }), SETSU)).toBe("A")
 	-- 速 2・傷 1・武 1
-	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0, gekihasu = 10 }), SETSU)).toBe("Chi")
+	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0, gekihasu = 10 }), SETSU)).toBe("A")
 	-- 速 2・傷 1・武 1・将 1
-	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0, gekihasu = 10, taishosu = 1 }), SETSU)).toBe("Ten")
+	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0, gekihasu = 10, taishosu = 1 }), SETSU)).toBe("S")
 end)
 
 test("ステージの上書きは、書いた値だけを替える", function()
 	local kijun = Hyoka.kijunOf("Kari", SETSU)
 	expect(kijun.Bu).toEqual({ 100 })
-	expect(kijun.Ten).toBe(4)
-	expect(kijun.Chi).toBe(3)
-	expect(SETSU.Ten).toBe(5)
-	expect(Hyoka.kijunOf("Nai", SETSU).Ten).toBe(5)
+	expect(kijun.S).toBe(4)
+	expect(kijun.A).toBe(3)
+	expect(SETSU.S).toBe(5)
+	expect(Hyoka.kijunOf("Nai", SETSU).S).toBe(5)
 end)
