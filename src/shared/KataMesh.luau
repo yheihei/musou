@@ -40,6 +40,8 @@ KataMesh.USAPI = "Usapi"
 KataMesh.RIRI_HONE = "RiriHone"
 KataMesh.RIRI = "Riri"
 KataMesh.RIRI_TAMA = "RiriTama"
+-- シンラの右の肩の上に浮く鬼兜（#661）。前は -Z、炎が上（+Y）
+KataMesh.ONI_KABUTO = "OniKabuto"
 
 KataMesh.HYO = {
 	-- 本人の Meshy（2026-12-23。元の絵は公式原画を添えて Codex で描いた 1 体ずつの絵）を 3,000 面へリメッシュし、Open Cloud の
@@ -63,6 +65,9 @@ KataMesh.HYO = {
 			{ na = "AshiR", oya = "Koshi", cf = CFrame.new(-0.25, -0.08, 0) },
 		},
 	},
+	-- 本人の Meshy（2026-12-27。元の絵は公式原画を添えて Codex で描いた鬼兜だけの絵）を 3,000 面へリメッシュし、Model
+	-- 76187418155955 として上げた
+	[KataMesh.ONI_KABUTO] = { mesh = "rbxassetid://75957478334265", texture = "rbxassetid://85910688684248" },
 	-- 本人の Meshy（2026-12-15）で作った古い和釘。600 面へリメッシュし、Open Cloud で Model 70760583150604 として上げた
 	[KataMesh.KUGI] = { mesh = "rbxassetid://81790590618469", texture = "rbxassetid://132349445151905" },
 	-- 本人の Meshy（2026-12-15）で作った、地面から剥がれた岩。600 面へリメッシュし、Model 118388102676966 として上げた

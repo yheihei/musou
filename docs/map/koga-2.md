@@ -125,7 +125,7 @@ z  800 └───────────────────────�
 | 岩爺（味方の首領） | `KariGanziKo` | `honnin` は `KariGanzi`。体は `Ganzi`、型は伊賀2 のまま |
 | 咲耶・狐白（敵。倒せない） | `KariSakuyaNe`・`KariKohakuNe` | `honnin` は `KariSakuya`・`KariKohaku`。体と型は今あるもの |
 | 狐白の分身 2 体 | `KariKohakuBunNe1`・`KariKohakuBunNe2` | 甲賀1 の分身 `KariKohakuBun` と同じ体・型・強さの組 |
-| シンラ | `KariShinra` | 新規。表示は「？？？」。体は #661、型は #662。それまでは暗い赤の下忍の体と共通の型 |
+| シンラ | `KariShinra` | 新規。表示は「？？？」。体は `Shinra`、右の肩の上に鬼兜が浮く（#661。`Config.luau` の `Otomo`）。型は #662、それまでは共通の型 |
 | 於兎・宇迦・コンガ・ゴコウ | 甲賀1 と同じ ID | そのまま |
 | 名の無い将 | `KariNeHira1`〜`2`・`KariNeFuse1`〜`5`・`KariNeJin1`〜`4` | 根の国の下忍の体と共通の型 |
 

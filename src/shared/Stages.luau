@@ -658,13 +658,13 @@ local definitions: { [string]: Stage } = {
 		shiken = true,
 		shikenSentaku = true,
 		rengo = { tekigun = { "Fuma" } },
-		-- シンラの体は #661。書くまでは根の国の下忍の体
 		karada = {
 			KariGanziKo = "Ganzi",
 			KariOtoKo = "KariOto",
 			KariUkaKo = "KariUka",
 			KariKongaKo = "Konga",
 			KariGoko = "Goko",
+			KariShinra = "Shinra",
 			KariSakuyaNe = "Sakuya",
 			KariKohakuNe = "Kohaku",
 			KariKohakuBunNe1 = "Kohaku",
