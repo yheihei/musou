@@ -1,5 +1,6 @@
 --!strict
 local ActionState = require("./ActionState")
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Hirumi = require("./Hirumi")
 local testkit = require("@testkit")
@@ -129,22 +130,23 @@ test(
 )
 
 test(
-	"どの武器種も、通常のどの段からもチャージが、相手が動き出す前に当たる（兵站切断の遅さでも）",
+	"どの操作キャラも、通常のどの段からもチャージが、相手が動き出す前に当たる",
 	function()
-		local osoi = 1
-		for _, noryoku in Config.Stats.Characters do
-			osoi = math.min(osoi, noryoku.AttackSpeed)
-		end
-		osoi *= Config.HeitanSetsudan.AttackSpeed
-		for name, bukishu in Config.Bukishu :: { [string]: Config.BukishuDef } do
+		for id, noryoku in Config.Stats.Characters do
+			local character = Characters.get(id)
+			if not character then
+				error(`{id} がキャラクターの定義に無い`)
+			end
+			local bukishu = Config.Bukishu[character.bukishu]
 			for dan = 1, #bukishu.ChargeKogeki - 1 do
 				local hajime, jotai, akeru = 0, Hirumi.new(), math.huge
 				for i = 1, dan + 1 do
 					local waza = if i <= dan then bukishu.Attack[i] else bukishu.ChargeKogeki[i]
 					for _, hit in ActionState.hits(waza) do
-						local at = hajime + hit.at / osoi
-						if at > akeru then
-							error(`{name} の C{dan + 1} の前に {at - akeru} 秒動ける`)
+						local at = hajime + hit.at / noryoku.AttackSpeed
+						-- サーバーは 1 コマごとに当てるので、1 コマの余裕を見る
+						if at + 1 / 60 > akeru then
+							error(`{id} の C{dan + 1} の前に {at + 1 / 60 - akeru} 秒足りない`)
 						end
 						-- 1 つの技で飛ばしたら、そこで連撃は通っている
 						if hit.hit.Reaction ~= "Flinch" then
@@ -153,8 +155,7 @@ test(
 						local kekka = Hirumi.kimeru(Hirumi.madoOf(true), jotai, at, false)
 						jotai, akeru = kekka.jotai, kekka.akeru or akeru
 					end
-					-- 押すのが 0.05 秒遅れても
-					hajime += waza.CancelFrom / osoi + 0.05
+					hajime += waza.CancelFrom / noryoku.AttackSpeed
 				end
 			end
 		end

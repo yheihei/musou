@@ -1591,8 +1591,7 @@ local function hitByKotai(target: Enemy, amount: number, origin: Vector3, now: n
 	Vfx.hit(target.model)
 	target.humanoid:TakeDamage(amount)
 	if not downed and target.humanoid.Health > 0 then
-		local byo = Config.EnemyReaction.KiriFlinch
-		Hanno.react(target.body, { reaction = "Flinch", origin = origin, force = 0, byo = byo }, now)
+		Hanno.react(target.body, { reaction = "Flinch", origin = origin, force = 0 }, now)
 	end
 end
 
