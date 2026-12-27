@@ -4300,6 +4300,48 @@ export type OmosaSection = {
 	OkimonoKumu: number,
 }
 
+-- 遠くに見える敵の大軍（Taigun.luau。値の説明は下の Taigun 節）
+export type TaigunShurui = {
+	Mure: number,
+	Yari: number,
+	Hata: number,
+	Taimatsu: number,
+	Tsuchikemuri: boolean,
+	Futosa: number,
+}
+
+export type TaigunSection = {
+	Chikai: number,
+	Yoyu: number,
+	Tooi: number,
+	RetsuJogen: number,
+	GokeiJogen: number,
+	FadeByo: number,
+	Koma: number,
+	Shurui: { [string]: TaigunShurui },
+	Mure: { Takasa: number, Oku: number, Iro: { number } },
+	Hei: { Takasa: number, Haba: number, Iro: { number } },
+	Yari: { Takasa: number, Haba: number, Iro: { number } },
+	Hata: {
+		Takasa: number,
+		Sao: number,
+		NunoTakasa: number,
+		NunoHaba: number,
+		Iro: { { number } },
+		Yure: number,
+		YureByo: number,
+	},
+	Taimatsu: { Takasa: number, Nagasa: number, Haba: number, Iro: { number } },
+	Tsuchikemuri: {
+		Rate: number,
+		Jumyo: { number },
+		Okisa: { number },
+		Hayasa: { number },
+		Toumei: number,
+		Iro: { number },
+	},
+}
+
 -- 置物の当たり（OkimonoAtariService。値の説明は下の OkimonoAtari 節）
 export type ShogaiSection = {
 	Yuko: boolean,
@@ -4710,6 +4752,7 @@ export type Config = {
 	Shogai: ShogaiSection,
 	TairyokuBar: TairyokuBarSection,
 	Omosa: OmosaSection,
+	Taigun: TaigunSection,
 	Tobidogu: TobidoguSection,
 	UtaretaMuki: UtaretaMukiSection,
 	Tenki: TenkiSection,
@@ -22286,6 +22329,51 @@ local Config: Config = {
 			["96708509511797"] = { r = 0.04, x = 0, z = 0.01 }, -- 紅葉
 			["82368296838638"] = { r = 0.095, x = 0.008, z = 0.007 }, -- 竹（take2）
 			["138557685985590"] = { r = 0.095, x = -0.006, z = -0.004 }, -- 竹（take1）
+		},
+	},
+
+	-- 遠くに見える敵の大軍（#675。列の表と計算は Taigun.luau、描くのは TaigunController）。見た目だけで、当たりも影も無い
+	Taigun = {
+		-- 体が列の正面へこの距離より近い間と、列の裏へ回った間は出さない（スタッド。本当の隊と見間違えない遠さ）。Yoyu は、
+		-- 出し直すまでに余分に離れる距離。Tooi より遠い列も出さない
+		Chikai = 90,
+		Yoyu = 12,
+		Tooi = 800,
+		-- 部品の数の上限。1 列と、同時に出す全部
+		RetsuJogen = 40,
+		GokeiJogen = 150,
+		-- 列が浮かび上がる・消える秒と、旗の揺れと浮かび上がりを書く回数（1 秒あたり）
+		FadeByo = 2.5,
+		Koma = 10,
+		-- 列の種類。Mure は群れの帯の数、Yari は 1 人あたりの槍の数、Hata は旗、Taimatsu は松明の数、Futosa は兵と旗の布の
+		-- 大きさの倍率。Oku は谷の奥の遠い列、Jin は陣、One は尾根の上（空を背にする。帯は無い）
+		Shurui = {
+			Oku = { Mure = 2, Yari = 0, Hata = 4, Taimatsu = 1, Tsuchikemuri = true, Futosa = 1.5 },
+			Jin = { Mure = 3, Yari = 0.5, Hata = 5, Taimatsu = 2, Tsuchikemuri = true, Futosa = 1 },
+			One = { Mure = 0, Yari = 0.5, Hata = 3, Taimatsu = 0, Tsuchikemuri = false, Futosa = 1 },
+		},
+		-- 逆光で黒く沈む色。高さは地面から（スタッド）
+		Mure = { Takasa = 3.7, Oku = 5, Iro = { 30, 21, 21 } },
+		Hei = { Takasa = 5.2, Haba = 2.1, Iro = { 38, 26, 24 } },
+		Yari = { Takasa = 9.5, Haba = 0.28, Iro = { 28, 21, 20 } },
+		-- Yure は布の振れ（度）、YureByo は 1 往復の秒
+		Hata = {
+			Takasa = 12,
+			Sao = 0.32,
+			NunoTakasa = 5.4,
+			NunoHaba = 2.2,
+			Iro = { { 84, 24, 28 }, { 72, 20, 26 } },
+			Yure = 16,
+			YureByo = 2.6,
+		},
+		Taimatsu = { Takasa = 7.6, Nagasa = 1.7, Haba = 1, Iro = { 255, 150, 60 } },
+		Tsuchikemuri = {
+			Rate = 3,
+			Jumyo = { 3, 4.5 },
+			Okisa = { 5, 13 },
+			Hayasa = { 0.5, 1.5 },
+			Toumei = 0.82,
+			Iro = { 120, 92, 74 },
 		},
 	},
 
