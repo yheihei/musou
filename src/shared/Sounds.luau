@@ -192,8 +192,9 @@ local definitions: { [string]: Definition } = {
 	ZanbatoChargeKogeki = proSoundEffects(9120727623, "Whoosh Giant Swish By 6 (SFX)", 1.8),
 	-- 斬馬刀の命中（低い打撃の後に響きが残る）
 	ZanbatoHit = proSoundEffects(9113551901, "Boom Thump Rattling Impacts Light Crunch 3 (SFX)", 1.2),
-	-- 門が開く音（#675。素材は斬馬刀の命中と同じ。遅くして重い木の扉に聞かせる。Config.luau の Sound 節の Hayasa）
-	MonHiraku = proSoundEffects(9113551901, "Boom Thump Rattling Impacts Light Crunch 3 (SFX)", 1.2),
+	-- 門が開く音（#675。素材は斬馬刀の命中と同じ。遅くして重い木の扉に聞かせる。Config.luau の Sound 節の Hayasa。
+	-- 長さは遅くした後の秒）
+	MonHiraku = proSoundEffects(9113551901, "Boom Thump Rattling Impacts Light Crunch 3 (SFX)", 2),
 	-- 毒の手裏剣の振り（細い筒のような風切りとシューという音）。敵将カルマの瞳術の閃きに使う（酉花の振りは DokuFuri）
 	DokuSwing = proSoundEffects(9125647857, "Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX)", 0.7),
 	-- 毒の手裏剣の命中（小さい水音）
