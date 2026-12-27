@@ -138,8 +138,7 @@ local battleByDan: { [string]: { [string]: DanKyoku } } = {
 		-- 船待ち。前の曲は橋が爆ぜる 0.8 秒前に切れ、次の曲の頭は爆ぜた 2.2 秒後（爆ぜるのは段 Goryu の効果 HashiOchi の
 		-- okure 5.5 秒。段の Attribute は serifuSaki で 0.2 秒遅れて替わる）
 		Funamachi = { kyoku = "Iga2Shin", sage = 4.5, muon = 3 },
-		-- 咲耶と狐白が来ても替えない（本人 2026-12-28）。関を抜ける
-		Seki1 = { kyoku = "Iga4" },
+		-- 咲耶と狐白が来ても、関が開いても替えず、最後までこの曲（本人 2026-12-28）
 	},
 }
 
