@@ -116,7 +116,7 @@ z 460│橋向こう│ ─ 関1 ─ │川辺の陣 │ ───／          �
 | `TekiBunshin1`・`TekiBunshin2` | 狐白の分身 `KariKohakuBunNe1`・`2`（`tsuyosa = "Bunshin"`） | コンガを囲む（窮地） | 囲む将のそば | 各 20 | 段3 の間 |
 | `TekiFuse3`〜`5` | 東追頭・西追頭・中追頭 `KariNeFuse3`〜`5` | 谷の奥にいた隊を囲む（窮地） | 囲む将のそば | 各 20 | 段3 の間 |
 | `TekiShinra` | シンラ `KariShinra`（体力 1200。`tsuyosa = "TairyokuNibai"`） | 橋向こうの陣へ | 橋向こうの陣の北 (0, 320) | 30 | 段4 の後 |
-| `TekiJin3`・`TekiJin4` | 三陣頭 `KariNeJin3`・四陣頭 `KariNeJin4` | 船待ちの追手の枠（`TekiJin1`・`2` も使う） | 1 列目の陣 | 各 30 | 段5〜7 の間 |
+| `TekiJin3`・`TekiJin4` | 三陣頭 `KariNeJin3`・四陣頭 `KariNeJin4` | 船待ちと退き道の追手の枠（`TekiJin1`・`2` も使う） | 1 列目の陣。退き道では後ろの拠点 | 各 30 | 段5 から船に乗るまで |
 | `TekiSakuya`・`TekiKohaku` | 咲耶 `KariSakuyaNe`・狐白 `KariKohakuNe`（倒せない。`tsuyosa = "KyotekiOu"`） | 橋向こうの陣へ、その後は退き道を追う | 中の陣 (0, 288)・(0, 238) | 各 45 | 段6 の後 |
 | `TekiGokoSai` | ゴコウ `KariGokoSai` | 防衛 | 岩間の陣 | 30 | 段8 の後 |
 | `TekiShinraSai` | シンラ `KariShinraSai`（体力 1200） | 防衛 | 渡し場の陣 | 30 | 段9 の後 |
