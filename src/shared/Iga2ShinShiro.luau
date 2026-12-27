@@ -1413,8 +1413,6 @@ end
 -- 同じ線（同じ z）に並ぶ門とは、2 つの口の真ん中で分ける（合わせて 1 枚の壁に口が並ぶ。#240）。区画の端に届く側は、
 -- 隅櫓の石垣に少し食い込む所まで。門が 1 つの線は、今までどおり両端とも隅櫓まで
 local function kabeHashiOf(k: Kumi, mon: Mon): (number, number)
-	-- 城の門（石垣・櫓・曲輪の地面）は、南北に抜ける門の形だけを持つ。東西に抜ける門を組めるのは陣の道具（Iga4Jin.luau）
-	assert(not (mon :: any).tate, `門 {mon.id}: 城の道具は東西に抜ける門を組めない`)
 	local sumi = k.kosei.kukakuSizeX / 2 - SUMI_OKU - SUMI_HABA / 2 + 0.5
 	local nishi, higashi = MonKeisan.hashiOf(mon :: any, k.kosei, k.monList :: any)
 	local nishiHashi, higashiHashi = MonKeisan.hashiKa(mon :: any, k.kosei, k.monList :: any)
@@ -2991,8 +2989,17 @@ local function narabiOf(ima: Kosei, enjoSuru: boolean): { Buhin }
 	return k.list
 end
 
+-- 城の道具（ここと Iga3Shiro.luau）は、東西に抜ける門（Mon.luau の tate）を組めない。門の並び mon に混ざっていたら止める（止めないと、
+-- その門だけ黙って抜ける）。組めるのは陣の道具（Iga4Jin.luau）
+function Iga2ShinShiro.tateTomeru(mon: { any })
+	for _, item in mon do
+		assert(not item.tate, `門 {item.id}: 城の道具は東西に抜ける門を組めない`)
+	end
+end
+
 -- 部品の並びを組む（Roblox に依存しない。同じ構成からは同じ並びを返す）
 function Iga2ShinShiro.buhinOf(kosei: Kosei): { Buhin }
+	Iga2ShinShiro.tateTomeru(kosei.mon)
 	return narabiOf(kosei, true)
 end
 

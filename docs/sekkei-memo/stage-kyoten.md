@@ -79,7 +79,7 @@
   - 向きは局所の座標（沿う, 抜ける）で吸収する（`Mon.kyokuOf`・`Mon.kukakuOf`、部品を組む枠は `Mon.yawOf`・`Mon.wakuIchiOf`）。読む側で `tate` を見て分けない
   - 配置の検査（`Haichi.validate`）は、範囲が口を含むこと・区画に収まること・つながりの道が口をくぐることも見る。範囲の外を通るつながりは、壁を抜けると数えない
   - 地形（`YamaChikei` の `MON` の行）にも同じ値を書く。違うと区画の道具と景色の道具が止まる。口の前後の地面は平らにする（道が口を斜めに抜ける時は、両どなりの拠点と門の高さをそろえる。`mihari` の `monZure` が 0）
-  - 伊賀2・伊賀3 の城の道具は東西に抜ける門を組めない（`Iga2ShinShiro` が止める）。組めるのは陣の道具（`Iga4Jin`。甲賀1・甲賀2 も使う）
+  - 伊賀2・伊賀3 の城の道具は東西に抜ける門を組めない（`Iga2ShinShiro.tateTomeru` が止める）。組めるのは陣の道具（`Iga4Jin`。甲賀1・甲賀2 も使う）
   - 窓口は `DumpMon`（`tate`・`kabeHani` も出る）と `SetMon <門 ID> <true|false>`
 - 渡れない川（#658。配置の目印の欄 `kawa` の四角。計算は `src/shared/Kawa.luau`、世界の位置に直すのは `KukakuService.kawaOf`）: 橋の所は四角を分けて空ける。体は ShogaiService が四角いっぱいに置く見えない壁で止まり、個体は橋へ回り込む。下忍は川の中に出さず、将の体を出す所が川の中なら岸か橋へ寄せる。拠点の外から歩く将は、まっすぐの道が川に掛かる時だけ、橋を通る道の途中からたどる
 - 戦闘中に落ちる橋（#666。どのステージでも使える。計算は `src/shared/HashiOchi.luau`、進めるのは HashiService、見た目は `HashiOchiController`、値は `Config.luau` の HashiOchi 節）

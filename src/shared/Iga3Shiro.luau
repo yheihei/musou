@@ -1060,6 +1060,7 @@ end
 
 -- 部品の並びと、小物（#347）の内訳を組む
 local function kumu(kosei: Kosei): ({ Buhin }, Iga3Komono.Uchiwake, Sasarimono.Uchiwake)
+	Iga2ShinShiro.tateTomeru(kosei.mon)
 	-- 小物を置かない四角は、途中で見通しの帯を足すので、構成の写しに持つ（渡された構成は書き換えない）
 	local yomu = table.clone(kosei)
 	local sakeru = table.clone(kosei.sakeru or {})
