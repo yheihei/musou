@@ -116,7 +116,7 @@ x     0            132      188      247      306      365      424     460
 | `TekiShinraSai` | シンラ `KariShinraSai` | 防衛 | 渡し場の陣 | 30 | 段9 の後 |
 
 - 兵は 1 人出撃の表の値。敵軍は 1.5 倍（甲賀1 と同じ）
-- 敵軍の将は再起しない（`tekiSaikiNashi`）。段の途中で出る隊は、ゴコウの 1 度目の隊のほかは予備兵なし（`yobiheiNashi`）
+- 敵軍の将は再起しない（`tekiSaikiNashi`）。段の途中で出る隊は、ゴコウの 1 度目の隊のほかは予備兵なし（`yobiheiNashi`）。船待ちの追手だけは、出すたびに予備兵 120 を足す（`Config.OiteMugen.Yobihei`）
 
 ## 段
 
