@@ -5053,7 +5053,8 @@ local Config: Config = {
 			-- しといて。強い感じに」）
 			KariGanziRen = "KariGanzi",
 			KariGanziKo = "KariGanzi",
-			KariSakuyaNe = "KariSakuya",
+			-- 甲賀2 の倒せない咲耶（KariSakuyaNe）は段に入れず、一緒に追って来る狐白と同じ組（KyotekiOu）の速さ（#681 の本人 2026-12-27
+			-- 「速さをあげて強さを際立たせる方向にしよう」）
 			KariGokoSai = "KariGoko",
 			KariShinraSai = "KariShinra",
 		},
@@ -5106,11 +5107,16 @@ local Config: Config = {
 			-- 囲まれた将が倒れるまでが短くなって、最速で向かわないと救えなくなる。救う順の差は Kyuchi 節の KogekiBai）
 			Fukuhei = { MaxHealth = 2, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 0.7 },
 			-- 体力だけ 2 倍（甲賀2 のゴコウ。#656 の本人の依頼 2026-12-27「ゴコウはHP2倍にしといて」）。体力 600 → 1200。ほかの欄は既定の
-			-- Binsoku と同じ
+			-- Binsoku と同じ。甲賀2 のシンラは 2 回ともこの組、ゴコウは 1 度目だけ（#681 の本人の依頼 2026-12-27「シンラのHPが低すぎるので
+			-- ゴコウと同じく2倍に」）
 			TairyokuNibai = { MaxHealth = 2, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
-			-- 倒せないまま関ごとに追って来る将（甲賀2 の橋の後の狐白。#673）。足は 22（操作キャラは 25〜27 なので、走れば離せる）、型の間隔
-			-- 0.7 倍、型の速さ 1.2 倍。体力と攻撃は変えない。標準の速さ（HitoHayasa）を持つ人物は、足はその値のまま（Stats.npcBaseOf）
-			KyotekiOu = { WalkSpeed = 22 / 14, KataHayasa = 1.2, KataKankaku = 0.7 },
+			-- 倒せないまま追って来る将（甲賀2 の咲耶と狐白。#673・#681 の本人の依頼 2026-12-27「速さをあげて強さを際立たせる方向にしよう」）。
+			-- 足は 30（操作キャラの歩きは 25〜27、疾走は 37.5 から。歩けば追いつかれ、当てて怯ませるか疾走すれば離せる）、型の間隔は
+			-- 0.6 倍、型の速さは 1.4 倍。体力と攻撃は変えない。どれも仮の値
+			KyotekiOu = { WalkSpeed = 30 / 14, KataHayasa = 1.4, KataKankaku = 0.6 },
+			-- 逃げる相手を追う名の無い将（甲賀2 の船待ちと退き道の追手。#682 の本人の依頼 2026-12-27「なんか追ってくるのが遅かった」）。足だけ
+			-- 16.8 → 22。ほかの欄は既定の Binsoku と同じ。仮の値
+			Oiashi = { WalkSpeed = 22 / 14, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
 		},
 		-- 組の中で人物ごとに上書きする倍率（書いた項目だけ）。伊賀2 の無限の追手で出し直した咲耶と狐白（Oite の組で出るのは
 		-- この回だけ）は、体力 900 → 700（2026-12-18 の本人の依頼「HP 700にしよっか」。600 × 7/6）。攻撃は組の 1.5 倍のまま。
@@ -23282,7 +23288,7 @@ do
 	-- 敵の将の予備兵（甲賀1 と同じ 5 倍）。再出撃はしない（Stages.luau の tekiSaikiNashi）が、大軍の隊は減っても兵の補充が続く
 	Config.Gundan.YobiheiRateStage.Koga2 = { Tekigun = 5 }
 	-- 谷の拠点は 40（ふだんの半分）。岩爺と守る橋向こうの陣は、味方軍のものの間だけ 160（甲賀1 の奥の砦と同じ仮の値）。敵の本陣は
-	-- 甲賀1 と同じ 160。兵の多い川辺の陣は、薙ぎ倒す間に落ちるように、ふだんと同じ 80（#677）
+	-- 甲賀1 と同じ 160。退き道の 3 つは 100（#682 の本人の依頼 2026-12-27「途中の拠点の耐久力100ぐらいにしようか」）
 	Config.Kyoten.StageTaikyu.Koga2 = {
 		Tekigun = {
 			Kyoten = 40,
@@ -23290,7 +23296,9 @@ do
 			ById = {
 				HashiMukou = Config.Kyoten.Taikyu.Tekigun.Kyoten,
 				OkuHonjin = 160,
-				Kawa1 = Config.Kyoten.Taikyu.Tekigun.Kyoten,
+				Kawa1 = 100,
+				Kawa2 = 100,
+				Kawa3 = 100,
 			},
 		},
 		Mikatagun = {

@@ -707,7 +707,8 @@ local definitions: { [string]: Haichi } = {
 				machi = true,
 				tsuyosa = "TairyokuNibai",
 			},
-			-- 2 段の後: 北の奥から来る大軍の先手 2 隊。野営の列 → 1 列目 → 橋向こうの陣と、段ごとに進む
+			-- 2 段の後: 北の奥から来る大軍の先手 2 隊。野営の列 → 1 列目 → 橋向こうの陣と、段ごとに進む。この 2 隊と下の 3・4 は、船待ちと
+			-- 退き道の追手にもなるので、追いつける足の組（Oiashi。#682）
 			{
 				id = "TekiJin1",
 				gun = "Tekigun",
@@ -716,6 +717,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "OkuHonjin",
 				machi = true,
 				yobiheiNashi = true,
+				tsuyosa = "Oiashi",
 				deruZure = { x = -50, z = -120 },
 			},
 			{
@@ -726,6 +728,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "OkuHonjin",
 				machi = true,
 				yobiheiNashi = true,
+				tsuyosa = "Oiashi",
 				deruZure = { x = 50, z = -120 },
 			},
 			-- 3 段の間に味方の 3 人を囲む伏兵（Dankai.luau の kyuchi）。兵は配置の数だけで、増援は来ない。1・2 は必ずの災難（大火計・
@@ -805,6 +808,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "HashiMukou",
 				machi = true,
 				yobiheiNashi = true,
+				tsuyosa = "TairyokuNibai",
 				deruZure = { x = 0, z = -120 },
 			},
 			{
@@ -815,6 +819,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "NakaJin",
 				machi = true,
 				yobiheiNashi = true,
+				tsuyosa = "Oiashi",
 			},
 			{
 				id = "TekiJin4",
@@ -824,9 +829,10 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "HigashiJin",
 				machi = true,
 				yobiheiNashi = true,
+				tsuyosa = "Oiashi",
 			},
-			-- 船を待つ間の残り 1 分半で、北から来る咲耶と狐白（倒せない）。走れば離せる足で、振りは速い組（KyotekiOu）は狐白だけ。再編で部隊の
-			-- ID が替わると追えなくなるので、予備兵は持たせない
+			-- 船を待つ間の残り 1 分半で、北から来る咲耶と狐白（倒せない）。2 人とも、足も振りも操作キャラより速い組（KyotekiOu。#681）。再編で
+			-- 部隊の ID が替わると追えなくなるので、予備兵は持たせない
 			{
 				id = "TekiSakuya",
 				gun = "Tekigun",
@@ -835,6 +841,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "NakaJin",
 				machi = true,
 				yobiheiNashi = true,
+				tsuyosa = "KyotekiOu",
 				deruZure = { x = 0, z = 60 },
 			},
 			{
@@ -866,6 +873,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "Kawa3",
 				machi = true,
 				yobiheiNashi = true,
+				tsuyosa = "TairyokuNibai",
 			},
 		},
 		shikenMejirushi = {

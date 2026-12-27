@@ -1050,6 +1050,8 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
 					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa1" },
+					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa1" },
 					{
 						shurui = "Serifu",
 						narabi = {
@@ -1073,11 +1075,11 @@ local definitions: { [string]: Teigi } = {
 				koka = {
 					{ shurui = "Shutsugen", butai = { "TekiGokoSai" } },
 					{ shurui = "MonAkeru", mon = "Seki2" },
-					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa1" },
-					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa1" },
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
 					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa2" },
+					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa2" },
 					{
 						shurui = "Serifu",
 						narabi = { { speaker = "KariGokoSai", hyojo = "Yorokobi", id = "Koga2GokoSai1" } },
@@ -1092,16 +1094,16 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "JoninGekiha", jonin = "KariGokoSai" },
 				gekihaSugu = true,
 				saishutsugeki = "Kawa1",
-				mamoruKyoten = { "Kawa1" },
+				mamoruKyoten = { "HashiMukou", "Kawa1" },
 				koka = {
 					{ shurui = "Seiatsu", gun = "Mikatagun", kyoten = "Kawa2" },
 					{ shurui = "Shutsugen", butai = { "TekiShinraSai" } },
 					{ shurui = "MonAkeru", mon = "Seki3" },
-					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa2" },
-					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa2" },
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
 					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa3" },
+					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa3" },
 					{
 						shurui = "Serifu",
 						narabi = { { speaker = "KariShinraSai", hyojo = "Tsujo", id = "Koga2ShinraSai1" } },
@@ -1116,10 +1118,9 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "JoninGekiha", jonin = "KariShinraSai" },
 				gekihaSugu = true,
 				saishutsugeki = "Kawa2",
-				mamoruKyoten = { "Kawa2" },
+				mamoruKyoten = { "HashiMukou", "Kawa1", "Kawa2" },
 				koka = {
 					{ shurui = "Seiatsu", gun = "Mikatagun", kyoten = "Kawa3" },
-					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa3" },
 					-- 渡し場の陣の真ん中を通る（岩間の陣から岸へまっすぐ走ると、関の壁に当たる）
 					{
 						shurui = "FuneNoru",
@@ -1148,7 +1149,7 @@ local definitions: { [string]: Teigi } = {
 					matsuByo = 18,
 				},
 				saishutsugeki = "Kawa3",
-				mamoruKyoten = { "Kawa3" },
+				mamoruKyoten = { "HashiMukou", "Kawa1", "Kawa2", "Kawa3" },
 			},
 		},
 		shori = "Dasshutsu",
