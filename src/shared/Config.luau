@@ -23276,7 +23276,7 @@ do
 	} -- 船を待つ間に出し直す隊の兵数（OiteMugen 節）
 	(Config.OiteMugen.Heisu :: { [string]: { [string]: number } }).Koga2 =
 		{ TekiJin1 = 30, TekiJin2 = 30, TekiJin3 = 30, TekiJin4 = 30 }
-	-- 船を待つ 5 分の間、追手の兵を切らさない（前は約 1 分で兵が尽き、将だけが残って陣の前が空いた。仮の値）
+	-- 船を待つ間、追手の兵を切らさない（前は約 1 分で兵が尽き、将だけが残って陣の前が空いた。仮の値）
 	Config.OiteMugen.Yobihei.Koga2 = 120
 	Config.Butai.HeisuBairitsu.Koga2 = { Tekigun = 1.5 }
 	-- 敵の将の予備兵（甲賀1 と同じ 5 倍）。再出撃はしない（Stages.luau の tekiSaikiNashi）が、大軍の隊は減っても兵の補充が続く

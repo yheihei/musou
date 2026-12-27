@@ -22,8 +22,9 @@
 | 於兎・宇迦・コンガを救う | 3 | `Kyuchi.luau` の `OREI`（必ずの災難だけ。追手では出さない） |
 | 3 隊がそろう | 1 | きっかけ `Dankai`（3 段 `Kyushutsu`） |
 | 橋が落ちる | 3 | 4 段 `Goryu` の効果 `Serifu`（`Dankai.luau`）。シンラの言い終わりで橋が爆ぜる |
-| 船が見つかる | 1 | `Goryu` の効果 `Serifu` の欄 `at`。船待ちの残り 2:00 |
-| 咲耶と狐白が出る | 3 | 船待ちの 2 つ目の段 `Funamachi2` の効果 `Serifu`。残り 1:30。岩爺の一言は 45 秒後 |
+| 船待ちの弱音と励まし | 4 | `Goryu` の効果 `Serifu` の欄 `at`。船待ちの残り 3:20 と 2:48（#683） |
+| 船が見つかる | 2 | 同じ。残り 2:00 |
+| 咲耶と狐白が出る | 5 | 船待ちの 2 つ目の段 `Funamachi2` の効果 `Serifu`。残り 1:30。続く 3 行は 25・45・75 秒後 |
 | 船が陣に着けられず、関1 が開く | 2 | 船待ちの 3 つ目の段 `Funamachi3` の効果 `Serifu` |
 | 関のゴコウ・シンラが出る | 2 | 段 `Seki1`・`Seki2` の効果 `Serifu` |
 | 関のゴコウ・シンラを倒す | 2 | `TaihiSerifu.luau` のステージの組 `GokoSaiKoga2`・`ShinraSaiKoga2`（2 度目の出会いだけの文） |
@@ -64,11 +65,18 @@
 | `Serifu.Koga2Shinra` | シンラ | この橋には仕掛けをした。火を入れれば、一瞬で落ちる | I have rigged this bridge. Light it, and it falls in an instant. |  |
 | `Serifu.Koga2Hashi1` | 宇迦 | 橋が…！ これでは戻れないわ | The bridge...! Now we can't get back. |  |
 | `Serifu.Koga2Hashi2` | コンガ | 僕、船を探してくる！ それまで持ちこたえて！ | I'll go find a boat! Hold out until then! |  |
+| `Serifu.Koga2Yowane1` | 於兎 | ねえ、まだ来るの…？ もう腕が上がらないよ | They're still coming...? I can't lift my arms anymore. | 船待ちの残り 3:20（#683） |
+| `Serifu.Koga2Hagemi1` | 岩爺 | 顔を上げい。わしより先にへばるでないぞ | Lift your head. Do not tire before I do. | #683 |
+| `Serifu.Koga2Yowane2` | 宇迦 | …きりがないわ。狐たちも、もう限界よ | ...There's no end to them. My foxes are at their limit. | 残り 2:48（#683） |
+| `Serifu.Koga2Hagemi2` | 岩爺 | 踏ん張れい！ 誰ひとり欠けてはいかんぞ！ | Stand firm! Not one of you may be lost! | 芯の言葉（#683） |
 | `Serifu.Koga2Fune1` | コンガ | 船、見つけたよ！ もう少しだけ待ってて！ | I found a boat! Just hold on a little longer! | 船待ちの残り 2:00 |
+| `Serifu.Koga2Fune1Oto` | 於兎 | 聞いた！？ 船だって！ …もうちょっとだけ、跳べるよ | Did you hear!? A boat! ...I can hop a little longer! | #683 |
 | `Serifu.Koga2Fune2` | コンガ | 橋の残骸で、そこには着けられない！ 東の渡し場まで来て！ | The bridge wreckage won't let me land there! Come to the ferry landing in the east! | 橋向こうの陣の下には着けられず、川沿いの関を抜ける訳になる（#678） |
 | `Serifu.Koga2Sakuya1` | 於兎 | 咲耶だ！ …ねえ、なんで返事してくれないの？ | It's Sakuya! ...Hey, why won't you answer me? |  |
-| `Serifu.Koga2Yaiba` | 宇迦 | 刃が通らない…！ 倒そうとしないで、引きつけて！ | Blades won't pierce them...! Don't try to win. Just draw them away! | 咲耶と狐白は倒せない（#678） |
+| `Serifu.Koga2Yaiba` | 宇迦 | 倒せない…！ でも、足は止められるわ！ | We can't beat them...! But we can stop them in their tracks! | 咲耶と狐白は倒せないが、当てれば怯む（#681） |
+| `Serifu.Koga2Yowane3` | 於兎 | 倒せない相手なんて、どうすればいいの…！ | How are we supposed to fight someone we can't beat...! | 残り 1:05。咲耶と狐白は倒せない（#683） |
 | `Serifu.Koga2Ganzi2` | 岩爺 | 咲耶…！ わしじゃ、分からんのか！ | Sakuya...! It is I! Do you not know me!? | 勝った後のシーンの K01「わしじゃ」と同じ It is I（#678） |
+| `Serifu.Koga2Hagemi3` | 岩爺 | あとひと息じゃ！ 船は、必ず来る！ | One last push! The boat will come! | 残り 0:15（#683） |
 | `Serifu.Koga2Seki1` | 於兎 | 敵が関を開けた！ 今だ、抜けよう！ | The enemy opened the barrier! Now's our chance, let's get through! | 関は barrier（伊賀4 の関の陣 Barrier Camp と同じ） |
 | `Serifu.Koga2GokoSai1` | ゴコウ | もう帰んのかよ！ もっと遊ぼうぜ！ | Leaving already!? Come on, let's play some more! | #678 |
 | `Serifu.Koga2ShinraSai1` | シンラ | 退路は閉じた。計算どおりだ | Your escape route is closed. Exactly as calculated. | #678 |

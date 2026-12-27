@@ -334,13 +334,13 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.DankaiKoga2Seki2",
-		"立ちはだかる将を退け、関を開け！",
-		"Defeat the barrier's leader!",
+		"将を退け、岩間の陣を落とせ！",
+		"Rout Rock Gap and its leader!",
 	},
 	{
 		"Serifu.DankaiKoga2Seki3",
-		"船の前の将を退けろ！",
-		"Defeat the leader by the boat!",
+		"将を退け、渡し場の陣を落とせ！",
+		"Rout the Ferry and its leader!",
 	},
 	{ "Serifu.DankaiKoga2Jousen", "船に乗り込め！", "Get on the boat!" },
 	{ "Serifu.DankaiIga3Kaisen", "前線の陣を落とせ！", "Capture the Forward Camp!" },

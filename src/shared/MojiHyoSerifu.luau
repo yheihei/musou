@@ -699,9 +699,34 @@ local gyo: { { string } } = {
 		"I'll go find a boat! Hold out until then!",
 	},
 	{
+		"Serifu.Koga2Yowane1",
+		"ねえ、まだ来るの…？ もう腕が上がらないよ",
+		"They're still coming...? I can't lift my arms anymore.",
+	},
+	{
+		"Serifu.Koga2Hagemi1",
+		"顔を上げい。わしより先にへばるでないぞ",
+		"Lift your head. Do not tire before I do.",
+	},
+	{
+		"Serifu.Koga2Yowane2",
+		"…きりがないわ。狐たちも、もう限界よ",
+		"...There's no end to them. My foxes are at their limit.",
+	},
+	{
+		"Serifu.Koga2Hagemi2",
+		"踏ん張れい！ 誰ひとり欠けてはいかんぞ！",
+		"Stand firm! Not one of you may be lost!",
+	},
+	{
 		"Serifu.Koga2Fune1",
 		"船、見つけたよ！ もう少しだけ待ってて！",
 		"I found a boat! Just hold on a little longer!",
+	},
+	{
+		"Serifu.Koga2Fune1Oto",
+		"聞いた！？ 船だって！ …もうちょっとだけ、跳べるよ",
+		"Did you hear!? A boat! ...I can hop a little longer!",
 	},
 	{
 		"Serifu.Koga2Fune2",
@@ -715,13 +740,23 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga2Yaiba",
-		"刃が通らない…！ 倒そうとしないで、引きつけて！",
-		"Blades won't pierce them...! Don't try to win. Just draw them away!",
+		"倒せない…！ でも、足は止められるわ！",
+		"We can't beat them...! But we can stop them in their tracks!",
+	},
+	{
+		"Serifu.Koga2Yowane3",
+		"倒せない相手なんて、どうすればいいの…！",
+		"How are we supposed to fight someone we can't beat...!",
 	},
 	{
 		"Serifu.Koga2Ganzi2",
 		"咲耶…！ わしじゃ、分からんのか！",
 		"Sakuya...! It is I! Do you not know me!?",
+	},
+	{
+		"Serifu.Koga2Hagemi3",
+		"あとひと息じゃ！ 船は、必ず来る！",
+		"One last push! The boat will come!",
 	},
 	{
 		"Serifu.Koga2Seki1",

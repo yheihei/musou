@@ -123,8 +123,8 @@ local definitions: { [string]: string } = {
 	DankaiKoga2Funamachi2 = "船が来るまで、味方を守り抜け！",
 	DankaiKoga2Funamachi3 = "咲耶と狐白を引きつけ、味方を守れ！",
 	DankaiKoga2Seki1 = "関を抜け、川辺の陣を落とせ！",
-	DankaiKoga2Seki2 = "立ちはだかる将を退け、関を開け！",
-	DankaiKoga2Seki3 = "船の前の将を退けろ！",
+	DankaiKoga2Seki2 = "将を退け、岩間の陣を落とせ！",
+	DankaiKoga2Seki3 = "将を退け、渡し場の陣を落とせ！",
 	DankaiKoga2Jousen = "船に乗り込め！",
 	-- 甲賀1「消えた咲耶」の台詞（#590。親 #585 の表の文のまま。変えるときは親の表と一緒に直す）。出し方は SenkyoSerifu.luau の
 	-- Koga1、勝った後のシーンは EventScenes.luau の Koga1Kachi。根の国の名は出さない（敵軍の名は伏せる）。操作キャラクターを名指ししない
@@ -161,11 +161,19 @@ local definitions: { [string]: string } = {
 	Koga2Shinra = "この橋には仕掛けをした。火を入れれば、一瞬で落ちる",
 	Koga2Hashi1 = "橋が…！ これでは戻れないわ",
 	Koga2Hashi2 = "僕、船を探してくる！ それまで持ちこたえて！",
+	-- 船待ちの間の弱音と励まし（#683）。混んだ時は捨てられてよいので、monogatariIds には入れない
+	Koga2Yowane1 = "ねえ、まだ来るの…？ もう腕が上がらないよ",
+	Koga2Hagemi1 = "顔を上げい。わしより先にへばるでないぞ",
+	Koga2Yowane2 = "…きりがないわ。狐たちも、もう限界よ",
+	Koga2Hagemi2 = "踏ん張れい！ 誰ひとり欠けてはいかんぞ！",
 	Koga2Fune1 = "船、見つけたよ！ もう少しだけ待ってて！",
+	Koga2Fune1Oto = "聞いた！？ 船だって！ …もうちょっとだけ、跳べるよ",
 	Koga2Fune2 = "橋の残骸で、そこには着けられない！ 東の渡し場まで来て！",
 	Koga2Sakuya1 = "咲耶だ！ …ねえ、なんで返事してくれないの？",
-	Koga2Yaiba = "刃が通らない…！ 倒そうとしないで、引きつけて！",
+	Koga2Yaiba = "倒せない…！ でも、足は止められるわ！",
+	Koga2Yowane3 = "倒せない相手なんて、どうすればいいの…！",
 	Koga2Ganzi2 = "咲耶…！ わしじゃ、分からんのか！",
+	Koga2Hagemi3 = "あとひと息じゃ！ 船は、必ず来る！",
 	Koga2Seki1 = "敵が関を開けた！ 今だ、抜けよう！",
 	-- 関で待つ 2 度目のゴコウとシンラ（#678）。1 は出た時（段の効果 Serifu）、2 は倒れた時（TaihiSerifu.luau の組 GokoSaiKoga2・
 	-- ShinraSaiKoga2）

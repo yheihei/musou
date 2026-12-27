@@ -962,7 +962,13 @@ local definitions: { [string]: Teigi } = {
 							{ speaker = "KariShinra", hyojo = "Tsujo", id = "Koga2Shinra" },
 							{ speaker = "KariUkaKo", hyojo = "Odoroki", id = "Koga2Hashi1" },
 							{ speaker = "KariKongaKo", hyojo = "Ikari", id = "Koga2Hashi2" },
-							{ speaker = "KariKongaKo", hyojo = "Yorokobi", id = "Koga2Fune1", at = 180 },
+							-- 船待ちの間、約 40 秒おきに弱音がこぼれ、岩爺が励ます（本人 2026-12-27。#683）。Koga2Fune1 は残り 2:00
+							{ speaker = "KariOtoKo", hyojo = "Kumon", id = "Koga2Yowane1", at = 40 },
+							{ speaker = "KariGanziKo", hyojo = "Tsujo", id = "Koga2Hagemi1", at = 46 },
+							{ speaker = "KariUkaKo", hyojo = "Kumon", id = "Koga2Yowane2", at = 72 },
+							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Hagemi2", at = 78 },
+							{ speaker = "KariKongaKo", hyojo = "Yorokobi", id = "Koga2Fune1", at = 120 },
+							{ speaker = "KariOtoKo", hyojo = "Yorokobi", id = "Koga2Fune1Oto", at = 126 },
 						},
 					},
 					{ shurui = "HashiOchi", okure = 5.5, miseba = true },
@@ -980,29 +986,29 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "HigashiJin", joninNokosu = true },
 				},
 			},
-			-- 5 船待ち: 橋向こうの陣で 岩爺・宇迦・於兎 を 5 分守る（本人 2026-12-27「3分、5分にしても良い」）。残りの秒は 3 つの段を通して
-			-- 5:00 から減る（nokoriTasu）。1 つ目はシンラがプレイヤーへ、先手 2 隊が宇迦・於兎へ来る
+			-- 5 船待ち: 橋向こうの陣で 岩爺・宇迦・於兎 を 4 分守る（本人 2026-12-27「4:00に変更しようか」。#683）。残りの秒は 3 つの段を通して
+			-- 4:00 から減る（nokoriTasu）。1 つ目はシンラがプレイヤーへ、先手 2 隊が宇迦・於兎へ来る
 			{
 				id = "Funamachi",
 				mokuhyo = "DankaiKoga2Funamachi",
 				serifuSaki = true,
-				joken = { shurui = "Taeru", byo = 110, kyoten = "HashiMukou" },
+				joken = { shurui = "Taeru", byo = 80, kyoten = "HashiMukou" },
 				saishutsugeki = "HashiMukou",
 				mamoruKyoten = { "HashiMukou" },
 				nokoriByo = true,
-				nokoriTasu = 190,
+				nokoriTasu = 160,
 				koka = {
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
 					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
 				},
 			},
-			-- 2 つ目は敵の将 3 体が 岩爺・宇迦・於兎 を 1 人ずつ狙う。始めの 10 秒ごろ、コンガが船を見つけたと知らせる（4 段の台詞の並びの at）→
+			-- 2 つ目は敵の将 3 体が 岩爺・宇迦・於兎 を 1 人ずつ狙う。始めの 40 秒ごろ、コンガが船を見つけたと知らせる（4 段の台詞の並びの at）→
 			-- 残り 1 分半で、操られた咲耶と狐白が来る（本人「残り1分半で咲耶とコハクが登場してほしい。ここで、ああ倒せないヤバいって思って
 			-- ほしい」）
 			{
 				id = "Funamachi2",
 				mokuhyo = "DankaiKoga2Funamachi2",
-				joken = { shurui = "Taeru", byo = 100, kyoten = "HashiMukou" },
+				joken = { shurui = "Taeru", byo = 70, kyoten = "HashiMukou" },
 				saishutsugeki = "HashiMukou",
 				mamoruKyoten = { "HashiMukou" },
 				nokoriByo = true,
@@ -1017,7 +1023,9 @@ local definitions: { [string]: Teigi } = {
 						narabi = {
 							{ speaker = "KariOtoKo", hyojo = "Odoroki", id = "Koga2Sakuya1" },
 							{ speaker = "KariUkaKo", hyojo = "Odoroki", id = "Koga2Yaiba" },
+							{ speaker = "KariOtoKo", hyojo = "Kumon", id = "Koga2Yowane3", at = 25 },
 							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Ganzi2", at = 45 },
+							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Hagemi3", at = 75 },
 						},
 					},
 				},
