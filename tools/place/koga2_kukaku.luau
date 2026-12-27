@@ -36,7 +36,7 @@ local TAMESHI = false
 -- 歩く面の段の高さへ掛ける倍率（地形の道具 koga2_keshiki.luau の DAN と同じ値。nil は既定の 1）
 local DAN: number? = nil
 
-local SETTEI = { stage = "Koga2", version = "2026-12-27.2", chizu = "docs/map/koga-2.md", sotoKabeMienai = true }
+local SETTEI = { stage = "Koga2", version = "2026-12-27.4", chizu = "docs/map/koga-2.md", sotoKabeMienai = true }
 
 -- Lune から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
 local roblox = if game == nil then (require :: any)("@lune/roblox") else nil

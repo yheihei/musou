@@ -30,7 +30,7 @@
 local MODE: "check" | "place" | "remove" | "chikei" | "buhin" | "enkei" = "check"
 local DAN: number? = nil
 
-local SETTEI = { stage = "Koga2", version = "2026-12-27.3" }
+local SETTEI = { stage = "Koga2", version = "2026-12-27.4" }
 
 -- Lune から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
 local roblox = if game == nil then (require :: any)("@lune/roblox") else nil

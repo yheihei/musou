@@ -13,7 +13,7 @@ local YamaEnkei = require("./YamaEnkei")
 
 local Koga2Enkei = {}
 
-Koga2Enkei.VERSION = "2026-12-27.2"
+Koga2Enkei.VERSION = "2026-12-27.3"
 Koga2Enkei.STAGE = "Koga2"
 -- 区画のフォルダの下に置く Model の名前と、印の Attribute
 Koga2Enkei.MODEL = YamaEnkei.MODEL

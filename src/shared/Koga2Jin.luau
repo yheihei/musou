@@ -12,7 +12,7 @@ local Iga4Jin = require("./Iga4Jin")
 
 local Koga2Jin = {}
 
-Koga2Jin.VERSION = "2026-12-27.2"
+Koga2Jin.VERSION = "2026-12-27.3"
 Koga2Jin.STAGE = "Koga2"
 Koga2Jin.FOLDER = "Jin"
 Koga2Jin.MARK = "Koga2Jin"
@@ -28,7 +28,7 @@ Koga2Jin.AKARI_MAX = 19
 Koga2Jin.HONOO_MAX = 19
 
 -- 陣の物を置かない四角（区画の中心から）。渡し場の陣の南の辺と、その先の岸（船に乗る人の通り道と、勝った後のシーンの場所）
-Koga2Jin.AKERU = { { x0 = 384, x1 = 466, z0 = 482, z1 = 530 } }
+Koga2Jin.AKERU = { { x0 = 545, x1 = 627, z0 = 482, z1 = 530 } }
 
 -- 配置の構成から、読む形を作る（伊賀4 と同じ読み方に、空けておく四角を足す）
 function Koga2Jin.koseiOf(haichi: any): Iga4Jin.Kosei?
@@ -137,14 +137,14 @@ Koga2Jin.JIN = {
 		},
 		dogu = { "KagaribiHi", "KagaribiHi", "Shogi", "Yaridate", "Takataba" },
 	},
-	-- 川沿いの退き道（#677）。川辺の陣は兵の多い見張り、岩間の陣は幕舎、渡し場の陣は荷を積んだ小さな陣
+	-- 川沿いの退き道（#677）。川辺の陣は兵の多い見張り、岩間の陣は幕舎（北の峠の夕陽を塞がないよう西に置く）、渡し場の陣は荷を積んだ小さな陣
 	Kawa1 = {
 		tatemono = { { mono = "Monomi", hen = "N" } },
 		dogu = { "KagaribiHi", "Sakamogi", "Tate", "Yaridate" },
 		saku = 12,
 	},
 	Kawa2 = {
-		tatemono = { { mono = "Bakusha", hen = "N" } },
+		tatemono = { { mono = "Bakusha", hen = "W" } },
 		dogu = { "KagaribiHi", "Sakamogi", "Tate", "Tawara2" },
 		saku = 12,
 	},

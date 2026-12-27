@@ -869,7 +869,7 @@ local definitions: { [string]: Haichi } = {
 			},
 		},
 		shikenMejirushi = {
-			kukakuSizeX = 1000,
+			kukakuSizeX = 1360,
 			kukakuSizeZ = 1600,
 			-- 甲賀1（z -15100〜-13900）の北。甲賀2 は z -18500〜-16900
 			kariKukaku = { x = 0, z = -17700 },
@@ -895,9 +895,9 @@ local definitions: { [string]: Haichi } = {
 				NishiOku = { x = -230, z = -408, sizeX = 80, sizeZ = 80 },
 				HigashiOku = { x = 230, z = -408, sizeX = 80, sizeZ = 80 },
 				OkuHonjin = { x = 0, z = -620, sizeX = 120, sizeZ = 120 },
-				Kawa1 = { x = 188, z = 466, sizeX = 72, sizeZ = 72 },
-				Kawa2 = { x = 306, z = 430, sizeX = 72, sizeZ = 72 },
-				Kawa3 = { x = 424, z = 466, sizeX = 72, sizeZ = 72 },
+				Kawa1 = { x = 250, z = 466, sizeX = 84, sizeZ = 72 },
+				Kawa2 = { x = 415, z = 152, sizeX = 72, sizeZ = 72 },
+				Kawa3 = { x = 585, z = 466, sizeX = 72, sizeZ = 72 },
 			},
 			tsunagari = {
 				{
@@ -923,9 +923,21 @@ local definitions: { [string]: Haichi } = {
 				{ kyotenA = "NakaTani", kyotenB = "OkuHonjin", keiyuten = {} },
 				{ kyotenA = "NishiOku", kyotenB = "OkuHonjin", keiyuten = {} },
 				{ kyotenA = "HigashiOku", kyotenB = "OkuHonjin", keiyuten = {} },
-				{ kyotenA = "HashiMukou", kyotenB = "Kawa1", keiyuten = {} },
-				{ kyotenA = "Kawa1", kyotenB = "Kawa2", keiyuten = {} },
-				{ kyotenA = "Kawa2", kyotenB = "Kawa3", keiyuten = {} },
+				{
+					kyotenA = "HashiMukou",
+					kyotenB = "Kawa1",
+					keiyuten = { { x = 110, z = 458 }, { x = 160, z = 458 } },
+				},
+				{
+					kyotenA = "Kawa1",
+					kyotenB = "Kawa2",
+					keiyuten = { { x = 350, z = 462 }, { x = 412, z = 416 } },
+				},
+				{
+					kyotenA = "Kawa2",
+					kyotenB = "Kawa3",
+					keiyuten = { { x = 502, z = 126 }, { x = 576, z = 164 }, { x = 585, z = 214 } },
+				},
 			},
 			-- 3 段の災難の落石と大火計（Dankai.luau の kyuchi の hikei）。罠だけの場所で、秘計では使えない
 			rakusekiChiten = {
@@ -950,14 +962,15 @@ local definitions: { [string]: Haichi } = {
 				{ id = "T5", kyoten = "HashiMukou", x = -40, z = 502, facing = 0 },
 				{ id = "T6", kyoten = "HashiMukou", x = 40, z = 502, facing = 0 },
 				-- 退き道の 3 拠点の中（#677）。先の関門か、渡し場を向く。船着き場（段の着く所）の近くには置かない
-				{ id = "T7", kyoten = "Kawa1", x = 188, z = 448, facing = 90 },
-				{ id = "T8", kyoten = "Kawa1", x = 188, z = 484, facing = 90 },
-				{ id = "T9", kyoten = "Kawa2", x = 306, z = 412, facing = 90 },
-				{ id = "T10", kyoten = "Kawa2", x = 306, z = 448, facing = 90 },
-				{ id = "T11", kyoten = "Kawa3", x = 410, z = 444, facing = 180 },
-				{ id = "T12", kyoten = "Kawa3", x = 438, z = 444, facing = 180 },
+				{ id = "T7", kyoten = "Kawa1", x = 250, z = 448, facing = 90 },
+				{ id = "T8", kyoten = "Kawa1", x = 250, z = 484, facing = 90 },
+				{ id = "T9", kyoten = "Kawa2", x = 415, z = 134, facing = 90 },
+				{ id = "T10", kyoten = "Kawa2", x = 415, z = 170, facing = 90 },
+				{ id = "T11", kyoten = "Kawa3", x = 571, z = 444, facing = 180 },
+				{ id = "T12", kyoten = "Kawa3", x = 599, z = 444, facing = 180 },
 			},
-			-- 退き道の関門（#677）。東西に抜ける門で、壁は北の尾根から川の水ぎわまで。始めは閉じていて、開くまでどちらの軍も通さない
+			-- 退き道の関門（#677）。関1 は川沿いを東西に抜け、壁は北の尾根から川の水ぎわまで。関2 は上りの山道、関3 は下りの山道を
+			-- 南北に抜け、壁は両脇の崖まで。始めは閉じていて、開くまでどちらの軍も通さない
 			mon = {
 				{
 					id = "Seki1",
@@ -973,11 +986,10 @@ local definitions: { [string]: Haichi } = {
 				},
 				{
 					id = "Seki2",
-					x = 247,
-					z = 448,
+					x = 415,
+					z = 350,
 					haba = 40,
-					tate = true,
-					kabeHani = { hajime = 390, owari = 527 },
+					kabeHani = { hajime = 359, owari = 471 },
 					kyotenA = "Kawa1",
 					kyotenB = "Kawa2",
 					aki = false,
@@ -985,11 +997,10 @@ local definitions: { [string]: Haichi } = {
 				},
 				{
 					id = "Seki3",
-					x = 365,
-					z = 448,
+					x = 585,
+					z = 250,
 					haba = 40,
-					tate = true,
-					kabeHani = { hajime = 390, owari = 527 },
+					kabeHani = { hajime = 529, owari = 641 },
 					kyotenA = "Kawa2",
 					kyotenB = "Kawa3",
 					aki = false,
@@ -998,37 +1009,37 @@ local definitions: { [string]: Haichi } = {
 			},
 			-- 国境の川（z 525〜595）。橋（x -20〜20）の所だけ空ける。橋が落ちると HashiService が 1 枚につなぐ
 			kawa = {
-				{ x = -260, z = 560, sizeX = 480, sizeZ = 70 },
-				{ x = 260, z = 560, sizeX = 480, sizeZ = 70 },
+				{ x = -350, z = 560, sizeX = 660, sizeZ = 70 },
+				{ x = 350, z = 560, sizeX = 660, sizeZ = 70 },
 			},
 			-- 勝った後のシーン（#660・#677）。船が出る岸と闇の中は渡し場の陣の南、甲賀の岸の 3 人と、そこから見る向こう岸は橋の跡
 			eventScene = {
 				Koga2Kachi = {
 					camera = {
 						-- 岸を離れる船（右）と、追手の前に残る岩爺（左）を西から（船は東へ舳先を向けている）
-						Funade = { x = 386, y = 8, z = 510, lookX = 437, lookY = 2.5, lookZ = 522 },
+						Funade = { x = 547, y = 8, z = 510, lookX = 598, lookY = 2.5, lookZ = 522 },
 						-- 岩爺の背中と、その先の追手
-						Nokoru = { x = 433, y = 5, z = 521, lookX = 438, lookY = 3, lookZ = 494 },
+						Nokoru = { x = 594, y = 5, z = 521, lookX = 599, lookY = 3, lookZ = 494 },
 						-- 闇の中の岩爺と咲耶を横から
-						Yami = { x = 450, y = 5, z = 504, lookX = 435.5, lookY = 3.2, lookZ = 492.5 },
+						Yami = { x = 611, y = 5, z = 504, lookX = 596.5, lookY = 3.2, lookZ = 492.5 },
 						-- 岩爺の前から、肩の後ろに立つ狐白（岩爺の体に隠れない側から）
-						Ushiro = { x = 441.4, y = 4.6, z = 490.5, lookX = 438.4, lookY = 3.2, lookZ = 501.5 },
+						Ushiro = { x = 602.4, y = 4.6, z = 490.5, lookX = 599.4, lookY = 3.2, lookZ = 501.5 },
 						-- 甲賀の岸から見る向こう岸
 						Taigan = { x = 16, y = 11, z = 612, lookX = 0, lookY = 4, lookZ = 500 },
 						-- 甲賀の岸の 3 人
 						Kishi = { x = 4, y = 5, z = 593, lookX = 0, lookY = 3.2, lookZ = 605 },
 					},
 					yakusha = {
-						KariGanziKo = { x = 437, z = 514, facing = 0 },
-						KariSakuyaNe = { x = 437, z = 464, facing = 180 },
-						KariKohakuNe = { x = 439.8, z = 502.6, facing = 0 },
+						KariGanziKo = { x = 598, z = 514, facing = 0 },
+						KariSakuyaNe = { x = 598, z = 464, facing = 180 },
+						KariKohakuNe = { x = 600.8, z = 502.6, facing = 0 },
 						KariKongaKo = { x = 0, z = 605, facing = 0 },
 						KariOtoKo = { x = -5, z = 607, facing = 0 },
 						KariUkaKo = { x = 5, z = 607, facing = 0 },
 						-- 岩爺の前の追手（大軍の陣頭）
-						KariNeJin1 = { x = 449, z = 484, facing = 190 },
-						KariNeJin2 = { x = 436, z = 480, facing = 180 },
-						KariNeJin3 = { x = 423, z = 485, facing = 170 },
+						KariNeJin1 = { x = 610, z = 484, facing = 190 },
+						KariNeJin2 = { x = 597, z = 480, facing = 180 },
+						KariNeJin3 = { x = 584, z = 485, facing = 170 },
 					},
 				},
 			},
