@@ -11,7 +11,7 @@ Bukishu.Makimono と Ougi.Timelines.Hyakutoso の、攻撃の速さで割る前�
 
 import math
 
-from hito import DEFAULTS, GROUPS, Clip, K, P
+from hito import DEFAULTS, GROUPS, Clip, K, P, tameru
 from hito_clips import MAE_SHITA, SOTO_SHITA
 from hito_fumikomi import aida, saigo
 from hito_oto import KOSHI_KOBUSHI, oto
@@ -691,4 +691,10 @@ def oto_sosa(h):
         K(1.35, aida(soru, ukeru, 0.5, 0.45, 0.4, False)),
     ], fm, (0.9, 1.06), "於兎（操作）の返し。兎跳ね返し。巻物を横一文字に張って受け、頭の上へ掲げて兎のように深く縮み、ひと跳ねして両足で踏み締めながら巻物を腰まで一気に引き下ろす。胸を張って残す")
 
+    # 溜め（2026-12-27）。構えに早く着いて張りつめ、振りの速さは変えない。秒は Config の発生（Startup）の増えた分
+    c1 = tameru(c1, 0.04, 0.13)
+    c2 = tameru(c2, 0.1, 0.12, hari=dict(hy=-0.04, cyaw=-6))
+    c3 = tameru(c3, 0.14, 0.08, hari=dict(hy=-0.04, cyaw=6))
+    c4 = tameru(c4, 0.18, 0.07, ashi="issho")
+    c5 = tameru(c5, 0.14, 0.07, hari=dict(hy=-0.04))
     return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, kaeshi]

@@ -104,7 +104,9 @@ export type Strip = "xz" | "all" | "pose"
 -- #49 の PM判断 2026-10-30 15:45。判定の時刻と入力の応答は変えず、準備・打つ所・戻りの区切りごとに流す速さを変える）。
 -- 判定の数より少なくてよく、残りの判定は最後の打つコマから to までの区切りの中に来る。
 -- kamae は振りかぶり切ったコマで、そこから最初の打つコマまでを等速で振る（予備動作の長い型で、準備だけを引き伸ばす。#108）。
--- zan は振り抜き切ったコマで、最後の打つコマからそこまでを等速で振り抜き、残りを残りの時間で戻す（#108）
+-- zan は振り抜き切ったコマで、最後の打つコマからそこまでを等速で振り抜き、残りを残りの時間で戻す（#108）。
+-- hari は構えに入ったコマで、kamae と一緒に書く。最初の判定の時刻の TSUKU の割合でそこへ早く着き、kamae まではゆっくり張りつめる
+-- （チャージの溜め。溜めの姿がクリップの中にある、両手で柄を握る武器で使う）
 export type MeshySource = {
 	clip: number,
 	from: number,
@@ -112,6 +114,7 @@ export type MeshySource = {
 	strip: Strip,
 	utsu: { number }?,
 	kamae: number?,
+	hari: number?,
 	zan: number?,
 }
 
@@ -618,6 +621,11 @@ local function ugoki(clip: number, length: number, utsu: { number }?): MeshySour
 	return { clip = clip, from = 0, to = length, strip = "xz", utsu = utsu }
 end
 
+-- 手で作ったクリップの、溜めのあるチャージ攻撃（hari・kamae・utsu の順に進む）
+local function tameUgoki(clip: number, length: number, utsu: { number }, hari: number, kamae: number): MeshySource
+	return { clip = clip, from = 0, to = length, strip = "xz", utsu = utsu, hari = hari, kamae = kamae }
+end
+
 -- 項目ごとの取得元（Meshy のクリップと区間）。区間は Meshy のプレビューを見て決めた目安で、公開したモーションを Studio で見て詰める。
 -- - クリップは fal で刃のモデルにリグを入れて付けた。Meshy のリグの動きを R15 で流す経路は、#16 の PM判断（2026-10-29 15:45）で
 --   案 A を暫定の経路にした。クリップ編集で読み込んだクリップ（元クリップ）は残し、R15 の体（下忍の個体と、今の仮の見た目の
@@ -717,13 +725,19 @@ Motions.MeshySources = {
 				meshy(238, 0.4, 1.6, nil, { 0.93 }), -- 回りながら膝の高さを大きく払う
 			},
 			ChargeKogeki = {
-				meshy(216, 1, 1.6, nil, { 1.3 }), -- C1 踏み込んで回し蹴り
-				meshy(422, 0, 1.03, nil, { 0.33 }), -- C2 跳び上がって蹴り上げる
-				meshy(397, 0.66, 2.73, nil, { 1.25 }), -- C3 跳んで回って周りを払い、宙で追い打つ
-				meshy(393, 1.39, 2, nil, { 1.62 }), -- C4 頭の上から毒の煙玉を足もとへ投げつける
-				meshy(384, 0, 1.2, nil, { 0.4, 0.6, 0.8 }), -- C5 素早く回りながら八方へ3回撒く
+				-- どれも kamae（振りかぶり切ったコマ）から等速で振る。溜めの間は刃と同じく Ugoki.TAME の姿を上に重ねる
+				-- C1 踏み込んで回し蹴り
+				{ clip = 216, from = 1, to = 1.6, strip = "xz", utsu = { 1.3 }, kamae = 1.15 },
+				-- C2 跳び上がって蹴り上げる
+				{ clip = 422, from = 0, to = 1.03, strip = "xz", utsu = { 0.33 }, kamae = 0.18 },
+				-- C3 跳んで回って周りを払い、宙で追い打つ
+				{ clip = 397, from = 0.66, to = 2.73, strip = "xz", utsu = { 1.25 }, kamae = 1.1 },
+				-- C4 頭の上から毒の煙玉を足もとへ投げつける
+				{ clip = 393, from = 1.39, to = 2, strip = "xz", utsu = { 1.62 }, kamae = 1.47 },
+				-- C5 素早く回りながら八方へ3回撒く
+				{ clip = 384, from = 0, to = 1.2, strip = "xz", utsu = { 0.4, 0.6, 0.8 }, kamae = 0.26 },
 				-- C6 上げた手から毒の手裏剣の雨を3回降らせ、手を下ろして地面を叩く
-				meshy(127, 1.2, 3.033, nil, { 1.33, 1.47, 1.6, 1.8 }),
+				{ clip = 127, from = 1.2, to = 3.033, strip = "xz", utsu = { 1.33, 1.47, 1.6, 1.8 }, kamae = 1.22 },
 			},
 			Guard = meshy(138, 0, 3.5),
 			GuardHit = meshy(140, 0.4, 1.1),
@@ -796,10 +810,10 @@ Motions.MeshySources = {
 			},
 			ChargeKogeki = {
 				ugoki(1111, 0.93, { 0.38 }), -- C1 脇構えに溜めて一文字に斬る
-				ugoki(1112, 0.88, { 0.28 }), -- C2 下段から斬り上げる
-				ugoki(1113, 1.3, { 0.24, 0.44, 0.66, 0.88 }), -- C3 斬り上げてから、右袈裟、左袈裟、面
-				ugoki(1114, 0.94, { 0.32 }), -- C4 深く沈んで大きく一周する
-				ugoki(1115, 1.4, { 0.2, 0.33, 0.46, 0.59, 0.72, 0.95 }), -- C5 片手の乱れ斬りの後に、両手で横へ払う
+				tameUgoki(1112, 0.88, { 0.28 }, 0.15, 0.17), -- C2 下段から斬り上げる
+				tameUgoki(1113, 1.3, { 0.24, 0.44, 0.66, 0.88 }, 0.11, 0.13), -- C3 斬り上げてから、右袈裟、左袈裟、面
+				tameUgoki(1114, 0.94, { 0.32 }, 0.2, 0.23), -- C4 深く沈んで大きく一周する
+				tameUgoki(1115, 1.4, { 0.2, 0.33, 0.46, 0.59, 0.72, 0.95 }, 0.1, 0.12), -- C5 片手の乱れ斬りの後に、両手で横へ払う
 				ugoki(1116, 1.32, { 0.52, 0.62 }), -- C6 大上段に溜めて床まで斬り下ろす
 			},
 			Guard = ugoki(1122, 1.2), -- 刀を顔の前で横にして受ける
@@ -825,10 +839,10 @@ Motions.MeshySources = {
 			},
 			ChargeKogeki = {
 				ugoki(1211, 1.4, { 0.65 }), -- C1 深く引き絞って溜め、踏み込んで払い飛ばす
-				ugoki(1212, 1.3125, { 0.5 }), -- C2 屈んで溜め、真上へ斬り上げる
-				ugoki(1213, 1.7, { 0.45, 0.75, 1.05 }), -- C3 払ってから2回叩きつける
-				ugoki(1214, 1.375, { 0.575 }), -- C4 大きく捻って一周する
-				ugoki(1215, 1.85, { 0.425, 0.825, 1.275 }), -- C5 左右へ重く払い、払い飛ばす
+				tameUgoki(1212, 1.3125, { 0.5 }, 0.26, 0.42), -- C2 屈んで溜め、真上へ斬り上げる
+				tameUgoki(1213, 1.7, { 0.45, 0.75, 1.05 }, 0.28, 0.38), -- C3 払ってから2回叩きつける
+				tameUgoki(1214, 1.375, { 0.575 }, 0.4, 0.5), -- C4 大きく捻って一周する
+				tameUgoki(1215, 1.85, { 0.425, 0.825, 1.275 }, 0.3, 0.37), -- C5 左右へ重く払い、払い飛ばす
 				ugoki(1216, 2, { 0.875, 1 }), -- C6 ゆっくり担ぎ上げて、渾身の力で叩きつける
 			},
 			Guard = ugoki(1222, 1.2), -- 幅の広い刃を立てて盾にする
@@ -1661,6 +1675,9 @@ end
 -- Roblox に公開したトラックの長さのずれを吸収する
 local SEGMENT_EDGE = 0.05
 
+-- 構えに入ったコマ（hari）に着く時刻（最初の判定の時刻に対する割合）。溜めの姿の表（hito_jin_tame.py の TSUKU）と同じ
+local TSUKU = 0.38
+
 -- 打つコマ utsu（クリップの秒）を判定の時刻 times（行動の秒）に順に合わせた、区間 start〜stop の折れ線の節。
 -- 頭の (0, start) と終わりの (duration, stop) を含む。行動の時刻とクリップの秒がどちらも前の節より進み、行動の終わりと区間の
 -- 終わりより手前の打つコマだけを使う（使えない打つコマは飛ばし、次の打つコマはそのまま次の判定の時刻に合わせる）。
@@ -1680,7 +1697,12 @@ local function knotsOf(
 	-- 振りかぶり切ったコマから最初の打つコマまでは等速。その前を準備に引き伸ばす
 	local kamae, first, firstAt = source.kamae, utsu[1], times[1]
 	if kamae and first and firstAt and kamae > start and kamae < first and firstAt - (first - kamae) > 0 then
-		table.insert(knots, { at = firstAt - (first - kamae), clip = kamae })
+		local furu = firstAt - (first - kamae)
+		local hari = source.hari
+		if hari and hari > start and hari < kamae and firstAt * TSUKU < furu then
+			table.insert(knots, { at = firstAt * TSUKU, clip = hari })
+		end
+		table.insert(knots, { at = furu, clip = kamae })
 	end
 	for index, clip in utsu do
 		local at = times[index]

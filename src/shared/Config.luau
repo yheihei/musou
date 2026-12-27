@@ -5950,11 +5950,12 @@ local Config: Config = {
 				},
 				-- C2 斬り上げて打ち上げる
 				{
-					Startup = 0.259,
+					Startup = 0.34,
 					Active = 0.093,
-					Recovery = 0.463,
+					Recovery = 0.382,
 					CancelFrom = 0.815,
 					Advance = 2.2,
+					AdvanceFrom = 0.219,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 100, Height = 20 },
@@ -5967,11 +5968,12 @@ local Config: Config = {
 				},
 				-- C3 斬り上げてから、右袈裟、左袈裟、面と踏み込みながら打つ（1回ずつ振りかぶるので間を空ける）
 				{
-					Startup = 0.222,
+					Startup = 0.34,
 					Active = 0.611,
-					Recovery = 0.37,
+					Recovery = 0.252,
 					CancelFrom = 1.204,
 					Advance = 2.2,
+					AdvanceFrom = 0.219,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 9 },
@@ -6008,9 +6010,9 @@ local Config: Config = {
 				},
 				-- C4 回転斬りで周りを吹き飛ばす。その場で溜めて回る
 				{
-					Startup = 0.296,
+					Startup = 0.44,
 					Active = 0.111,
-					Recovery = 0.463,
+					Recovery = 0.319,
 					CancelFrom = 0.87,
 					Advance = 0,
 					InPlace = true,
@@ -6026,11 +6028,12 @@ local Config: Config = {
 				},
 				-- C5 左手を離し、片手で右へ左へ大きく斬り交わしてから、両手に戻して横へ払う（1回ずつ体を振るので間を空ける）
 				{
-					Startup = 0.185,
+					Startup = 0.34,
 					Active = 0.741,
-					Recovery = 0.37,
+					Recovery = 0.215,
 					CancelFrom = 1.296,
 					Advance = 2.2,
+					AdvanceFrom = 0.252,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10 },
@@ -6266,12 +6269,12 @@ local Config: Config = {
 				},
 				-- C2 屈んで溜め、地面から真上へ斬り上げて打ち上げる
 				{
-					Startup = 0.314,
+					Startup = 0.36,
 					Active = 0.078,
-					Recovery = 0.431,
+					Recovery = 0.385,
 					CancelFrom = 0.823,
 					Advance = 2,
-					AdvanceFrom = 0.188,
+					AdvanceFrom = 0.283,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 140, Height = 20 },
@@ -6284,12 +6287,12 @@ local Config: Config = {
 				},
 				-- C3 払って打ち上げ、頭の上へ担ぎ上げて2回叩きつける
 				{
-					Startup = 0.282,
+					Startup = 0.36,
 					Active = 0.47,
-					Recovery = 0.314,
+					Recovery = 0.236,
 					CancelFrom = 1.066,
 					Advance = 3,
-					AdvanceFrom = 0.157,
+					AdvanceFrom = 0.293,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 200 },
@@ -6312,9 +6315,9 @@ local Config: Config = {
 				},
 				-- C4 大きく捻って溜め、一周して周りを吹き飛ばす
 				{
-					Startup = 0.361,
+					Startup = 0.42,
 					Active = 0.094,
-					Recovery = 0.408,
+					Recovery = 0.349,
 					CancelFrom = 0.862,
 					Advance = 0,
 					InPlace = true,
@@ -6330,12 +6333,12 @@ local Config: Config = {
 				},
 				-- C5 左右へ重く2回払い、深く引き絞ってから払い飛ばす（1回ごとに刃を引き戻すので間を空ける）
 				{
-					Startup = 0.267,
+					Startup = 0.36,
 					Active = 0.564,
-					Recovery = 0.329,
+					Recovery = 0.236,
 					CancelFrom = 1.16,
 					Advance = 4,
-					AdvanceFrom = 0.157,
+					AdvanceFrom = 0.307,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 14, Angle = 200 },
@@ -6513,11 +6516,12 @@ local Config: Config = {
 			ChargeKogeki = {
 				-- C1 開き打ち。引き絞った巻物を両手で一気に開き、紙の面で前を突き飛ばす
 				{
-					Startup = 0.32,
+					Startup = 0.36,
 					Active = 0.1,
-					Recovery = 0.42,
+					Recovery = 0.38,
 					CancelFrom = 0.82,
 					Advance = 3.5,
+					AdvanceFrom = 0.04,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 12, Angle = 140 },
@@ -6530,11 +6534,12 @@ local Config: Config = {
 				},
 				-- C2 掬い上げ。沈んだ所から、巻物を縦に振り上げて打ち上げる
 				{
-					Startup = 0.24,
+					Startup = 0.34,
 					Active = 0.1,
-					Recovery = 0.46,
+					Recovery = 0.36,
 					CancelFrom = 0.8,
 					Advance = 2,
+					AdvanceFrom = 0.1,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 110, Height = 20 },
@@ -6547,11 +6552,12 @@ local Config: Config = {
 				},
 				-- C3 前へ掬い上げ、巻物から跳ね出る兎が 3 回、浮いた敵を追い打つ
 				{
-					Startup = 0.2,
+					Startup = 0.34,
 					Active = 0.5,
-					Recovery = 0.4,
+					Recovery = 0.26,
 					CancelFrom = 1.1,
 					Advance = 2,
+					AdvanceFrom = 0.14,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 9, Width = 9 },
@@ -6574,9 +6580,9 @@ local Config: Config = {
 				},
 				-- C4 巻物を頭の上で回し、広げた紙の輪で周りをまとめて弾き飛ばす。その場で回る
 				{
-					Startup = 0.26,
+					Startup = 0.44,
 					Active = 0.1,
-					Recovery = 0.5,
+					Recovery = 0.32,
 					CancelFrom = 0.86,
 					Advance = 0,
 					InPlace = true,
@@ -6592,11 +6598,12 @@ local Config: Config = {
 				},
 				-- C5 右・左・真ん中へ巻物を続けて転がし、最後に紙を大きく薙いで吹き飛ばす
 				{
-					Startup = 0.2,
+					Startup = 0.34,
 					Active = 0.6,
-					Recovery = 0.4,
+					Recovery = 0.26,
 					CancelFrom = 1.2,
 					Advance = 2,
+					AdvanceFrom = 0.14,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 24, Width = 6, Speed = 60 },
@@ -6794,11 +6801,12 @@ local Config: Config = {
 				},
 				-- C2 狐火の昇り。低い所から札を振り上げ、前に火の柱を立てて打ち上げる
 				{
-					Startup = 0.26,
+					Startup = 0.32,
 					Active = 0.1,
-					Recovery = 0.44,
+					Recovery = 0.38,
 					CancelFrom = 0.8,
 					Advance = 1.6,
+					AdvanceFrom = 0.06,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 12, Width = 10, Height = 20 },
@@ -6811,11 +6819,12 @@ local Config: Config = {
 				},
 				-- C3 前へ打ち上げ、地面から跳ね出る狐火が 3 回、浮いた敵を追い打つ
 				{
-					Startup = 0.22,
+					Startup = 0.32,
 					Active = 0.5,
-					Recovery = 0.38,
+					Recovery = 0.28,
 					CancelFrom = 1.1,
 					Advance = 2,
+					AdvanceFrom = 0.1,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10 },
@@ -6838,9 +6847,9 @@ local Config: Config = {
 				},
 				-- C4 九枚札の陣。両手の札を足もとの左右へ打ち下ろし、周りへ 9 枚と火の輪を広げて弾き飛ばす。その場で動かない
 				{
-					Startup = 0.28,
+					Startup = 0.42,
 					Active = 0.1,
-					Recovery = 0.48,
+					Recovery = 0.34,
 					CancelFrom = 0.86,
 					Advance = 0,
 					InPlace = true,
@@ -6856,11 +6865,12 @@ local Config: Config = {
 				},
 				-- C5 札の乱れ打ち。右・左・真ん中へ遠くまで札を打ち、最後に両手で大きく払って吹き飛ばす
 				{
-					Startup = 0.2,
+					Startup = 0.32,
 					Active = 0.6,
-					Recovery = 0.4,
+					Recovery = 0.28,
 					CancelFrom = 1.2,
 					Advance = 2,
+					AdvanceFrom = 0.12,
 					Hits = {
 						{
 							Shape = { Kind = "Line", Length = 26, Width = 6, Speed = 75 },
@@ -7041,11 +7051,12 @@ local Config: Config = {
 			ChargeKogeki = {
 				-- C1 ウサピの頭突き。目の前に丸を描いて両手で押し、丸から大きくなったウサピが飛び出して突き飛ばす
 				{
-					Startup = 0.34,
+					Startup = 0.4,
 					Active = 0.1,
-					Recovery = 0.4,
+					Recovery = 0.34,
 					CancelFrom = 0.82,
 					Advance = 3.2,
+					AdvanceFrom = 0.06,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 12, Angle = 110 },
@@ -7058,11 +7069,12 @@ local Config: Config = {
 				},
 				-- C2 鯉の滝登り。低くためて縦に描き上げ、鯉が水から跳ね上がって打ち上げる
 				{
-					Startup = 0.26,
+					Startup = 0.34,
 					Active = 0.1,
-					Recovery = 0.44,
+					Recovery = 0.36,
 					CancelFrom = 0.8,
 					Advance = 1.8,
+					AdvanceFrom = 0.08,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 11, Width = 10, Height = 20 },
@@ -7075,11 +7087,12 @@ local Config: Config = {
 				},
 				-- C3 横へ長く描いて打ち上げ、描いた線から小鳥の群れが 4 回、前へ飛んで追い打つ
 				{
-					Startup = 0.22,
+					Startup = 0.34,
 					Active = 0.5,
-					Recovery = 0.38,
+					Recovery = 0.26,
 					CancelFrom = 1.08,
 					Advance = 2.0,
+					AdvanceFrom = 0.12,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 10, Angle = 120 },
@@ -7102,9 +7115,9 @@ local Config: Config = {
 				},
 				-- C4 牡丹の輪。筆を引いて片足で一回転し、足もとに開いた牡丹の輪で周りを弾き飛ばす。その場で動かない
 				{
-					Startup = 0.28,
+					Startup = 0.44,
 					Active = 0.1,
-					Recovery = 0.48,
+					Recovery = 0.32,
 					CancelFrom = 0.86,
 					Advance = 0,
 					InPlace = true,
@@ -7120,11 +7133,12 @@ local Config: Config = {
 				},
 				-- C5 落書き。6 色で描きなぐり、ピヨチとウサピが左右から交互に体当たりして、最後の大きな一筆で吹き飛ばす
 				{
-					Startup = 0.18,
+					Startup = 0.34,
 					Active = 0.66,
-					Recovery = 0.4,
+					Recovery = 0.24,
 					CancelFrom = 1.22,
 					Advance = 2.2,
+					AdvanceFrom = 0.16,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 10, Angle = 130 },
@@ -7289,11 +7303,12 @@ local Config: Config = {
 			ChargeKogeki = {
 				-- C1 突き飛ばし。肩のリーリーを前へ送り出し、頭突きさせる
 				{
-					Startup = 0.32,
+					Startup = 0.36,
 					Active = 0.1,
-					Recovery = 0.42,
+					Recovery = 0.38,
 					CancelFrom = 0.8,
 					Advance = 3.0,
+					AdvanceFrom = 0.04,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 11, Angle = 110 },
@@ -7306,11 +7321,12 @@ local Config: Config = {
 				},
 				-- C2 打ち上げ。低く沈んで両手ですくい上げ、下からリーリーが跳ね上がる
 				{
-					Startup = 0.26,
+					Startup = 0.34,
 					Active = 0.08,
-					Recovery = 0.46,
+					Recovery = 0.38,
 					CancelFrom = 0.78,
 					Advance = 1.8,
+					AdvanceFrom = 0.08,
 					Hits = {
 						{
 							Shape = { Kind = "Box", Range = 10, Width = 10, Height = 20 },
@@ -7323,11 +7339,12 @@ local Config: Config = {
 				},
 				-- C3 追い打ち。円を描いて押し出し、玉になったリーリーが前へ長く転がって続けて当たる
 				{
-					Startup = 0.3,
+					Startup = 0.36,
 					Active = 0.5,
-					Recovery = 0.36,
+					Recovery = 0.3,
 					CancelFrom = 1.1,
 					Advance = 2.2,
+					AdvanceFrom = 0.06,
 					Hits = {
 						{
 							Shape = {
@@ -7364,9 +7381,9 @@ local Config: Config = {
 				},
 				-- C4 周り。リーリーの手を取って一回転し、振り回して全周を吹き飛ばす。その場で動かない
 				{
-					Startup = 0.28,
+					Startup = 0.44,
 					Active = 0.12,
-					Recovery = 0.48,
+					Recovery = 0.32,
 					CancelFrom = 0.86,
 					Advance = 0,
 					InPlace = true,
@@ -7382,11 +7399,12 @@ local Config: Config = {
 				},
 				-- C5 連撃。掌を連ねて打ち、左右からリーリーが交互に体当たりして、最後に両掌で吹き飛ばす
 				{
-					Startup = 0.18,
+					Startup = 0.34,
 					Active = 0.68,
-					Recovery = 0.38,
+					Recovery = 0.22,
 					CancelFrom = 1.2,
 					Advance = 2.4,
+					AdvanceFrom = 0.16,
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 9.5, Angle = 130 },
@@ -21308,6 +21326,21 @@ local Config: Config = {
 			ShurikenTame3 = 0.3,
 			ShurikenHanatsu1 = 0.34,
 			ShurikenHanatsu2 = 0.34,
+			-- ほかの武器種の溜め（素材の大きさは刃とそろえてある）
+			KatanaTame1 = 0.3,
+			KatanaTame2 = 0.3,
+			ZanbatoTame1 = 0.3,
+			ZanbatoTame2 = 0.3,
+			DokuTame1 = 0.3,
+			DokuTame2 = 0.3,
+			MakimonoTame1 = 0.3,
+			MakimonoTame2 = 0.3,
+			GofuTame1 = 0.3,
+			GofuTame2 = 0.3,
+			EfudeTame1 = 0.3,
+			EfudeTame2 = 0.3,
+			TaikyokuTame1 = 0.3,
+			TaikyokuTame2 = 0.3,
 			MakimonoSwing = 0.17,
 			MakimonoChargeKogeki = 0.29,
 			GofuSwing = 0.2,
@@ -21413,6 +21446,49 @@ local Config: Config = {
 				TameYama = 0.45,
 				Hanatsu = { "ShurikenHanatsu1", "ShurikenHanatsu2" },
 				HanatsuYama = 0.07,
+			},
+			-- 刃のほかは、放つ音に今までのチャージの音を使う（HanatsuYama は FuriMae と同じ）
+			Katana = {
+				Tame = { "KatanaTame1", "KatanaTame2" },
+				TameYama = 0.5,
+				Hanatsu = { "KatanaChargeKogeki" },
+				HanatsuYama = 0.1,
+			},
+			Zanbato = {
+				Tame = { "ZanbatoTame1", "ZanbatoTame2" },
+				TameYama = 0.5,
+				Hanatsu = { "ZanbatoChargeKogeki" },
+				HanatsuYama = 0.16,
+			},
+			Doku = {
+				Tame = { "DokuTame1", "DokuTame2" },
+				TameYama = 0.5,
+				Hanatsu = { "DokuFuriOo" },
+				HanatsuYama = 0.12,
+			},
+			Makimono = {
+				Tame = { "MakimonoTame1", "MakimonoTame2" },
+				TameYama = 0.5,
+				Hanatsu = { "MakimonoChargeKogeki" },
+				HanatsuYama = 0.12,
+			},
+			Gofu = {
+				Tame = { "GofuTame1", "GofuTame2" },
+				TameYama = 0.5,
+				Hanatsu = { "GofuChargeKogeki" },
+				HanatsuYama = 0.12,
+			},
+			Efude = {
+				Tame = { "EfudeTame1", "EfudeTame2" },
+				TameYama = 0.5,
+				Hanatsu = { "EfudeChargeKogeki" },
+				HanatsuYama = 0.12,
+			},
+			Taikyoku = {
+				Tame = { "TaikyokuTame1", "TaikyokuTame2" },
+				TameYama = 0.5,
+				Hanatsu = { "TaikyokuChargeKogeki" },
+				HanatsuYama = 0.12,
 			},
 		},
 		-- 右上の戦況報告の良報（Seiatsu）・悪報（Kanraku）の音を続けて鳴らす最短の間隔（秒。判断は HokokuOto.luau）。同じ系統は
@@ -22761,11 +22837,6 @@ do
 	-- 刃の C4 だけ半径 14 へ広げた（#579）。酉花の C4 は半径 11 のまま、見た目は同じ爆煙の毒の様式（WazaEgaku/Bakuen。#581）
 	local dokuC4 = doku.ChargeKogeki[4].Hits[1]
 	dokuC4.Shape.Radius = 11
-	-- チャージの溜め（2026-12-27）は刃だけの試作なので、酉花は延ばす前の発生と戻りのまま（C1〜C6）
-	for step, byo in { { 0.18, 0.42 }, { 0.14, 0.46 }, { 0.14, 0.4 }, { 0.2, 0.5 }, { 0.12, 0.4 }, { 0.15, 0.55 } } do
-		local waza = doku.ChargeKogeki[step]
-		waza.Startup, waza.Recovery, waza.AdvanceFrom = byo[1], byo[2], nil
-	end
 	Config.Bukishu.Doku = doku
 end
 
@@ -23662,6 +23733,23 @@ do
 				},
 			},
 		}
+	end
+
+	-- 刃のほかの武器種の、溜めの合図（2026-12-27）。Hone は段ごとの集まる手か足で、当てる手・足か、溜めの間に高く上げる手を選ぶ。Haba は武器の
+	-- 太さに合わせる
+	do
+		local function tame(haba: number, hone: { { string } }): WazaTameDef
+			return { Hone = hone, Kazu = 6, Nami = 2, Kyori = 6.4, Haba = haba, Hashiru = 0.66, Owari = 0.05 }
+		end
+		local migi, hidari, ryote, ashi = { "RightHand" }, { "LeftHand" }, { "RightHand", "LeftHand" }, { "LeftFoot" }
+		local kumi = Config.WazaMitame.Bukishu
+		kumi.Katana.Tame = tame(1.4, { migi, migi, migi, migi, migi, ryote })
+		kumi.Zanbato.Tame = tame(2, { migi, ryote, migi, migi, migi, ryote })
+		kumi.Doku.Tame = tame(1.5, { ashi, ashi, migi, migi, ryote, migi })
+		kumi.Makimono.Tame = tame(1.6, { ryote, migi, migi, migi, hidari, ryote })
+		kumi.Gofu.Tame = tame(1.5, { ryote, migi, migi, ryote, hidari, ryote })
+		kumi.Efude.Tame = tame(1.8, { migi, migi, migi, migi, migi, migi })
+		kumi.Taikyoku.Tame = tame(1.5, { hidari, ryote, ryote, ryote, migi, migi })
 	end
 end
 

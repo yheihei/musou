@@ -186,6 +186,50 @@ def hayameru(clip, byo, made=None):
     )
 
 
+def tameru(clip, nobasu, kara, tsuku=None, hari=None, ashi="okure", owari=None):
+    """当たりを nobasu 秒遅らせ、構えで張りつめる間を入れた写しを返す（チャージの溜め）。振りの速さと、当たりから先の形は変えない。
+
+    kara は地面に立った構えに着く秒（元の動きの時刻）、tsuku は写しで構えに着く秒（無ければ、新しい当たりの 38% と kara の早い方。刃の溜めと
+    同じ拍子）。hari は張りつめた終わりの姿（構えの値に足す差。無ければ構えのまま）。ashi は足の写し方で、"okure" は足の運びを
+    丸ごと nobasu 秒遅らせ（溜めの間は前の足のまま立ち、振りに合わせて踏み込む。体が進む間 adv も遅らせるので、Config の AdvanceFrom も
+    nobasu にする）、"issho" は体と同じ時刻に写す（その場で跳ぶ・沈む技）。owari は最後に当たる動きの終わる秒（元の時刻。無ければ最後の
+    当たりの 0.06 秒後）で、そこから先を縮めて長さを同じにする"""
+    utsu = list(clip.utsu) if isinstance(clip.utsu, (list, tuple)) else [clip.utsu]
+    if owari is None:
+        owari = utsu[-1] + 0.06
+    tsuku = min(kara, (utsu[0] + nobasu) * 0.38) if tsuku is None else tsuku
+    if not 0.0 < kara < utsu[0] <= owari < clip.length - nobasu or not 0.0 < tsuku < kara + nobasu:
+        raise ValueError(f"{clip.name}: 溜めの秒の並びが合わない kara={kara} tsuku={tsuku} owari={owari}")
+
+    def ato(t):
+        """構えの後の時刻。当たりの動きが終わるまではそのまま遅らせ、戻りを縮める"""
+        if t <= owari:
+            return t + nobasu
+        return clip.length - (clip.length - t) * (clip.length - owari - nobasu) / (clip.length - owari)
+
+    def toki(t):
+        return t * tsuku / kara if t <= kara else ato(t)
+
+    curves = Clip(clip.name, clip.length, clip.keys).curves()
+    kamae = {name: curve.at(kara) for name, curve in curves.items()}
+    haru = {name: value + (hari or {}).get(name, 0.0) for name, value in kamae.items()}
+    keys = [(toki(t), v) for t, v in clip.keys if t < kara - 1e-6] + [(tsuku, kamae), (kara + nobasu, haru)]
+    keys += [(toki(t), v) for t, v in clip.keys if t > kara + 1e-6]
+    fumi = clip.ashi
+    if fumi and ashi == "okure":
+        fumi = [(0.0, fumi[0][1])] + [(ato(t), v) for t, v in fumi]
+    elif fumi:
+        # 構えに着いた時の足で、張りつめる間は立つ
+        maru = {name: Curve([(t, v[name]) for t, v in fumi]).at(kara) for name in fumi[0][1]}
+        fumi = [(toki(t), v) for t, v in fumi if t < kara - 1e-6] + [(tsuku, maru), (kara + nobasu, maru)] + [(ato(t), v) for t, v in fumi if t > kara + 1e-6]
+    shin = [round(t + nobasu, 4) for t in utsu]
+    return Clip(
+        clip.name, clip.length, keys, utsu=shin if isinstance(clip.utsu, (list, tuple)) else shin[0], loop=clip.loop, lag=clip.lag, fps=clip.fps,
+        memo=clip.memo, furi=clip.furi and tuple(round(toki(t), 4) for t in clip.furi),
+        adv=clip.adv and (clip.adv[0] + nobasu, clip.adv[1] + nobasu, clip.adv[2]), tsunagu=clip.tsunagu, ashi=fumi, de=clip.de,
+    )
+
+
 class Hito:
     def __init__(self, rig):
         self.rig = rig
