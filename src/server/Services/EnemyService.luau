@@ -1503,9 +1503,8 @@ end
 
 -- 攻撃を受けた反応（のけぞり・吹き飛び・打ち上げ）が始まったら、斬る瞬間を待っている斬りをやめる（中断に数える）。
 -- 斬る瞬間に反応の最中かを確かめるだけだと、のけぞりが斬る瞬間より先に明けたとき（のけぞりの秒数が斬る瞬間までの KiruMa 以下。
--- 窓口で出した上忍は Hirumi 節の Byo 0.3 秒と KiruMa 0.3 秒が同じ）、のけぞる前に始めた斬りが明けた後に当たる
--- （#99 の PM判断 2026-10-30「雑魚は既存の停止/残存攻撃が実際に働くかを確認」。下忍は Flinch 0.35 秒が KiruMa 0.3 秒より長いので
--- 抜けなかった）
+-- 前の上忍は 0.3 秒で同じだった）、のけぞる前に始めた斬りが明けた後に当たる
+-- （#99 の PM判断 2026-10-30「雑魚は既存の停止/残存攻撃が実際に働くかを確認」）
 local function yameKiri(enemy: Enemy)
 	local kiri = enemy.kiri
 	if not kiri then
@@ -1592,7 +1591,8 @@ local function hitByKotai(target: Enemy, amount: number, origin: Vector3, now: n
 	Vfx.hit(target.model)
 	target.humanoid:TakeDamage(amount)
 	if not downed and target.humanoid.Health > 0 then
-		Hanno.react(target.body, { reaction = "Flinch", origin = origin, force = 0 }, now)
+		local byo = Config.EnemyReaction.KiriFlinch
+		Hanno.react(target.body, { reaction = "Flinch", origin = origin, force = 0, byo = byo }, now)
 	end
 end
 

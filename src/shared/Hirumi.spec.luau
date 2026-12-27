@@ -1,4 +1,5 @@
 --!strict
+local ActionState = require("./ActionState")
 local Config = require("./Config")
 local Hirumi = require("./Hirumi")
 local testkit = require("@testkit")
@@ -116,24 +117,49 @@ test("明示的に耐える間は踏ん張り、合計も明ける時刻も変�
 end)
 
 test(
-	"首領は通常の上忍より、のけぞりが短く、合計の上限が早く、踏ん張る間が長い",
+	"のけぞりは下忍・上忍・首領で同じ標準値。首領の格は、踏ん張る間の長さと反撃の早さで付ける",
 	function()
-		local jonin, shuryo = Config.Hirumi.Jonin, Config.Hirumi.Shuryo
-		expect(shuryo.Byo < jonin.Byo).toBe(true)
-		expect(shuryo.Gendo < jonin.Gendo).toBe(true)
+		local jonin, shuryo = Hirumi.madoOf(false), Hirumi.madoOf(true)
+		expect(jonin.Byo).toBe(Config.EnemyReaction.Flinch)
+		expect(shuryo.Byo).toBe(Config.EnemyReaction.Flinch)
+		expect(shuryo.Gendo).toBe(jonin.Gendo)
 		expect(shuryo.Taisei > jonin.Taisei).toBe(true)
-		expect(shuryo.Kaeshi <= jonin.Kaeshi).toBe(true)
+		expect(shuryo.Kaeshi < jonin.Kaeshi).toBe(true)
 	end
 )
 
-test("のけぞりの窓は、首領の格なら Shuryo、上忍の格なら Jonin（madoOf。#215）", function()
-	expect(Hirumi.madoOf(true)).toBe(Config.Hirumi.Shuryo)
-	expect(Hirumi.madoOf(false)).toBe(Config.Hirumi.Jonin)
-	-- 2 つの窓は別の値（そろえない。首領はのけぞりが短く、合計の上限が早く、踏ん張る間が長い）
-	expect(Config.Hirumi.Shuryo.Byo < Config.Hirumi.Jonin.Byo).toBe(true)
-	expect(Config.Hirumi.Shuryo.Gendo < Config.Hirumi.Jonin.Gendo).toBe(true)
-	expect(Config.Hirumi.Shuryo.Taisei > Config.Hirumi.Jonin.Taisei).toBe(true)
-end)
+test(
+	"どの武器種も、通常のどの段からもチャージが、相手が動き出す前に当たる（兵站切断の遅さでも）",
+	function()
+		local osoi = 1
+		for _, noryoku in Config.Stats.Characters do
+			osoi = math.min(osoi, noryoku.AttackSpeed)
+		end
+		osoi *= Config.HeitanSetsudan.AttackSpeed
+		for name, bukishu in Config.Bukishu :: { [string]: Config.BukishuDef } do
+			for dan = 1, #bukishu.ChargeKogeki - 1 do
+				local hajime, jotai, akeru = 0, Hirumi.new(), math.huge
+				for i = 1, dan + 1 do
+					local waza = if i <= dan then bukishu.Attack[i] else bukishu.ChargeKogeki[i]
+					for _, hit in ActionState.hits(waza) do
+						local at = hajime + hit.at / osoi
+						if at > akeru then
+							error(`{name} の C{dan + 1} の前に {at - akeru} 秒動ける`)
+						end
+						-- 1 つの技で飛ばしたら、そこで連撃は通っている
+						if hit.hit.Reaction ~= "Flinch" then
+							break
+						end
+						local kekka = Hirumi.kimeru(Hirumi.madoOf(true), jotai, at, false)
+						jotai, akeru = kekka.jotai, kekka.akeru or akeru
+					end
+					-- 押すのが 0.05 秒遅れても
+					hajime += waza.CancelFrom / osoi + 0.05
+				end
+			end
+		end
+	end
+)
 
 test("踏ん張る間を貫く攻撃はのけぞらせ、耐える型は貫かない（#108）", function()
 	local params = Config.Hirumi.Jonin

@@ -2,7 +2,8 @@
 -- 攻撃を受けた NPC の個体の反応。両軍の下忍の個体と窓口で出した敵（EnemyService）と、上忍・首領の個体（JoninKotaiService）が共有する。
 -- 数値は Config.luau の EnemyReaction 節、吹き飛びと打ち上げの軌道は ReplicatedStorage.Shared.Trajectory にある。
 --
--- - のけぞりの攻撃を地上で受けると、下忍は Flinch 秒だけ動かず攻撃もしない（最中に受けたら、受けた時刻から Flinch 秒やり直す）
+-- - のけぞりの攻撃を地上で受けると、下忍は Flinch 秒だけ動かず攻撃もしない（最中に受けたら、受けた時刻から Flinch 秒やり直す）。
+--   下忍どうしの斬り合いだけは KiriFlinch 秒
 -- - 上忍と首領（個体ののけぞりの窓 hirumi を渡した体。Config.luau の Hirumi 節）は、地上でのけぞりの攻撃を受けたら、
 --   ReplicatedStorage.Shared.Hirumi が決めた時刻までのけぞる。1つの連なりでのけぞった秒数の合計を使い切った後の踏ん張る間と、
 --   明示的に耐える間（react の taeru。耐える型と、踏ん張る間に出し始めた型の判定の終わりまで）は、のけぞらずに押し戻しもせず
@@ -223,6 +224,8 @@ export type Hit = {
 	force: number,
 	-- のけぞりの押し戻しの倍率（Config.luau の HitDef の Oshi。#141）。省くと 1。負なら攻撃元へ引き寄せる（#251）
 	oshi: number?,
+	-- 下忍がのけぞる秒。省くと標準の Flinch（下忍どうしの斬り合いだけ KiriFlinch を渡す）
+	byo: number?,
 	-- 踏ん張る間を貫いてのけぞらせるか（Config.luau の HitDef の Tsuranuku。#108）
 	tsuranuku: boolean?,
 	-- 吹き飛ばす当たりか（Config.luau の HitDef の Futtobi。#108）
@@ -1121,8 +1124,9 @@ function Hanno.react(body: Body, hit: Hit, now: number, noFlinch: boolean?, opti
 	local untilTime: number? = nil
 	local kekka: Hirumi.Kekka? = nil
 	if not hirumi then
-		-- 下忍は Flinch 秒のけぞる
-		untilTime = now + params.Flinch
+		-- 下忍は Flinch 秒のけぞる。のけぞりの最中の短い当たり（斬り合い）では縮めない
+		local ima = if state and state.kind == "Flinch" then state.untilTime else now
+		untilTime = math.max(ima, now + (hit.byo or params.Flinch))
 	elseif not o.oshiDake then
 		-- 上忍と首領は、のけぞりの窓で決める。踏ん張るなら押し戻さない
 		local decided = Hirumi.kimeru(hirumi, body.hirumiJotai, now, o.taeru == true, o.tsuranuku == true)
