@@ -1,6 +1,11 @@
 --!strict
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
+local Haichi = require("./Haichi")
+local Serifu = require("./Serifu")
+local Shohai = require("./Shohai")
+local Stages = require("./Stages")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -83,4 +88,80 @@ test("目標の行に残りを出す秒は、制限時間のある段と、欄�
 	local totatsu: Dankai.Joken = { shurui = "Totatsu", kyoten = "A" }
 	expect(Dankai.gyoByoOf({ id = "A", mokuhyo = "X", joken = totatsu, seigenByo = 60 })).toBe(60)
 	expect(Dankai.gyoByoOf(nil)).toBe(nil)
+end)
+
+-- 段の表と配置の検査は、誤りがあってもゲームが警告だけで進み、部隊が出ずに段が止まる（将の撃破を待つ段の、将の部隊に兵数が無い時
+-- など）ので、全部のステージで流す。値は確かめない
+test("どのステージの段の表と配置にも、検査の誤りが無い", function()
+	local function atsumeru(butaiKa: (butai: Haichi.Butai) -> any): (stageId: string) -> { [string]: any }
+		return function(stageId: string): { [string]: any }
+			local haichi = Haichi.get(stageId)
+			local result: { [string]: any } = {}
+			for _, butai in if haichi then haichi.butai else {} do
+				result[butai.id] = butaiKa(butai)
+			end
+			return result
+		end
+	end
+	local function joninOf(stageId: string): { [string]: boolean }?
+		local haichi = Haichi.get(stageId)
+		local result: { [string]: boolean } = {}
+		for _, butai in if haichi then haichi.butai else {} do
+			if butai.jonin then
+				result[butai.jonin] = true
+			end
+		end
+		return if haichi then result else nil
+	end
+	local function kyotenOf(stageId: string): { [string]: boolean }?
+		local haichi = Haichi.get(stageId)
+		local result: { [string]: boolean } = {}
+		for _, kyoten in if haichi then haichi.kyoten else {} do
+			result[kyoten.id] = true
+		end
+		return if haichi then result else nil
+	end
+	local function monOf(stageId: string): { [string]: boolean }
+		local haichi = Haichi.get(stageId)
+		local mejirushi = if haichi then haichi.shikenMejirushi else nil
+		local result: { [string]: boolean } = {}
+		for _, mon in if mejirushi then mejirushi.mon or {} else {} do
+			result[mon.id] = true
+		end
+		return result
+	end
+	expect(Dankai.check(
+		joninOf,
+		kyotenOf,
+		function(id)
+			return Serifu.textOf(id) ~= nil
+		end,
+		Shohai.isVictory,
+		monOf,
+		atsumeru(function(butai)
+			return if butai.machi then butai.jonin or "" else nil
+		end),
+		function(id)
+			return Characters.get(id) ~= nil
+		end,
+		function(stageId)
+			local stage = Stages.get(stageId)
+			return if stage then stage.shuryo.tekigun else nil
+		end,
+		Haichi.mochikomiOf,
+		atsumeru(function(butai)
+			return if butai.mochiba then true else nil
+		end),
+		atsumeru(function()
+			return true
+		end),
+		atsumeru(function(butai)
+			return if butai.tobidogu then true else nil
+		end)
+	)).toEqual({})
+	for stageId, haichi in Haichi.definitions do
+		expect({ stageId, Haichi.validate(haichi, Stages.definitions[stageId]) } :: { any }).toEqual(
+			{ stageId, {} } :: { any }
+		)
+	end
 end)
