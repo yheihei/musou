@@ -1,5 +1,7 @@
 --!strict
 local DanGoto = require("./DanGoto")
+local Dankai = require("./Dankai")
+local OiteMugen = require("./OiteMugen")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -25,3 +27,24 @@ test("saigo は、行のある段より前と、並びに無い段では nil", f
 	expect((DanGoto.saigo(HYO, NARABI, "Go"))).toBe(nil)
 	expect((DanGoto.saigo(nil :: { [string]: number }?, NARABI, "San"))).toBe(nil)
 end)
+
+test(
+	"追手の表は、行のある段だけ書いた欄が替わり、空の nerai は空のまま、元の表は変わらない",
+	function()
+		local moto: Dankai.OiteMugen = {
+			kyoten = "A",
+			hajime = "Ichi",
+			mumei = { "T1", "T2", "T3" },
+			namae = {},
+			doji = 3,
+			nerai = { "X" },
+			danGoto = { Ni = { nerai = {} }, San = { doji = 2 } },
+		}
+		local ni = OiteMugen.danTeigiOf(moto, "Ni")
+		expect({ ni.nerai, ni.doji } :: { any }).toEqual({ {}, 3 } :: { any })
+		local san = OiteMugen.danTeigiOf(moto, "San")
+		expect({ san.nerai, san.doji } :: { any }).toEqual({ { "X" }, 2 } :: { any })
+		expect(OiteMugen.danTeigiOf(moto, "Shi")).toBe(moto)
+		expect(moto.doji).toBe(3)
+	end
+)
