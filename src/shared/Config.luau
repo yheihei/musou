@@ -3955,6 +3955,8 @@ export type BgmSection = {
 	-- 戦闘の曲の、ステージごとの音量（素材の大きさの差を消す）。無いステージは Volume の Battle
 	BattleByStage: { [string]: number },
 	FadeTime: number,
+	-- 段で曲を替える時（Bgm.luau の battleByDan）に、前の曲を下げきる秒。行の sage があればそちら
+	DanSageTime: number,
 }
 
 export type BattleStatusSection = {
@@ -21742,6 +21744,7 @@ local Config: Config = {
 			Koga2 = 0.295,
 		},
 		FadeTime = 1.5, -- 場面が変わったときに、前の曲を下げきって次の曲を上げきるまでの秒数（両方を同時に進める）
+		DanSageTime = 0.6, -- 戦闘の間に段で曲を替える時（#675）に、前の曲を下げきる秒。2 本は重ねない
 	},
 
 	-- 画面上部の戦況の表示（軍全体の士気・残り時間・兵力）。強調の判断は BattleStatus.luau にある

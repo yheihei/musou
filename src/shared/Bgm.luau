@@ -9,6 +9,7 @@
 -- - 名前・アーティスト・アルバム・長さは、Creator Store の素材の詳細のまま書く
 -- - 流す場面は sceneFor が、PartyState のフェーズと本人が待機中かと StageResult の勝敗から決める
 -- - 戦闘の曲だけはステージごとに替えられる（battleOf。伊賀1〜4・甲賀1 は購入した素材の曲）
+-- - 戦闘の曲は、段階の目標の段ごとにも替えられる（battleByDan・danKyokuOf。#675）
 
 local Config = require("./Config")
 local RemoteSchema = require("./RemoteSchema")
@@ -117,11 +118,57 @@ local battleByStage: { [string]: Definition } = {
 
 Bgm.battleByStage = battleByStage
 
+-- 段で替わる戦闘の曲（#675）。ステージ ID → 段 ID（Dankai.luau）→ 曲。書いた段の番から、次に書いた段までその曲を流す。
+-- 書かないステージと、最初に書いた段より前は、ステージの曲のまま。段の並びに無い ID の行は使われない
+export type DanKyoku = {
+	-- 流す曲。battleByStage のステージ ID か、登録表の既定の戦闘の曲（Bgm.KITEI）。音量もその曲の値になる（volumeOf）
+	kyoku: string,
+	-- 前の曲を下げきる秒。省くと Config.luau の Bgm 節の DanSageTime
+	sage: number?,
+	-- 前の曲が切れてから、次の曲を頭から鳴らすまでの無音の秒。省くと 0
+	muon: number?,
+}
+
+-- 登録表の既定の戦闘の曲を指す鍵
+Bgm.KITEI = "Battle"
+
+local battleByDan: { [string]: { [string]: DanKyoku } } = {
+	-- PM仮（#675）。本人が聴いて決める
+	Koga2 = {
+		-- 船待ち。前の曲は橋が爆ぜる 0.8 秒前に切れ、次の曲の頭は爆ぜた 2.2 秒後（爆ぜるのは段 Goryu の効果 HashiOchi の
+		-- okure 5.5 秒。段の Attribute は serifuSaki で 0.2 秒遅れて替わる）
+		Funamachi = { kyoku = "Iga2Shin", sage = 4.5, muon = 3 },
+		-- 咲耶と狐白が来る。太鼓の合奏
+		Funamachi3 = { kyoku = Bgm.KITEI, muon = 1 },
+		-- 関を抜ける
+		Seki1 = { kyoku = "Iga4" },
+	},
+}
+
+Bgm.battleByDan = battleByDan
+
+-- 段 danId の番に流す曲の行。hyo はステージの段ごとの曲（battleByDan の 1 つ。無ければ nil）、narabi は段の ID の並び。
+-- danId までに書いた行のうち一番後ろを返す（途中参加でも同じ曲になる）。まだ無ければ nil（ステージの曲）。
+-- 段が分からない時（空の文字列 = 決着の後、並びに無い ID）は、前の値 mae のまま
+function Bgm.danKyokuOf(hyo: { [string]: DanKyoku }?, narabi: { string }, danId: unknown, mae: DanKyoku?): DanKyoku?
+	if not hyo then
+		return nil
+	end
+	local kyoku: DanKyoku? = nil
+	for _, id in narabi do
+		kyoku = hyo[id] or kyoku
+		if id == danId then
+			return kyoku
+		end
+	end
+	return mae
+end
+
 -- 出撃したステージの ID を置く workspace の Attribute。サーバーの StageService が、出撃のフェーズに変える前に書く
 -- （窓口の Shutsugeki でステージを渡したときは、PartyState の stage が出撃したステージと違うことがあるため）
 Bgm.STAGE_ATTRIBUTE = "ShutsugekiStage"
 
--- stage（出撃したステージ。無ければ PartyState の stage）で流す戦闘の曲
+-- stage（出撃したステージ。無ければ PartyState の stage。段で替わる曲は、その行の kyoku）で流す戦闘の曲
 function Bgm.battleOf(stage: string?): Definition
 	return (if stage then battleByStage[stage] else nil) or definitions.Battle
 end
