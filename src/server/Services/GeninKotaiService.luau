@@ -111,7 +111,8 @@
 -- - 増援の部隊の個体の歩く速さは、走る間だけ増援の部隊の速さ（Zoen 節の Speed）にそろえ（EnemyService.setKotaiSpeed）、合流して
 --   将の部隊の個体になったら（上忍が撃破されて上忍なしの部隊になったときも）下忍の速さに戻す（#181 の PM判断 2026-10-23 朝
 --   「増援が本当に駆けつける」。データの部隊だけが先に着いて、見えている兵が取り残されないように。全下忍は速くしない）。
---   出したとき・合流したとき・判断の間隔ごとにそろえる。窓口の SetZoenKotai off で比べるときはそろえない
+--   出したとき・合流したとき・判断の間隔ごとにそろえる。窓口の SetZoenKotai off で比べるときはそろえない。
+--   隊を率いる将の歩く速さで進めている部隊（ButaiService.setSpeed の kotai。#682）の個体も、同じ所でその速さにそろえ、外れたら戻す
 -- - 増援の部隊の個体は、合流するまで両軍ともプレイヤーも個体戦の相手も狙わず、部隊について将へ走る（#181 の PM判断 2026-10-23 11:45
 --   「増援として移動中の兵は、敵味方共通で合流を優先し、近くのプレイヤーや他部隊を自発的に追って攻撃しない」。決まりは
 --   ReplicatedStorage.Shared.Zoen の neraiOsaeOf、動かすのは EnemyService.setZoenProvider）。被弾・反応・撃破はふだんどおりで、
@@ -377,8 +378,8 @@ local shindanListener: ((shindan: KotaiFuka.Shindan) -> ())? = nil
 local returnedThisTick = 0
 -- 増援の部隊の個体の歩く速さを、走る間だけ増援の部隊の速さにそろえるか（#181。窓口の SetZoenKotai で比べるときに切る）
 local zoenSpeedEnabled = true
--- 歩く速さを増援の速さにした個体と、そのときの体を出した回の印（EnemyService.useOf。体を使い回したら別の個体とみなす）
-local zoenSpeedOf: { [Model]: number } = {}
+-- 歩く速さを種類の速さから替えた個体と、当てた速さ、そのときの体を出した回の印（EnemyService.useOf。体を使い回したら別の個体とみなす）
+local zoenSpeedOf: { [Model]: { use: number, hayasa: number } } = {}
 -- 増援の部隊の個体が、合流するまで狙いを抑えて将へ走るか（#181 の PM判断 2026-10-23 11:45。窓口の SetZoenYusen で比べるときに切る）
 local zoenYusenEnabled = true
 -- 空いた枠を近くの増援の部隊へ先に回すか（#181 の PM判断 2026-10-23 17:45。目標と出す順を先にし、戻すときは後に見て、返却を求める
@@ -545,26 +546,29 @@ function GeninKotaiService.daseruKyoriKa(butaiId: string, x: number, z: number):
 	return Jittaikaken.shouldAppear(false, distance)
 end
 
--- 部隊 butaiId の出ている個体の歩く速さを、増援の部隊なら増援の速さに、ほかの部隊なら下忍の速さにそろえる（#181。変えた個体だけ
--- 戻す）
+-- 部隊 butaiId の出ている個体の歩く速さを、増援の部隊なら増援の速さに、将の歩く速さで進めている部隊（#682）ならその速さに、ほかの
+-- 部隊なら下忍の速さにそろえる（#181。変えた個体だけ戻す）
 local function syncZoenSpeed(butaiId: string)
 	local list = kotai[butaiId]
 	if not list then
 		return
 	end
-	local zoen = zoenSpeedEnabled and ButaiService.zoenOf(butaiId) ~= nil
-	-- 付いてくる人物の部隊（#159）の個体も、プレイヤーの走りに置いていかれない速さにする（部隊が全滅するまで変わらない）
-	local goei = ButaiService.goeiOf(butaiId) ~= nil
-	local hayasa = if goei then Config.Tsuiju.Butai.KotaiSpeed else Config.Zoen.Speed
-	zoen = zoen or goei
+	local hayasa = ButaiService.kotaiSpeedOf(butaiId)
+	if ButaiService.goeiOf(butaiId) ~= nil then
+		-- 付いてくる人物の部隊（#159）の個体も、プレイヤーの走りに置いていかれない速さにする（部隊が全滅するまで変わらない）
+		hayasa = Config.Tsuiju.Butai.KotaiSpeed
+	elseif zoenSpeedEnabled and ButaiService.zoenOf(butaiId) ~= nil then
+		hayasa = Config.Zoen.Speed
+	end
 	for _, model in list do
 		local use = EnemyService.useOf(model)
-		local applied = use ~= nil and zoenSpeedOf[model] == use
-		if zoen and not applied then
+		local ateta = zoenSpeedOf[model]
+		local applied = if use ~= nil and ateta ~= nil and ateta.use == use then ateta.hayasa else nil
+		if hayasa and applied ~= hayasa then
 			if use and EnemyService.setKotaiSpeed(model, hayasa) then
-				zoenSpeedOf[model] = use
+				zoenSpeedOf[model] = { use = use, hayasa = hayasa }
 			end
-		elseif not zoen and applied then
+		elseif not hayasa and applied then
 			EnemyService.setKotaiSpeed(model, nil)
 			zoenSpeedOf[model] = nil
 		end

@@ -18,10 +18,15 @@ test("近すぎる将は遅く歩くが、下の限りより遅くしない", fu
 	expect(Kogun.hayasaOf(0, 20, 12, { Kyori = 20, Yose = 0.5, Shita = 0.5, UgokiByo = 1 })).toBe(6)
 end)
 
-test("部隊より速くない将は自分の速さのまま", function()
-	expect(Kogun.hayasaOf(8, 12, 12, PARAMS)).toBe(12)
-	expect(Kogun.hayasaOf(0, 10, 26, PARAMS)).toBe(10)
-end)
+test(
+	"部隊より遅い将は自分の速さのまま。同じ速さの将は、近ければ遅く歩いて止まらない",
+	function()
+		expect(Kogun.hayasaOf(0, 10, 26, PARAMS)).toBe(10)
+		expect(Kogun.hayasaOf(4, 20, 20, PARAMS)).toBe(18)
+		expect(Kogun.hayasaOf(8, 20, 20, PARAMS)).toBe(20)
+		expect(Kogun.hayasaOf(100, 20, 20, PARAMS)).toBe(20)
+	end
+)
 
 test("戻る位置は、最後に動いてから UgokiByo の内だけ動いている", function()
 	expect(Kogun.ugoiteiruKa(nil, 10, PARAMS)).toBe(false)

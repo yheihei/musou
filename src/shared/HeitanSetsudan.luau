@@ -683,6 +683,12 @@ function HeitanSetsudan.idoOf(setsudan: boolean, params: Params?): number
 	return if setsudan then p.WalkSpeed else 1
 end
 
+-- 兵站切断の倍率の入った将の今の歩く速さ hayasa から、部隊と個体に当てる速さ（倍率の入る前の値。#682）。部隊の進む速さと個体の
+-- 歩く速さには、使う所で idoOf が掛かるので、将の値をそのまま当てると 2 度掛かって将より遅くなる
+function HeitanSetsudan.kakeruMaeOf(hayasa: number, setsudan: boolean, params: Params?): number
+	return hayasa / HeitanSetsudan.idoOf(setsudan, params)
+end
+
 -- 交戦の計算の押す力に掛ける倍率（個体の1撃 × 攻撃の頻度）
 function HeitanSetsudan.pushOf(setsudan: boolean, params: Params?): number
 	local p = params or Config.HeitanSetsudan

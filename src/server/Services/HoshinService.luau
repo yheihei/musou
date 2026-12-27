@@ -126,6 +126,7 @@ local Butai = require(ReplicatedStorage.Shared.Butai)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
+local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local HashiOchi = require(ReplicatedStorage.Shared.HashiOchi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Moji = require(ReplicatedStorage.Shared.Moji)
@@ -169,6 +170,8 @@ type Yusen = {
 	chokko: boolean?,
 	-- 着いたら放して、この並びを新しい戦線にして攻めさせる（段の効果 TaiIdo の欄 sensen。#669）。省くと着いてとどまる
 	tsugi: { string }?,
+	-- 行き先の範囲に入るまで、隊と下忍の個体を、率いる将の歩く速さで進めるか（段の効果 TaiIdo の欄 hashiru。#682。hashiruAteru）
+	hashiru: boolean?,
 }
 
 -- 持ち場で待つ部隊（配置の mochiba。#367）の持ち場と、動き出したか。再編や増援の合流で作り直した部隊と、部隊を失った上忍は、
@@ -227,6 +230,8 @@ local overrides: { [string]: Override } = {}
 local sokogekiGun: { [Gun.Gun]: boolean } = {}
 -- 部隊 ID から引く、最後の判断（窓口で見る。次の判断に前の判断として渡す）
 local decisions: { [string]: Hoshin.Decision } = {}
+-- 率いる将の歩く速さで進めている部隊の ID（hashiruAteru。#682。着いた・行き先が替わった時に、当てた部隊だけふだんの速さへ戻す）
+local hashiruButai: { [string]: boolean } = {}
 -- 部隊 ID から引く、最後に着いた拠点と、その一つ前に着いた拠点（中にいる攻め先の後方）
 local lastKyotenOf: { [string]: string } = {}
 local prevKyotenOf: { [string]: string } = {}
@@ -523,8 +528,9 @@ end
 -- 動き出す。再編や増援の合流で作り直した部隊と、部隊を失った上忍も同じ表を引くので、一緒に向かう。目的地の差し替え（窮地で
 -- 囲まれた将など）は外さず、外れた時に向かう。sensen を渡すと、着いた時に放し、その並びを新しい戦線にして自力で攻めさせる
 -- （#669。tsuitaraHanasu。元の戦線には戻さない。通り過ぎた拠点へ引き返すため）。部隊を失った上忍が自分の軍の拠点へ向かう間は、相手がいても足を止めない
--- （shirizokuKa）。方針で動かす部隊でないか、拠点が出撃したステージに無ければ false
-function HoshinService.mukawaseru(butaiId: string, kyotenId: string, sensen: { string }?): boolean
+-- （shirizokuKa）。hashiru が true なら、着くまで隊と下忍の個体を、率いる将の歩く速さで進める（#682。hashiruAteru）。方針で動かす
+-- 部隊でないか、拠点が出撃したステージに無ければ false
+function HoshinService.mukawaseru(butaiId: string, kyotenId: string, sensen: { string }?, hashiru: boolean?): boolean
 	local entry = entries[butaiId]
 	if not entry or not KyotenService.get(kyotenId) then
 		return false
@@ -538,6 +544,7 @@ function HoshinService.mukawaseru(butaiId: string, kyotenId: string, sensen: { s
 		tokko = true,
 		mukau = true,
 		tsugi = if sensen and #sensen > 0 then sensen else nil,
+		hashiru = if hashiru then true else nil,
 	}
 	-- 前の戦線・壊しに行く兵器・行き来は使わない
 	entry.sensen = nil
@@ -1584,6 +1591,35 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, bo
 	return input, semeagaru
 end
 
+-- 部隊 butaiId の進む速さを、率いる将の今の歩く速さにそろえる（#682）。kotai が true なら、出ている下忍の個体の歩く速さもそろえる
+-- （false なら種類の速さ）。部隊のふだんの速さ（Butai 節の Speed）より遅くはしない。将のいない部隊と将が倒れた部隊は、ふだんの
+-- 速さに戻して false。戻すのは呼ぶ側（ButaiService.setSpeed に nil）
+function HoshinService.hayasaWoSoroeru(butaiId: string, kotai: boolean): boolean
+	local butai = ButaiService.get(butaiId)
+	local jonin = if butai and butai.jonin then JoninService.get(butai.jonin) else nil
+	if not jonin or Jonin.isDefeated(jonin) then
+		ButaiService.setSpeed(butaiId, nil)
+		return false
+	end
+	local hayasa = math.max(HeitanSetsudan.kakeruMaeOf(jonin.stats.WalkSpeed, jonin.heitanSetsudan), Config.Butai.Speed)
+	return ButaiService.setSpeed(butaiId, hayasa, if kotai then hayasa else nil)
+end
+
+-- 段の効果 TaiIdo の hashiru（#682）で向かう部隊に、行き先の範囲の外にいる間だけ、率いる将の歩く速さを当てる。着いた・行き先が
+-- 替わった・目的地を差し替えられた（yusen が nil）・将が倒れた部隊は、当てた部隊だけふだんの速さへ戻す
+local function hashiruAteru(butai: Butai.Butai, yusen: Yusen?)
+	local hashiru = yusen ~= nil
+		and yusen.hashiru == true
+		and yusen.kaijo == nil
+		and not KyotenService.contains(yusen.kyoten, butai.position)
+	if hashiru and HoshinService.hayasaWoSoroeru(butai.id, true) then
+		hashiruButai[butai.id] = true
+	elseif hashiruButai[butai.id] then
+		hashiruButai[butai.id] = nil
+		ButaiService.setSpeed(butai.id, nil)
+	end
+end
+
 -- 方針で動かす部隊 butai の行き先を判断し、目的地と理由を渡す（think と、岩を落としたときの rethinkIwa が使う）
 local function decideButai(
 	butai: Butai.Butai,
@@ -1643,6 +1679,7 @@ local function decideButai(
 		end
 		ButaiService.setKosenMachi(butai.id, machi)
 	end
+	hashiruAteru(butai, yusen)
 end
 
 -- 方針で動かす部隊の目的地と、部隊を失った上忍の合流先を決め直す
@@ -1673,6 +1710,10 @@ local function think()
 			continue
 		end
 		local override = overrides[butai.id]
+		if override then
+			-- 目的地を差し替えている間（窮地で囲まれた将など）は、将の歩く速さで進めない（外れた時の判断でまた当てる。#682）
+			hashiruAteru(butai, nil)
+		end
 		if override and override.gouryu then
 			applyGouryu(butai, override, kyotenList, tsunagariList, tekiList)
 			decisions[butai.id] = nil
@@ -2276,6 +2317,7 @@ local function clear()
 	table.clear(entries)
 	table.clear(overrides)
 	table.clear(decisions)
+	table.clear(hashiruButai)
 	table.clear(lastKyotenOf)
 	table.clear(prevKyotenOf)
 	table.clear(tettaiAiteOf)

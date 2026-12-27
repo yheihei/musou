@@ -267,6 +267,9 @@ local debanMae: { [string]: boolean } = {}
 local heisuKagen: { [string]: number } = {}
 -- 部隊 ID から引く、目的地へ進む速さ（AddSpec の speed。無ければ Butai 節の Speed）
 local speedOf: { [string]: number } = {}
+-- 部隊 ID から引く、出ている下忍の個体の歩く速さ（setSpeed の kotai。#682。読むのは個体を出す側 GeninKotaiService）。無い部隊は
+-- 種類の速さのまま
+local kotaiSpeedOf: { [string]: number } = {}
 -- 部隊 ID から引く、個体の並び方（#356。KotaiNarabi.luau）と、枠の優先（その部隊の個体を先に出す数）。どちらも省ける欄で、
 -- 読むのは個体を出す側（GeninKotaiService）。無い部隊は今までどおり
 local narabiOf: { [string]: KotaiNarabi.Narabi } = {}
@@ -576,6 +579,7 @@ function ButaiService.add(spec: AddSpec): Butai.Butai?
 		debanMae[butaiId] = if spec.debanMae then true else nil
 	end
 	speedOf[butaiId] = spec.speed
+	kotaiSpeedOf[butaiId] = nil
 	table.insert(butaiList, butai)
 	publish(butai)
 	return butai
@@ -669,6 +673,7 @@ function ButaiService.remove(id: string, mode: RemoveMode?): boolean
 	debanMae[id] = nil
 	heisuKagen[id] = nil
 	speedOf[id] = nil
+	kotaiSpeedOf[id] = nil
 	narabiOf[id] = nil
 	wakuSakiOf[id] = nil
 	-- 岩の手前で止めた回数と横切った回数は、窓口で読めるよう出撃の終わりまで残す（同じ部隊 ID で作り直す部隊は続けて数える）
@@ -738,13 +743,20 @@ function ButaiService.setHeisuKagen(id: string, kagen: number?): boolean
 	return true
 end
 
--- 部隊の進む速さ（スタッド/秒）を差し替える。nil で Butai 節の Speed に戻す。部隊がいなければ false
-function ButaiService.setSpeed(id: string, speed: number?): boolean
+-- 部隊の進む速さ（スタッド/秒）を差し替える。nil で Butai 節の Speed に戻す。kotai を渡すと、出ている下忍の個体の歩く速さも
+-- その値にする（省くと種類の速さに戻す。#682。GeninKotaiService が出し入れの間隔ごとに当てる）。部隊がいなければ false
+function ButaiService.setSpeed(id: string, speed: number?, kotai: number?): boolean
 	if not find(id) then
 		return false
 	end
 	speedOf[id] = speed
+	kotaiSpeedOf[id] = kotai
 	return true
+end
+
+-- 部隊の出ている下忍の個体の歩く速さ（setSpeed の kotai）。差し替えていない部隊は nil（種類の速さのまま）
+function ButaiService.kotaiSpeedOf(id: string): number?
+	return kotaiSpeedOf[id]
 end
 
 -- 部隊の個体の並び方（#356。KotaiNarabi.luau の輪など）。欄の無い部隊は nil
@@ -787,6 +799,7 @@ function ButaiService.setZoen(id: string, joninId: string?): boolean
 	zoenOf[id] = joninId
 	if not joninId then
 		speedOf[id] = nil
+		kotaiSpeedOf[id] = nil
 	end
 	publish(butai)
 	return true
@@ -1262,6 +1275,7 @@ local function clear()
 	table.clear(kosenMachi)
 	table.clear(debanMae)
 	table.clear(speedOf)
+	table.clear(kotaiSpeedOf)
 	table.clear(narabiOf)
 	table.clear(wakuSakiOf)
 	table.clear(iwaTomariOf)
@@ -1946,6 +1960,8 @@ local function describe(butai: Butai.Butai): { [string]: any }
 		debanMae = if debanMae[butai.id] then true else nil,
 		heisuKagen = heisuKagen[butai.id],
 		speed = speedOf[butai.id],
+		-- 下忍の個体の歩く速さ（将の歩く速さで進めている間だけ。#682）
+		kotaiSpeed = kotaiSpeedOf[butai.id],
 		-- 待つか動く理由（Attribute の Riyu）と判断が目指す拠点、撤退で交戦から離れている残りの秒数と離れた相手
 		riyu = riyuOfButai(butai),
 		-- 護衛の判断（#346）は守る兵器の名前の符号なので、日本語の名前にして返す（拠点は ID のまま）

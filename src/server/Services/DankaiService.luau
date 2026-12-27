@@ -603,7 +603,7 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 					nokosu("TaiIdoFurui", `{butaiId}:{kyotenId}`)
 					continue
 				end
-				local ok = HoshinService.mukawaseru(butaiId, kyotenId, koka.sensen)
+				local ok = HoshinService.mukawaseru(butaiId, kyotenId, koka.sensen, koka.hashiru)
 				nokosu(if ok then "TaiIdo" else "TaiIdoShippai", `{butaiId}:{kyotenId}`)
 				if not ok then
 					warn(`[Dankai] 部隊 {butaiId} を {kyotenId} へ向かわせられなかった`)

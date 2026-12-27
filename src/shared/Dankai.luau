@@ -86,7 +86,8 @@
 --   | Seiatsu | 拠点 kyoten を軍 gun に取らせる（#525）。範囲の中の相手の軍の部隊は敗走して消える。joninNokosu が true なら、上忍の |
 --   |         | 率いる隊は消さない（#657。敵に拠点を取り返された時に、味方の将の隊を残す） |
 --   | TaiIdo | 隊 butai を拠点 kyoten へ向かわせ、着いたらとどまらせる（#657。HoshinService.mukawaseru。どちらの軍の隊にも使える）。 |
---   |        | 道の途中では交戦せずに通り抜ける。okure を書くと、その秒だけ待って出発する。後の TaiIdo で行き先を替えられる |
+--   |        | 道の途中では交戦せずに通り抜ける。okure を書くと、その秒だけ待って出発する。後の TaiIdo で行き先を替えられる。 |
+--   |        | hashiru が true なら、着くまで隊と兵を、率いる将の歩く速さで進める（#682。省くと部隊の速さ） |
 --   | ShuryoIdo | 軍 gun の首領を拠点 kyoten へ歩かせ、着いたらそこにとどまらせる（#657。ShuryoIdoService が setKokaUke で受ける）。 |
 --   |           | 負けの決まりは変えない |
 --   | HashiOchi | 区画の橋を okure 秒の後に爆ぜさせて落とす（#666。HashiService が setKokaUke で受ける）。橋の上と手前の岸に |
@@ -172,8 +173,8 @@ export type Joken = {
 		| "TaiTochaku",
 	-- JoninGekiha: 撃破する上忍のキャラクター ID
 	-- Taeru: 番の間に倒れてはいけない将のキャラクター ID（配置の部隊の上忍。#405）。省くと秒だけで済み、失敗は無い（#667）
-	-- Seiatsu: 制圧と一緒に、1 度撃破する上忍のキャラクター ID（配置の部隊の上忍か敵軍の首領。#682。本人 2026-12-27「上忍撃破と
-	-- 陣制圧で次の道が開くようにしてもよかった」）。省くと制圧だけで済む
+	-- Seiatsu: 制圧と一緒に、1 度撃破する上忍のキャラクター ID（配置の部隊の上忍か敵軍の首領。#682。2026-12-27）。両方がそろったら
+	-- 済む。省くと制圧だけで済む
 	jonin: string?,
 	-- Totatsu: たどり着く拠点 ID（半径は Config.luau の Dankai 節の TotatsuHankei）
 	-- Taeru: 目標の指示で示す拠点 ID（将のいる場所。省くと示さない）
@@ -310,6 +311,9 @@ export type Koka = {
 	wariai: number?,
 	-- TaiIdo: 着いたら放して、この拠点の並びを新しい戦線にして攻めさせる（#669）。省くと着いてとどまる
 	sensen: { string }?,
+	-- TaiIdo: true なら、行き先に着くまで、隊と出ている下忍の個体を、率いる将の歩く速さで進める（#682。本人 2026-12-27「一緒に
+	-- 逃げる感じを出したい」。HoshinService の hashiruAteru）。着いたらふだんの速さへ戻す。省くと部隊の速さ（Butai 節の Speed）のまま
+	hashiru: boolean?,
 }
 
 -- 段の効果を起こす場所（配置の部隊の deruZure と同じ決め方。拠点の中心からのずれ）
@@ -3502,6 +3506,12 @@ function Dankai.check(
 				end
 			end
 			for _, koka in dan.koka or {} do
+				if koka.hashiru and koka.shurui ~= "TaiIdo" then
+					table.insert(
+						problems,
+						`{stageId} の段 {dan.id} の将の歩く速さで進む欄（hashiru）は、隊を向かわせる効果にだけ書く`
+					)
+				end
 				if koka.miseba and koka.shurui ~= "HashiOchi" then
 					table.insert(
 						problems,
