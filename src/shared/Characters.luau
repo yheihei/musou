@@ -896,6 +896,8 @@ local definitions: { [string]: Character } = {
 	-- - KariNe*: 名の無い根の国の上忍。中の陣の番頭 2 人・大軍の陣頭 4 人・於兎と宇迦を囲む伏兵の頭 2 人・谷の奥の追手の頭 3 人。
 	--   同じ戦場に出るので名前と頭文字を分ける（名前は 3 字まで）
 	-- - KariKohakuBunNe1・2: コンガを囲む狐白の分身 2 体（#665。体・型・強さの組は甲賀1 の分身と同じ）
+	-- - KariGokoSai・KariShinraSai: 船へ向かう道の関で待つ、2 度目のゴコウとシンラ（#678）。撃破は番の前でも覚えるので、始めの
+	--   戦いと同じ ID にすると、関の段が始まった時に済んでしまう。手の武器は honnin へ読み替わらないので、本人と同じ欄を書く
 	KariGanziKo = {
 		id = "KariGanziKo",
 		displayName = "岩爺",
@@ -930,6 +932,29 @@ local definitions: { [string]: Character } = {
 	KariShinra = {
 		id = "KariShinra",
 		displayName = "？？？",
+		clan = "NeNoKuni",
+		playable = false,
+		buki = "Ninjato",
+		teBuki = false,
+		kari = true,
+		initial = "？",
+	},
+	KariGokoSai = {
+		id = "KariGokoSai",
+		displayName = "？？？",
+		honnin = "KariGoko",
+		clan = "NeNoKuni",
+		playable = false,
+		buki = "Ninjato",
+		teBuki = "Kogatana",
+		hidariBuki = "Kogatana",
+		kari = true,
+		initial = "？",
+	},
+	KariShinraSai = {
+		id = "KariShinraSai",
+		displayName = "？？？",
+		honnin = "KariShinra",
 		clan = "NeNoKuni",
 		playable = false,
 		buki = "Ninjato",

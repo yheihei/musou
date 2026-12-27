@@ -5051,6 +5051,8 @@ local Config: Config = {
 			KariGanziRen = "KariGanzi",
 			KariGanziKo = "KariGanzi",
 			KariSakuyaNe = "KariSakuya",
+			KariGokoSai = "KariGoko",
+			KariShinraSai = "KariShinra",
 		},
 		-- キャラクターごとの、項目ごとの倍率（NpcBairitsu の後に、書いた項目にだけ掛ける。攻撃・移動・攻撃の速さは変えない）。
 		-- 伊賀2 の十一の砦の罠の岩爺 3 人（#202 の本人の依頼 2026-11-27「ガンジー自体もやたら強い（無双乱舞を結構撃ってくるとか、
@@ -23224,6 +23226,9 @@ do
 		TekiJin4 = 30,
 		TekiSakuya = 45,
 		TekiKohaku = 45,
+		-- 関で待つ 2 度目のゴコウとシンラ（#678）。将を倒す段なので、始めの戦いのゴコウより兵を少なくする（仮の値）
+		TekiGokoSai = 30,
+		TekiShinraSai = 30,
 	} -- 船を待つ間に出し直す隊の兵数（OiteMugen 節）
 	(Config.OiteMugen.Heisu :: { [string]: { [string]: number } }).Koga2 =
 		{ TekiJin1 = 30, TekiJin2 = 30, TekiJin3 = 30, TekiJin4 = 30 }
@@ -23247,11 +23252,13 @@ do
 	-- 罠が開いた時（2 段が済んだ時）に下がる味方軍の士気（Dankai 節の Ryo。仮の値）
 	local ryo = Config.Dankai.Ryo :: { [string]: { [string]: number } }
 	ryo.Koga2 = { WanaShiki = 10 }
-	-- 岩爺・咲耶・狐白は過去のステージと同じ人物なので、人物の型（Kata 節の Kojin）・はめの見張り（Hamari）・試験用の型の役
-	-- （Kari の Yaku）の同じ表を使う（表は写さない。AGENTS.md「キャラの型とモーション」）
+	-- 岩爺・咲耶・狐白と、関で待つ 2 度目のゴコウ・シンラ（#678）は同じ人物なので、人物の型（Kata 節の Kojin）・はめの見張り
+	-- （Hamari）・試験用の型の役（Kari の Yaku）・肩の相棒（Otomo 節の Hito。シンラの鬼兜）の同じ表を使う（表は写さない。
+	-- AGENTS.md「キャラの型とモーション」）。無い表は無いまま
 	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
 	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
 	local kari = Config.Kata.Kari :: KariKataSection
+	local otomo = Config.Otomo.Hito
 	for ko, moto in
 		{
 			KariGanziKo = "KariGanzi",
@@ -23259,11 +23266,14 @@ do
 			KariKohakuNe = "KariKohaku",
 			KariKohakuBunNe1 = "KariKohaku",
 			KariKohakuBunNe2 = "KariKohaku",
+			KariGokoSai = "KariGoko",
+			KariShinraSai = "KariShinra",
 		}
 	do
 		kojin[ko] = kojin[moto]
 		hamari[ko] = hamari[moto]
 		kari.Yaku[ko] = kari.Yaku[moto]
+		otomo[ko] = otomo[moto]
 	end
 	(kari.Stage :: { [string]: boolean }).Koga2 = true
 	-- 景色（#659。Keshiki 節の行）。国境の枯れ野の夕暮れ: 敵のいる北の低い空に金色の日があり、大軍はその前に黒い影で並ぶ。段が

@@ -650,6 +650,8 @@ local definitions: { [string]: Stage } = {
 			"KariNeFuse5",
 			"KariKohakuBunNe1",
 			"KariKohakuBunNe2",
+			"KariGokoSai",
+			"KariShinraSai",
 		},
 		-- 分身は何も言わない（甲賀1 と同じ）
 		mugon = { "KariKohakuBunNe1", "KariKohakuBunNe2" },
@@ -669,6 +671,8 @@ local definitions: { [string]: Stage } = {
 			KariKohakuNe = "Kohaku",
 			KariKohakuBunNe1 = "Kohaku",
 			KariKohakuBunNe2 = "Kohaku",
+			KariGokoSai = "Goko",
+			KariShinraSai = "Shinra",
 		},
 		koritsuNashi = true,
 		kyotenBan = true,

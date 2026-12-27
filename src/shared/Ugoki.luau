@@ -261,6 +261,9 @@ Ugoki.HITO = {
 	KariSeori = "Seori",
 	KariGoko = "Goko",
 	KariShinra = "Shinra",
+	-- 甲賀2 の関で待つ、2 度目のゴコウとシンラ（同じ人物の別の出会い。#678）
+	KariGokoSai = "Goko",
+	KariShinraSai = "Shinra",
 	-- 伊賀1 の将（#572。伊賀3・4 の味方も同じ ID）
 	Aun = "Aun",
 	Atoza = "Atoza",
