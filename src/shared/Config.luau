@@ -23217,6 +23217,10 @@ do
 		TekiNishiOku = 20,
 		TekiHigashiOku = 20,
 		TekiHonjin = 60,
+		-- 川沿いの退き道（#677）。川辺の陣は薙ぎ倒して抜ける所なので多く、先の 2 つは将と戦う所なので谷の拠点と同じ
+		TekiKawa1 = 60,
+		TekiKawa2 = 20,
+		TekiKawa3 = 20,
 		TekiHira1 = 36,
 		TekiHira2 = 36,
 		TekiGoko = 45,
@@ -23244,12 +23248,16 @@ do
 	-- 敵の将の予備兵（甲賀1 と同じ 5 倍）。再出撃はしない（Stages.luau の tekiSaikiNashi）が、大軍の隊は減っても兵の補充が続く
 	Config.Gundan.YobiheiRateStage.Koga2 = { Tekigun = 5 }
 	-- 谷の拠点は 40（ふだんの半分）。岩爺と守る橋向こうの陣は、味方軍のものの間だけ 160（甲賀1 の奥の砦と同じ仮の値）。敵の本陣は
-	-- 甲賀1 と同じ 160
+	-- 甲賀1 と同じ 160。兵の多い川辺の陣は、薙ぎ倒す間に落ちるように、ふだんと同じ 80（#677）
 	Config.Kyoten.StageTaikyu.Koga2 = {
 		Tekigun = {
 			Kyoten = 40,
 			Honjin = Config.Kyoten.Taikyu.Tekigun.Honjin,
-			ById = { HashiMukou = Config.Kyoten.Taikyu.Tekigun.Kyoten, OkuHonjin = 160 },
+			ById = {
+				HashiMukou = Config.Kyoten.Taikyu.Tekigun.Kyoten,
+				OkuHonjin = 160,
+				Kawa1 = Config.Kyoten.Taikyu.Tekigun.Kyoten,
+			},
 		},
 		Mikatagun = {
 			Kyoten = Config.Kyoten.Taikyu.Mikatagun.Kyoten,

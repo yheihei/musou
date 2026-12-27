@@ -6,13 +6,13 @@
 -- - 敵の陣の布は、甲賀1 と同じく拠点の所属の色と紋に替わる通常の布。名を伏せた敵軍のクランの布は置かない
 -- - 橋向こうの陣は、段1 で落とし段4 で守る。逆茂木と楯を、橋の側（南）と谷の側（北）の両方に置く
 -- - 谷の拠点（野営・谷・奥）は、谷の幅に収まる小さな陣。中の列は、夕陽を塞がないように低い建物だけにする（#670）
--- - 門は無い
+-- - 川沿いの退き道（#677）は、関門 3 つと、その先の小さな陣 3 つ。渡し場の陣は、船の着く南の岸を空けておく
 
 local Iga4Jin = require("./Iga4Jin")
 
 local Koga2Jin = {}
 
-Koga2Jin.VERSION = "2026-12-27.1"
+Koga2Jin.VERSION = "2026-12-27.2"
 Koga2Jin.STAGE = "Koga2"
 Koga2Jin.FOLDER = "Jin"
 Koga2Jin.MARK = "Koga2Jin"
@@ -20,12 +20,29 @@ Koga2Jin.MARK = "Koga2Jin"
 Koga2Jin.HIRATAI = Iga4Jin.HIRATAI
 Koga2Jin.takasaOf = Iga4Jin.takasaOf
 Koga2Jin.kazuOf = Iga4Jin.kazuOf
-Koga2Jin.koseiOf = Iga4Jin.koseiOf
 
--- 部品の数の上限（橋は含まない）と、明かり（PointLight。炎を含む）・炎の数の上限。暮れていく谷で、篝火が拠点の目印になる
-Koga2Jin.BUHIN_MAX = 1500
-Koga2Jin.AKARI_MAX = 16
-Koga2Jin.HONOO_MAX = 16
+-- 部品の数の上限（橋は含まない）と、明かり（PointLight。炎を含む）・炎の数の上限。暮れていく谷で、篝火が拠点の目印になる。
+-- 炎は拠点 ID の順に配るので、篝火を置く拠点を足したら、上限も同じ数だけ上げる（足りないと、後の順の敵の本陣と谷の炎が消える）
+Koga2Jin.BUHIN_MAX = 1900
+Koga2Jin.AKARI_MAX = 19
+Koga2Jin.HONOO_MAX = 19
+
+-- 陣の物を置かない四角（区画の中心から）。渡し場の陣の南の辺と、その先の岸（船に乗る人の通り道と、勝った後のシーンの場所）
+Koga2Jin.AKERU = { { x0 = 384, x1 = 466, z0 = 482, z1 = 530 } }
+
+-- 配置の構成から、読む形を作る（伊賀4 と同じ読み方に、空けておく四角を足す）
+function Koga2Jin.koseiOf(haichi: any): Iga4Jin.Kosei?
+	local kosei = Iga4Jin.koseiOf(haichi)
+	if not kosei then
+		return nil
+	end
+	local sakeru = kosei.sakeru or {}
+	for _, shikaku in Koga2Jin.AKERU do
+		table.insert(sakeru, { shikaku.x0, shikaku.x1, shikaku.z0, shikaku.z1 })
+	end
+	kosei.sakeru = sakeru
+	return kosei
+end
 
 -- 拠点ごとの並び（拠点 ID → 行。欄は Iga4Jin.Gyo）
 Koga2Jin.JIN = {
@@ -120,6 +137,23 @@ Koga2Jin.JIN = {
 		},
 		dogu = { "KagaribiHi", "KagaribiHi", "Shogi", "Yaridate", "Takataba" },
 	},
+	-- 川沿いの退き道（#677）。川辺の陣は兵の多い見張り、岩間の陣は幕舎、渡し場の陣は荷を積んだ小さな陣
+	Kawa1 = {
+		tatemono = { { mono = "Monomi", hen = "N" } },
+		dogu = { "KagaribiHi", "Sakamogi", "Tate", "Yaridate" },
+		saku = 12,
+	},
+	Kawa2 = {
+		tatemono = { { mono = "Bakusha", hen = "N" } },
+		dogu = { "KagaribiHi", "Sakamogi", "Tate", "Tawara2" },
+		saku = 12,
+	},
+	Kawa3 = {
+		tatemono = { { mono = "Bakusha", hen = "N" } },
+		dogu = { "KagaribiHi", "Tate", "Kibako", "Oke" },
+		doguHen = "EN",
+		saku = 12,
+	},
 } :: { [string]: Iga4Jin.Gyo }
 -- 表に無い拠点の行
 Koga2Jin.JIN_KITEI = { dogu = { "KagaribiHi", "Tate", "Tawara3" } } :: Iga4Jin.Gyo
@@ -131,7 +165,9 @@ local SETTEI: Iga4Jin.JinSettei = {
 	honoo = Koga2Jin.HONOO_MAX,
 	akari = Koga2Jin.AKARI_MAX,
 	tane = 659,
-	monKuran = "Koga",
+	-- 関門は、炎の無い軽い櫓門。布は、先の拠点を取った軍の色と紋に替わる
+	mon = { Seki1 = "Kido", Seki2 = "Kido", Seki3 = "Kido" },
+	monKyoten = true,
 }
 
 -- 部品の並び。kosei は配置の構成（koseiOf）、takasa は地面の高さ（Koga2Chikei.takasaOf(段の倍率)）
@@ -139,7 +175,7 @@ function Koga2Jin.buhinOf(kosei: Iga4Jin.Kosei, takasa: Iga4Jin.Takasa): { Iga4J
 	return Iga4Jin.jinBuhinOf(kosei, takasa, SETTEI)
 end
 
--- 部品の数の内訳（拠点ごと。門は無い）
+-- 部品の数の内訳（拠点ごと・関門ごと）
 function Koga2Jin.uchiwakeOf(kosei: Iga4Jin.Kosei, takasa: Iga4Jin.Takasa): Iga4Jin.Uchiwake
 	return Iga4Jin.uchiwakeOf(kosei, takasa, SETTEI)
 end

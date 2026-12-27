@@ -605,6 +605,10 @@ local definitions: { [string]: Haichi } = {
 			{ id = "NishiOku", honjin = false, gun = "Tekigun", name = "西の奥" },
 			{ id = "HigashiOku", honjin = false, gun = "Tekigun", name = "東の奥" },
 			{ id = "OkuHonjin", honjin = true, gun = "Tekigun", name = "敵の本陣" },
+			-- 川沿いの退き道の 3 拠点（#677）。始めは関門が閉じていて、どちらの軍も入れない
+			{ id = "Kawa1", honjin = false, gun = "Tekigun", name = "川辺の陣" },
+			{ id = "Kawa2", honjin = false, gun = "Tekigun", name = "岩間の陣" },
+			{ id = "Kawa3", honjin = false, gun = "Tekigun", name = "渡し場の陣" },
 		},
 		tsunagari = {
 			{ kyotenA = "KogaKishi", kyotenB = "HashiMukou" },
@@ -626,6 +630,9 @@ local definitions: { [string]: Haichi } = {
 			{ kyotenA = "NakaTani", kyotenB = "OkuHonjin" },
 			{ kyotenA = "NishiOku", kyotenB = "OkuHonjin" },
 			{ kyotenA = "HigashiOku", kyotenB = "OkuHonjin" },
+			{ kyotenA = "HashiMukou", kyotenB = "Kawa1" },
+			{ kyotenA = "Kawa1", kyotenB = "Kawa2" },
+			{ kyotenA = "Kawa2", kyotenB = "Kawa3" },
 		},
 		butai = {
 			{ id = "MikataHonjin", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "KogaKishi" },
@@ -666,6 +673,10 @@ local definitions: { [string]: Haichi } = {
 			{ id = "TekiNishiOku", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiOku" },
 			{ id = "TekiHigashiOku", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiOku" },
 			{ id = "TekiHonjin", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "OkuHonjin" },
+			-- 川沿いの退き道の守備（#677）。川辺の陣は、船待ちの後に薙ぎ倒して抜ける所なので多い
+			{ id = "TekiKawa1", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawa1" },
+			{ id = "TekiKawa2", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawa2" },
+			{ id = "TekiKawa3", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Kawa3" },
 			-- 中の陣の番頭 2 人。1 段が済むと、戦わずに敵の本陣へ引く（追わせるための誘い）
 			{
 				id = "TekiHira1",
@@ -865,6 +876,9 @@ local definitions: { [string]: Haichi } = {
 				NishiOku = { x = -230, z = -408, sizeX = 80, sizeZ = 80 },
 				HigashiOku = { x = 230, z = -408, sizeX = 80, sizeZ = 80 },
 				OkuHonjin = { x = 0, z = -620, sizeX = 120, sizeZ = 120 },
+				Kawa1 = { x = 188, z = 466, sizeX = 72, sizeZ = 72 },
+				Kawa2 = { x = 306, z = 430, sizeX = 72, sizeZ = 72 },
+				Kawa3 = { x = 424, z = 466, sizeX = 72, sizeZ = 72 },
 			},
 			tsunagari = {
 				{
@@ -890,6 +904,9 @@ local definitions: { [string]: Haichi } = {
 				{ kyotenA = "NakaTani", kyotenB = "OkuHonjin", keiyuten = {} },
 				{ kyotenA = "NishiOku", kyotenB = "OkuHonjin", keiyuten = {} },
 				{ kyotenA = "HigashiOku", kyotenB = "OkuHonjin", keiyuten = {} },
+				{ kyotenA = "HashiMukou", kyotenB = "Kawa1", keiyuten = {} },
+				{ kyotenA = "Kawa1", kyotenB = "Kawa2", keiyuten = {} },
+				{ kyotenA = "Kawa2", kyotenB = "Kawa3", keiyuten = {} },
 			},
 			-- 3 段の災難の落石と大火計（Dankai.luau の kyuchi の hikei）。罠だけの場所で、秘計では使えない
 			rakusekiChiten = {
@@ -905,7 +922,7 @@ local definitions: { [string]: Haichi } = {
 			daikakeiChiiki = {
 				{ id = "HigashiHi", x = 230, z = 86, sizeX = 90, sizeZ = 90, wanaDake = true },
 			},
-			-- 甲賀の岸の南と、橋が落ちた後の橋向こうの陣の南（岸との間）
+			-- 甲賀の岸の南、橋が落ちた後の橋向こうの陣の南（岸との間）、退き道の 3 拠点の中
 			taihiChiten = {
 				{ id = "T1", kyoten = "KogaKishi", x = 0, z = 770, facing = 0 },
 				{ id = "T2", kyoten = "KogaKishi", x = -90, z = 760, facing = 0 },
@@ -913,41 +930,86 @@ local definitions: { [string]: Haichi } = {
 				{ id = "T4", kyoten = "HashiMukou", x = 0, z = 502, facing = 0 },
 				{ id = "T5", kyoten = "HashiMukou", x = -40, z = 502, facing = 0 },
 				{ id = "T6", kyoten = "HashiMukou", x = 40, z = 502, facing = 0 },
+				-- 退き道の 3 拠点の中（#677）。先の関門か、渡し場を向く。船着き場（段の着く所）の近くには置かない
+				{ id = "T7", kyoten = "Kawa1", x = 188, z = 448, facing = 90 },
+				{ id = "T8", kyoten = "Kawa1", x = 188, z = 484, facing = 90 },
+				{ id = "T9", kyoten = "Kawa2", x = 306, z = 412, facing = 90 },
+				{ id = "T10", kyoten = "Kawa2", x = 306, z = 448, facing = 90 },
+				{ id = "T11", kyoten = "Kawa3", x = 410, z = 444, facing = 180 },
+				{ id = "T12", kyoten = "Kawa3", x = 438, z = 444, facing = 180 },
 			},
-			mon = {},
+			-- 退き道の関門（#677）。東西に抜ける門で、壁は北の尾根から川の水ぎわまで。始めは閉じていて、開くまでどちらの軍も通さない
+			mon = {
+				{
+					id = "Seki1",
+					x = 132,
+					z = 458,
+					haba = 40,
+					tate = true,
+					kabeHani = { hajime = 400, owari = 527 },
+					kyotenA = "HashiMukou",
+					kyotenB = "Kawa1",
+					aki = false,
+					tojiTomeru = { "Mikatagun", "Tekigun" },
+				},
+				{
+					id = "Seki2",
+					x = 247,
+					z = 448,
+					haba = 40,
+					tate = true,
+					kabeHani = { hajime = 390, owari = 527 },
+					kyotenA = "Kawa1",
+					kyotenB = "Kawa2",
+					aki = false,
+					tojiTomeru = { "Mikatagun", "Tekigun" },
+				},
+				{
+					id = "Seki3",
+					x = 365,
+					z = 448,
+					haba = 40,
+					tate = true,
+					kabeHani = { hajime = 390, owari = 527 },
+					kyotenA = "Kawa2",
+					kyotenB = "Kawa3",
+					aki = false,
+					tojiTomeru = { "Mikatagun", "Tekigun" },
+				},
+			},
 			-- 国境の川（z 525〜595）。橋（x -20〜20）の所だけ空ける。橋が落ちると HashiService が 1 枚につなぐ
 			kawa = {
 				{ x = -260, z = 560, sizeX = 480, sizeZ = 70 },
 				{ x = 260, z = 560, sizeX = 480, sizeZ = 70 },
 			},
-			-- 勝った後のシーン（#660）。橋の北のたもとが向こう岸、南のたもとが甲賀の岸
+			-- 勝った後のシーン（#660・#677）。船が出る岸と闇の中は渡し場の陣の南、甲賀の岸の 3 人と、そこから見る向こう岸は橋の跡
 			eventScene = {
 				Koga2Kachi = {
 					camera = {
-						-- 岸を離れる船（左）と、追手の前に残る岩爺（右）を東から
-						Funade = { x = 116, y = 8, z = 510, lookX = 62, lookY = 2.5, lookZ = 522 },
+						-- 岸を離れる船（右）と、追手の前に残る岩爺（左）を西から（船は東へ舳先を向けている）
+						Funade = { x = 386, y = 8, z = 510, lookX = 437, lookY = 2.5, lookZ = 522 },
 						-- 岩爺の背中と、その先の追手
-						Nokoru = { x = 66, y = 5, z = 521, lookX = 61, lookY = 3, lookZ = 494 },
+						Nokoru = { x = 433, y = 5, z = 521, lookX = 438, lookY = 3, lookZ = 494 },
 						-- 闇の中の岩爺と咲耶を横から
-						Yami = { x = 13, y = 5, z = 504, lookX = -1.5, lookY = 3.2, lookZ = 492.5 },
+						Yami = { x = 450, y = 5, z = 504, lookX = 435.5, lookY = 3.2, lookZ = 492.5 },
 						-- 岩爺の前から、肩の後ろに立つ狐白（岩爺の体に隠れない側から）
-						Ushiro = { x = 4.4, y = 4.6, z = 490.5, lookX = 1.4, lookY = 3.2, lookZ = 501.5 },
+						Ushiro = { x = 441.4, y = 4.6, z = 490.5, lookX = 438.4, lookY = 3.2, lookZ = 501.5 },
 						-- 甲賀の岸から見る向こう岸
 						Taigan = { x = 16, y = 11, z = 612, lookX = 0, lookY = 4, lookZ = 500 },
 						-- 甲賀の岸の 3 人
 						Kishi = { x = 4, y = 5, z = 593, lookX = 0, lookY = 3.2, lookZ = 605 },
 					},
 					yakusha = {
-						KariGanziKo = { x = 0, z = 514, facing = 0 },
-						KariSakuyaNe = { x = 0, z = 464, facing = 180 },
-						KariKohakuNe = { x = 2.8, z = 502.6, facing = 0 },
+						KariGanziKo = { x = 437, z = 514, facing = 0 },
+						KariSakuyaNe = { x = 437, z = 464, facing = 180 },
+						KariKohakuNe = { x = 439.8, z = 502.6, facing = 0 },
 						KariKongaKo = { x = 0, z = 605, facing = 0 },
 						KariOtoKo = { x = -5, z = 607, facing = 0 },
 						KariUkaKo = { x = 5, z = 607, facing = 0 },
 						-- 岩爺の前の追手（大軍の陣頭）
-						KariNeJin1 = { x = 50, z = 484, facing = 170 },
-						KariNeJin2 = { x = 63, z = 480, facing = 180 },
-						KariNeJin3 = { x = 76, z = 485, facing = 190 },
+						KariNeJin1 = { x = 449, z = 484, facing = 190 },
+						KariNeJin2 = { x = 436, z = 480, facing = 180 },
+						KariNeJin3 = { x = 423, z = 485, facing = 170 },
 					},
 				},
 			},

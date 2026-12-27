@@ -1,7 +1,7 @@
 --!strict
 -- 甲賀2「岩爺の追撃」（Koga2）の地形（Terrain）と林・川の水面・見えない壁・遠景を、プレースに置く道具（#659・#670）。中身は伊賀4 の
 -- 道具と共通の部品 src/shared/KeshikiDogu.luau（置く物の説明もそこ）で、甲賀2 の違い（範囲・高さの図・材質・木の種類の
--- 決め方・川・印の名前）は src/shared/Koga2Chikei.luau、遠景は Koga2Enkei.luau から読む。竹束・門は無い（数は 0）。橋は区画の道具（koga2_kukaku.luau）が置く。
+-- 決め方・川・印の名前）は src/shared/Koga2Chikei.luau、遠景は Koga2Enkei.luau から読む。竹束は無い（数は 0）。関門（#677）の壁と扉はサーバーが出撃の時に置く。橋は区画の道具（koga2_kukaku.luau）が置く。
 -- ゲームには入らない（Rojo の同期の外）。中身をそのまま流して使う。Lune から読むと、道具の関数の表を返す。
 --
 -- 使い方（編集中のプレース。Team Create では置いた物がそのままクラウドの保存に乗る）
@@ -30,7 +30,7 @@
 local MODE: "check" | "place" | "remove" | "chikei" | "buhin" | "enkei" = "check"
 local DAN: number? = nil
 
-local SETTEI = { stage = "Koga2", version = "2026-12-27.2" }
+local SETTEI = { stage = "Koga2", version = "2026-12-27.3" }
 
 -- Lune から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
 local roblox = if game == nil then (require :: any)("@lune/roblox") else nil

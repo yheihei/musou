@@ -12,13 +12,15 @@
 -- - 川: 区画を東西に横切り、外の山あいまで続く（SAWA の soto）。水面は 1 枚の平らな板。渡れるのは橋だけ（配置の構成の kawa の壁）
 -- - 橋: 道の土の橋は作らない（TSUNAGARI に川を渡る道を書かず、両岸の橋詰めを HIRABA の平らな所にする）。橋は部品で、
 --   Koga2Jin.luau の hashiOf
+-- - 退き道（#677）: 橋向こうの陣から東へ、川の北岸に沿って渡し場まで延びる道。拠点 3 つの手前ごとに、東西に抜ける関門（MON）が
+--   立ち、両脇を岩（SEKI）が川ぎわまで狭める。北は、東の陣の谷との間の尾根（TASU_KABE の見えない壁つき）で隔てる
 
 local Hayashi = require("./Hayashi")
 local YamaChikei = require("./YamaChikei")
 
 local Koga2Chikei = {}
 
-Koga2Chikei.VERSION = "2026-12-27.2"
+Koga2Chikei.VERSION = "2026-12-27.3"
 Koga2Chikei.STAGE = "Koga2"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Koga2Chikei.MARK = "Koga2KeshikiChikei"
@@ -53,6 +55,14 @@ Koga2Chikei.MIENAI_KABE = { shita = -10, ue = 340 }
 local function oneKabe(name: string, x: number, z0: number, z1: number): YamaChikei.TasuKabe
 	return { name = name, x = x, z = (z0 + z1) / 2, sizeX = 4, sizeZ = z0 - z1 }
 end
+-- 東西に延びる尾根の背の見えない壁（z の線に、西の端 x0 から東の端 x1 まで）
+local function yokoKabe(name: string, z: number, x0: number, x1: number): YamaChikei.TasuKabe
+	return { name = name, x = (x0 + x1) / 2, z = z, sizeX = x1 - x0, sizeZ = 4 }
+end
+-- 関門の口（幅 40）の上の見えない壁。下の端は、口の地面 12 + 扉の高さ 24 より 1 低くして、扉に重ねる
+local function sekiUe(name: string, x: number, z: number): YamaChikei.TasuKabe
+	return { name = name, x = x, z = z, sizeX = 4, sizeZ = 40, shita = 35 }
+end
 Koga2Chikei.TASU_KABE = {
 	oneKabe("OneNishi1", -96, 289, 58),
 	oneKabe("OneNishi2", -96, -26, -147),
@@ -60,8 +70,24 @@ Koga2Chikei.TASU_KABE = {
 	oneKabe("OneHigashi1", 96, 289, 60),
 	oneKabe("OneHigashi2", 96, -33, -154),
 	oneKabe("OneHigashi3", 96, -238, -478),
+	-- 退き道と東の陣の谷を隔てる尾根（#677）。橋向こうの陣の側の端から、背の高い所を段々に北東へたどり、区画の東の端まで塞ぐ
+	yokoKabe("KawaOne1", 387, 130, 154),
+	oneKabe("KawaOne2", 152, 389, 373),
+	yokoKabe("KawaOne3", 375, 150, 208),
+	oneKabe("KawaOne4", 206, 377, 335),
+	yokoKabe("KawaOne5", 337, 204, 332),
+	oneKabe("KawaOne6", 330, 339, 315),
+	yokoKabe("KawaOne7", 317, 328, 500),
+	-- 関門の壁（配置の構成の kabeHani）の北の端から、上の尾根の壁まで。岩の上を回って関門を越えさせない
+	oneKabe("SekiKita1", 132, 404, 385),
+	oneKabe("SekiKita2", 247, 394, 335),
+	oneKabe("SekiKita3", 365, 394, 315),
+	-- 関門の扉の上（扉の上の端から上だけ。口は空ける）。両脇の岩に登っても、扉の上を跳び越えさせない
+	sekiUe("SekiUe1", 132, 458),
+	sekiUe("SekiUe2", 247, 448),
+	sekiUe("SekiUe3", 365, 448),
 }
--- 門の壁の厚み・高さ・沈み（Config.Mon と同じ。甲賀2 に門は無い）
+-- 門の壁の厚み・高さ・沈み（Config.Mon と同じ）
 Koga2Chikei.KABE = { atsusa = 4, takasa = 24, shizumi = 3 }
 
 -- 拠点の台（位置と範囲は配置の構成の写し）。takasa は台の高さ。岸から敵の本陣まで、列ごとにごく緩く上る
@@ -80,10 +106,45 @@ Koga2Chikei.KYOTEN = {
 	{ id = "NishiOku", x = -230, z = -408, sizeX = 80, sizeZ = 80, takasa = 25 },
 	{ id = "HigashiOku", x = 230, z = -408, sizeX = 80, sizeZ = 80, takasa = 25 },
 	{ id = "OkuHonjin", x = 0, z = -620, sizeX = 120, sizeZ = 120, takasa = 28 },
+	-- 川沿いの退き道（#677）。3 つとも岸と同じ高さ（真ん中だけ上げると、関門の口の中で道が傾く）
+	{ id = "Kawa1", x = 188, z = 466, sizeX = 72, sizeZ = 72, takasa = 12 },
+	{ id = "Kawa2", x = 306, z = 430, sizeX = 72, sizeZ = 72, takasa = 12 },
+	{ id = "Kawa3", x = 424, z = 466, sizeX = 72, sizeZ = 72, takasa = 12 },
 } :: { YamaChikei.Dai }
 
--- 門は無い
-Koga2Chikei.MON = {} :: { YamaChikei.MonDan }
+-- 退き道の関門 3 つ（#677。位置と壁の範囲は配置の構成の写し。東西に抜ける）。壁は川の水ぎわまで
+Koga2Chikei.MON = {
+	{
+		id = "Seki1",
+		x = 132,
+		z = 458,
+		haba = 40,
+		tate = true,
+		kabeHani = { hajime = 400, owari = 527 },
+		takasa = 12,
+		obi = { 436, 480 },
+	},
+	{
+		id = "Seki2",
+		x = 247,
+		z = 448,
+		haba = 40,
+		tate = true,
+		kabeHani = { hajime = 390, owari = 527 },
+		takasa = 12,
+		obi = { 426, 470 },
+	},
+	{
+		id = "Seki3",
+		x = 365,
+		z = 448,
+		haba = 40,
+		tate = true,
+		kabeHani = { hajime = 390, owari = 527 },
+		takasa = 12,
+		obi = { 426, 470 },
+	},
+} :: { YamaChikei.MonDan }
 Koga2Chikei.OBI_NOBASU = 8
 Koga2Chikei.OBI_HANASU = 24
 Koga2Chikei.OBI_HASHI = 40
@@ -108,16 +169,20 @@ Koga2Chikei.TSUNAGARI = {
 	{ a = "NakaTani", b = "OkuHonjin" },
 	{ a = "NishiOku", b = "OkuHonjin" },
 	{ a = "HigashiOku", b = "OkuHonjin" },
+	{ a = "HashiMukou", b = "Kawa1", mon = "Seki1" },
+	{ a = "Kawa1", b = "Kawa2", mon = "Seki2" },
+	{ a = "Kawa2", b = "Kawa3", mon = "Seki3" },
 } :: { YamaChikei.Tsunagari }
 
 -- そのほかの平らな所。両岸の橋詰め（川の真ん中 z 560 から、掘る所の端 SAWA.kishi と、掘りが深くなりきる 10 より離す）、両岸の
--- 退避地点 3 つずつ、渡し船を待つ岸、大軍が出てくる敵の本陣の北
+-- 退避地点 3 つずつ、渡し船の着く岸（渡し場の陣の南）、コンガが船を探しに出る岸（橋向こうの陣の南東）、大軍が出てくる敵の本陣の北
 Koga2Chikei.HIRABA = {
 	{ name = "KitaDzume", x0 = -26, x1 = 26, z0 = 490, z1 = 515, takasa = 12 },
 	{ name = "MinamiDzume", x0 = -26, x1 = 26, z0 = 605, z1 = 630, takasa = 12 },
 	{ name = "Taihi", x0 = -112, x1 = 112, z0 = 740, z1 = 790, takasa = 12 },
 	{ name = "TaihiKita", x0 = -64, x1 = 64, z0 = 490, z1 = 512, takasa = 12 },
-	{ name = "Funatsuki", x0 = 40, x1 = 112, z0 = 486, z1 = 516, takasa = 12 },
+	{ name = "Funatsuki", x0 = 388, x1 = 460, z0 = 486, z1 = 515, takasa = 12 },
+	{ name = "KishiHigashi", x0 = 40, x1 = 112, z0 = 486, z1 = 516, takasa = 12 },
 	{ name = "Taigun", x0 = -110, x1 = 110, z0 = -790, z1 = -670, takasa = 28 },
 }
 
@@ -205,10 +270,19 @@ Koga2Chikei.HI = {
 Koga2Chikei.RAKUSEKI_GUCHI =
 	{ x = -230, z = 130, haba = 13.5, atsusa = 11, suso = 20, takasa = 22, hirogari = 0.7, kabe = 60 }
 
--- 渡し船が着く岸。橋の東の岸を、水ぎわまで緩く下ろす（人が立つ所は平らな所 Funatsuki）。z0〜z1 で岸の高さから川の底へ下り、
--- 東西は hashi の幅で元の岸へ戻す。船は東から川べりに沿って来るので、x1 から mizuX1 までは、川の見えない壁の線 mizuZ より
--- 川の側だけを同じ深さに掘る（船底が岸に当たらない）
-Koga2Chikei.HAMA = { x0 = 44, x1 = 112, z0 = 517, z1 = 544, hashi = 14, mizuX1 = 210, mizuZ = 526 }
+-- 渡し船が着く岸。渡し場の陣の南の岸を、水ぎわまで緩く下ろす（人が立つ所は平らな所 Funatsuki）。z0〜z1 で岸の高さから川の底へ
+-- 下り、東西は hashi の幅で元の岸へ戻す。船は西から川べりに沿って来るので（Fune.tsukuOf）、x0・x1 の外の mizuX0 から mizuX1
+-- までは、川の見えない壁の線 mizuZ より川の側だけを同じ深さに掘る（船底が岸に当たらない）
+Koga2Chikei.HAMA = { x0 = 392, x1 = 456, z0 = 517, z1 = 544, hashi = 14, mizuX0 = 304, mizuX1 = 482, mizuZ = 526 }
+
+-- 関門の両脇の岩（#677）。関門の線 x の前後 atsusa まで、北の尾根の足もと kita から川の水ぎわ minami まで、道の両脇を塞ぐ。
+-- z は口の真ん中、kuchi は口の真ん中から岩が立ち上がり始める・立ち上がり切る距離、takasa は道からの高さ
+Koga2Chikei.SEKI = {
+	{ x = 132, z = 458, kita = 382 },
+	{ x = 247, z = 448, kita = 340 },
+	{ x = 365, z = 448, kita = 340 },
+}
+Koga2Chikei.SEKI_IWA = { takasa = 26, kuchi = { 21, 29 }, atsusa = { 8, 19 }, minami = { 519, 527 } }
 
 Koga2Chikei.IWA = { zenbu = 1.8, majiru = 1.2, sukoshi = 0.85 }
 
@@ -217,7 +291,7 @@ Koga2Chikei.MIRU_TAKASA = 10.24
 Koga2Chikei.MIRU = {
 	{ name = "Shutsugeki", x = 0, z = 615, yaw = 0 },
 	{ name = "HashiMukou", x = 0, z = 440, yaw = 0 },
-	{ name = "Funatsuki", x = 75, z = 515, yaw = 0 },
+	{ name = "Funatsuki", x = 424, z = 515, yaw = 0 },
 	{ name = "NakaYaei", x = 0, z = 16, yaw = 0 },
 	{ name = "NishiYaei", x = -230, z = 16, yaw = 0 },
 	{ name = "HigashiYaei", x = 230, z = 16, yaw = 0 },
@@ -243,7 +317,26 @@ local function rakusekiGuchiOf(x: number, z: number): number
 	return g.takasa * nameraka(han, han + 9, dx) * (1 - nameraka(g.atsusa, g.suso, dz))
 end
 
--- 器の高さの図へ、落石の口と船の着く岸を足す（器のほかの関数も、この図を読む）
+-- 関門の両脇の岩の、道の高さからの高さ（口の中と、関門から離れた所は 0）
+local function sekiOf(x: number, z: number): number
+	local iwa = Koga2Chikei.SEKI_IWA
+	local ue = 0
+	for _, g in Koga2Chikei.SEKI do
+		local dx, dz = math.abs(x - g.x), math.abs(z - g.z)
+		if dx < iwa.atsusa[2] and z > g.kita and z < iwa.minami[2] then
+			ue = math.max(
+				ue,
+				iwa.takasa
+					* nameraka(iwa.kuchi[1], iwa.kuchi[2], dz)
+					* (1 - nameraka(iwa.atsusa[1], iwa.atsusa[2], dx))
+					* (1 - nameraka(iwa.minami[1], iwa.minami[2], z))
+			)
+		end
+	end
+	return ue
+end
+
+-- 器の高さの図へ、落石の口・関門の岩・船の着く岸を足す（器のほかの関数も、この図を読む）
 local moto = U.takasaOf
 U.takasaOf = function(k: number): (x: number, z: number) -> (number, number?)
 	local takasa = moto(k)
@@ -254,9 +347,14 @@ U.takasaOf = function(k: number): (x: number, z: number) -> (number, number?)
 			-- 谷の崖が道より高く立っている所は、崖のまま
 			h = math.max(h, (takasa(Koga2Chikei.RAKUSEKI_GUCHI.x, z)) + iwa)
 		end
+		local seki = sekiOf(x, z)
+		if seki > 0 then
+			h = math.max(h, Koga2Chikei.HEIYA + seki)
+		end
 		local hama = Koga2Chikei.HAMA
+		local hidari = if z >= hama.mizuZ then hama.mizuX0 else hama.x0
 		local migi = if z >= hama.mizuZ then hama.mizuX1 else hama.x1
-		local soto = math.max(hama.x0 - x, x - migi, 0)
+		local soto = math.max(hidari - x, x - migi, 0)
 		if z > hama.z0 and z < hama.z1 + 8 and soto < hama.hashi then
 			local shita = Koga2Chikei.HEIYA - Koga2Chikei.SAWA.fukasa * nameraka(hama.z0, hama.z1, z)
 			h += (shita - h) * (1 - nameraka(0, hama.hashi, soto))
