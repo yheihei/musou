@@ -491,7 +491,7 @@ egakite[ShinraEnshutsu.OTOSHI] = {
 		local def = bamen.def
 		local base, jimen = kihonOf(bamen)
 		local naka, hankei = nakaOf(bamen, base, jimen, ban)
-		enso(dogu, naka, hankei * 0.3, hankei * 0.96, dogu.iroOf(def.Iro2), def.Nobi, def.Nokori)
+		enso(dogu, naka, hankei * 0.3, hankei * 0.96, dogu.iroOf(def.Iro), def.Nobi, def.Nokori)
 		chigire(dogu, naka, dogu.iroOf(def.Iro2), def.Kazu, 24)
 		dogu.shime(def, naka, hankei)
 	end,
