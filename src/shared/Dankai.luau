@@ -450,6 +450,9 @@ export type TaoretaraMake = {
 	jonin: { string },
 	-- 代わりの上忍が囲みの外で倒れた時に動かす士気の組（Config.Kyuchi.Shiki の名前）。省くと動かさない
 	kawariShiki: string?,
+	-- 段 hajime が済んだ後に、並べた将と自軍の首領の体力が最大のこの割合より下へ減ったら、「<名前>が危ない！ 救援を」を出す（#675。
+	-- KikenShirase.luau）。省くと出さない
+	kikenWariai: number?,
 }
 
 -- 囲まれていない間の、味方の将の体力の下限（#665）。書いた段の番の間だけ、体力が最大の割合 wariai より下がらない
@@ -3680,6 +3683,13 @@ function Dankai.check(
 				table.insert(
 					problems,
 					`{stageId} の倒れたら負けの士気の組 {shiki} が Config.Kyuchi.Shiki に無い`
+				)
+			end
+			local kiken = taoretaraMake.kikenWariai
+			if kiken and not (kiken > 0 and kiken < 1) then
+				table.insert(
+					problems,
+					`{stageId} の危ない知らせの割合は 0 より大きく 1 より小さくする`
 				)
 			end
 		end

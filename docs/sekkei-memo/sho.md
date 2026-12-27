@@ -17,6 +17,7 @@
   - `hajime` が済んだ後に並べた将が倒れたら、`ShohaiService.hokoku("GoeiShibo", 倒れた人)` で負け。済む前に倒れて退いている間は負けにしない。首領は書かない（いつも負け）
   - 操作に選ばれて代わりの上忍になった人は負けに数えない。代わりの上忍が囲みの外で倒れたら `Config.Kyuchi.Shiki` の組だけ両軍の士気を動かす（囲みの中は `KyuchiService` が動かすので、`KyuchiService.kakomiChuKa` で見分ける）
   - 窓口は `DumpTaoretaraMake`
+  - 省ける欄 `kikenWariai`（#675）を書くと、段 `hajime` が済んだ後に、並べた将と自軍の首領の体力がその割合より下へ減った時に、「<名前>が危ない！ 救援を」を出す（`TsuijuService.shiraseHinshi`。音は札の共通の音）。判断は `src/shared/KikenShirase.luau`。割合以上へ戻るまでは 1 回だけで、同じ人は `Config.Kyuchi.KikenKankaku` 秒あける。窮地で囲まれている間と、代わりの上忍に代わった人は出さない
 - 敵の将を常に決めた数だけ出しておく追手（#667 の本人の依頼 2026-12-27「敵上忍が常時3体ずつになるように無限にやってきて」）は、無限の追手（#212。段の表の欄 `oiteMugen`）に省ける欄を足したもの。判断と表の検査は `src/shared/OiteMugen.luau`、動かすのは OiteMugenService。欄を書かない伊賀2 は、間隔 60 秒・上限 2 のまま
   - `doji`・`akiByo`: 名の無い枠を同時に `doji` 体。始まったら数がそろうまで続けて出し、後の空きは 1 つごとに `akiByo` 秒の後に出す（部隊を外した枠は `Config.OiteMugen.AkiMachi` 秒使えないので、繰り返す枠は `doji` 以上要る）。`kirikae` とは一緒に書かず、`namae` は空にする
   - `kyotenList`: 出す拠点を順に使う（待つ部隊の 1 回目も、配置の拠点でなくこの順の拠点に出す）。`dareNoKyotenDemo` が無ければ、枠の軍の物でない拠点を飛ばす

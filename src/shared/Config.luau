@@ -3253,6 +3253,7 @@ export type KyuchiSection = {
 	Interval: number,
 	YochoByo: number,
 	SukueMaByo: number,
+	KikenKankaku: number,
 	YochoKazu: number,
 	YochoHankei: number,
 	KashiraZure: number,
@@ -20146,6 +20147,8 @@ local Config: Config = {
 		-- 遅らせる。台詞を言わない将は囲んだらすぐ出す）。戦闘の台詞は 1 本 5.5 秒出るので、台詞の途中で「救え」が並ぶ。仮の値で、
 		-- 遊んで決める（短ければ 3、もたつくなら 2）
 		SukueMaByo = 2.5,
+		-- 倒れたら負けになる味方の将と首領の「<名前>が危ない！ 救援を」（#675）を、同じ人について続けて出さない秒
+		KikenKankaku = 40,
 		YochoKazu = 4, -- 予兆を出す点の数（囲まれる将の周りに等しい角度で並べる）
 		YochoHankei = 9, -- 予兆を出す点の、将からの距離（スタッド。下忍の広がり GeninKotai 節の Spread 10 の内）
 		KashiraZure = 7, -- 伏兵の頭の部隊を出す場所の、将からの距離（スタッド。将から見て地域の中心の側）
