@@ -540,6 +540,9 @@ type Kotai = {
 	-- 最後に受けた当たり（os.clock の時刻・反応・吹き飛ばす強さ・当たりの種類）。持ち場に留めている将が持ち場の外へ出た時の
 	-- 記録に書く（#447。onDamaged が書く）
 	saigoUke: { at: number, reaction: string, force: number, kogeki: string? }?,
+	-- 当たりを弾く火花と音を最後に出した時刻（hajikuWoDasu。#673）
+	hajikuAt: number?,
+	hajikuOtoAt: number?,
 	-- 持ち場に留めている将（#447）の、前の判断で持ち場から留める半径の外にいたか soto・持ち場へ歩いて戻っているか modoru・
 	-- 外へ出た時の記録 deta とその時刻 detaAt（JoninKotaiService.tomeruKoeWoKaku・tomeruDeUgoku。留めていなければ nil）
 	tomeruYosu: { soto: boolean, modoru: boolean, deta: { [string]: any }?, detaAt: number? }?,
@@ -4169,11 +4172,27 @@ local function onKogekiKikai(player: Player, action: string)
 	end
 end
 
+-- 倒せない強敵の個体 kotai が、当たり hit を弾く（#673。表の欄 hajiku）。攻撃元の側へ散る火花と、盾の金属音を、間隔をあけて出す
+-- （値は Config の Kyoteki 節の Hajiku）。attacker は当てたプレイヤー（兵と将の当たりは nil。音は出さず、火花も減らす）
+function JoninKotaiService.hajikuWoDasu(kotai: Kotai, hit: JoninService.Hit, attacker: Player?, now: number)
+	local p = Config.Kyoteki.Hajiku
+	local root = kotai.root
+	if now - (kotai.hajikuAt or 0) >= (if attacker then p.Kankaku else p.HokaKankaku) then
+		kotai.hajikuAt = now
+		local direction = require(ReplicatedStorage.Shared.Oshimodoshi).direction
+		Vfx.hajiku(root.Position, direction(root.Position, hit.origin, root.CFrame.LookVector), kotai.radius)
+	end
+	if attacker and now - (kotai.hajikuOtoAt or 0) >= p.OtoKankaku then
+		kotai.hajikuOtoAt = now
+		SoundPlayer.playAt(p.Oto, root)
+	end
+end
+
 -- 攻撃を受けたら、体力を合わせてから反応を始める。攻撃したプレイヤーを覚え（狙う相手の選択に使う）、
 -- 吹き飛びか打ち上げで飛ぶか、のけぞったら出している型をやめる。出している型が明示的に耐える間なら踏ん張らせ、
 -- 下忍の体の斬りはのけぞらせずに押し戻すだけにする。のけぞりの窓が踏ん張る間に入ったら、次の型を選べる時刻を早める
--- （Hirumi.tsugiKata。#99 の PM判断 2026-10-30）
-local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, attacker: Player?)
+-- （Hirumi.tsugiKata。#99 の PM判断 2026-10-30）。倒せない間の、当たりを弾く強敵は、反応を始めずに弾く（型も歩きも止めない）
+local function onDamaged(id: string, amount: number, hit: JoninService.Hit?, attacker: Player?)
 	local kotai = kotaiOf[id]
 	local jonin = JoninService.get(id)
 	if not kotai or not jonin then
@@ -4186,6 +4205,11 @@ local function onDamaged(id: string, _amount: number, hit: JoninService.Hit?, at
 			kotai.lastAttacker = attacker
 			kotai.lastAttackedAt = now
 		end
+	end
+	if hit and amount <= 0 and JoninService.hajiku[id] and not kotai.dying then
+		kotai.saigoUke = { at = now, reaction = "Hajiku", force = 0, kogeki = hit.kogeki }
+		JoninKotaiService.hajikuWoDasu(kotai, hit, attacker, now)
+		return
 	end
 	-- 下忍の体の斬りは、届いた時に飛んでいる・倒れている・起き上がる間ならダメージだけにする（semeAtaru）
 	if hit and hit.dakeIfBusy then

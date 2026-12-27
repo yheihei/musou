@@ -1,6 +1,6 @@
 --!strict
 -- 命中の印（#632）。サーバー（Combat/Vfx の shirushi）が置く空の Model（Hibana = 命中・Kemuri = C4 の煙玉・Funbari = 上忍と首領の
--- 踏ん張り・TekiGuard = 敵のガード）の Attribute の種類 Hamon（Config の HibanaHade.Hamon）・位置 Ichi・飛沫の跳ねる向き Muki・
+-- 踏ん張り・TekiGuard = 敵のガード・Hajiku = 倒せない強敵が当たりを弾いた火花 #673）の Attribute の種類 Hamon（Config の HibanaHade.Hamon）・位置 Ichi・飛沫の跳ねる向き Muki・
 -- 攻め手の武器種 Bukishu を読み、自分の画面で、カメラへ向けた筆の飛沫と筆の輪を広げて消す。見た目だけで、判定と命中は
 -- サーバーが決める。新しい Remote は使わない。
 --
@@ -27,7 +27,7 @@ local KataKazari = require(script.Parent.Parent.KataKazari)
 local HibanaController = {}
 
 -- 印を書くサーバーの Model の名前（Combat/Vfx）と、数を書く Folder の名前
-local MOTO_NAMES = { Hibana = true, Kemuri = true, Funbari = true, TekiGuard = true }
+local MOTO_NAMES = { Hibana = true, Kemuri = true, Funbari = true, TekiGuard = true, Hajiku = true }
 local FOLDER_NAME = "HibanaHamon"
 -- Heartbeat が止まったときに消すまでの余り（秒）
 local DEBRIS_AMARI = 0.2

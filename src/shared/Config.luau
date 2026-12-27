@@ -851,6 +851,7 @@ export type HibanaHadeSection = {
 		Kemuri: HamonDef,
 		Funbari: HamonDef,
 		TekiGuard: HamonDef,
+		Hajiku: HamonDef,
 	},
 }
 
@@ -3194,6 +3195,7 @@ export type KyotekiSection = {
 	ShikiSage: number,
 	OiKankaku: number,
 	MutekiYoyu: number,
+	Hajiku: { Kankaku: number, HokaKankaku: number, Oto: string, OtoKankaku: number },
 }
 
 export type EngunMonSection = {
@@ -10954,7 +10956,7 @@ local Config: Config = {
 		-- 命中の印（#632）。筆の飛沫で当たりを、飛沫と筆の輪で締めを見せる。白く光り、武器種の色になって、濃い色が残って消える。
 		-- 通常の段は小さく、締めの最初の1体は大きく、ほかの締めの体はその間。敵を隠さないよう、飛沫は下忍の体（高さ 5）より
 		-- 小さくし、大きく広がるのは中の空いた輪だけにする。Funbari は上忍・首領が押し戻されずに耐えた時（琥珀）、TekiGuard は
-		-- 敵がガードで防いだ時（青白）の筆の輪
+		-- 敵がガードで防いだ時（青白）の筆の輪、Hajiku は倒せない強敵が当たりを弾いた時（#673）に、攻め手の側へ散る白金の火花
 		Hamon = {
 			Tsujo = { Shibuki = { 1.6, 3.2 }, Nokori = 0.15, Akarusa = 1.25 },
 			Shime = { Shibuki = { 2, 4.2 }, Nokori = 0.17, Akarusa = 1.25 },
@@ -10962,6 +10964,7 @@ local Config: Config = {
 			Kemuri = { Enso = { 3, 16 }, Nokori = 0.26, Akarusa = 2, Iro = { 255, 210, 120 } },
 			Funbari = { Enso = { 1.4, 4.8 }, Nokori = 0.2, Akarusa = 1.25, Iro = { 255, 205, 90 } },
 			TekiGuard = { Enso = { 1.8, 5 }, Nokori = 0.2, Akarusa = 1.25, Iro = { 185, 225, 255 } },
+			Hajiku = { Shibuki = { 1.8, 4 }, Nokori = 0.17, Akarusa = 2, Iro = { 255, 238, 185 } },
 		},
 	},
 
@@ -19880,6 +19883,9 @@ local Config: Config = {
 		-- 秒で去る強敵の無敵（強敵の理由。Kyoteki.mutekiByoOf）に足す余り（秒。去る見直しが遅れても、去る前に無敵が切れない。
 		-- #310 で Kyoteki.luau の MUTEKI_YOYU から移した。値は同じ）
 		MutekiYoyu = 10,
+		-- 倒せない間の当たりを弾く火花と音（強敵の表の欄 hajiku。#673）。1 体あたり、火花は Kankaku 秒（プレイヤーの当たり）か
+		-- HokaKankaku 秒（兵と将の当たり）に 1 回、音 Oto（Sounds.luau の登録名。盾の金属音）は OtoKankaku 秒に 1 回でプレイヤーの当たりだけ
+		Hajiku = { Kankaku = 0.12, HokaKankaku = 0.6, Oto = "Guard", OtoKankaku = 0.24 },
 	},
 
 	-- 首領との一騎打ち（#654 の本人の依頼 2026-12-26。Ikkiuchi.luau・IkkiuchiService）。どれも仮の値で、遊んで決める
