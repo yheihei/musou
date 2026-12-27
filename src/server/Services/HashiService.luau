@@ -19,6 +19,9 @@
 --   置く（HashiTome.luau）。橋の上と手前の岸にいるメンバーは、Tome.Kankaku 秒ごとの見回りで陣へ移す（爆ぜる時と同じ移し方）。
 --   移した人には、1 出撃に 1 回だけ理由を知らせる（本人の Attribute HashiOchi.SHIRASE_ATTRIBUTE。HikeiNoticeController が帯に
 --   出す）。待っている橋（machi）が爆ぜるまでは、段が替わっても外さない。段が飛んだ・戦闘が終わった時は外す
+-- - 見せ場（効果の欄 miseba。#674）: 爆ぜる時刻より先に workspace の MISEBA_ATTRIBUTE を書く。カメラを奪う Erabu 秒前に、生きていて
+--   再出撃の保護の間でない出撃メンバーを選び、本人の UBAU_ATTRIBUTE に爆ぜる時刻を書いて、戻った HogoAto 秒後まで当たりを通さない
+--   （DamageService.mamoru）。選ばれなかった人（倒れている・再出撃の直後・途中参加）は、爆発と音だけになる
 -- - 今の段の欄 saishutsugeki を、再出撃を絞る拠点として SaishutsugekiService へ渡す（窓口の SetShiteiSaishutsugeki で差し替え）
 
 local HttpService = game:GetService("HttpService")
@@ -40,6 +43,7 @@ local Push = require(script.Parent.Parent.Combat.Push)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HashiTome = require(script.Parent.Parent.HashiTome)
 local ButaiService = require(script.Parent.ButaiService)
+local DamageService = require(script.Parent.DamageService)
 local DankaiService = require(script.Parent.DankaiService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
 local GundanService = require(script.Parent.GundanService)
@@ -104,6 +108,8 @@ local tomeOverride: boolean? = nil
 -- この出撃で、移した理由を知らせた人と、移した記録
 local tomeShirase: { [Player]: boolean } = {}
 local tomeUtsushi: { string } = {}
+-- 見せ場でカメラを奪うように選んだ人（窓口用）
+local misebaKiroku: { string } = {}
 
 local function kukakuOf(stageId: string?): string?
 	local stage = Stages.get(stageId)
@@ -509,9 +515,39 @@ local function hazeru(stageId: string, jin: string)
 	)
 end
 
--- 橋を okure 秒の後に落とす。jinId は岸の味方を移す拠点（省くと、川を渡るつながりの向こうの端の拠点）。始めたら nil、
+-- カメラと絵の置き場所の元を書く。橋の口が無ければ消す（見せ場はカメラを奪わない）
+local function bashoWoKaku(stageId: string)
+	local kijun = honjinOf()
+	local tome = if kijun then HashiOchi.tomeOf(KukakuService.kawaOf(stageId, false), kijun) else nil
+	local basho: CFrame? = nil
+	if tome then
+		local y = Ground.heightAt(tome.x + tome.nx, tome.z + tome.nz) or 0
+		basho = CFrame.lookAlong(Vector3.new(tome.x, y, tome.z), Vector3.new(tome.nx, 0, tome.nz))
+	end
+	workspace:SetAttribute(HashiOchi.BASHO_ATTRIBUTE, basho)
+end
+
+-- 見せ場でカメラを奪う人を選んで知らせ、戻った少し後まで守る。at は爆ぜる時刻
+local function misebaErabu(at: number)
+	if StageService.getPhase() ~= "Battle" then
+		return
+	end
+	local def = Config.HashiOchi.Miseba
+	table.clear(misebaKiroku)
+	for _, player in StageService.getMembers() do
+		local character = player.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if humanoid and humanoid.Health > 0 and DamageService.hogoLeft(player) <= 0 then
+			player:SetAttribute(HashiOchi.UBAU_ATTRIBUTE, at)
+			DamageService.mamoru(player, at + def.Ato + def.HogoAto - workspace:GetServerTimeNow())
+			table.insert(misebaKiroku, player.Name)
+		end
+	end
+end
+
+-- 橋を okure 秒の後に落とす。miseba なら、爆ぜる所を見せ場にする。jinId は岸の味方を移す拠点（省くと、川を渡るつながりの向こうの端の拠点）。始めたら nil、
 -- 始められなければ理由（半角の文字）
-function HashiService.otosu(okure: number, jinId: string?): string?
+function HashiService.otosu(okure: number, jinId: string?, miseba: boolean?): string?
 	local stageId = StageService.getStage()
 	if not stageId or StageService.getPhase() ~= "Battle" then
 		return "NotBattle"
@@ -534,9 +570,22 @@ function HashiService.otosu(okure: number, jinId: string?): string?
 	end
 	local byo = math.max(okure, 0)
 	machi = { stageId = stageId, at = os.clock() + byo, jin = jin }
+	local bakuhatsuAt = workspace:GetServerTimeNow() + byo
 	workspace:SetAttribute(KUKAKU_ATTRIBUTE, kukakuOf(stageId))
-	workspace:SetAttribute(AT_ATTRIBUTE, workspace:GetServerTimeNow() + byo)
+	workspace:SetAttribute(HashiOchi.MISEBA_ATTRIBUTE, if miseba then true else nil)
+	if miseba then
+		bashoWoKaku(stageId)
+	end
+	workspace:SetAttribute(AT_ATTRIBUTE, bakuhatsuAt)
 	local ima, saki = kai, jin
+	if miseba then
+		local def = Config.HashiOchi.Miseba
+		task.delay(math.max(byo - def.Mae - def.Erabu, 0), function()
+			if kai == ima then
+				misebaErabu(bakuhatsuAt)
+			end
+		end)
+	end
 	task.delay(byo, function()
 		if kai == ima then
 			hazeru(stageId, saki)
@@ -566,6 +615,32 @@ function HashiService.modosu()
 	table.clear(GundanService.saikiDame)
 	workspace:SetAttribute(AT_ATTRIBUTE, nil)
 	workspace:SetAttribute(KUKAKU_ATTRIBUTE, nil)
+	workspace:SetAttribute(HashiOchi.MISEBA_ATTRIBUTE, nil)
+	workspace:SetAttribute(HashiOchi.MOU_ATTRIBUTE, nil)
+end
+
+-- 見せ場だけをもう 1 度出す（窓口用。橋・川・人・段は変えない）。始めたら nil、始められなければ理由（半角の文字）
+function HashiService.mouIchido(okure: number): string?
+	local stageId = StageService.getStage()
+	if not stageId or StageService.getPhase() ~= "Battle" then
+		return "NotBattle"
+	elseif machi then
+		return "Machi"
+	elseif not modelOf(stageId) then
+		return "HashiNashi"
+	end
+	local def = Config.HashiOchi.Miseba
+	local at = workspace:GetServerTimeNow() + okure
+	workspace:SetAttribute(KUKAKU_ATTRIBUTE, kukakuOf(stageId))
+	bashoWoKaku(stageId)
+	workspace:SetAttribute(HashiOchi.MOU_ATTRIBUTE, at)
+	local ima = kai
+	task.delay(math.max(okure - def.Mae - def.Erabu, 0), function()
+		if kai == ima then
+			misebaErabu(at)
+		end
+	end)
+	return nil
 end
 
 -- 今の再出撃を絞る拠点（窓口の差し替えか、今の段の欄 saishutsugeki）。絞らなければ nil
@@ -608,6 +683,10 @@ local function dump(): string
 	for _, butai in ButaiService.list() do
 		tasu(butai.position.x, butai.position.z, `butai{butai.gun}`, butai.id)
 	end
+	local mamoru: { [string]: number } = {}
+	for _, player in StageService.getMembers() do
+		mamoru[player.Name] = r1(DamageService.mamoruNokori(player))
+	end
 	local fusagi = {}
 	for _, michi in if kijun then (HashiOchi.wataruOf(kawa, kijun, michiList())) else {} do
 		local blocked = RakusekiService.tsukoFukaOf(michi.kyotenA, michi.kyotenB)
@@ -636,6 +715,11 @@ local function dump(): string
 			buhin = if tomeIma then #tomeIma.folder:GetDescendants() else nil,
 			utsushi = tomeUtsushi,
 		},
+		miseba = {
+			ari = workspace:GetAttribute(HashiOchi.MISEBA_ATTRIBUTE) == true,
+			ubau = misebaKiroku,
+			mamoru = mamoru,
+		},
 		shitei = HashiService.shiteiOf(),
 		shiteiOverride = shiteiOverride,
 		kishi = kishi,
@@ -650,7 +734,8 @@ local function registerDebugCommands()
 		"橋の様子（#666）を JSON で返す。ochita は落ちているか、machi は爆ぜるまでの残りの秒と人を移す拠点、model は区画の橋の部品の数"
 			.. "（無ければ灰箱）、kawa は今の川の四角、wataru は川を渡るつながりと通れない軍、shitei は再出撃を絞る拠点、kishi は"
 			.. "今どちらの岸（Kochira は味方の本陣の側・Kawa は川の上・Mukou は向こう）に誰がいるか、kiroku は爆ぜた時に移した人、"
-			.. "tome は封鎖（dan は今の段の欄、oita は板があるか、ichi は塞いだ所と向き、utsushi は陣へ移した人と元の位置）",
+			.. "tome は封鎖（dan は今の段の欄、oita は板があるか、ichi は塞いだ所と向き、utsushi は陣へ移した人と元の位置）、"
+			.. "miseba は見せ場（ari は印、ubau はカメラを奪うように選んだ人、mamoru は当たりを通さない残りの秒）",
 		dump
 	)
 	DebugCommand.register(
@@ -670,13 +755,23 @@ local function registerDebugCommands()
 	)
 	DebugCommand.register(
 		"OtosuHashi",
-		"[秒] [拠点 ID]",
-		"段を待たずに、区画の橋を秒（省くと 2）の後に落とす。拠点 ID は岸の味方を移す拠点（省くと今の段の再出撃の拠点、それも無ければ"
+		"[秒] [拠点 ID] [Miseba]",
+		"段を待たずに、区画の橋を秒（省くと 2）の後に落とす。Miseba を渡すと見せ場にする（#674。拠点 ID を省く時は - を書く。秒は 4 以上）。拠点 ID は岸の味方を移す拠点（省くと今の段の再出撃の拠点、それも無ければ"
 			.. "橋の向こうの端の拠点）。返すのは Ok か、できない理由（NotBattle・Zumi・KawaNashi・KyotenNashi）",
-		function(byo, kyotenId)
+		function(byo, kyotenId, miseba)
 			local okure = if byo == nil then Config.HashiOchi.Yokoku else DebugCommand.toNumber(byo, "秒")
-			local jin = if type(kyotenId) == "string" then kyotenId else HashiService.shiteiOf()
-			return HashiService.otosu(okure, jin) or "Ok"
+			local jin = if type(kyotenId) == "string" and kyotenId ~= "-" then kyotenId else HashiService.shiteiOf()
+			return HashiService.otosu(okure, jin, miseba == "Miseba") or "Ok"
+		end
+	)
+	DebugCommand.register(
+		"MisebaHashi",
+		"[秒]",
+		"橋が爆ぜる見せ場（#674）だけを、秒（省くと 4）の後にもう 1 度出す。橋・川・人・段は変えない（橋は写しで見せる。落ちた後でもよい）。"
+			.. "カメラを奪うかは本物と同じ決まり（倒れている・再出撃の保護の間は奪わない）。返すのは Ok か、できない理由（NotBattle・Machi・"
+			.. "HashiNashi）。戻ったかは、クライアントの workspace.CurrentCamera.CameraType と PlayerGui.MisebaKuroobi の Attribute で見る",
+		function(byo)
+			return HashiService.mouIchido(if byo == nil then 4 else DebugCommand.toNumber(byo, "秒")) or "Ok"
 		end
 	)
 	DebugCommand.register(
@@ -713,7 +808,7 @@ function HashiService.start()
 	DankaiService.setKokaUke("HashiOchi", function(koka: Dankai.Koka, _stageId: string, danId: string): string?
 		-- 効果は段が済んだ時にも起きるので、今の段（次の段）の欄も見る
 		local jin = koka.kyoten or DankaiService.saishutsugekiOf(danId) or DankaiService.saishutsugekiOf()
-		local problem = HashiService.otosu(koka.okure or 0, jin)
+		local problem = HashiService.otosu(koka.okure or 0, jin, koka.miseba)
 		if problem then
 			warn(`[HashiOchi] 段 {danId} の橋を落とせなかった: {problem}`)
 			return `Shippai:{problem}`
@@ -727,6 +822,7 @@ function HashiService.start()
 		tomeDame = nil
 		table.clear(tomeShirase)
 		table.clear(tomeUtsushi)
+		table.clear(misebaKiroku)
 		HashiService.modosu()
 	end
 	StageService.started:Connect(hajimeNiModosu)

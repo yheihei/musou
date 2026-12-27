@@ -62,6 +62,7 @@ local HokokuOtoKanri = require(script.Parent.Parent.HokokuOtoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local EventSceneController = require(script.Parent.EventSceneController)
 
 local BattleStatusController = {}
@@ -468,7 +469,7 @@ function BattleStatusController.start()
 		local visible = BattleStatus.isVisible(
 			if state then state.phase else nil,
 			me == nil or me.waiting,
-			EventSceneController.isPlaying()
+			EventSceneController.isPlaying() or MisebaMa.isChu()
 		)
 		if visible and not gui.screen.Enabled then
 			-- 出す前に数え直し、前に出していた残り時間を一瞬でも見せない
@@ -480,6 +481,7 @@ function BattleStatusController.start()
 	PartyClient.changed:Connect(refreshVisible)
 	EventSceneController.started:Connect(refreshVisible)
 	EventSceneController.stopped:Connect(refreshVisible)
+	MisebaMa.changed:Connect(refreshVisible)
 	workspace:GetAttributeChangedSignal(Saishutsugeki.HEIRYOKU_ATTRIBUTE):Connect(refreshHeiryoku)
 	workspace:GetAttributeChangedSignal(Saishutsugeki.SOLO_SHIBO_ATTRIBUTE):Connect(refreshHeiryoku)
 	workspace:GetAttributeChangedSignal(BattleStatus.GUNDAN_SHIKEN_ATTRIBUTE):Connect(refreshSoheiryoku)

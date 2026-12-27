@@ -98,6 +98,7 @@ local OugiAizu = require(script.Parent.Parent.OugiAizu)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 local Ui = require(script.Parent.Parent.Ui)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local EventSceneController = require(script.Parent.EventSceneController)
 local InputController = require(script.Parent.InputController)
 
@@ -722,10 +723,12 @@ local function refresh()
 	screen:SetAttribute("DisplaySize", device.displaySize)
 	screen:SetAttribute("HudTouch", haichi)
 	local layout = applyLayout(sumaho, tablet, shown)
-	if not shown then
+	-- 見せ場の間（MisebaMa。#674）は、配置を変えずにボタンだけを隠す（戦闘の画面の配置を数秒で行き来させない）
+	local dasu = shown and not MisebaMa.isChu()
+	if not dasu then
 		releaseAll()
 	end
-	screen.Enabled = shown
+	screen.Enabled = dasu
 	applyJump(shown, layout)
 	Ui.setTouchInput(Tanmatsu.touchSosaOf(mode, device))
 	Ui.setTouchLayout(haichi, layout, shown)
@@ -846,6 +849,7 @@ function TouchControlsController.start()
 	PartyClient.changed:Connect(refresh)
 	EventSceneController.started:Connect(refresh)
 	EventSceneController.stopped:Connect(refresh)
+	MisebaMa.changed:Connect(refresh)
 	player:GetAttributeChangedSignal(TouchControls.ATTRIBUTE):Connect(refresh)
 	player:GetAttributeChangedSignal(SmallScreen.SUMAHO_ATTRIBUTE):Connect(refresh)
 	player:GetAttributeChangedSignal(SmallScreen.TABLET_ATTRIBUTE):Connect(refresh)

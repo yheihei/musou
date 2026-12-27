@@ -15,6 +15,14 @@ local HashiOchi = {}
 
 -- 橋の封鎖（#674）で陣へ移した人への知らせ。サーバーが、本人の Player にこの名前の Attribute で回数を書く
 HashiOchi.SHIRASE_ATTRIBUTE = "HashiTomeShirase"
+-- 橋が爆ぜる所を見せ場にする印（workspace。true。時刻の HashiOchiAt より先に書く）と、カメラを奪う人の印（本人の Player。奪う
+-- 見せ場の、爆ぜる時刻。クライアントは自分の印が今の時刻と同じ時だけ奪う。#674）
+HashiOchi.MISEBA_ATTRIBUTE = "HashiOchiMiseba"
+HashiOchi.UBAU_ATTRIBUTE = "HashiOchiUbau"
+-- 橋の口の向こう岸の縁の真ん中（橋の面の高さ）に置いた、向こう岸を向く CFrame（workspace。カメラと絵の置き場所の元）
+HashiOchi.BASHO_ATTRIBUTE = "HashiOchiBasho"
+-- 窓口の MisebaHashi で、見せ場だけをもう 1 度出す時の、爆ぜる時刻（workspace）
+HashiOchi.MOU_ATTRIBUTE = "HashiOchiMou"
 
 -- 移す先。Jin は橋向こうの陣、Oku は陣の奥、Kishi は守っている手前の拠点
 export type Saki = "Jin" | "Oku" | "Kishi"

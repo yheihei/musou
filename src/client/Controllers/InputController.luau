@@ -29,6 +29,8 @@
 -- - タッチの操作ボタンは TouchControlsController が出す。ジャンプは Roblox 標準の入力（Space・A・標準のジャンプボタン）のまま
 -- - 秘計の 1〜3 キーと重なる道具の持ち物欄は消す
 -- - setEnabled(false) の間（イベントシーンの再生中）は何も送らない。止めるときに押していた通常攻撃とガードは離したことにする
+-- - 見せ場の間（MisebaMa。#674）も送らない。割り当ては外さず、押しても押したことにしない（押したまま間が明けても、押し直すまで
+--   始めない）。始まる時に押していた通常攻撃とガードは離したことにする
 -- - 戦闘の操作は、戦闘のフェーズの出撃メンバー（待機中でない人）の間だけ割り当てて送る（PartyClient で決める）。
 --   ロビー・タイトル画面・リザルト・イベントシーンの間は割り当てを外し、B（奥義）・十字キー（秘計）・X・Y・L1 を画面の操作
 --   （Roblox 標準の選ぶボタンの移動と、InputMap の画面の操作）に回す。タイトル画面や出撃前の画面の後ろで奥義などが出ないように（#148）
@@ -50,6 +52,7 @@ local Actions = require(ReplicatedStorage.Shared.Actions)
 local InputHolders = require(ReplicatedStorage.Shared.InputHolders)
 local InputMap = require(ReplicatedStorage.Shared.InputMap)
 local KogekiHosei = require(ReplicatedStorage.Shared.KogekiHosei)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 
 local InputController = {}
@@ -107,7 +110,7 @@ local soshinListener: ((action: Actions.Action) -> ())? = nil
 
 -- saisou は押しっぱなしの通常攻撃の送り直しの印（true だけ送る）
 local function send(action: Actions.Action, argument: any?, saisou: boolean?)
-	if enabled and active then
+	if enabled and active and not MisebaMa.isChu() then
 		remote:FireServer(action, argument, if saisou then true else nil)
 		local listener = soshinListener
 		if listener then
@@ -165,6 +168,9 @@ end
 -- ほかの入力を押している間に重ねて押したら、印の無い通常攻撃を1回送る（別の押し。#88）。
 -- input はキーとゲームパッドの入力（タッチの操作ボタンは渡さない）
 function InputController.pressAttack(source: Source, input: InputObject?)
+	if MisebaMa.isChu() then
+		return
+	end
 	local nyuryoku = nyuryokuOf(source, input)
 	local hajime = InputHolders.press(attackHolders, nyuryoku)
 	local now = os.clock()
@@ -207,6 +213,9 @@ end
 
 -- ガードを押す。何も押していなかったところへ押したときに送る
 function InputController.pressGuard(source: Source, input: InputObject?)
+	if MisebaMa.isChu() then
+		return
+	end
 	local nyuryoku = nyuryokuOf(source, input)
 	local hajime = InputHolders.press(guardHolders, nyuryoku)
 	if hajime then
@@ -521,6 +530,11 @@ function InputController.start()
 	watchKinkyuKaihi()
 	watchHanashiWasure()
 	PartyClient.changed:Connect(refreshActive)
+	MisebaMa.changed:Connect(function(chu: boolean)
+		if chu then
+			releaseAll("見せ場")
+		end
+	end)
 	refreshActive()
 	task.spawn(disableBackpack)
 end

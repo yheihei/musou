@@ -1685,6 +1685,15 @@ export type HashiOchiSection = {
 		Nawa: { Takasa: { number }, Futosa: number, Tarumi: number },
 		Kemuri: number,
 	},
+	Miseba: {
+		Mae: number,
+		Ato: number,
+		Erabu: number,
+		HogoAto: number,
+		Kuroobi: number,
+		Camera: { Yoko: number, Oku: number, Takasa: number, Yori: number, Mato: number },
+		Yure: { Katachi: { Nagasa: number, Yoko: number } },
+	},
 }
 
 export type EventSceneMachiSection = {
@@ -12686,6 +12695,20 @@ local Config: Config = {
 			Kui = { Takasa = 3.1, Futosa = 0.5 },
 			Nawa = { Takasa = { 1.5, 2.5 }, Futosa = 0.22, Tarumi = 0.35 },
 			Kemuri = 4, -- 出る時の土煙を並べる数
+		},
+		-- 橋が爆ぜる見せ場（段の効果 HashiOchi の欄 miseba。#674）。カメラを、爆ぜる Mae 秒前から Ato 秒後まで奪う（本人が了承した
+		-- 上限の 3 秒）。奪う人は、始まる Erabu 秒前にサーバーが選ぶ（知らせが届く間）。戻ってからも HogoAto 秒は当たりを通さない
+		Miseba = {
+			Mae = 0.8,
+			Ato = 2.2,
+			Erabu = 0.5,
+			HogoAto = 1,
+			Kuroobi = 0.11, -- 上下の黒帯の高さ（画面の割合。イベントシーンと同じ）
+			-- カメラの置き場所。橋の口の向こう岸の縁の真ん中から、縁に沿って Yoko（向こう岸を向いて右が正。甲賀 2 では東）、
+			-- 岸の奥へ Oku、橋の面から Takasa。橋の真ん中（面から Mato 上）を見て、間に Yori だけ寄る（スタッド）
+			Camera = { Yoko = 62, Oku = 14, Takasa = 5, Yori = 5, Mato = 3 },
+			-- 揺れの形（KameraYure.zureOf。始めが一番強く、Nagasa 秒で収まる）
+			Yure = { Katachi = { Nagasa = 0.8, Yoko = 0.6 } },
 		},
 	},
 

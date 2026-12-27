@@ -74,6 +74,7 @@ local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local GengoKanri = require(script.Parent.Parent.GengoKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local OugiAizu = require(script.Parent.Parent.OugiAizu)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local SumiobiHyoji = require(script.Parent.Parent.SumiobiHyoji)
 local TairyokuZanzo = require(script.Parent.Parent.TairyokuZanzo)
@@ -589,7 +590,8 @@ local function refreshVisible()
 	local me = PartyClient.me()
 	local fighting = BattleStatus.isVisible(if state then state.phase else nil, me == nil or me.waiting, false)
 	-- 小さい画面は狭く、ロビー・リザルト・待機中は出撃前の画面などの窓に使うので、その間は HUD を隠す（#221 の PM判断 2026-12-01 で残す）
-	current.Enabled = eventVisible and not kaiwaTaihi and (fighting or not Ui.isSmallScreen())
+	-- 見せ場の間（#674）は画面だけを隠す（知らせと目標は止めない。GekihaHyoji.refreshActive は呼ばない）
+	current.Enabled = eventVisible and not kaiwaTaihi and not MisebaMa.isChu() and (fighting or not Ui.isSmallScreen())
 end
 
 -- 決着の演出の中の会話の間に隠すかを決め直す（会話の始めと終わり、窓口が案を替えたとき）
@@ -858,6 +860,7 @@ function HUDController.start()
 	-- GekihaHyoji、枠の位置と縮めるのは Ui.fitTouchLayout）
 	Ui.onTouchLayoutChanged(refreshHikei)
 	PartyClient.changed:Connect(refreshVisible)
+	MisebaMa.changed:Connect(refreshVisible)
 	Ui.onSafeAreaChanged(refreshVisible)
 	KetchakuController.kaiwaStarted:Connect(refreshKaiwaTaihi)
 	KetchakuController.kaiwaStopped:Connect(refreshKaiwaTaihi)

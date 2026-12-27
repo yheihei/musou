@@ -31,6 +31,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local KuraSukashi = require(ReplicatedStorage.Shared.KuraSukashi)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local EventSceneController = require(script.Parent.EventSceneController)
 
 local KuraSukashiController = {}
@@ -305,7 +306,7 @@ local function isVisible(): boolean
 	return BattleStatus.isVisible(
 		if partyState then partyState.phase else nil,
 		me == nil or me.waiting,
-		EventSceneController.isPlaying()
+		EventSceneController.isPlaying() or MisebaMa.isChu()
 	)
 end
 

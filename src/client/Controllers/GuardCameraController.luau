@@ -36,6 +36,7 @@ local RunService = game:GetService("RunService")
 
 local GuardCamera = require(ReplicatedStorage.Shared.GuardCamera)
 local Ui = require(script.Parent.Parent.Ui)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local EventSceneController = require(script.Parent.EventSceneController)
 local InputController = require(script.Parent.InputController)
 
@@ -79,6 +80,7 @@ local function canControl(character: Model?): boolean
 		and character == Players.LocalPlayer.Character
 		and InputController.isActive()
 		and not EventSceneController.isPlaying()
+		and not MisebaMa.isChu()
 		and (camera.CameraType == Enum.CameraType.Custom or (track and camera.CameraType == Enum.CameraType.Track))
 		and camera.CameraSubject == humanoid
 end
@@ -245,6 +247,7 @@ function GuardCameraController.start()
 		end
 	end)
 	EventSceneController.started:Connect(reset)
+	MisebaMa.changed:Connect(reset)
 	player.CharacterAdded:Connect(watch)
 	if player.Character then
 		task.spawn(watch, player.Character)

@@ -164,6 +164,7 @@ local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
 local Tobidogu = require(ReplicatedStorage.Shared.Tobidogu)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local EventSceneController = require(script.Parent.EventSceneController)
 local LabelSentakuController = require(script.Parent.LabelSentakuController)
 
@@ -1905,17 +1906,25 @@ function MinimapController.start()
 	player:GetAttributeChangedSignal(Hikei.MOCHIKOMI_ATTRIBUTE):Connect(placeShosai)
 
 	-- 渡される PartyState は、続けて届いたときに最新でないことがあるので、最新の写しで決める
+	local misebaKakushi = false
 	local function refreshVisible()
 		local state = PartyClient.get()
 		local me = PartyClient.me()
-		local visible = BattleStatus.isVisible(
+		local sento = BattleStatus.isVisible(
 			if state then state.phase else nil,
 			me == nil or me.waiting,
 			EventSceneController.isPlaying()
 		)
+		-- 見せ場の間（#674）は地図だけを隠し、標準の参加者の一覧は出さない（間のうちに戦闘が終わったら出す）
+		local visible = sento and not MisebaMa.isChu()
 		if visible == gui.screen.Enabled then
+			if misebaKakushi and not sento then
+				misebaKakushi = false
+				setPlayerList(true)
+			end
 			return
 		end
+		misebaKakushi = sento and not visible
 		if visible then
 			-- 出す前に描き直し、前のステージの地図を一瞬でも見せない。失敗しても出し、次の間隔で描き直す
 			local ok, err = pcall(redraw)
@@ -1926,12 +1935,13 @@ function MinimapController.start()
 			clearDrawn()
 		end
 		gui.screen.Enabled = visible
-		setPlayerList(not visible)
+		setPlayerList(not sento)
 	end
 
 	PartyClient.changed:Connect(refreshVisible)
 	EventSceneController.started:Connect(refreshVisible)
 	EventSceneController.stopped:Connect(refreshVisible)
+	MisebaMa.changed:Connect(refreshVisible)
 	refreshVisible()
 
 	task.spawn(function()

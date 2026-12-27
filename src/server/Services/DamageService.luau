@@ -63,6 +63,8 @@ type Record = {
 local DamageService = {}
 
 local records: { [Player]: Record } = {}
+-- 見せ場でカメラを奪う間、当たりを通さない期限（ActionService.now の時計。#674）
+local mamoruMade: { [Player]: number } = {}
 -- 撃たれた向きの知らせ（#476。UtaretaMuki.ATTRIBUTE）を書いた回数。同じ出どころからの続けての当たりでも値を変える
 local utaretaKaisu = 0
 -- プレイヤーがのけぞらない状態かを返す関数（秘計の鬼神化が登録する）
@@ -417,7 +419,18 @@ local function isNoFlinch(player: Player): boolean
 	return false
 end
 
--- 攻撃をプレイヤーに当てて、その結果を返す。倒れているかキャラクターが無ければ nil
+-- 見せ場でカメラを奪う間（#674。HashiService）、プレイヤーへの当たりを byo 秒だけ通さない。再出撃の保護（泡・HUD の「再出撃保護中」・
+-- 攻撃すると外れる）とは別で、画面には何も出さず、攻撃しても外れない。出現し直したら消える
+function DamageService.mamoru(player: Player, byo: number)
+	mamoruMade[player] = ActionService.now() + byo
+end
+
+-- 見せ場で守られている残りの秒。守られていなければ 0（窓口用）
+function DamageService.mamoruNokori(player: Player): number
+	return math.max((mamoruMade[player] or 0) - ActionService.now(), 0)
+end
+
+-- 攻撃をプレイヤーに当てて、その結果を返す。倒れているか、キャラクターが無いか、見せ場で守られている（mamoru）なら nil
 function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Outcome?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -436,6 +449,10 @@ function DamageService.damage(player: Player, attack: Damage.Attack): Damage.Out
 	end
 
 	local t = ActionService.now()
+	local made = mamoruMade[player]
+	if made and t < made then
+		return nil
+	end
 	local action, startedAt = ActionService.current(player)
 	local outcome = Damage.resolve({
 		action = action,
@@ -516,6 +533,7 @@ local function track(player: Player)
 	records[player] = { invulnerableUntil = 0, flinchImmuneUntil = 0, kizetsuImmuneUntil = 0 }
 	-- 出現し直したら、無敵とのけぞらない間を消す
 	player.CharacterAdded:Connect(function()
+		mamoruMade[player] = nil
 		records[player] = { invulnerableUntil = 0, flinchImmuneUntil = 0, kizetsuImmuneUntil = 0 }
 		guardOshiJotai[player] = nil
 	end)
@@ -719,6 +737,7 @@ function DamageService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		records[player] = nil
+		mamoruMade[player] = nil
 		guardOshiJotai[player] = nil
 		guardOshiKiroku[player] = nil
 		hidameKiroku[player] = nil

@@ -11,8 +11,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local HashiOchi = require(ReplicatedStorage.Shared.HashiOchi)
 local KukakuDogu = require(ReplicatedStorage.Shared.KukakuDogu)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local HashiMiseba = require(script.Parent.Parent.HashiMiseba)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local ShiinDogu = require(script.Parent.Parent.ShiinDogu)
 local BakuhatsuController = require(script.Parent.BakuhatsuController)
 
@@ -79,12 +82,26 @@ local function hibanaWoDasu(model: Model)
 	folder = created
 end
 
+-- 見せ場（#674）のカメラを、爆ぜる時刻 at の Mae 秒前に始める。chigau は、待つ間に予定が替わったか
+local function misebaWoMatsu(kukaku: string, at: number, chigau: () -> boolean)
+	task.delay(math.max(at - workspace:GetServerTimeNow() - Config.HashiOchi.Miseba.Mae, 0), function()
+		local model = hashiOf(kukaku)
+		if chigau() or not model then
+			return
+		end
+		local riyu = HashiMiseba.kamera(at, model:GetBoundingBox().Position)
+		script:SetAttribute("SaigoMiseba", riyu or "Ok")
+	end)
+end
+
 local function miru()
 	kai += 1
 	local ima = kai
 	local kukaku, at = workspace:GetAttribute(KUKAKU_ATTRIBUTE), workspace:GetAttribute(AT_ATTRIBUTE)
 	if type(kukaku) ~= "string" or type(at) ~= "number" then
 		hibanaWoKesu()
+		-- 橋を戻す・出撃し直す・戦闘の外に出た時は、見せ場の途中でもカメラと操作を返す
+		MisebaMa.owaru()
 		if otoshita then
 			otoshita = false
 			ShiinDogu.modosu()
@@ -101,6 +118,11 @@ local function miru()
 			hibanaWoDasu(model)
 		end
 	end)
+	if workspace:GetAttribute(HashiOchi.MISEBA_ATTRIBUTE) == true then
+		misebaWoMatsu(kukaku, at, function()
+			return kai ~= ima
+		end)
+	end
 	task.delay(math.max(nokori, 0), function()
 		if kai ~= ima then
 			return
@@ -121,6 +143,15 @@ function HashiOchiController.start()
 	if workspace:GetAttribute(AT_ATTRIBUTE) ~= nil then
 		miru()
 	end
+	-- 窓口の MisebaHashi（見せ場だけをもう 1 度）
+	workspace:GetAttributeChangedSignal(HashiOchi.MOU_ATTRIBUTE):Connect(function()
+		local kukaku, at = workspace:GetAttribute(KUKAKU_ATTRIBUTE), workspace:GetAttribute(HashiOchi.MOU_ATTRIBUTE)
+		if type(kukaku) == "string" and type(at) == "number" then
+			misebaWoMatsu(kukaku, at, function()
+				return workspace:GetAttribute(HashiOchi.MOU_ATTRIBUTE) ~= at
+			end)
+		end
+	end)
 end
 
 return HashiOchiController

@@ -73,6 +73,7 @@ local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local EventSceneController = require(script.Parent.EventSceneController)
 local HikeiMejirushiController = require(script.Parent.HikeiMejirushiController)
 
@@ -658,7 +659,7 @@ local function isVisible(): boolean
 	return BattleStatus.isVisible(
 		if partyState then partyState.phase else nil,
 		me == nil or me.waiting,
-		EventSceneController.isPlaying()
+		EventSceneController.isPlaying() or MisebaMa.isChu()
 	)
 end
 

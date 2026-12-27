@@ -38,6 +38,7 @@ local NakamaTairyoku = require(ReplicatedStorage.Shared.NakamaTairyoku)
 local TairyokuBar = require(ReplicatedStorage.Shared.TairyokuBar)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local Ui = require(script.Parent.Parent.Ui)
+local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local EventSceneController = require(script.Parent.EventSceneController)
 
 local NakamaTairyokuController = {}
@@ -206,7 +207,7 @@ local function taisho(): { number }
 		phase = partyState.phase,
 		members = partyState.members,
 		jibunId = player.UserId,
-		playing = EventSceneController.isPlaying(),
+		playing = EventSceneController.isPlaying() or MisebaMa.isChu(),
 		jibun = player:GetAttribute(NakamaTairyoku.JIBUN_ATTRIBUTE) == true,
 	})
 end
