@@ -2421,7 +2421,7 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 		FumikomiDosa.settle(dosa, os.clock())
 	end
 	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
-	local origin = HitShape.rotate({ position = kotai.root.Position, look = run.look }, hit.Yaw or 0)
+	local origin = HitShape.gentenOf({ position = kotai.root.Position, look = run.look }, hit)
 	-- 手裏剣はクライアントが手元から描く（kataNageWo。#108）。分銅の型もクライアントが分銅を描く（KusariController）。ほかの型は仮エフェクト
 	local mitame = hit.Mitame
 	local nami = hit.Nami
@@ -2442,7 +2442,8 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 	then
 		Vfx.shape(shape, origin, KATA_COLORS[kotai.gun], KATA_TOUMEI)
 	end
-	local position: Vector3 = origin.position
+	-- 当たる向きと見通しは体の位置から（中心を前へずらした判定 Mae でも、攻撃した将の方を向いてガードすれば防げる）
+	local position: Vector3 = kotai.root.Position
 	local power = hit.Power * jonin.stats.Attack
 	-- 拠点を攻撃する型は、判定の時刻ごとに拠点の耐久を減らす（将がまだその拠点を攻撃してよいときだけ。#134 の PM判断 2026-10-24 朝）
 	local kyotenId = run.kyoten
@@ -2527,7 +2528,7 @@ local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
 				shape.length += hani.extend
 			end
 		end
-		local origin = HitShape.rotate({ position = position + look * hani.offset, look = look }, hit.Yaw or 0)
+		local origin = HitShape.gentenOf({ position = position + look * hani.offset, look = look }, hit)
 		-- 敵軍の型はプレイヤーが見て避けるので、群れの陰でも読めるように体の手前にも描く（#108）
 		for _, part in Vfx.area(shape, origin, run.groundY, color, lifetime, kotai.gun == "Tekigun") do
 			table.insert(run.areas, part)

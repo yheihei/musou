@@ -892,7 +892,7 @@ local definitions: { [string]: Character } = {
 	-- - KariSakuyaNe・KariKohakuNe: 船が着いた時に出る、倒せない咲耶と狐白（Dankai.luau の kyoteki）。敵軍は根の国で、2 人は
 	--   風魔の人物なので、敵軍の連合のクラン（Stages.luau の rengo）に風魔を書く
 	-- - KariShinra: シンラ（NINJAMCP #041。根の国の発明家）。名乗らないので名前の表示は「？？？」（#656 の PM仮）。手には何も
-	--   持たず、右の肩の上に鬼兜が浮く（#661。Config.luau の Otomo 節）。型は #662 で入れる。それまでは名の無い上忍の共通の型
+	--   持たず、右の肩の上に鬼兜が浮く（#661。Config.luau の Otomo 節）。型は自分の型（#662。Config.luau の Kata 節の Kojin）
 	-- - KariNe*: 名の無い根の国の上忍。中の陣の番頭 2 人・大軍の陣頭 4 人・於兎と宇迦を囲む伏兵の頭 2 人・谷の奥の追手の頭 3 人。
 	--   同じ戦場に出るので名前と頭文字を分ける（名前は 3 字まで）
 	-- - KariKohakuBunNe1・2: コンガを囲む狐白の分身 2 体（#665。体・型・強さの組は甲賀1 の分身と同じ）

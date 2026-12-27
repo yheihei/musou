@@ -1,4 +1,5 @@
 --!strict
+local Config = require("./Config")
 local HitShape = require("./HitShape")
 local testkit = require("@testkit")
 
@@ -173,6 +174,29 @@ test("向きを回すと、上から見て時計回りが正になる", function
 	local target = v(math.sin(math.rad(15)) * 10, 0, -math.cos(math.rad(15)) * 10)
 	expect(inside(line, ORIGIN, target)).toBe(false)
 	expect(inside(line, HitShape.rotate(ORIGIN, 15), target)).toBe(true)
+end)
+
+test("判定の原点は、Yaw で回した向きの前へ Mae だけずれる", function()
+	local function hit(yaw: number?, mae: number?): Config.HitDef
+		return {
+			Shape = { Kind = "Ring", Radius = 3 },
+			Yaw = yaw,
+			Mae = mae,
+			Power = 1,
+			Reaction = "Flinch",
+			Knockback = 0,
+		}
+	end
+	expect(HitShape.gentenOf(ORIGIN, hit())).toBe(ORIGIN)
+	local migi = HitShape.gentenOf(ORIGIN, hit(90, 8))
+	expect(migi.position.x).toBeNear(8)
+	expect(migi.position.z).toBeNear(0)
+	-- 体の足もとは外れ、ずらした先の縁ちょうどは当たる
+	local wa: HitShape.Shape = { kind = "Ring", inner = 0, outer = 3, height = 8 }
+	local mae = HitShape.gentenOf(ORIGIN, hit(nil, 8))
+	expect(inside(wa, mae, v(0, 0, 0))).toBe(false)
+	expect(inside(wa, mae, v(0, 0, -11))).toBe(true)
+	expect(inside(wa, mae, v(0, 0, -11.1))).toBe(false)
 end)
 
 local RING: HitShape.Shape = { kind = "Ring", inner = 6, outer = 12, height = 10 }

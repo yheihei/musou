@@ -139,6 +139,16 @@ function HitShape.rotate(origin: Origin, yaw: number): Origin
 	return { position = origin.position, look = forward * math.cos(radians) + right * math.sin(radians) }
 end
 
+-- 判定 hit の形の原点。体の位置と向き origin から、向きを Yaw だけ回し、中心をその向きの前へ Mae だけずらす（どちらも省けば origin）
+function HitShape.gentenOf(origin: Origin, hit: Config.HitDef): Origin
+	local kaiten = HitShape.rotate(origin, hit.Yaw or 0)
+	local mae = hit.Mae
+	if not mae or mae == 0 then
+		return kaiten
+	end
+	return { position = kaiten.position + forwardOf(kaiten.look) * mae, look = kaiten.look }
+end
+
 -- 対象が形に入っているか。入っていれば true と原点からの距離を返す
 function HitShape.test(shape: Shape, origin: Origin, position: vector, radius: number?): (boolean, number)
 	local r = radius or 0

@@ -49,6 +49,7 @@ local UgokiRei = require("./UgokiRei")
 local UgokiSakuya = require("./UgokiSakuya")
 local UgokiSeori = require("./UgokiSeori")
 local UgokiGoko = require("./UgokiGoko")
+local UgokiShinra = require("./UgokiShinra")
 local UgokiShion = require("./UgokiShion")
 local UgokiUka = require("./UgokiUka")
 local UgokiUkaSosa = require("./UgokiUkaSosa")
@@ -190,6 +191,7 @@ Ugoki.HYO = {
 	Benten = UgokiBenten,
 	Seori = UgokiSeori,
 	Goko = UgokiGoko,
+	Shinra = UgokiShinra,
 	-- 操作キャラクターのネム（#600）。構えだけ
 	Nemu = UgokiNemu,
 	-- 操作キャラクターのシャオラン（#601）。構えだけ
@@ -255,6 +257,7 @@ Ugoki.HITO = {
 	KariBenten = "Benten",
 	KariSeori = "Seori",
 	KariGoko = "Goko",
+	KariShinra = "Shinra",
 	-- 伊賀1 の将（#572。伊賀3・4 の味方も同じ ID）
 	Aun = "Aun",
 	Atoza = "Atoza",
@@ -381,6 +384,12 @@ Ugoki.KATA = {
 	GokoTobi = "GokoTobi",
 	GokoMukade = "GokoMukade",
 	GokoRanbu = "GokoRanbu",
+	-- 甲賀2 のシンラ（#662）
+	ShinraUchi = "ShinraUchi",
+	ShinraHane = "ShinraHane",
+	ShinraFumi = "ShinraFumi",
+	ShinraOki = "ShinraOki",
+	ShinraRanbu = "ShinraRanbu",
 	-- 伊賀1 の将のチャージ（#572）
 	AunSenpu = "AunSenpu",
 	AtozaJiwari = "AtozaJiwari",

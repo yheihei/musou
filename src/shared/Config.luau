@@ -220,6 +220,9 @@ export type HitDef = {
 	Shape: ShapeDef,
 	-- 判定の向きを右へ回す角度（度）
 	Yaw: number?,
+	-- 判定の中心を、判定の向き（Yaw で回した後）の前へずらす距離（スタッド。#662 の地面に置いた仕掛け）。省くと体の中心。当たる向き
+	-- （ガードの正面・飛ばす向き）と見通しは、ずらさずに体の位置から決める。上忍・首領の型の判定と予兆だけが読む（HitShape.gentenOf）
+	Mae: number?,
 	-- 技の倍率。与ダメージは 倍率 × 攻撃 を、受ける側の防御で軽減したもの
 	Power: number,
 	Reaction: Reaction,
@@ -4709,6 +4712,20 @@ local function eShuyakuTsujo(iro: { number }): KataHadeDanDef
 	}
 end
 
+-- シンラの乱舞（#662）で、体の前の弧に並べた仕掛け 1 つの判定。yaw は弧の上の向き（度。右が正）、okure は 1 つ目からの秒
+local function shinraRanbuNoTama(yaw: number, okure: number): HitDef
+	return {
+		Shape = { Kind = "Ring", Inner = 0, Radius = 3.5, Height = 8 },
+		Yaw = yaw,
+		Mae = 8,
+		Delay = okure,
+		Power = 0.5,
+		Reaction = "Flinch",
+		Tsuranuku = true,
+		Knockback = 4,
+	}
+end
+
 local Config: Config = {
 	-- パーティー。1サーバーが1パーティーにあたる。Roblox のサーバーの最大人数も同じ値にする
 	Party = {
@@ -4853,6 +4870,8 @@ local Config: Config = {
 			KariSeori = { Dan = "Futsu" }, -- 瀬織
 			KariGanzi = { Dan = "Hayai" }, -- 岩爺
 			KariGoko = { Dan = "Hayai" }, -- ゴコウ
+			-- シンラ（#662）。余裕を見せる発明家なので、型の秒は表のまま（予兆を読めるように縮めない）
+			KariShinra = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
 		},
 		-- 同じ人物の別の出会いの ID。元の ID の段を使う（新しい出会いの ID を作ったらここに足す）
 		HitoHayasaOnaji = {
@@ -11437,6 +11456,12 @@ local Config: Config = {
 					Haba = 1.6,
 				},
 			},
+			-- シンラの火薬の赤と、火の芯の黄（#662。手袋と鬼兜の赤い丸の色）。技の絵が主役なので、全員に掛かる層は控える
+			KariShinra = {
+				Iro = { { 232, 44, 24 }, { 255, 214, 110 } },
+				Tsuyosa = 1,
+				DanBetsu = { Tsujo = eShuyakuTsujo({ 255, 150, 70 }), Charge = eShuyaku({ 255, 150, 70 }) },
+			},
 			-- イチヤの七色
 			KariIchiya = {
 				Iro = {
@@ -15541,6 +15566,196 @@ local Config: Config = {
 					},
 				},
 			},
+			-- シンラ（#662。甲賀2 の橋を爆破する将。根の国の発明家）。両手の黒い手袋の赤い丸から仕掛け（黒い円盤に赤い丸）を撃ち出し、大技では
+			-- 地面に並べて、鬼兜に点火させる。通常は 打ち込み → 跳ね上げ → 踏み爆ぜ の 3 段。チャージの置き火薬は前へ投げて少し後に爆ぜ、
+			-- 乱舞の連鎖爆破は前の弧に並べた 5 つが左から順に爆ぜて、締めに鬼兜が真ん中へ落ちる。大技の当たりは体の前へずらした円
+			-- （判定の Mae）なので、背中の側と横へ抜ければ当たらない。宇迦・於兎・岩爺を守る場面に出るので、ゴコウより狭く、軽くしてある。
+			-- 人物の動き（UgokiShinra.luau）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku）。見た目の描き手は
+			-- src/client/KataEgaku/Shinra.luau、置き場所の計算は ShinraEnshutsu.luau。当たりの形・威力・秒は開発の仮の値（本人が遊んで直す）
+			KariShinra = {
+				-- 1 段目（打ち込み）。左足を踏み込み、右の掌で仕掛けを斜め下へ打ち込む。前の箱 7×6 なので、横へ外れて避ける
+				ShinraUchi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "ShinraUchi",
+						Iro = { 255, 214, 110 },
+						Iro2 = { 232, 44, 24 },
+						Kazu = 1,
+						Nobi = 0.08,
+						Nokori = 0.22,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 7,
+					Weight = 5,
+					YobiDosa = 0.4,
+					Active = 0.1,
+					Recovery = 0.2,
+					Fumikomi = 1.2,
+					Tsuibi = 20,
+					Tsugi = "ShinraHane",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 7, Width = 6 },
+							Power = 0.7,
+							Reaction = "Flinch",
+							Knockback = 4,
+						},
+					},
+				},
+				-- 2 段目（跳ね上げ）。沈んだ姿から右足を踏み込み、左手で仕掛けをすくい上げて放つ。前の扇（半径 7・110 度）なので、
+				-- 後ろへ回るか離れて避ける。続きだけで出す
+				ShinraHane = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "ShinraHane",
+						Iro = { 255, 214, 110 },
+						Iro2 = { 232, 44, 24 },
+						Kazu = 1,
+						Nobi = 0.08,
+						Nokori = 0.22,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Maai = 9,
+					Weight = 0,
+					YobiDosa = 0.35,
+					Active = 0.1,
+					Recovery = 0.25,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Tsugi = "ShinraFumi",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 7, Angle = 110 },
+							Power = 0.75,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 5,
+						},
+					},
+				},
+				-- 3 段目（踏み爆ぜ）。左の膝を高く上げ、下駄で仕掛けを踏み込んで、前の地面を爆ぜさせる。前の箱 8×7。膝が上がったら横へ出る。
+				-- 低く残る後隙 0.85 秒が反撃の機会
+				ShinraFumi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "ShinraFumi",
+						Iro = { 255, 214, 110 },
+						Iro2 = { 232, 44, 24 },
+						Kazu = 1,
+						Nobi = 0.1,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.55,
+					Active = 0.1,
+					Recovery = 0.85,
+					Fumikomi = 1.5,
+					Tsuibi = 20,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 7 },
+							Power = 1.1,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（置き火薬）。下手で投げた仕掛けが前 7 スタッドの地面に止まり、鬼兜が降りて点火する。本人は爆ぜる前から得意げに
+				-- ヘッドホンへ手を添えている。予兆の円（半径 5）が 1.35 秒出るので、円から出て避ける。耐える。12 秒に 1 回まで。敵のガードの
+				-- 反撃にも選ばれる
+				ShinraOki = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "ShinraOki",
+						Iro = { 255, 214, 110 },
+						Iro2 = { 232, 44, 24 },
+						Kazu = 1,
+						Nobi = 0.1,
+						Nokori = 0.6,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+					},
+					Charge = true,
+					Maai = 12,
+					Weight = 3,
+					Machi = 12,
+					HajimeMachi = 6,
+					YobiDosa = 1.35,
+					Active = 0.15,
+					Recovery = 1,
+					Tsuibi = 25,
+					Taeru = true,
+					YochoNokoru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 5, Height = 8 },
+							Mae = 7,
+							Power = 1.4,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 乱舞（連鎖爆破）。指揮者のように腕を振って仕掛けを 5 つ、前の弧（半径 8）へ並べ、足を踏み鳴らして号令すると、鬼兜が左から
+				-- 順に点火して走る（2.0 秒から 0.25 秒おき）。0.7 秒おいて、鬼兜が真ん中へ落ちて大きく爆ぜ、吹き飛ばす（無双の締めは
+				-- 吹き飛ばす決まり）。予兆の 2 秒のうちに前の円の外へ出る。後ろと横には当たらない。判定の終わりまで無敵。後隙 1.8 秒が
+				-- 反撃の機会
+				ShinraRanbu = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "ShinraRanbu",
+						Iro = { 255, 214, 110 },
+						Iro2 = { 232, 44, 24 },
+						Kazu = 5,
+						Nobi = 0.1,
+						Nokori = 0.6,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.45,
+					},
+					Oto = {
+						Furi = { Sound = "ZanbatoHit", Volume = 0.35 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.6 },
+					},
+					Maai = 14,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 25,
+					YobiDosa = 2,
+					Active = 1.75,
+					Recovery = 1.8,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						shinraRanbuNoTama(-64, 0),
+						shinraRanbuNoTama(-32, 0.25),
+						shinraRanbuNoTama(0, 0.5),
+						shinraRanbuNoTama(32, 0.75),
+						shinraRanbuNoTama(64, 1),
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 8.5, Height = 8 },
+							Mae = 8,
+							Delay = 1.7,
+							Power = 1,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+			},
 			-- 孫市（#409。伊賀4 の総大将、敵軍の首領。雑賀の首領で銃の名手。忍術は一発必中、武器は回転式の拳銃 2 丁。NINJAMCP #034）。
 			-- 通常は 銃床打ち → 二丁撃ち → 乱れ撃ち の 3 段。離れた相手へは一発必中の狙撃（MagoichiSogeki。伊賀4 の最後の祈りの
 			-- 狙撃と同じ Tobidogu 節の Sogeki の Ippatsu の行を読む）と、溜めて太い 1 発の込め撃ち（チャージ）を混ぜ、大技は全方位の
@@ -17228,6 +17443,8 @@ local Config: Config = {
 			KariKuon = { Kata = "KuonRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 20 },
 			-- 甲賀1 のゴコウ（#591）。Todoku は乱舞の円の半径
 			KariGoko = { Kata = "GokoRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 18 },
+			-- 甲賀2 のシンラ（#662）。Todoku は締めの円の、体の前の一番遠い所
+			KariShinra = { Kata = "ShinraRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 16.5 },
 		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
@@ -22194,6 +22411,7 @@ do
 			"KariNagisa",
 			"KariKuon",
 			"KariGoko",
+			"KariShinra",
 		}
 	do
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）
