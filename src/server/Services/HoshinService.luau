@@ -18,6 +18,9 @@
 --   今いる道の両端の拠点へ道に沿って進むか戻ってから、つながりをたどる。最後にいた拠点・向かっている拠点が今いる道の端で
 --   なければ、そこへもまっすぐ向かえるものとする。#113 の PM判断 2026-10-21 21:35）。今いる道を探すため、つながりの経由点も
 --   判断に渡す。窓口の DumpHoshin の michi・kiten で、今いる道と測り始める拠点までの道のりを見る
+-- - 道に沿って進む隊（段の効果 TaiIdo の hashiru と、直行 chokkoSaseru。#682）は、今いる道の両端だけから測り、今いる道の途中から
+--   先の経由点をたどる（Hoshin の michizoi・Butai.michizoiOf）。最後に着いた拠点が道の外でも、来た道を戻る時も、まっすぐ
+--   向かわない。通り抜ける拠点は、範囲に入った所で着いたことにして次へ続ける。部隊を失った上忍も同じ
 -- - 迎え撃つときは、相手の部隊の今の位置へまっすぐ向かう。判断し直すたびに向かう先を相手の位置に合わせる。
 --   担当の拠点から離れた（担当の拠点の外で、中心から GeigekiDistance の外の）防衛の部隊は、まっすぐ向かわずに担当の拠点へ道に沿って
 --   向かい、範囲に入ってから相手へ向かう（増援の合流で作り直した部隊も配置の部隊も同じ。#102 の PM判断 2026-10-28 09:45 の3。
@@ -589,6 +592,13 @@ local function yusenInputOf(entry: Entry?): string?
 	return if yusen and not yusen.kaijo then yusen.kyoten else nil
 end
 
+-- 道に沿って進む隊（段の効果 TaiIdo の hashiru と、直行 chokkoSaseru。#682）なら、道の上とみなす離れの上限（Hoshin の michizoi）。
+-- ほかの隊は nil（今までどおり）
+local function michizoiOf(entry: Entry?): number?
+	local yusen = if entry then entry.yusen else nil
+	return if yusen and not yusen.kaijo and (yusen.chokko or yusen.hashiru) then Config.Hoshin.MichiHanare else nil
+end
+
 -- 判断が優先の攻略目標を外したら、理由を覚えて次の判断から渡さない
 local function trackYusen(entry: Entry?, decision: Hoshin.Decision)
 	local yusen = if entry then entry.yusen else nil
@@ -772,12 +782,20 @@ local function apply(butai: Butai.Butai, decision: Hoshin.Decision)
 		local next = decision.next
 		if next then
 			if butai.mokutekiKyoten ~= next or tomatta then
-				ButaiService.moveToKyoten(butai.id, next)
+				ButaiService.moveToKyoten(
+					butai.id,
+					next,
+					HoshinService.michizoiKeiyutenOf(butai.id, butai.position, next)
+				)
 			end
 		elseif not KyotenService.contains(target, butai.position) then
 			-- 道筋の上では着いているが、拠点の範囲の外にいる
 			if butai.mokutekiKyoten ~= target or tomatta then
-				ButaiService.moveToKyoten(butai.id, target)
+				ButaiService.moveToKyoten(
+					butai.id,
+					target,
+					HoshinService.michizoiKeiyutenOf(butai.id, butai.position, target)
+				)
 			end
 		elseif butai.mokutekichi then
 			ButaiService.setMokutekichi(butai.id, nil)
@@ -1052,7 +1070,7 @@ local function forgetTettai(butaiId: string)
 	tettaiKaishiOf[butaiId] = nil
 end
 
--- 拠点 hop へ続くつながりを、相手側の拠点からの向きにそろえた並び（Kawa.michi に渡す）
+-- 拠点 hop へ続くつながりを、相手側の拠点からの向きにそろえた並び（Kawa.michi・Butai.michizoiOf に渡す）
 local function michiListOf(hop: string): { Kawa.Michi }
 	local list: { Kawa.Michi } = {}
 	local loaded = KyotenService.getHaichi()
@@ -1073,7 +1091,19 @@ local function michiListOf(hop: string): { Kawa.Michi }
 	return list
 end
 
--- 部隊を失った上忍が拠点 hop へ歩く経由点（最後が hop の中心）。最後に着いた拠点の範囲の中にいて、そこと hop が
+-- 道に沿って進む隊（michizoiOf。#682）の部隊 butaiId（再編した部隊・配置の部隊 ID のどれでも）が、position から拠点 hop へたどる
+-- 経由点（今いる道の途中から先）。道に沿って進む隊でないか、道の上にいなければ nil（今までの道筋で向かう）
+function HoshinService.michizoiKeiyutenOf(butaiId: string, position: Butai.Point, hop: string): { Butai.Point }?
+	local hanare = michizoiOf(entries[butaiId])
+	local center = if hanare then KyotenService.centerOf(hop) else nil
+	if not hanare or not center then
+		return nil
+	end
+	return Butai.michizoiOf(michiListOf(hop), { x = center.x, z = center.z }, position, hanare)
+end
+
+-- 部隊を失った上忍が拠点 hop へ歩く経由点（最後が hop の中心）。道に沿って進む隊（#682）の上忍は、今いる道の途中からたどる
+-- （HoshinService.michizoiKeiyutenOf）。ほかは、最後に着いた拠点の範囲の中にいて、そこと hop が
 -- つながりで結ばれていれば、道の経由点をたどる。拠点の外にいれば、まっすぐの道が渡れない川（#658）に掛かる時だけ橋を通る道の
 -- 途中からたどり（Kawa.michi）、ほかは hop の中心へまっすぐ向かう（道の障壁を置いていなければ、
 -- 判断がまっすぐの道筋が自分の軍を止める落石の岩にかかる拠点を選ばない。Hoshin の massugu。#114）。拠点が無ければ nil
@@ -1081,6 +1111,12 @@ local function routeOf(joninId: string, position: Butai.Point, hop: string): { B
 	local center = KyotenService.centerOf(hop)
 	if not center then
 		return nil
+	end
+	local haichiButai = haichiButaiOf[joninId]
+	local michizoi = if haichiButai then HoshinService.michizoiKeiyutenOf(haichiButai, position, hop) else nil
+	if michizoi then
+		table.insert(michizoi, center)
+		return michizoi
 	end
 	local points: { Butai.Point } = {}
 	local from = JoninService.kyotenOf(joninId)
@@ -1393,10 +1429,32 @@ function HoshinService.joninChokkoKa(joninId: string): boolean
 	return butaiId ~= nil and HoshinService.chokkoKa(butaiId)
 end
 
+-- 道に沿って進む隊（#682）の、部隊を失った上忍が、通り抜ける拠点（目指す拠点でない拠点）の範囲に入ったら、中心まで歩かずに
+-- そこへ着いたことにする（隊の decideButai と同じ。中心で次の判断まで止まらない）
+local function toorinukeJonin(jonin: Jonin.Jonin)
+	local butaiId = haichiButaiOf[jonin.id]
+	local entry = if butaiId then entries[butaiId] else nil
+	local yusen = if entry and michizoiOf(entry) then entry.yusen else nil
+	local step = if yusen and JoninService.isStranded(jonin.id) then JoninService.kikanKyotenOf(jonin.id) else nil
+	if yusen and step and step ~= yusen.kyoten and KyotenService.contains(step, jonin.position) then
+		JoninService.finishKikan(jonin.id)
+	end
+end
+
 -- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍。#129）の合流先を決め直す。単騎で戦う上忍（#181）は、突撃なら
 -- いつも、突破なら合流先の判断が待つ間だけ、単騎の判断で歩かせる（合流先の判断は帳簿の再編先のために今までどおり残す）
-local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin.Tsunagari }, tekiList: { Hoshin.Teki })
+-- dake を渡すと、その上忍だけを決め直す（直行の始まり。chokkoSaseru。#682）
+local function thinkJonin(
+	kyotenList: { Hoshin.Kyoten },
+	tsunagariList: { Hoshin.Tsunagari },
+	tekiList: { Hoshin.Teki },
+	dake: { [string]: boolean }?
+)
 	for _, jonin in JoninService.list() do
+		if dake and not dake[jonin.id] then
+			continue
+		end
+		toorinukeJonin(jonin)
 		trackJoninKyoten(jonin)
 		if not isGouryuJonin(jonin.id) then
 			joninDecisions[jonin.id] = nil
@@ -1454,6 +1512,7 @@ local function thinkJonin(kyotenList: { Hoshin.Kyoten }, tsunagariList: { Hoshin
 						sensenTojita = sensenTojitaOf(entry),
 						mochiba = mochibaInputOf(entry),
 						mochibaKyoten = mochibaKyotenInputOf(entry),
+						michizoi = michizoiOf(entry),
 					}
 					else nil
 			)
@@ -1568,6 +1627,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, bo
 		sensenHei = if entry.sensen then sensenHeiOf(butai.gun, entry.sensen) else nil,
 		iwa = iwaInput,
 		yokogiru = if iwaInput then yokogiruInputOf(butai.position.x, butai.position.z, iwaInput) else nil,
+		michizoi = michizoiOf(entry),
 	}
 	-- 総攻撃の間は、首領を除く将の部隊の入力を読み替える（配置の方針は書き換えない。止めれば元の判断へ戻る）。
 	-- 2 つ目の返り値は、総攻撃で攻め上がる部隊か
@@ -1643,6 +1703,12 @@ local function decideButai(
 	tekiList: { Hoshin.Teki }
 )
 	tsuitaraHanasu(entry, butai.position)
+	-- 道に沿って進む隊（#682）は、通り抜ける拠点の範囲に入ったら、中心まで歩かずにそこへ着いたことにする（次の拠点へ続けて向かう。
+	-- 前の拠点を最後に着いた拠点のまま覚えていると、門の閉じた道の上で向かえる端を取り違える）
+	local naka = if michizoiOf(entry) then KyotenService.kyotenAt(butai.position) else nil
+	if naka and naka ~= butai.kyoten then
+		ButaiService.setKyoten(butai.id, naka)
+	end
 	local input, semeagaru = butaiInputOf(butai, entry)
 	local decision = Hoshin.decide(input, kyotenList, tsunagariList, tekiList)
 	-- 総攻撃で攻め上がる部隊が、次の拠点へくぐる門が閉じていれば開ける（本人 2026-12-19「門も開けて出す」。門を開いて
@@ -1820,9 +1886,11 @@ function HoshinService.chokkoSaseru(butaiId: string, kyotenId: string): boolean
 	if yusen then
 		yusen.chokko = true
 	end
+	local hitori: { [string]: boolean } = {}
 	for joninId, haichiButai in haichiButaiOf do
 		if entries[haichiButai] == entry then
 			tankiDecisions[joninId] = nil
+			hitori[joninId] = true
 		end
 	end
 	if StageService.getPhase() ~= "Battle" or not enabled then
@@ -1839,9 +1907,13 @@ function HoshinService.chokkoSaseru(butaiId: string, kyotenId: string): boolean
 			and not tsuigekiOf[butai.id]
 		then
 			trackKyoten(butai)
+			-- 同じ拠点へ向かっていた前の道筋（まっすぐ向かっていた途中など）は捨て、今いる道の途中からたどり直す
+			ButaiService.setMokutekichi(butai.id, nil)
 			decideButai(butai, entry, kyotenList, tsunagariList, tekiList)
 		end
 	end
+	-- 兵が尽きて 1 人になった将も、次の判断を待たずに向かう（待つ間は途中の相手と戦ってしまう。#682）
+	thinkJonin(kyotenList, tsunagariList, tekiList, hitori)
 	return true
 end
 

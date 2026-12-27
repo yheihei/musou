@@ -1083,8 +1083,9 @@ end
 
 -- 拠点へ向かわせる。今いる拠点とつながりで結ばれていれば道の経由点をたどり、結ばれていなければまっすぐ向かう。
 -- 道の途中から向かい直すときは、通り過ぎた経由点へ戻らずに、今の位置より先の経由点からたどる（Butai.keiyutenAhead。#99。
--- 戻ると、後ろに落とされた落石の岩を横切る）。部隊がいないか、拠点が出撃したステージの配置に無ければ false
-function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
+-- 戻ると、後ろに落とされた落石の岩を横切る）。michizoi を渡すと、その経由点をたどる（道に沿って進む隊。今いる道の途中から先。
+-- Butai.michizoiOf。#682）。部隊がいないか、拠点が出撃したステージの配置に無ければ false
+function ButaiService.moveToKyoten(id: string, kyotenId: string, michizoi: { Butai.Point }?): boolean
 	local butai = find(id)
 	local target = ButaiService.kyotenPosition(kyotenId)
 	if not butai or not target then
@@ -1095,8 +1096,9 @@ function ButaiService.moveToKyoten(id: string, kyotenId: string): boolean
 	if ichi then
 		target = { x = ichi.x, z = ichi.z }
 	end
-	local keiyuten = if butai.kyoten then Butai.keiyutenBetween(tsunagariList(), butai.kyoten, kyotenId) else nil
-	local start = if butai.kyoten then ButaiService.kyotenPosition(butai.kyoten) else nil
+	local keiyuten = michizoi
+		or (if butai.kyoten then Butai.keiyutenBetween(tsunagariList(), butai.kyoten, kyotenId) else nil)
+	local start = if butai.kyoten and not michizoi then ButaiService.kyotenPosition(butai.kyoten) else nil
 	if keiyuten and #keiyuten > 0 and start then
 		keiyuten = Butai.keiyutenAhead(start, keiyuten, target, butai.position)
 	end

@@ -214,6 +214,25 @@ function Butai.keiyutenBetween(tsunagariList: { Tsunagari }, from: string, to: s
 	return nil
 end
 
+-- 折れ線 points（点が 2 つ以上）へ位置 position を写した所。一番近い区間の番号（points[n] から points[n + 1]）と、その区間の始めの
+-- 点からの距離、折れ線からの離れを返す。同じ近さなら前の区間
+function Butai.utsusu(points: { Point }, position: Point): (number, number, number)
+	local best, bestSaki, bestGap = 1, 0, math.huge
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
+		local dx, dz = b.x - a.x, b.z - a.z
+		local length2 = dx * dx + dz * dz
+		local t = if length2 > 0
+			then math.clamp(((position.x - a.x) * dx + (position.z - a.z) * dz) / length2, 0, 1)
+			else 0
+		local gap = Butai.distance(position, { x = a.x + dx * t, z = a.z + dz * t })
+		if gap < bestGap then
+			best, bestSaki, bestGap = index, math.sqrt(length2) * t, gap
+		end
+	end
+	return best, bestSaki, bestGap
+end
+
 -- 拠点の中心 start から経由点 keiyuten をたどって goal へ向かう道のうち、position より先の経由点（start → keiyuten → goal を
 -- 結んだ線で position に一番近い区間の、終わりの点から後の経由点。同じ近さなら前の区間）。道の途中にいる部隊を道の先の拠点へ
 -- 向かわせ直すときに、通り過ぎた経由点へ戻らない（#99。戻ると、後ろに落とされた落石の岩を横切る）。start の近くにいれば
@@ -224,22 +243,40 @@ function Butai.keiyutenAhead(start: Point, keiyuten: { Point }, goal: Point, pos
 		table.insert(points, point)
 	end
 	table.insert(points, goal)
-	local best, bestGap = 1, math.huge
-	for index = 1, #points - 1 do
-		local a, b = points[index], points[index + 1]
-		local dx, dz = b.x - a.x, b.z - a.z
-		local length2 = dx * dx + dz * dz
-		local t = if length2 > 0
-			then math.clamp(((position.x - a.x) * dx + (position.z - a.z) * dz) / length2, 0, 1)
-			else 0
-		local gap = Butai.distance(position, { x = a.x + dx * t, z = a.z + dz * t })
-		if gap < bestGap then
-			best, bestGap = index, gap
-		end
-	end
+	local best = Butai.utsusu(points, position)
 	local result: { Point } = {}
 	for index = best, #keiyuten do
 		table.insert(result, { x = keiyuten[index].x, z = keiyuten[index].z })
+	end
+	return result
+end
+
+-- 拠点へ続く道 1 本。start は相手側の拠点の中心、keiyuten は start から目指す拠点への順の経由点
+export type Michi = { start: Point, keiyuten: { Point } }
+
+-- 拠点の中心 goal へ続く道 michiList のうち、position に一番近い道の、position より先の経由点（goal は含まない。#682）。一番近い道
+-- からも hanare より離れていれば nil（道の上にいない）。最後に着いた拠点から決める keiyutenBetween と違い、今いる所だけで決めるので、
+-- 拠点の中心まで歩かずに行き先を替えた隊や、来た道を戻る隊も、道の途中からたどれる（U 字の道で、尾根をまっすぐ越えない）
+function Butai.michizoiOf(michiList: { Michi }, goal: Point, position: Point, hanare: number): { Point }?
+	local best: { Point }? = nil
+	local bestKukan, bestGap = 1, math.huge
+	for _, michi in michiList do
+		local points: { Point } = { michi.start }
+		for _, point in michi.keiyuten do
+			table.insert(points, point)
+		end
+		table.insert(points, goal)
+		local kukan, _, gap = Butai.utsusu(points, position)
+		if gap < bestGap then
+			best, bestKukan, bestGap = points, kukan, gap
+		end
+	end
+	if not best or bestGap > hanare then
+		return nil
+	end
+	local result: { Point } = {}
+	for index = bestKukan + 1, #best - 1 do
+		table.insert(result, { x = best[index].x, z = best[index].z })
 	end
 	return result
 end

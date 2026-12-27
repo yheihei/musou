@@ -356,6 +356,11 @@ export type Butai = {
 	-- 止める落石の岩の並びを横切る拠点を測り始めに入れない（#114 の PM判断 2026-10-27 13:51 の4。曲がった道の角の岩の並びの端の
 	-- そばでは、道に沿った側と岩の並びの側が食い違い、岩の端にかかる向きの端へ歩いて岩の手前で止まり続けた）。省くと今までどおり
 	massugu: boolean?,
+	-- 道に沿って進む部隊（段の効果 TaiIdo の hashiru と、直行 ChokkoService。#682）の、道の上とみなす離れの上限（スタッド）。渡すと、
+	-- 今いる道からこの内にいる間は、今いる道の両端だけを測り始めに入れる（最後にいた拠点・向かっている拠点へまっすぐ向かわない。
+	-- U 字の道では、まっすぐの距離の近い拠点が尾根の向こうにある）。目指す拠点でない拠点の範囲に入ったら、中心まで歩かずにそこから
+	-- 測る（通り抜ける拠点の中心で止まらない）。省くと今までどおり
+	michizoi: number?,
 }
 
 -- 段の目標の将（#274）。id は将のキャラクター ID、butai は率いている部隊（部隊を失った将は nil。ミニマップの行き先に出す）、
@@ -475,6 +480,8 @@ export type TankiHoshin = {
 	sensenTojita: { [string]: boolean }?,
 	mochiba: Point?,
 	mochibaKyoten: string?,
+	-- 道に沿って進む部隊の、道の上とみなす離れの上限（Butai の michizoi。#682）
+	michizoi: number?,
 }
 
 -- 戦線の攻める先（sensenOf）。saki は並びの中で、まだ部隊の軍の拠点でない最初の拠点（全部が部隊の軍の拠点なら nil）、
@@ -944,6 +951,8 @@ end
 --   端の拠点だけ（iwaHashiOf。岩を越えた所で岩を落とされた部隊は、岩の向こうの最後にいた拠点へ引き返さず、今いる側の端から測る）
 -- - まっすぐ向かう拠点（最後にいた拠点・向かっている拠点）は、まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切るなら
 --   入れない（yokogiruOf）
+-- - 道に沿って進む部隊（michizoi。#682）は、道の上にいる間、今いる道の両端だけ（最後にいた拠点・向かっている拠点へのまっすぐの
+--   距離を足さない。両端とも入れられない時だけ足す）。目指す拠点でない拠点の範囲の中なら、向かっている途中でもその拠点（start）だけ
 -- - 最後に着いた拠点の範囲の外からまっすぐ歩く部隊を失った上忍（massugu）は、今いる道の両端と岩を越えずに向かえる端も、まっすぐ
 --   向かう道筋が岩の並びを横切るなら入れない（#114 の PM判断 2026-10-27 13:51 の4。歩く道筋と同じ線で見る）
 local function sourcesOf(
@@ -953,7 +962,8 @@ local function sourcesOf(
 	tsunagariList: { Tsunagari }
 ): ({ [string]: number }, string?, Michi?)
 	local kyoten = butai.kyoten
-	if kyoten and byId[kyoten] and butai.atKyoten and not butai.mokutekiKyoten then
+	local toorinuke = butai.michizoi ~= nil and butai.yusen ~= kyoten
+	if kyoten and byId[kyoten] and butai.atKyoten and (not butai.mokutekiKyoten or toorinuke) then
 		return { [kyoten] = 0 }, kyoten, nil
 	end
 	local michi = nearestMichi(byId, tsunagariList, butai.position)
@@ -1038,6 +1048,10 @@ local function sourcesOf(
 		end
 		addEnd(tsunagari.kyotenA, michi.toA)
 		addEnd(tsunagari.kyotenB, michi.toB)
+		local michizoi = butai.michizoi
+		if michizoi and michi.gap <= michizoi and next(sources) ~= nil then
+			return sources, nil, michi
+		end
 	end
 	add(butai.kyoten)
 	add(butai.mokutekiKyoten)
@@ -2574,6 +2588,7 @@ function Hoshin.decideTanki(
 		walker.todomaru = hoshin.todomaru
 		-- yusen の拠点へ突っ込む部隊の上忍は、部隊を失っても途中の拠点を通り抜けて突っ込む（#507）
 		walker.tokko = hoshin.tokko
+		walker.michizoi = hoshin.michizoi
 		-- 戦線の攻める先の並びのある部隊の上忍は、部隊を失っても同じ戦線の拠点を攻め、同じ拠点で待つ（#243）
 		walker.sensen = hoshin.sensen
 		walker.sensenTojita = hoshin.sensenTojita

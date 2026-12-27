@@ -40,17 +40,30 @@ test("最初の点へ向けて距離の分だけまっすぐ進む", function()
 	expect(#rest).toBe(2)
 end)
 
-test("点にたどり着いたら外し、余った距離で次の点へ進む", function()
+test("点にたどり着いたら余った距離で次の点へ進み、最後の点では止まる", function()
 	local position, rest = Butai.advance({ x = 0, z = 0 }, { { x = 10, z = 0 }, { x = 10, z = 10 } }, 13)
 	expect(rounded(position)).toEqual({ 10, 3 })
 	expect(#rest).toBe(1)
 	expect(rest[1]).toEqual({ x = 10, z = 10 })
+	local owari, nokori = Butai.advance({ x = 0, z = 0 }, { { x = 3, z = 4 } }, 100)
+	expect(rounded(owari)).toEqual({ 3, 4 })
+	expect(nokori).toEqual({})
 end)
 
-test("最後の点に着いたら、距離が余っても行き過ぎずに止まる", function()
-	local position, rest = Butai.advance({ x = 0, z = 0 }, { { x = 3, z = 4 } }, 100)
-	expect(rounded(position)).toEqual({ 3, 4 })
-	expect(rest).toEqual({})
+test("道に沿う経由点は、今いる道の途中から先だけで、道から離れていれば nil", function()
+	-- 西の腕を上り、北で折れて、東の腕を下る U 字の道の、折り返しの後の拠点 (100, 100) へ。もう 1 本は東から来る道
+	local goal = { x = 100, z = 100 }
+	local michiList: { Butai.Michi } = {
+		{ start = { x = 0, z = 100 }, keiyuten = { { x = 0, z = 0 }, { x = 100, z = 0 } } },
+		{ start = { x = 300, z = 100 }, keiyuten = { { x = 200, z = 100 } } },
+	}
+	-- 西の腕の途中（拠点までまっすぐだと、間の尾根を越える）
+	expect(Butai.michizoiOf(michiList, goal, { x = 5, z = 60 }, 30)).toEqual({ { x = 0, z = 0 }, { x = 100, z = 0 } })
+	expect(Butai.michizoiOf(michiList, goal, { x = 50, z = 5 }, 30)).toEqual({ { x = 100, z = 0 } })
+	expect(Butai.michizoiOf(michiList, goal, { x = 105, z = 40 }, 30)).toEqual({})
+	expect(Butai.michizoiOf(michiList, goal, { x = 250, z = 90 }, 30)).toEqual({ { x = 200, z = 100 } })
+	expect(Butai.michizoiOf(michiList, goal, { x = -40, z = 60 }, 30)).toBe(nil)
+	expect(Butai.michizoiOf({}, goal, { x = 5, z = 60 }, 30)).toBe(nil)
 end)
 
 test("目的地を外すとその場で止まる", function()
