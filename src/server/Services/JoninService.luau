@@ -2382,6 +2382,9 @@ end
 
 -- 部隊を失った上忍が、段の効果 TaiIdo で自分の軍の拠点へ退く途中かを返す関数（#657。HoshinService が起動の時に入れる）
 JoninService.shirizokuKa = nil :: ((id: string) -> boolean)?
+-- 首領が、段の効果 ShuryoIdo の欄 chokko で、着くまで途中で戦わずに歩いている間かを返す関数（#682。ShuryoIdoService が起動の時に
+-- 入れ、HoshinService が引く。HoshinService から ShuryoIdoService を require すると循環するため）
+JoninService.shuryoTochuKa = nil :: ((id: string) -> boolean)?
 
 -- 単騎で戦う上忍のうち、データの上で戦わせる上忍か（個体として出ていないか、出ていても個体が実際に戦っていない。
 -- Tanki.fightsInData）

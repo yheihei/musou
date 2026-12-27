@@ -8,6 +8,9 @@
 -- - 首領の個体が出ていない間は、データの位置も同じ速さで中心へ進める。出ている間は、体が中心から Tsuiju 節の ShuryoOkure
 --   より遅れたら、追いつくまで中心を進めない（データの位置は範囲の縁へ寄せられるので、中心だけ先へ行くと川の中になりうる）
 -- - 続けて起こせば、今いる所から次の拠点へ向かい直す。首領が倒れたら止める。出撃が終わったら忘れる
+-- - 欄 chokko が true なら、行き先の拠点の範囲に体が入るまで、途中で戦わずに歩く（#682。味方と一緒に退く時に、道の途中の敵へ
+--   向かって足を止めない）。隊の直行（HoshinService.chokkoSaseru）と同じく、個体は相手を狙わず、プレイヤーに斬られた時だけしばらく
+--   向き直り、攻める軍にも数えない。関が閉じている道へ向かわせる段には書かない（手前で待つ間も戦わないため）
 -- - 負けの決まり（首領の撃破・本陣の陥落）は変えない
 -- - 付いてくる首領（Stages.luau の shuryoDoko）の範囲は TsuijuService が動かすので、そのステージでは使わない
 
@@ -40,6 +43,8 @@ type Ido = {
 	ichi: Butai.Point,
 	-- 前に進めた時刻（os.clock）
 	at: number,
+	-- 行き先の範囲に入るまで、途中で戦わずに歩いているか（段の効果の欄 chokko。#682）
+	chokko: boolean?,
 }
 
 -- 首領のキャラクター ID → 進めている様子
@@ -62,8 +67,9 @@ local function keiyutenOf(from: string?, to: string): { Butai.Point }
 	return Butai.keiyutenBetween(tsunagariList, from, to) or {}
 end
 
--- 軍 gun の首領を拠点 kyotenId へ進め始める。首領がいないか、倒れているか、拠点が無ければ false
-function ShuryoIdoService.hajimeru(gun: string, kyotenId: string): boolean
+-- 軍 gun の首領を拠点 kyotenId へ進め始める。chokko が true なら、着くまで途中で戦わせない（#682）。首領がいないか、倒れているか、
+-- 拠点が無ければ false
+function ShuryoIdoService.hajimeru(gun: string, kyotenId: string, chokko: boolean?): boolean
 	local stage = Stages.get(StageService.getStage())
 	local shuryo = if stage then (if gun == "Mikatagun" then stage.shuryo.mikatagun else stage.shuryo.tekigun) else nil
 	local jonin = if shuryo then JoninService.get(shuryo) else nil
@@ -92,8 +98,20 @@ function ShuryoIdoService.hajimeru(gun: string, kyotenId: string): boolean
 		end
 		table.insert(michi, saki)
 	end
-	idoOf[shuryo] = { kyoten = kyotenId, michi = michi, ichi = ichi, at = os.clock() }
+	idoOf[shuryo] = {
+		kyoten = kyotenId,
+		michi = michi,
+		ichi = ichi,
+		at = os.clock(),
+		chokko = if chokko then true else nil,
+	}
 	return true
+end
+
+-- 首領 id が、途中で戦わずに歩いている間か（段の効果の欄 chokko。#682）
+function ShuryoIdoService.tochuKa(id: string): boolean
+	local ido = idoOf[id]
+	return ido ~= nil and ido.chokko == true and StageService.getPhase() == "Battle"
 end
 
 -- 首領 id を、歩かせずに拠点 kyotenId の点 point へ移す（橋が落ちた時。#666）。とどまる範囲の中心も移すので、そのままそこに
@@ -139,6 +157,10 @@ local function susumeru(id: string, ido: Ido, now: number)
 			table.remove(ido.michi, 1)
 		end
 	end
+	-- 途中で戦わない移動（chokko。#682）は、体が行き先の拠点の範囲に入ったら終え、そこから戦う
+	if ido.chokko and KyotenService.contains(ido.kyoten, jonin.position) then
+		ido.chokko = nil
+	end
 	JoninService.setDoko(id, ido.ichi, Config.Tsuiju.Doko.Hani)
 	if not JoninService.isKotai(id) then
 		local here = { x = jonin.position.x, z = jonin.position.z }
@@ -148,9 +170,10 @@ local function susumeru(id: string, ido: Ido, now: number)
 end
 
 function ShuryoIdoService.start()
+	JoninService.shuryoTochuKa = ShuryoIdoService.tochuKa
 	DankaiService.setKokaUke("ShuryoIdo", function(koka: Dankai.Koka): string?
 		local gun, kyotenId = koka.gun :: string, koka.kyoten :: string
-		if ShuryoIdoService.hajimeru(gun, kyotenId) then
+		if ShuryoIdoService.hajimeru(gun, kyotenId, koka.chokko) then
 			return `{gun}:{kyotenId}`
 		end
 		warn(`[ShuryoIdo] {gun} の首領を {kyotenId} へ進められなかった`)

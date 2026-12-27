@@ -1353,13 +1353,23 @@ function HoshinService.isTankiTettaiIdo(joninId: string): boolean
 	return (tankiTettaiHandanKa(joninId) and JoninService.isTanki(joninId)) or shirizokuKa(joninId)
 end
 
--- 上忍が撤退か突破で行き先へ歩いている間か（率いる部隊が isTettaiIdo か、単騎の上忍が isTankiTettaiIdo。挑発で誘い出されている
+-- 首領が、段の効果 ShuryoIdo の chokko で、着くまで途中で戦わずに歩いている間か（#682。ShuryoIdoService.tochuKa）
+local function shuryoTochuKa(joninId: string): boolean
+	local tochuKa = JoninService.shuryoTochuKa
+	return tochuKa ~= nil and tochuKa(joninId)
+end
+
+-- 上忍が撤退か突破で行き先へ歩いている間か（率いる部隊が isTettaiIdo か、単騎の上忍が isTankiTettaiIdo。途中で戦わずに歩いている
+-- 首領も。挑発で誘い出されている
 -- 間は false）。true の間、個体はプレイヤーを狙わずに下がり（JoninKotaiService の setTettaiProvider）、拠点の攻める軍にも数えない
 -- （KyotenService の setTettaiProvider。#134 の PM判断 2026-10-29 13:45）。taoreta なら、倒れたばかりの上忍を倒れる前のように見る
 -- （単騎の判断が撤退の続きで行き先へ歩く判断だったか。倒れると単騎でなくなるので。KyotenService が倒す前の攻める軍で救援数を見る）
 function HoshinService.isJoninTettaiIdo(joninId: string, taoreta: boolean?): boolean
 	if JoninService.isOverridden(joninId) then
 		return false
+	end
+	if shuryoTochuKa(joninId) then
+		return true
 	end
 	local jonin = JoninService.get(joninId)
 	local butaiId = if jonin then jonin.butai else nil
@@ -1372,8 +1382,12 @@ function HoshinService.isJoninTettaiIdo(joninId: string, taoreta: boolean?): boo
 	return HoshinService.isTankiTettaiIdo(joninId)
 end
 
--- 上忍 joninId の率いる部隊（部隊を失っていれば、配置で率いた部隊）が、着くまで途中で戦わない隊（chokkoSaseru。#673）か
+-- 上忍 joninId の率いる部隊（部隊を失っていれば、配置で率いた部隊）が、着くまで途中で戦わない隊（chokkoSaseru。#673）か。途中で
+-- 戦わずに歩いている首領（#682）も true
 function HoshinService.joninChokkoKa(joninId: string): boolean
+	if shuryoTochuKa(joninId) then
+		return true
+	end
 	local jonin = JoninService.get(joninId)
 	local butaiId = if jonin then jonin.butai or haichiButaiOf[joninId] else nil
 	return butaiId ~= nil and HoshinService.chokkoKa(butaiId)

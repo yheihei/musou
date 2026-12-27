@@ -89,7 +89,7 @@
 --   |        | 道の途中では交戦せずに通り抜ける。okure を書くと、その秒だけ待って出発する。後の TaiIdo で行き先を替えられる。 |
 --   |        | hashiru が true なら、着くまで隊と兵を、率いる将の歩く速さで進める（#682。省くと部隊の速さ） |
 --   | ShuryoIdo | 軍 gun の首領を拠点 kyoten へ歩かせ、着いたらそこにとどまらせる（#657。ShuryoIdoService が setKokaUke で受ける）。 |
---   |           | 負けの決まりは変えない |
+--   |           | 負けの決まりは変えない。chokko が true なら、着くまで途中で戦わずに歩く（#682） |
 --   | HashiOchi | 区画の橋を okure 秒の後に爆ぜさせて落とす（#666。HashiService が setKokaUke で受ける）。橋の上と手前の岸に |
 --   |           | いる味方を拠点 kyoten（省くと、今の段の欄 saishutsugeki、それも無ければ橋の向こうの端の拠点）へ、敵をその奥へ |
 --   |           | 移し、川の壁を 1 枚につなぐ。待機中に戻るまで落ちたまま。miseba が true なら、爆ぜる所を見せ場にし（#674）、 |
@@ -314,6 +314,9 @@ export type Koka = {
 	-- TaiIdo: true なら、行き先に着くまで、隊と出ている下忍の個体を、率いる将の歩く速さで進める（#682。本人 2026-12-27「一緒に
 	-- 逃げる感じを出したい」。HoshinService の hashiruAteru）。着いたらふだんの速さへ戻す。省くと部隊の速さ（Butai 節の Speed）のまま
 	hashiru: boolean?,
+	-- ShuryoIdo: true なら、首領は行き先の拠点の範囲に入るまで、途中で戦わずに歩く（#682。ShuryoIdoService）。省くと、とどまる範囲に
+	-- 入った敵と戦いながら進む
+	chokko: boolean?,
 }
 
 -- 段の効果を起こす場所（配置の部隊の deruZure と同じ決め方。拠点の中心からのずれ）
@@ -3510,6 +3513,12 @@ function Dankai.check(
 					table.insert(
 						problems,
 						`{stageId} の段 {dan.id} の将の歩く速さで進む欄（hashiru）は、隊を向かわせる効果にだけ書く`
+					)
+				end
+				if koka.chokko and koka.shurui ~= "ShuryoIdo" then
+					table.insert(
+						problems,
+						`{stageId} の段 {dan.id} の途中で戦わない欄（chokko）は、首領を進める効果にだけ書く`
 					)
 				end
 				if koka.miseba and koka.shurui ~= "HashiOchi" then
