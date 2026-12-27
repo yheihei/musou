@@ -3665,8 +3665,8 @@ export type SoundSection = {
 		Uchi: { [string]: boolean },
 	},
 	FuriMae: { [string]: number },
-	-- チャージ攻撃の溜めと放つ音（Sounds.tameOtoOf）。登録表の名前の並び（段ごとに順に使う）と、それぞれの素材の山の秒
-	Tame: { [string]: { Tame: { string }, TameYama: number, Hanatsu: { string }, HanatsuYama: number } },
+	-- チャージ攻撃の溜め（全部の武器種で共通）と放つ音（武器種ごと）（Sounds.tameOtoOf）。登録表の名前の並び（段ごとに順に使う）と、素材の山の秒
+	Tame: { Oto: { string }, Yama: number, Hanatsu: { [string]: { Oto: { string }, Yama: number } } },
 	HokokuKankaku: number,
 	-- 環境音（#338。Sounds.luau の kankyo の表）。Fade は場面が変わったときに上げきる・下げきる秒、Kankaku は時々鳴らす
 	-- 効果音の、次に鳴らすまでの秒の下限と上限（登録表の名前ごと）
@@ -21320,27 +21320,12 @@ local Config: Config = {
 			OugiRiri = 0.26,
 			-- 手裏剣（刃）・巻物・護符・絵筆・太極拳。振りは軽い当たり、チャージは重い当たりより小さい。刃の振りは一番多く鳴るので少し下げる
 			ShurikenSwing = 0.15,
-			-- 刃のチャージの溜めと放つ音（2026-12-27 の試作。聞いて合わせる前の仮の値）
-			ShurikenTame1 = 0.3,
-			ShurikenTame2 = 0.3,
-			ShurikenTame3 = 0.3,
+			-- チャージの溜め（全部の武器種で共通）と、刃の放つ音（2026-12-27）
+			ChargeTame1 = 0.3,
+			ChargeTame2 = 0.3,
+			ChargeTame3 = 0.3,
 			ShurikenHanatsu1 = 0.34,
 			ShurikenHanatsu2 = 0.34,
-			-- ほかの武器種の溜め（素材の大きさは刃とそろえてある）
-			KatanaTame1 = 0.3,
-			KatanaTame2 = 0.3,
-			ZanbatoTame1 = 0.3,
-			ZanbatoTame2 = 0.3,
-			DokuTame1 = 0.3,
-			DokuTame2 = 0.3,
-			MakimonoTame1 = 0.3,
-			MakimonoTame2 = 0.3,
-			GofuTame1 = 0.3,
-			GofuTame2 = 0.3,
-			EfudeTame1 = 0.3,
-			EfudeTame2 = 0.3,
-			TaikyokuTame1 = 0.3,
-			TaikyokuTame2 = 0.3,
 			MakimonoSwing = 0.17,
 			MakimonoChargeKogeki = 0.29,
 			GofuSwing = 0.2,
@@ -21438,57 +21423,22 @@ local Config: Config = {
 			Taikyoku = 0.12,
 			Doku = 0.12,
 		},
-		-- 溜めのあるチャージ攻撃の専用の音（2026-12-27 本人「無双のチャージは専用のSE」。刃の試作）。行のある武器種は、チャージの音の
-		-- 代わりに、押した瞬間からせり上がる溜めの音と、当たる瞬間に山の来る放つ音を鳴らす。溜めの間に行動が替われば溜めの音を止める
+		-- 溜めのあるチャージ攻撃の専用の音（2026-12-27 本人「無双のチャージは専用のSE」）。チャージの音の代わりに、押した瞬間からせり上がる
+		-- 溜めの音と、当たる瞬間に山の来る放つ音を鳴らす。溜めの間に行動が替われば溜めの音を止める。溜めの音は「チャージが出る」の合図
+		-- なので全部の武器種で共通にし（本人 2026-12-27）、武器の違いは放つ音で出す。刃のほかの放つ音は、今までのチャージの音
+		-- （Yama は FuriMae と同じ）
 		Tame = {
-			Shuriken = {
-				Tame = { "ShurikenTame1", "ShurikenTame2", "ShurikenTame3" },
-				TameYama = 0.45,
-				Hanatsu = { "ShurikenHanatsu1", "ShurikenHanatsu2" },
-				HanatsuYama = 0.07,
-			},
-			-- 刃のほかは、放つ音に今までのチャージの音を使う（HanatsuYama は FuriMae と同じ）
-			Katana = {
-				Tame = { "KatanaTame1", "KatanaTame2" },
-				TameYama = 0.5,
-				Hanatsu = { "KatanaChargeKogeki" },
-				HanatsuYama = 0.1,
-			},
-			Zanbato = {
-				Tame = { "ZanbatoTame1", "ZanbatoTame2" },
-				TameYama = 0.5,
-				Hanatsu = { "ZanbatoChargeKogeki" },
-				HanatsuYama = 0.16,
-			},
-			Doku = {
-				Tame = { "DokuTame1", "DokuTame2" },
-				TameYama = 0.5,
-				Hanatsu = { "DokuFuriOo" },
-				HanatsuYama = 0.12,
-			},
-			Makimono = {
-				Tame = { "MakimonoTame1", "MakimonoTame2" },
-				TameYama = 0.5,
-				Hanatsu = { "MakimonoChargeKogeki" },
-				HanatsuYama = 0.12,
-			},
-			Gofu = {
-				Tame = { "GofuTame1", "GofuTame2" },
-				TameYama = 0.5,
-				Hanatsu = { "GofuChargeKogeki" },
-				HanatsuYama = 0.12,
-			},
-			Efude = {
-				Tame = { "EfudeTame1", "EfudeTame2" },
-				TameYama = 0.5,
-				Hanatsu = { "EfudeChargeKogeki" },
-				HanatsuYama = 0.12,
-			},
-			Taikyoku = {
-				Tame = { "TaikyokuTame1", "TaikyokuTame2" },
-				TameYama = 0.5,
-				Hanatsu = { "TaikyokuChargeKogeki" },
-				HanatsuYama = 0.12,
+			Oto = { "ChargeTame1", "ChargeTame2", "ChargeTame3" },
+			Yama = 0.45,
+			Hanatsu = {
+				Shuriken = { Oto = { "ShurikenHanatsu1", "ShurikenHanatsu2" }, Yama = 0.07 },
+				Katana = { Oto = { "KatanaChargeKogeki" }, Yama = 0.1 },
+				Zanbato = { Oto = { "ZanbatoChargeKogeki" }, Yama = 0.16 },
+				Doku = { Oto = { "DokuFuriOo" }, Yama = 0.12 },
+				Makimono = { Oto = { "MakimonoChargeKogeki" }, Yama = 0.12 },
+				Gofu = { Oto = { "GofuChargeKogeki" }, Yama = 0.12 },
+				Efude = { Oto = { "EfudeChargeKogeki" }, Yama = 0.12 },
+				Taikyoku = { Oto = { "TaikyokuChargeKogeki" }, Yama = 0.12 },
 			},
 		},
 		-- 右上の戦況報告の良報（Seiatsu）・悪報（Kanraku）の音を続けて鳴らす最短の間隔（秒。判断は HokokuOto.luau）。同じ系統は

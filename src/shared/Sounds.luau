@@ -160,27 +160,13 @@ local definitions: { [string]: Definition } = {
 	-- 武器種ごとの振りと、チャージの出だし（#638。assets/oto/ougi）。巻物・護符・絵筆・太極拳は、前は毒の手裏剣の音を使っていた。刃の
 	-- 振り（Swing）と刀のチャージは、素材がほとんど無音だった（PlaybackLoudness が 14 と 40。ほかは 280 前後）
 	ShurikenSwing = jisaku(86570765390282, "furi shuriken", 0.2),
-	-- 刃のチャージ攻撃の溜め（山は 0.45 秒）と、放つ振り（山は 0.07 秒）。鳴らす時刻は tameOtoOf（assets/oto/tame。2026-12-27 の試作）
-	ShurikenTame1 = jisaku(85956388369821, "jin tame 1", 0.62),
-	ShurikenTame2 = jisaku(86162805848785, "jin tame 2", 0.62),
-	ShurikenTame3 = jisaku(88233463192528, "jin tame 3", 0.62),
+	-- チャージ攻撃の溜め（山は 0.45 秒。全部の武器種で共通。本人 2026-12-27）と、刃の放つ振り（山は 0.07 秒）。鳴らす時刻は tameOtoOf
+	-- （assets/oto/tame）
+	ChargeTame1 = jisaku(85956388369821, "jin tame 1", 0.62),
+	ChargeTame2 = jisaku(86162805848785, "jin tame 2", 0.62),
+	ChargeTame3 = jisaku(88233463192528, "jin tame 3", 0.62),
 	ShurikenHanatsu1 = jisaku(85653459284310, "jin hanatsu 1", 0.4),
 	ShurikenHanatsu2 = jisaku(103564242339409, "jin hanatsu 2", 0.4),
-	-- ほかの武器種のチャージ攻撃の溜め（山は 0.5 秒。assets/oto/tame の tame7.py）。放つ音は、武器種のチャージの音（ChargeKogeki）を使う
-	KatanaTame1 = jisaku(136267723617799, "tame katana 1", 0.66),
-	KatanaTame2 = jisaku(92917375562109, "tame katana 2", 0.66),
-	ZanbatoTame1 = jisaku(103811390665382, "tame zanbato 1", 0.66),
-	ZanbatoTame2 = jisaku(88731952190990, "tame zanbato 2", 0.66),
-	DokuTame1 = jisaku(120449486772031, "tame doku 1", 0.66),
-	DokuTame2 = jisaku(108469321620460, "tame doku 2", 0.66),
-	MakimonoTame1 = jisaku(130334018021523, "tame makimono 1", 0.66),
-	MakimonoTame2 = jisaku(85417493600652, "tame makimono 2", 0.66),
-	GofuTame1 = jisaku(107744855904982, "tame gofu 1", 0.66),
-	GofuTame2 = jisaku(90167728134341, "tame gofu 2", 0.66),
-	EfudeTame1 = jisaku(125912168912571, "tame efude 1", 0.66),
-	EfudeTame2 = jisaku(133240237213324, "tame efude 2", 0.66),
-	TaikyokuTame1 = jisaku(117383748233000, "tame ken 1", 0.66),
-	TaikyokuTame2 = jisaku(105131688037070, "tame ken 2", 0.66),
 	KatanaChargeKogeki = jisaku(74190609319695, "furi katana c", 0.6),
 	MakimonoSwing = jisaku(84035706984097, "furi makimono", 0.28),
 	MakimonoChargeKogeki = jisaku(135560144091750, "furi makimono c", 0.6),
@@ -379,7 +365,7 @@ function Sounds.furiOtoMachiOf(bukishu: string, oto: string, firstAt: number?): 
 	return math.max(firstAt - mae, 0)
 end
 
--- 武器種 bukishu のチャージ攻撃の段 step（C の番号）の、溜めと放つ音（Config.luau の Sound 節の Tame。行の無い武器種は nil で、
+-- 武器種 bukishu のチャージ攻撃の段 step（C の番号）の、溜めと放つ音（Config.luau の Sound 節の Tame。Hanatsu に行の無い武器種は nil で、
 -- 今までの音を鳴らす）。溜めの音は行動の始めに、山が最初の判定の時刻 firstAt に来る所（kara 秒）から鳴らし、放つ音は山が firstAt に
 -- 来るよう machi 秒後に鳴らす。溜めが素材の山より長ければ頭から鳴らす
 function Sounds.tameOtoOf(
@@ -388,16 +374,17 @@ function Sounds.tameOtoOf(
 	firstAt: number?,
 	step: number?
 ): { tame: string, kara: number, hanatsu: string, machi: number }?
-	local hyo = Config.Sound.Tame[bukishu]
-	if not hyo or oto ~= "ChargeKogeki" or not firstAt then
+	local hyo = Config.Sound.Tame
+	local hanatsu = hyo.Hanatsu[bukishu]
+	if not hanatsu or oto ~= "ChargeKogeki" or not firstAt then
 		return nil
 	end
 	local ban = (step or 1) - 1
 	return {
-		tame = hyo.Tame[ban % #hyo.Tame + 1],
-		kara = math.max(hyo.TameYama - firstAt, 0),
-		hanatsu = hyo.Hanatsu[ban % #hyo.Hanatsu + 1],
-		machi = math.max(firstAt - hyo.HanatsuYama, 0),
+		tame = hyo.Oto[ban % #hyo.Oto + 1],
+		kara = math.max(hyo.Yama - firstAt, 0),
+		hanatsu = hanatsu.Oto[ban % #hanatsu.Oto + 1],
+		machi = math.max(firstAt - hanatsu.Yama, 0),
 	}
 end
 
