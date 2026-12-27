@@ -2097,6 +2097,13 @@ function GundanService.setGekihaHaiso(gundanId: string, on: boolean): boolean
 	return current ~= nil and Gundan.setGekihaHaiso(current, gundanId, on)
 end
 
+-- 戦場にいる上忍の軍団 gundanId に、予備兵を amount 足す（Gundan.yobiheiTasu）。足した兵は、率いる兵が減るたびに増援（ZoenService）で
+-- 将の後ろから駆けつける
+function GundanService.yobiheiTasu(gundanId: string, amount: number): number
+	local current = state
+	return if current then Gundan.yobiheiTasu(current, gundanId, amount) else 0
+end
+
 -- 退場した上忍の軍団 butaiId（軍団 ID は配置の部隊 ID と同じ）を、兵 heisu の同じ ID の部隊を率いる軍団として帳簿に
 -- 出し直す（#212 の無限の追手。Gundan.dashinaosu）。呼ぶ側が続けて、同じ兵数の部隊を作り、上忍を戻して率いさせる
 -- （OiteMugenService）。前の撃破で先に出した撃破の知らせの印と、知らせた様子（撤退）は消すので、再出撃の札は出ず、次の

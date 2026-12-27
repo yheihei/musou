@@ -3370,6 +3370,7 @@ export type OiteMugenSection = {
 	-- 枠の部隊を出すときの兵数（ステージ ID → 部隊 ID → 兵数。無いステージ・無い枠は Butai 節の Heisu。引くのは
 	-- OiteMugen.heisuOf）
 	Heisu: { [string]: { [string]: number } },
+	Yobihei: { [string]: number },
 	AkiMachi: number,
 	OiKankaku: number,
 	OiNaoshi: number,
@@ -20381,6 +20382,9 @@ local Config: Config = {
 		-- TekiMugen1・2 の 100）。伊賀2 の咲耶と狐白は最初の出会いの部隊を出し直すので、最初の出会いの 120 でなく、七の砦の
 		-- 2 度目（TekiSakuyaAto・TekiKohakuAto）と同じ 80 をここに置く
 		Heisu = { Iga2Shin = { TekiSakuya = 80, TekiKohaku = 80 } },
+		-- 枠を出すたびに、その軍団に足す予備兵の数（ステージ ID ごと。倍率は掛けない）。率いる兵が減ると、増援（Zoen 節。5 秒ごとに
+		-- 5 人まで）で将の後ろから駆けつける。無いステージは 0（伊賀2 は、兵が尽きたら将だけが追う今までの動き）
+		Yobihei = {} :: { [string]: number },
 		-- 部隊を外した枠（将が倒れて残りの兵が敗走した・出す前に残っていた兵を片付けた）を、出し直せるようになるまでの秒。
 		-- 外した部隊の下忍の個体が消える（GeninKotaiService の次の判断。GeninKotai 節の Interval）前と、倒れた将の体が
 		-- 消える（Jittaikaken 節の CorpseLifetime の 3 秒）前に、同じ部隊 ID・同じ将で作り直さない。この間に番が来たら、
@@ -23244,6 +23248,8 @@ do
 	} -- 船を待つ間に出し直す隊の兵数（OiteMugen 節）
 	(Config.OiteMugen.Heisu :: { [string]: { [string]: number } }).Koga2 =
 		{ TekiJin1 = 30, TekiJin2 = 30, TekiJin3 = 30, TekiJin4 = 30 }
+	-- 船を待つ 5 分の間、追手の兵を切らさない（前は約 1 分で兵が尽き、将だけが残って陣の前が空いた。仮の値）
+	Config.OiteMugen.Yobihei.Koga2 = 120
 	Config.Butai.HeisuBairitsu.Koga2 = { Tekigun = 1.5 }
 	-- 敵の将の予備兵（甲賀1 と同じ 5 倍）。再出撃はしない（Stages.luau の tekiSaikiNashi）が、大軍の隊は減っても兵の補充が続く
 	Config.Gundan.YobiheiRateStage.Koga2 = { Tekigun = 5 }

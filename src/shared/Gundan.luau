@@ -1615,6 +1615,23 @@ function Gundan.setGekihaHaiso(state: State, gundanId: string, on: boolean): boo
 	return true
 end
 
+-- 戦場にいる上忍の軍団 gundanId に、予備兵を amount 足す（無限の追手の兵を切らさないため。Config.luau の OiteMugen 節の Yobihei）。
+-- 開始時の残兵力にも同じだけ足すので、総兵力は足した分だけ増え、検査は合う（manin と同じ）。足した数を返す。軍団が無い・上忍の
+-- 軍団でない・再起待ちか退場・足す数が 0 以下なら 0
+function Gundan.yobiheiTasu(state: State, gundanId: string, amount: number): number
+	local gundan = state.gundan[gundanId]
+	local value = count(amount)
+	if not gundan or gundan.kind ~= "Jonin" or value <= 0 then
+		return 0
+	end
+	if gundan.jotai == "Saikimachi" or gundan.jotai == "Taijo" then
+		return 0
+	end
+	gundan.yobihei += value
+	gundan.shoki += value
+	return value
+end
+
 -- 退場した上忍の軍団 gundanId を、兵 heisu の部隊 butaiId を率いる健在の軍団として出し直す（#212 の無限の追手。本人の依頼
 -- 2026-11-29「追手の上忍が無限にわいて来る」。敵の将は「イベント以外で再出撃しない」ので、その例外のイベントだけが呼ぶ）。
 -- 予備兵は持たせず、上忍が撃破されたら残った兵が敗走する印（gekihaHaiso）を付ける。開始時の残兵力に heisu を足すので、

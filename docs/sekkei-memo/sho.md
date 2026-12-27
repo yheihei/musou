@@ -23,6 +23,7 @@
   - `kyotenList`: 出す拠点を順に使う（待つ部隊の 1 回目も、配置の拠点でなくこの順の拠点に出す）。`dareNoKyotenDemo` が無ければ、枠の軍の物でない拠点を飛ばす
   - `ichidoKiri` は 1 度だけ出す枠。`sakiDashi` は段の効果 `Shutsugen` で先に出す枠で、始まった時に生きていれば数に入れて追わせる。`owari` の段が済んだら次を出さない。`raishuIkkai` は来襲の知らせを最初の 1 回だけにする
   - `nerai`: 先に狙わせる味方の将と首領（本人の ID。代わりの上忍へ読み替える）。追手 1 体に 1 人ずつ割り当て（`OiteMugen.neraiWariate`）、`JoninService.setNeraiSho` で体の戦いの相手にし、部隊も単騎の将もその将の今の位置へ向かわせる。余った追手と、並びが全員狙えない時は、今までどおり一番近い出撃メンバーを追う。狙ってよいかは `JoninService.neraeruKa` だけで決める（戦場を離れた将はここで外す）
+  - 値 `Config.OiteMugen.Yobihei`（ステージ ID → 数。無ければ 0）: 出すたびに軍団へ予備兵を足す（`Gundan.yobiheiTasu`）。率いる兵が減ると、共通の増援（Zoen 節）が将の後ろから 5 人ずつ駆けつける。甲賀2 は 120（無いと約 1 分で兵が尽き、将だけが残った）
   - 首領は遠くのデータの戦いに入らないので、狙われた首領の体力が減るのは、体が出ていて型が当たった時だけ
   - 窓口: `HajimeOiteMugen`・`OwariOiteMugen`（段を待たずに始める・終わらせる）、`SusumeOiteMugen`（空きの秒を待たずに 1 体出す）、`DumpOiteMugen`（`ima`・`aki`・`tsugiKyoten`・枠ごとの `nerai`・記録の `Tsuita` = 出してから相手を狙える距離に着くまでの秒）
 - 途中で戦わずに拠点へ来る敵の将（直行。#673 の本人の指摘 2026-12-27。追手の隊が途中の陣の守備と戦って止まっていた）は ChokkoService。追手の欄 `tsukiKyoten` と、倒せない強敵の欄 `ou` が同じ部品を使う。どちらも省けば今までどおり

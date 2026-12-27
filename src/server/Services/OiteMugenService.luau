@@ -446,9 +446,11 @@ local function tsuitaKaku(c: Shutsugeki)
 	end
 end
 
--- 出した枠として覚え、倒したら残りの兵が敗走して枠がすぐ空くようにする
+-- 出した枠として覚え、倒したら残りの兵が敗走して枠がすぐ空くようにする。ステージの値（OiteMugen 節の Yobihei）があれば、増援の
+-- 元になる予備兵を足す（倒した時に残っていた分は、敗走の損耗になる）
 local function oboeru(c: Shutsugeki, waku: OiteMugen.Waku)
 	GundanService.setGekihaHaiso(waku.butai, true)
+	GundanService.yobiheiTasu(waku.butai, Config.OiteMugen.Yobihei[c.stageId] or 0)
 	c.dashita[waku.butai] = true
 	c.dashitaAt[waku.butai] = os.clock()
 	c.hazushita[waku.butai] = nil
