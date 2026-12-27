@@ -889,7 +889,7 @@ local definitions: { [string]: Character } = {
 	-- 甲賀2「岩爺の追撃」（#658。Stages.luau の Koga2）の出会いの ID。岩爺・咲耶・狐白は過去のステージに出た人物の別の出会いで
 	-- （honnin）、体・型・動きは ID で引く表に同じ表を指す行を足してある。於兎・宇迦・コンガ・ゴコウは甲賀1 と同じ ID
 	-- - KariGanziKo: 味方軍（甲賀）の首領。首領の格の人物（shuryoKaku）
-	-- - KariSakuyaNe・KariKohakuNe: 船が着いた時に出る、倒せない咲耶と狐白（Dankai.luau の kyoteki）。敵軍は根の国で、2 人は
+	-- - KariSakuyaNe・KariKohakuNe: 船待ちの残り 1 分半に出る、倒せない咲耶と倒せる狐白（Dankai.luau の kyoteki）。敵軍は根の国で、2 人は
 	--   風魔の人物なので、敵軍の連合のクラン（Stages.luau の rengo）に風魔を書く
 	-- - KariShinra: シンラ（NINJAMCP #041。根の国の発明家）。名乗らないので名前の表示は「？？？」（#656 の PM仮）。手には何も
 	--   持たず、右の肩の上に鬼兜が浮く（#661。Config.luau の Otomo 節）。型は自分の型（#662。Config.luau の Kata 節の Kojin）

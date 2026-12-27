@@ -305,11 +305,17 @@ local function handanOf(waku: Waku, jotai: WakuJotai?): Handan
 	return { miokuri = "WakuNashi" }
 end
 
--- 様子 waku で、上忍が生きて出ている名の無い枠の数
-local function deteiruOf(hyo: WakuHyo, waku: { [string]: WakuJotai }): number
+-- 部隊 butai が、段の効果でこれから出る枠か（表の sakiDashi で、まだ出ていない。効果の okure で遅れて出る間）
+local function korekaraKa(teigi: Dankai.OiteMugen, butai: string, jotai: WakuJotai?): boolean
+	return jotai == "Machi" and teigi.sakiDashi ~= nil and table.find(teigi.sakiDashi, butai) ~= nil
+end
+
+-- 様子 waku で、上忍が生きて出ている名の無い枠の数（段の効果でこれから出る枠も数える。先にほかの枠を出して、数を超えないように）
+local function deteiruOf(teigi: Dankai.OiteMugen, hyo: WakuHyo, waku: { [string]: WakuJotai }): number
 	local kazu = 0
 	for _, item in hyo.mumei do
-		if waku[item.butai] == "Deteiru" then
+		local jotai = waku[item.butai]
+		if jotai == "Deteiru" or korekaraKa(teigi, item.butai, jotai) then
 			kazu += 1
 		end
 	end
@@ -325,16 +331,20 @@ function OiteMugen.erabu(teigi: Dankai.OiteMugen, hyo: WakuHyo, state: State, jo
 		return { miokuri = "Chikai" }
 	end
 	local ichidoKiri = teigi.ichidoKiri
-	-- 選べる枠（様子が分かり、上忍が出ておらず、同じ人物も出ていない。1 度だけの枠は、まだ出していない間だけ）
+	-- 選べる枠（様子が分かり、上忍が出ておらず、同じ人物も出ていない。1 度だけの枠は、まだ出していない間だけ。段の効果でこれから出る
+	-- 枠は選ばない）
 	local function eraberu(waku: Waku): boolean
 		local jotai = jokyo.waku[waku.butai]
+		if korekaraKa(teigi, waku.butai, jotai) then
+			return false
+		end
 		if ichidoKiri and jotai ~= "Machi" and table.find(ichidoKiri, waku.butai) then
 			return false
 		end
 		return jotai ~= nil and jotai ~= "Deteiru" and not jokyo.ikiteru[waku.honnin]
 	end
 	if not jokyo.kirikae then
-		if deteiruOf(hyo, jokyo.waku) >= (teigi.doji or setteiOf(settei).MumeiMax) then
+		if deteiruOf(teigi, hyo, jokyo.waku) >= (teigi.doji or setteiOf(settei).MumeiMax) then
 			return { miokuri = "Jogen" }
 		end
 		-- 名の無い枠は順を問わないので、今すぐ出せる枠を先に選ぶ（片付けや待ちの要る枠は、ほかに出せる枠が無いときだけ）
@@ -394,7 +404,7 @@ local function dojiSusumu(
 	for index in aki do
 		aki[index] -= dt
 	end
-	local kazu = math.max(doji - deteiruOf(hyo, jokyo.waku), 0)
+	local kazu = math.max(doji - deteiruOf(teigi, hyo, jokyo.waku), 0)
 	while #aki < kazu do
 		table.insert(aki, if state.sorotta then teigi.akiByo or 0 else 0)
 	end

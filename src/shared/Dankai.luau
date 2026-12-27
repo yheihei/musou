@@ -46,6 +46,7 @@
 --   |---|---|
 --   | MonAkeru・MonShimeru | 門 mon を開ける・閉じる（Haichi.luau の mon。MonService） |
 --   | Shutsugen | 待っている部隊 butai（Haichi.luau の machi）を、率いる上忍と一緒に配置の拠点へ出す |
+--   |           | okure を書くと、その秒だけ待って出す |
 --   | Ugokidasu | 開始時から持ち場で待っている部隊 butai（Haichi.luau の mochiba。#367）を動き出させる（HoshinService.ugokidasu。 |
 --   |           | 次の判断から、配置の方針（攻略・壊しに行く兵器・戦線）で動く。部隊を失った上忍も）。部隊ごとに 1 回だけ書ける |
 --   | JoninKieru | 上忍 jonin のうち、まだ倒れていない人を場から消す（幻。#159 の PM判断 2026-11-27。JoninService.kesu）。誰の撃破数にも |
@@ -257,6 +258,7 @@ export type Koka = {
 	-- Seiatsu: true なら、取られる時に範囲の中にいた、上忍の率いる隊を消さない（#657）。省くと全部の部隊が敗走して消える
 	joninNokosu: boolean?,
 	-- TaiIdo: 効果が起きてからこの秒（0 以上）だけ待って向かわせる（#657。隊ごとに出発をずらす）。省くとすぐ
+	-- Shutsugen: この秒だけ待って出す（#656。爆破の後に将を出す）。待つ間に戦闘が終われば出さない。省くとすぐ
 	okure: number?,
 	-- HashiOchi: true なら、橋が爆ぜる所を見せ場にする（#674。カメラを橋へ向け、操作と HUD を止め、その間は戦場も止める（#680）。
 	-- 秒は Config.HashiOchi の Miseba）。省くと今までどおり戦いを止めずに落とす
@@ -438,7 +440,8 @@ export type OiteMugen = {
 	kyotenList: { string }?,
 	-- mumei の枠のうち、1 度だけ出す枠の部隊 ID
 	ichidoKiri: { string }?,
-	-- mumei の枠のうち、段の効果 Shutsugen で先に出す枠の部隊 ID。始まった時に生きていれば数に入れ、追わせる
+	-- mumei の枠のうち、段の効果 Shutsugen で先に出す枠の部隊 ID。始まった時に生きていれば数に入れ、追わせる。効果の okure で
+	-- 遅れて出る枠は、出るまでの間も数に入れ、追手の側からは出さない
 	sakiDashi: { string }?,
 	-- 先に狙わせる将のキャラクター ID（味方の将・首領。1 体に 1 人ずつ。代わりの上忍へは読み替える）
 	nerai: { string }?,
@@ -614,6 +617,9 @@ export type Kyoteki = {
 	saru: SerifuNarabi.Narabi?,
 	-- この段（同じステージの段の ID）が済むまで倒せない。省くと、戦場にいる間ずっと倒せない
 	taoseruDan: string?,
+	-- true なら、出た時から倒せる（無敵を掛けない）。オーラ・段ごとの追い方・知らせだけを使い、撃破はふつうの将と同じ。taoseruDan とは
+	-- 一緒に書かない。省くと taoseruDan のとおり
+	hajimekaraTaoseru: boolean?,
 	-- 秒（Kyoteki 節の Byo）で幻として去るか。省くと、taoseruDan が無ければ去り（#249）、あれば去らない
 	byoDeSaru: boolean?,
 	-- 倒せるようになった時（taoseruDan の段が済んだ時）の台詞の並び（deru・saru と同じ形）。taoseruDan を書くなら必ず書く
@@ -969,24 +975,27 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "TaiIdo", butai = { "TekiJin2" }, kyoten = "HigashiJin" },
 				},
 			},
-			-- 4 合流: プレイヤーが橋向こうの陣へ戻る → シンラが橋を爆破して攻めて来る（爆ぜる所は見せ場）。1 列目の 3 つの陣は敵が取り返し、
-			-- シンラと先手 2 隊が陣へ直行する（下の oiteMugen の tsukiKyoten）。コンガが船を探しに離れ、残る 2 人は体力を戻す。戻るまで
-			-- 橋を落とさないので、爆破は必ず見られる。台詞の言い終わり（1 本 5.5 秒）に爆発と離脱を合わせる
+			-- 4 合流: プレイヤーが橋向こうの陣へ戻る → 岩爺が「橋を渡るぞ」と言った直後に橋が爆ぜ（見せ場）、シンラが名乗り出て攻めて来る
+			-- （本人 2026-12-28「この直後 橋が爆破され、シンラが「橋は僕が落としたよ」的なセリフ吐きながら出てきてほしい」）。1 列目の
+			-- 3 つの陣は敵が取り返し、シンラと先手 2 隊が陣へ直行する（下の oiteMugen の tsukiKyoten）。コンガが船を探しに離れ、残る 2 人は
+			-- 体力を戻す。戻るまで橋を落とさないので、爆破は必ず見られる。岩爺の言い終わり（1 本 5.5 秒）に爆発を、コンガの台詞の途中に
+			-- 離脱を合わせる。もう陣にいても 12 秒は待つ（この段の目標の札は約 11 秒続き、出ている間に進むと、札がそのまま次の目標に替わって、岩爺の
+			-- 台詞が爆発の後ろへ回る）。見せ場の間（爆発の 0.8 秒前から 2.2 秒後）は台詞の帯が隠れるので、シンラはその後に出し、出てから行を送る
 			{
 				id = "Goryu",
 				mokuhyo = "DankaiKoga2Goryu",
-				serifuSaki = true,
 				joken = { shurui = "Totatsu", kyoten = "HashiMukou", matsuByo = 12 },
 				saishutsugeki = "HashiMukou",
 				hashiTome = true,
 				koka = {
-					{ shurui = "Shutsugen", butai = { "TekiShinra" } },
+					{ shurui = "Shutsugen", butai = { "TekiShinra" }, okure = 7.9 },
 					{
 						shurui = "Serifu",
 						narabi = {
-							{ speaker = "KariShinra", hyojo = "Tsujo", id = "Koga2Shinra" },
-							{ speaker = "KariUkaKo", hyojo = "Odoroki", id = "Koga2Hashi1" },
-							{ speaker = "KariKongaKo", hyojo = "Ikari", id = "Koga2Hashi2" },
+							{ speaker = "KariGanziKo", hyojo = "Tsujo", id = "Koga2Sorou" },
+							{ speaker = "KariShinra", hyojo = "Yorokobi", id = "Koga2Shinra", at = 8.5 },
+							{ speaker = "KariUkaKo", hyojo = "Odoroki", id = "Koga2Hashi1", at = 14 },
+							{ speaker = "KariKongaKo", hyojo = "Ikari", id = "Koga2Hashi2", at = 19.5 },
 							-- 船待ちの間、約 40 秒おきに弱音がこぼれ、岩爺が励ます（本人 2026-12-27。#683）。Koga2Fune1 は残り 2:00
 							{ speaker = "KariOtoKo", hyojo = "Kumon", id = "Koga2Yowane1", at = 40 },
 							{ speaker = "KariGanziKo", hyojo = "Tsujo", id = "Koga2Hagemi1", at = 46 },
@@ -1002,7 +1011,7 @@ local definitions: { [string]: Teigi } = {
 						jonin = { "KariKongaKo" },
 						-- 川べりを東の関の手前まで
 						ichi = { kyoten = "HashiMukou", zure = { x = 95, z = 65 } },
-						okure = 14,
+						okure = 24.5,
 					},
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
 					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
@@ -1047,16 +1056,15 @@ local definitions: { [string]: Teigi } = {
 						shurui = "Serifu",
 						narabi = {
 							{ speaker = "KariOtoKo", hyojo = "Odoroki", id = "Koga2Sakuya1" },
-							{ speaker = "KariUkaKo", hyojo = "Odoroki", id = "Koga2Yaiba" },
-							{ speaker = "KariOtoKo", hyojo = "Kumon", id = "Koga2Yowane3", at = 25 },
+							{ speaker = "KariUkaKo", hyojo = "Odoroki", id = "Koga2Yowane3", at = 25 },
 							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Ganzi2", at = 45 },
 							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Hagemi3", at = 75 },
 						},
 					},
 				},
 			},
-			-- 3 つ目は倒せない 2 人を引きつけてしのぐ（咲耶は岩爺へ、狐白はプレイヤーへ。下の kyoteki の ou）→ 船は橋の残骸で陣へ着けられず、
-			-- 東の渡し場に着く。1 つ目の関が開き、追手の出し足しは止まる
+			-- 3 つ目は 2 人を引きつけてしのぐ（咲耶は岩爺へ、狐白はプレイヤーへ。下の kyoteki の ou）→ 船は橋の残骸で陣へ着けられず、
+			-- 東の渡し場に着く。1 つ目の関をコンガが開け、追手の出し足しは止まる
 			{
 				id = "Funamachi3",
 				mokuhyo = "DankaiKoga2Funamachi3",
@@ -1081,7 +1089,7 @@ local definitions: { [string]: Teigi } = {
 						shurui = "Serifu",
 						narabi = {
 							{ speaker = "KariKongaKo", hyojo = "Ikari", id = "Koga2Fune2" },
-							{ speaker = "KariOtoKo", hyojo = "Yorokobi", id = "Koga2Seki1" },
+							{ speaker = "KariKongaKo", hyojo = "Yorokobi", id = "Koga2Seki1" },
 						},
 					},
 				},
@@ -1198,7 +1206,7 @@ local definitions: { [string]: Teigi } = {
 			tsukiKyoten = "HashiMukou",
 			danGoto = {
 				Funamachi2 = { nerai = { "KariGanziKo", "KariUkaKo", "KariOtoKo" } },
-				-- 倒せない 2 人が加わる分、名の無い将は 2 体まで
+				-- 咲耶と狐白が加わる分、名の無い将は 2 体まで
 				Funamachi3 = { doji = 2 },
 				-- 退き道の追手は、待たずに追い続ける（本人 2026-12-27「引き続き追ってきて。なんか追ってくるのが遅かった」。#682）。出る拠点は
 				-- 退き道の後ろの方で、出撃メンバーの近くからは出さない
@@ -1307,7 +1315,8 @@ local definitions: { [string]: Teigi } = {
 				mitame = "Fukuhei",
 			},
 		},
-		-- 残り 1 分半で北から来る咲耶と狐白は倒せず、去りもしない。当てれば普通の将と同じに怯み、体力だけ減らない（tegotae。#681）。
+		-- 残り 1 分半で北から来る咲耶は倒せず、去りもしない。当てれば普通の将と同じに怯み、体力だけ減らない（tegotae。#681）。狐白は始めから
+		-- 倒せる（hajimekaraTaoseru。本人 2026-12-28「コハクは倒せるようにして」）。倒すまでは、咲耶と同じに追い続ける。
 		-- 「強敵 現る」と士気の下げは咲耶の 1 回だけ。
 		-- 船待ちの間は咲耶が岩爺を、狐白がプレイヤーを追う。関の段からは、2 人とも近いプレイヤーを、
 		-- 退き道に沿って待たずに追い続ける（#682。岩爺を狙い続けると、見ていない所で倒れて負ける）
@@ -1329,9 +1338,9 @@ local definitions: { [string]: Teigi } = {
 			{
 				jonin = "KariKohakuNe",
 				byoDeSaru = false,
+				hajimekaraTaoseru = true,
 				aura = "Kyoteki",
 				shizukaniDeru = true,
-				tegotae = true,
 				ou = {
 					Funamachi3 = { kyoten = "HashiMukou" },
 					Seki1 = { kyoten = "Kawa1", oikake = true },
@@ -3573,6 +3582,12 @@ function Dankai.check(
 				elseif koka.shurui == "Shutsugen" then
 					if not koka.butai or #koka.butai == 0 then
 						table.insert(problems, `{stageId} の段 {dan.id} の出す部隊が無い`)
+					end
+					if not ((koka.okure or 0) >= 0) then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の部隊を出す遅れ（okure）は 0 以上にする`
+						)
 					end
 					for _, id in koka.butai or {} do
 						if machi[id] == nil then

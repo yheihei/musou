@@ -203,7 +203,10 @@ local function mitsukeru()
 		serifu(jotai.teigi.deru)
 		local itsu = if saruByo then `{saruByo} 秒で去る` else "秒では去らない"
 		local dan = jotai.teigi.taoseruDan
-		local made = if dan then `。段 {dan} が済むまで倒せない` else ""
+		local made = if jotai.teigi.hajimekaraTaoseru
+			then "。始めから倒せる"
+			elseif dan then `。段 {dan} が済むまで倒せない`
+			else ""
 		print(`[Kyoteki] {jotai.teigi.jonin} が現れた（{itsu}{made}）`)
 	end
 end

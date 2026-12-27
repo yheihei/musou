@@ -20,17 +20,16 @@
 | ゴコウを倒す | 3 | 本人は `TaihiSerifu.luau` のステージの組 `GokoKoga2`。続くコンガと岩爺はきっかけ `Dankai`（2 段 `Tsuigeki`） |
 | 於兎・宇迦・コンガが囲まれる | 6 | `Kyuchi.luau` の `FUKAKU`。必ずの災難（大火計・落石・分身）と、谷の奥の追手で文が違う |
 | 於兎・宇迦・コンガを救う | 3 | `Kyuchi.luau` の `OREI`（必ずの災難だけ。追手では出さない） |
-| 3 隊がそろう | 1 | きっかけ `Dankai`（3 段 `Kyushutsu`） |
-| 橋が落ちる | 3 | 4 段 `Goryu` の効果 `Serifu`（`Dankai.luau`）。シンラの言い終わりで橋が爆ぜる |
+| 橋を渡ろうとして、橋が落ちる | 4 | 4 段 `Goryu` の効果 `Serifu`（`Dankai.luau`）。岩爺の言い終わりで橋が爆ぜ、見せ場が明けるとシンラが出て名乗る |
 | 船待ちの弱音と励まし | 4 | `Goryu` の効果 `Serifu` の欄 `at`。船待ちの残り 3:20 と 2:48（#683） |
 | 船が見つかる | 2 | 同じ。残り 2:00 |
-| 咲耶と狐白が出る | 5 | 船待ちの 2 つ目の段 `Funamachi2` の効果 `Serifu`。残り 1:30。続く 3 行は 25・45・75 秒後 |
+| 咲耶と狐白が出る | 4 | 船待ちの 2 つ目の段 `Funamachi2` の効果 `Serifu`。残り 1:30。続く 3 行は 25・45・75 秒後 |
 | 船が陣に着けられず、関1 が開く | 2 | 船待ちの 3 つ目の段 `Funamachi3` の効果 `Serifu` |
 | 関のゴコウ・シンラが出る | 2 | 段 `Seki1`・`Seki2` の効果 `Serifu` |
 | 関のゴコウ・シンラを倒す | 2 | `TaihiSerifu.luau` のステージの組 `GokoSaiKoga2`・`ShinraSaiKoga2`（2 度目の出会いだけの文） |
 | 船の前で別れる | 2 | 段 `Seki3` の効果 `Serifu` |
 | 勝った後のシーン | 4 | `EventScenes.luau` の `Koga2Kachi` |
-| 味方の将の退避・離脱 | 7 | `TaihiSerifu.luau` のステージの組 `Koga2` |
+| 味方の将の退避・離脱と、狐白を倒す | 8 | `TaihiSerifu.luau` のステージの組 `Koga2` |
 | 負け・時間切れ | 3 | `Ketchaku.luau` の `stageShime` の `Koga2` |
 
 - 根の国の名は出さない。ゴコウとシンラは名乗らない（表示は「？？？」）ので、目標の文でも名を出さない。操作キャラクターを名指ししない
@@ -62,7 +61,7 @@
 | `Serifu.Koga2Wana1` | コンガ | 伏兵だ…！ 北からも、すごい数が来るよ！ | An ambush...! And a huge army's coming from the north! |  |
 | `Serifu.Koga2Wana2` | 岩爺 | 罠じゃ！ 皆、わしの陣まで退けい！ | It is a trap! Everyone, fall back to my camp! |  |
 | `Serifu.Koga2Sorou` | 岩爺 | 皆、そろうたな。俵をどけい、橋を渡るぞ | Good, all of you are here. Clear the bales. We cross the bridge. |  |
-| `Serifu.Koga2Shinra` | シンラ | この橋には仕掛けをした。火を入れれば、一瞬で落ちる | I have rigged this bridge. Light it, and it falls in an instant. |  |
+| `Serifu.Koga2Shinra` | シンラ | 橋は、僕が落としたよ。いい仕掛けだろう？ | I brought down the bridge. A fine contraption, isn't it? | 爆破の後に出てきて言う（本人 2026-12-28） |
 | `Serifu.Koga2Hashi1` | 宇迦 | 橋が…！ これでは戻れないわ | The bridge...! Now we can't get back. |  |
 | `Serifu.Koga2Hashi2` | コンガ | 僕、船を探してくる！ それまで持ちこたえて！ | I'll go find a boat! Hold out until then! |  |
 | `Serifu.Koga2Yowane1` | 於兎 | ねえ、まだ来るの…？ もう腕が上がらないよ | They're still coming...? I can't lift my arms anymore. | 船待ちの残り 3:20（#683） |
@@ -73,11 +72,10 @@
 | `Serifu.Koga2Fune1Oto` | 於兎 | 聞いた！？ 船だって！ …もうちょっとだけ、跳べるよ | Did you hear!? A boat! ...I can hop a little longer! | #683 |
 | `Serifu.Koga2Fune2` | コンガ | 橋の残骸で、そこには着けられない！ 東の渡し場まで来て！ | The bridge wreckage won't let me land there! Come to the ferry landing in the east! | 橋向こうの陣の下には着けられず、川沿いの関を抜ける訳になる（#678） |
 | `Serifu.Koga2Sakuya1` | 於兎 | 咲耶だ！ …ねえ、なんで返事してくれないの？ | It's Sakuya! ...Hey, why won't you answer me? |  |
-| `Serifu.Koga2Yaiba` | 宇迦 | 倒せない…！ でも、足は止められるわ！ | We can't beat them...! But we can stop them in their tracks! | 咲耶と狐白は倒せないが、当てれば怯む（#681） |
-| `Serifu.Koga2Yowane3` | 於兎 | 倒せない相手なんて、どうすればいいの…！ | How are we supposed to fight someone we can't beat...! | 残り 1:05。咲耶と狐白は倒せない（#683） |
+| `Serifu.Koga2Yowane3` | 宇迦 | なんで咲耶が襲ってくるのよ…！ しかも強い…尋常じゃないわ！ | Why is Sakuya attacking us...!? And she's strong... unbelievably strong! | 残り 1:05（本人 2026-12-28） |
 | `Serifu.Koga2Ganzi2` | 岩爺 | 咲耶…！ わしじゃ、分からんのか！ | Sakuya...! It is I! Do you not know me!? | 勝った後のシーンの K01「わしじゃ」と同じ It is I（#678） |
 | `Serifu.Koga2Hagemi3` | 岩爺 | あとひと息じゃ！ 船は、必ず来る！ | One last push! The boat will come! | 残り 0:15（#683） |
-| `Serifu.Koga2Seki1` | 於兎 | 敵が関を開けた！ 今だ、抜けよう！ | The enemy opened the barrier! Now's our chance, let's get through! | 関は barrier（伊賀4 の関の陣 Barrier Camp と同じ） |
+| `Serifu.Koga2Seki1` | コンガ | 東の関は、僕が開けておいたよ！ 今のうちに抜けて！ | I opened the eastern barrier for you! Get through while you can! | 開けたのはコンガ（本人 2026-12-28）。関は barrier（伊賀4 の関の陣 Barrier Camp と同じ） |
 | `Serifu.Koga2GokoSai1` | ゴコウ | もう帰んのかよ！ もっと遊ぼうぜ！ | Leaving already!? Come on, let's play some more! | #678 |
 | `Serifu.Koga2ShinraSai1` | シンラ | 退路は閉じた。計算どおりだ | Your escape route is closed. Exactly as calculated. | #678 |
 | `Serifu.Koga2Saki` | 岩爺 | 先に行け！ 咲耶は、わしが必ず連れて帰る | Go on ahead! I will bring Sakuya home, no matter what. |  |
@@ -120,6 +118,7 @@
 | `Serifu.TaihiKoga2Konga` | コンガ | いたた…無理はするなって言われてるし、少し下がるね | Ow... We were told not to push too hard, so I'll fall back a little. |  |
 | `Serifu.SaigoKoga2Konga` | コンガ | ごめん、先に戻ってるよ…。みんな、無事に帰ってきてね | Sorry, I'll head back first... Everyone, come home safe. |  |
 | `Serifu.SaigoKoga2Ganzi` | 岩爺 | 不覚…。わしに構わず、甲賀へ戻れ…！ | How careless of me... Leave me, and return to Koga...! |  |
+| `Serifu.SaigoKoga2Kohaku` | 狐白 | …いい。狙いは、あなたじゃない | ...Fine. You were never my target. | 倒せる狐白が倒れた時（開発の文）。狙いは岩爺で、勝った後のシーンにつながる |
 | `Serifu.Koga2Goei` | 岩爺 | 誰ひとり欠けてはならんと、言うたのに… | I told you, not one of you may be lost... | 於兎・宇迦・コンガの誰が倒れた時も。芯の言葉を受ける |
 | `Serifu.Koga2Make` | コンガ | これ以上は危ないよ…！ みんな、無事でいて…！ | It's too dangerous to go on...! Everyone, please be safe...! | 船を探している間でも、橋が落ちた後でも通じる文 |
 | `Serifu.Koga2Jikan` | コンガ | 日が暮れちゃった…。これ以上は進めないよ | The sun's gone down... We can't go any further. |  |

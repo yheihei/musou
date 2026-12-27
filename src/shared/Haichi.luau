@@ -809,7 +809,7 @@ local definitions: { [string]: Haichi } = {
 				machi = true,
 				yobiheiNashi = true,
 				tsuyosa = "TairyokuNibai",
-				deruZure = { x = 0, z = -120 },
+				deruZure = { x = 0, z = -60 },
 			},
 			{
 				id = "TekiJin3",
@@ -831,8 +831,8 @@ local definitions: { [string]: Haichi } = {
 				yobiheiNashi = true,
 				tsuyosa = "Oiashi",
 			},
-			-- 船を待つ間の残り 1 分半で、北から来る咲耶と狐白（倒せない）。2 人とも、足も振りも操作キャラより速い組（KyotekiOu。#681）。再編で
-			-- 部隊の ID が替わると追えなくなるので、予備兵は持たせない
+			-- 船を待つ間の残り 1 分半で、北から来る咲耶（倒せない）と狐白（倒せる）。2 人とも、振りの速い組（KyotekiOu。#681）で、足・攻撃・
+			-- 体力は人物ごと（Config.luau の TsuyosaKumiHito）。再編で部隊の ID が替わると追えなくなるので、予備兵は持たせない
 			{
 				id = "TekiSakuya",
 				gun = "Tekigun",

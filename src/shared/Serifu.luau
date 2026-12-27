@@ -158,7 +158,7 @@ local definitions: { [string]: string } = {
 	Koga2Wana1 = "伏兵だ…！ 北からも、すごい数が来るよ！",
 	Koga2Wana2 = "罠じゃ！ 皆、わしの陣まで退けい！",
 	Koga2Sorou = "皆、そろうたな。俵をどけい、橋を渡るぞ",
-	Koga2Shinra = "この橋には仕掛けをした。火を入れれば、一瞬で落ちる",
+	Koga2Shinra = "橋は、僕が落としたよ。いい仕掛けだろう？",
 	Koga2Hashi1 = "橋が…！ これでは戻れないわ",
 	Koga2Hashi2 = "僕、船を探してくる！ それまで持ちこたえて！",
 	-- 船待ちの間の弱音と励まし（#683）。混んだ時は捨てられてよいので、monogatariIds には入れない
@@ -170,11 +170,10 @@ local definitions: { [string]: string } = {
 	Koga2Fune1Oto = "聞いた！？ 船だって！ …もうちょっとだけ、跳べるよ",
 	Koga2Fune2 = "橋の残骸で、そこには着けられない！ 東の渡し場まで来て！",
 	Koga2Sakuya1 = "咲耶だ！ …ねえ、なんで返事してくれないの？",
-	Koga2Yaiba = "倒せない…！ でも、足は止められるわ！",
-	Koga2Yowane3 = "倒せない相手なんて、どうすればいいの…！",
+	Koga2Yowane3 = "なんで咲耶が襲ってくるのよ…！ しかも強い…尋常じゃないわ！",
 	Koga2Ganzi2 = "咲耶…！ わしじゃ、分からんのか！",
 	Koga2Hagemi3 = "あとひと息じゃ！ 船は、必ず来る！",
-	Koga2Seki1 = "敵が関を開けた！ 今だ、抜けよう！",
+	Koga2Seki1 = "東の関は、僕が開けておいたよ！ 今のうちに抜けて！",
 	-- 関で待つ 2 度目のゴコウとシンラ（#678）。1 は出た時（段の効果 Serifu）、2 は倒れた時（TaihiSerifu.luau の組 GokoSaiKoga2・
 	-- ShinraSaiKoga2）
 	Koga2GokoSai1 = "もう帰んのかよ！ もっと遊ぼうぜ！",
@@ -471,6 +470,7 @@ local definitions: { [string]: string } = {
 	TaihiKoga2Konga = "いたた…無理はするなって言われてるし、少し下がるね",
 	SaigoKoga2Konga = "ごめん、先に戻ってるよ…。みんな、無事に帰ってきてね",
 	SaigoKoga2Ganzi = "不覚…。わしに構わず、甲賀へ戻れ…！",
+	SaigoKoga2Kohaku = "…いい。狙いは、あなたじゃない",
 	-- 窮地（#339。Kyuchi.luau の OREI）で、伏兵に囲まれた所を救われた将のお礼の一言（開発の仮の文。口調は上の行に合わせた。
 	-- 令は落ち着いた言い切り、紫苑は人見知りのです・ます）。囲む相手に書いた将（行の kouho）のぶんだけ持つ
 	KyuchiOreiRei = "助かったわ…ありがとう。さあ、お父様のところへ急ぎましょう",
@@ -726,7 +726,6 @@ local monogatariIds: { [string]: true } = {
 	Koga2Fune1 = true,
 	Koga2Fune2 = true,
 	Koga2Sakuya1 = true,
-	Koga2Yaiba = true,
 	Koga2Ganzi2 = true,
 	Koga2Seki1 = true,
 	Koga2GokoSai1 = true,
@@ -770,10 +769,11 @@ local sakidashiIds: { [string]: true } = {
 	KyuchiFukakuHinoteOto = true,
 	KyuchiFukakuBunshinKonga = true,
 	KyuchiFukakuFukuheiKonga = true,
-	-- 甲賀2 の罠が開いた時の 2 行と、橋が落ちる時の 3 行、別れ際の岩爺の 2 行（#671）、船が陣に着けられず関へ向かう時の
+	-- 甲賀2 の罠が開いた時の 2 行と、橋が落ちる前の 1 行・落ちた後の 3 行、別れ際の岩爺の 2 行（#671）、船が陣に着けられず関へ向かう時の
 	-- 2 行（#678）。目標の札や囲まれた将の一言より先に出す
 	Koga2Wana1 = true,
 	Koga2Wana2 = true,
+	Koga2Sorou = true,
 	Koga2Shinra = true,
 	Koga2Hashi1 = true,
 	Koga2Hashi2 = true,

@@ -14,6 +14,8 @@
 -- | 有り | true | 段が済むまで | 秒が尽きた時（段が済む前でも後でも。倒されていなければ） |
 -- | 無し | false | 戦場にいる間ずっと | 去らない（出撃が終わるまで居座る。#657。はっきり false と書いた行だけ） |
 --
+-- hajimekaraTaoseru = true の行は、出た時から倒せる（無敵を掛けない。#656）。去るかは byoDeSaru のまま
+--
 -- 無敵の掛け方（#310 の PM判断 2026-12-05 09:15。将の無敵は理由ごとの期限で持つ。Muteki.luau・JoninService.setMuteki）
 -- - 強敵の理由（Kyoteki）で、現れた時に 1 回だけ掛ける。無双（大技）の理由とは別なので、大技を出し終えても外れない
 --   （前は同じ枠で、乱舞を 1 回出すと残りの秒は無敵でなかった）
@@ -47,8 +49,12 @@ function Kyoteki.saruByoOf(teigi: Dankai.Kyoteki, byo: number): number?
 	return if Kyoteki.byoDeSaruKa(teigi) then byo else nil
 end
 
--- 行 teigi の強敵が、今は倒せないか。sunda は済んだ段。taoseruDan が無ければずっと倒せず、あればその段が済むまで倒せない
+-- 行 teigi の強敵が、今は倒せないか。sunda は済んだ段。taoseruDan が無ければずっと倒せず、あればその段が済むまで倒せない。
+-- hajimekaraTaoseru の行はいつも倒せる
 function Kyoteki.taosenaiKa(teigi: Dankai.Kyoteki, sunda: Sunda): boolean
+	if teigi.hajimekaraTaoseru then
+		return false
+	end
 	local dan = teigi.taoseruDan
 	return dan == nil or sunda[dan] ~= true
 end
@@ -85,7 +91,7 @@ end
 -- 行 teigi の強敵が、最後まで倒せず、去りもしないか（#657。甲賀2 の大軍の先頭）。討ち取れない将なので、出撃の評価の敵将の数に
 -- 入れない（JoninService.tekishoKazu）
 function Kyoteki.zuttoTaosenaiKa(teigi: Dankai.Kyoteki): boolean
-	return teigi.taoseruDan == nil and not Kyoteki.byoDeSaruKa(teigi)
+	return not teigi.hajimekaraTaoseru and teigi.taoseruDan == nil and not Kyoteki.byoDeSaruKa(teigi)
 end
 
 -- 現れた時に、強敵の理由で何秒の無敵を掛けるか。倒せるなら掛けない（nil）。段の欄が無く秒で去る行（#249 のまま）は
@@ -131,6 +137,7 @@ end
 -- - taoseruDan が同じステージの段に無い（書き間違えると、ずっと倒せない）
 -- - taoseruDan があるのに taoseru の台詞が無い（倒せるようになったことが画面から分からない）
 -- - taoseruDan が無いのに taoseru の台詞がある（出ない行）
+-- - 始めから倒せる行（hajimekaraTaoseru）に taoseruDan がある（どちらのつもりか決まらない）
 -- - 台詞の並び（deru・saru・taoseru。#369）の行の ID が Serifu.luau の表に無い・秒が負か前の行より小さい（SerifuNarabi.kensa）
 -- - 段ごとの追い方（ou。#673）の段が段の表に無い・遅れが負。basho（そのステージの配置の拠点の ID と、味方軍の部隊の上忍・首領の
 --   ID の集合）を渡すと、向かう拠点と先に狙う将も照らす
@@ -179,6 +186,9 @@ function Kyoteki.kensa(
 		end
 		if dan ~= nil and teigi.taoseru == nil then
 			table.insert(mondai, `{teigi.jonin} は taoseruDan があるのに taoseru の台詞が無い`)
+		end
+		if dan ~= nil and teigi.hajimekaraTaoseru then
+			table.insert(mondai, `{teigi.jonin} は始めから倒せるのに taoseruDan がある`)
 		end
 		if dan == nil and teigi.taoseru ~= nil then
 			table.insert(mondai, `{teigi.jonin} は taoseruDan が無いのに taoseru の台詞がある`)

@@ -480,6 +480,20 @@ local function taiImaOf(kyotenId: string): (gundanId: string) -> Dankai.TaiIma
 	end
 end
 
+-- 効果 f を okure 秒の後に起こす（省くか 0 ならその場で）。待つ間に出撃か戦闘が終われば起こさない
+local function okurete(okure: number?, f: () -> ())
+	if (okure or 0) <= 0 then
+		f()
+		return
+	end
+	local current = state
+	task.delay(okure :: number, function()
+		if current and state == current and StageService.getPhase() == "Battle" then
+			f()
+		end
+	end)
+end
+
 -- ステージ stageId の段 danId の効果 1 件を起こす
 local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 	if koka.shurui == "ShikiAgeru" then
@@ -566,19 +580,21 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 		local ok = if koka.shurui == "MonAkeru" then MonService.akeru(mon) else MonService.shimeru(mon)
 		nokosu(if ok then koka.shurui else `{koka.shurui}Shippai`, mon)
 	elseif koka.shurui == "Shutsugen" then
-		for _, butaiId in koka.butai or {} do
-			local butai = ButaiService.dasuMachi(butaiId)
-			if not butai then
-				nokosu("ShutsugenShippai", butaiId)
-				warn(`[Dankai] 待つ部隊 {butaiId} を出せなかった`)
-				continue
+		okurete(koka.okure, function()
+			for _, butaiId in koka.butai or {} do
+				local butai = ButaiService.dasuMachi(butaiId)
+				if not butai then
+					nokosu("ShutsugenShippai", butaiId)
+					warn(`[Dankai] 待つ部隊 {butaiId} を出せなかった`)
+					continue
+				end
+				GundanService.dasuMachi(butaiId, partySize)
+				if butai.jonin then
+					JoninService.tochaku(butai.jonin)
+				end
+				nokosu("Shutsugen", butaiId)
 			end
-			GundanService.dasuMachi(butaiId, partySize)
-			if butai.jonin then
-				JoninService.tochaku(butai.jonin)
-			end
-			nokosu("Shutsugen", butaiId)
-		end
+		end)
 	elseif koka.shurui == "Seiatsu" then
 		-- 拠点を決まった軍に取らせる（#525。伊賀4 の最後の祈りの始めの祭壇。範囲の中の相手の部隊は敗走して消える）。
 		-- もうその軍の拠点なら何もしない
@@ -610,17 +626,7 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 				end
 			end
 		end
-		local okure = koka.okure or 0
-		if okure > 0 then
-			local current = state
-			task.delay(okure, function()
-				if current and state == current and StageService.getPhase() == "Battle" then
-					mukawaseru()
-				end
-			end)
-		else
-			mukawaseru()
-		end
+		okurete(koka.okure, mukawaseru)
 	elseif koka.shurui == "Hojuu" then
 		-- 上忍が率いる部隊を満員に戻す（#507。伊賀4 の最後の祈りの始めの祭壇の守り）。部隊 ID は軍団 ID（配置の部隊 ID）で、
 		-- 再編で ID が変わった部隊・全滅した部隊・将が倒れた隊も帳簿から引いて戻す（GundanService.manin）

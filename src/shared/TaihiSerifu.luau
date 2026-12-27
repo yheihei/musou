@@ -403,6 +403,14 @@ local KUMI: { [string]: Kumi } = {
 		shibori = true,
 		ichido = true,
 	},
+	-- 甲賀2 の倒せる狐白（#656）。人物の組 Kohaku の「巻物は、必ずもらう」は場面に合わないので、出会いの ID で引いて替える（分身には
+	-- 掛けない）
+	KohakuKoga2 = {
+		taihi = {},
+		saigo = { { id = "SaigoKoga2Kohaku", hyojo = "Tsujo" } },
+		shibori = true,
+		ichido = true,
+	},
 	OtoKoga2 = {
 		taihi = { { id = "TaihiKoga2Oto", hyojo = "Ikari" } },
 		saigo = { { id = "SaigoKoga2Oto", hyojo = "Kumon" } },
@@ -521,7 +529,7 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 		KariUka = "UkaKoga1",
 		KariKogaBan2 = "KongaKoga1",
 	},
-	-- 甲賀2（#660）。人物（honnin）の ID で書く。末尾が Sai の 2 行は、関で待つ 2 度目の出会いだけの文（#678）
+	-- 甲賀2（#660）。人物（honnin）の ID で書く。末尾が Sai の 2 行と狐白は、その出会いだけの文（#678）
 	Koga2 = {
 		KariGanzi = "GanziKoga2",
 		KariOto = "OtoKoga2",
@@ -530,6 +538,7 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 		KariGoko = "GokoKoga2",
 		KariGokoSai = "GokoSaiKoga2",
 		KariShinraSai = "ShinraSaiKoga2",
+		KariKohakuNe = "KohakuKoga2",
 	},
 }
 

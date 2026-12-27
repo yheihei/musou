@@ -685,8 +685,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga2Shinra",
-		"この橋には仕掛けをした。火を入れれば、一瞬で落ちる",
-		"I have rigged this bridge. Light it, and it falls in an instant.",
+		"橋は、僕が落としたよ。いい仕掛けだろう？",
+		"I brought down the bridge. A fine contraption, isn't it?",
 	},
 	{
 		"Serifu.Koga2Hashi1",
@@ -739,14 +739,9 @@ local gyo: { { string } } = {
 		"It's Sakuya! ...Hey, why won't you answer me?",
 	},
 	{
-		"Serifu.Koga2Yaiba",
-		"倒せない…！ でも、足は止められるわ！",
-		"We can't beat them...! But we can stop them in their tracks!",
-	},
-	{
 		"Serifu.Koga2Yowane3",
-		"倒せない相手なんて、どうすればいいの…！",
-		"How are we supposed to fight someone we can't beat...!",
+		"なんで咲耶が襲ってくるのよ…！ しかも強い…尋常じゃないわ！",
+		"Why is Sakuya attacking us...!? And she's strong... unbelievably strong!",
 	},
 	{
 		"Serifu.Koga2Ganzi2",
@@ -760,8 +755,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga2Seki1",
-		"敵が関を開けた！ 今だ、抜けよう！",
-		"The enemy opened the barrier! Now's our chance, let's get through!",
+		"東の関は、僕が開けておいたよ！ 今のうちに抜けて！",
+		"I opened the eastern barrier for you! Get through while you can!",
 	},
 	{
 		"Serifu.Koga2GokoSai1",
@@ -1208,6 +1203,11 @@ local gyo: { { string } } = {
 		"Serifu.SaigoKoga2Ganzi",
 		"不覚…。わしに構わず、甲賀へ戻れ…！",
 		"How careless of me... Leave me, and return to Koga...!",
+	},
+	{
+		"Serifu.SaigoKoga2Kohaku",
+		"…いい。狙いは、あなたじゃない",
+		"...Fine. You were never my target.",
 	},
 	{
 		"Serifu.KyuchiOreiOto",

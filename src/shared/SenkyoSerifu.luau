@@ -661,7 +661,7 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Koga1Goryu3", kikkake = "Dankai", dan = "Goryu", speaker = "KariKohakuKo", hyojo = "Tsujo" },
 	},
 	-- 甲賀2「岩爺の追撃」（#671。文は親 #656 の「台詞」の表のままで、橋の封鎖の行は #678。Serifu.luau）
-	-- - 段の始まりの行は、前の段が済んだ時（Dankai）に置く。橋が落ちる時から先（4 段が済んだ時から）は、秒をずらして並べるので
+	-- - 段の始まりの行は、前の段が済んだ時（Dankai）に置く。橋を渡ろうとする時から先（4 段が済んだ時から）は、秒をずらして並べるので
 	--   段の効果 Serifu（Dankai.luau）に置く
 	-- - ゴコウが倒れた時の一言（罠が開く合図）は本人の台詞なので TaihiSerifu.luau の組 GokoKoga2。関で待つ 2 度目のゴコウと
 	--   シンラが倒れた時は、組 GokoSaiKoga2・ShinraSaiKoga2
@@ -684,7 +684,6 @@ local definitions: { [string]: { Entry } } = {
 		},
 		{ id = "Koga2Wana1", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Odoroki" },
 		{ id = "Koga2Wana2", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
-		{ id = "Koga2Sorou", dan = "Kyushutsu", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Tsujo" },
 	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）

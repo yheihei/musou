@@ -63,6 +63,8 @@
   - 将の隊を残す制圧: 効果 `Seiatsu` の欄 `joninNokosu = true`。範囲の中にいる元の軍の部隊のうち、将の率いる隊と、将へ走る増援は敗走させない
   - 窮地の相手は、操作キャラに選ばれて代わりの上忍になった将も読み替える（`Kyuchi.new(stageId, kawari)`）。囲まれている間に増援の合流や再編で部隊が替わったら、替わった部隊にも足止めを掛け直す
   - 去らない強敵: 強敵の行の `byoDeSaru = false`（`taoseruDan` なし）は、最後まで倒せず、秒でも去らない。出撃の評価の敵将の数に入れない（`Kyoteki.zuttoTaosenaiKa`）
+  - 始めから倒せる強敵: 強敵の行の `hajimekaraTaoseru = true`（#656）は、無敵を掛けず、オーラと段ごとの追い方（`ou`）だけを使う。撃破と評価の数はふつうの将と同じ。`taoseruDan` とは一緒に書かない
+  - 部隊を遅れて出す: 効果 `Shutsugen` の `okure` 秒の後に出す（#656）。その部隊の将の台詞は、出た後の秒に置く（到着待ちの話者の行は飛ばされる）
   - 窓口は `DumpDankai`（着いた隊・記録 `TaiIdo`・`TaiIdoFurui`・`ShuryoIdo`）と `SetDankaiNokori`（保険の秒の残りも替えられる）
 - 渡し船と、将の離脱・乗船（#668。計算は `src/shared/Fune.luau`、値は `Config.luau` の Fune 節、動かすのは FuneService）
   - 戦場を離れる: 効果 `{ shurui = "JoninHanareru", jonin, ichi, okure? }`。将が `ichi`（拠点の中心からのずれ）へ走り、着くか決まった秒で煙を残して消える。撃破ではないので `JoninService.defeated` は鳴らず、士気・軍団の帳簿・「倒れたら負け」は動かない（`JoninService.hazusu`・`modosu`。`kesu` は使わない）。隊は残って戦い、台詞は出せる

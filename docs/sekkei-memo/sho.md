@@ -21,7 +21,7 @@
 - 敵の将を常に決めた数だけ出しておく追手（#667 の本人の依頼 2026-12-27「敵上忍が常時3体ずつになるように無限にやってきて」）は、無限の追手（#212。段の表の欄 `oiteMugen`）に省ける欄を足したもの。判断と表の検査は `src/shared/OiteMugen.luau`、動かすのは OiteMugenService。欄を書かない伊賀2 は、間隔 60 秒・上限 2 のまま
   - `doji`・`akiByo`: 名の無い枠を同時に `doji` 体。始まったら数がそろうまで続けて出し、後の空きは 1 つごとに `akiByo` 秒の後に出す（部隊を外した枠は `Config.OiteMugen.AkiMachi` 秒使えないので、繰り返す枠は `doji` 以上要る）。`kirikae` とは一緒に書かず、`namae` は空にする
   - `kyotenList`: 出す拠点を順に使う（待つ部隊の 1 回目も、配置の拠点でなくこの順の拠点に出す）。`dareNoKyotenDemo` が無ければ、枠の軍の物でない拠点を飛ばす
-  - `ichidoKiri` は 1 度だけ出す枠。`sakiDashi` は段の効果 `Shutsugen` で先に出す枠で、始まった時に生きていれば数に入れて追わせる。`owari` の段が済んだら次を出さない。`raishuIkkai` は来襲の知らせを最初の 1 回だけにする
+  - `ichidoKiri` は 1 度だけ出す枠。`sakiDashi` は段の効果 `Shutsugen` で先に出す枠で、始まった時に生きていれば数に入れて追わせる。効果の `okure` で遅れて出る間も数に入れ、追手の側からは出さない（`OiteMugen.luau` の `korekaraKa`）。`owari` の段が済んだら次を出さない。`raishuIkkai` は来襲の知らせを最初の 1 回だけにする
   - `nerai`: 先に狙わせる味方の将と首領（本人の ID。代わりの上忍へ読み替える）。追手 1 体に 1 人ずつ割り当て（`OiteMugen.neraiWariate`）、`JoninService.setNeraiSho` で体の戦いの相手にし、部隊も単騎の将もその将の今の位置へ向かわせる。余った追手と、並びが全員狙えない時は、今までどおり一番近い出撃メンバーを追う。狙ってよいかは `JoninService.neraeruKa` だけで決める（戦場を離れた将はここで外す）
   - 値 `Config.OiteMugen.Yobihei`（ステージ ID → 数。無ければ 0）: 出すたびに軍団へ予備兵を足す（`Gundan.yobiheiTasu`）。率いる兵が減ると、共通の増援（Zoen 節）が将の後ろから 5 人ずつ駆けつける。甲賀2 は 120（無いと約 1 分で兵が尽き、将だけが残った）
   - 首領は遠くのデータの戦いに入らないので、狙われた首領の体力が減るのは、体が出ていて型が当たった時だけ
@@ -37,7 +37,7 @@
     - 強敵の `tegotae = true`（#681）は、当てた手応え（白い光・当たりの音・火花・体の止めとカメラの揺れ・奥義のゲージ・毒の煙）もふつうの将と同じに返す。`JoninService.damage` の 4 つ目の返り値が「体力は減らないが当たった」で、CombatService・味方の将の加勢（`shoWoUtsu`）・兵の斬り（`semeAtaru`）が読む
     - 無双の途中と、戦場を離れる・船に乗る将は、今までどおり当たらない（強敵の理由だけで無敵の間に限る。`Muteki.dakeKa`）
     - 省いた行（伊賀3・伊賀4 の強敵）は、のけぞるが、光・音・火花・手応えは出ない
-  - 強さの組 `KyotekiOu` は移動 30/14・型の速さ 1.4・型の間隔 0.6（#681）。人物の速さ（`HitoHayasa`）を持つ将は移動だけ人物の値が勝つので、甲賀2 の咲耶（`KariSakuyaNe`）は `HitoHayasaOnaji` に書かない
+  - 強さの組 `KyotekiOu` は移動 30/14・型の速さ 1.4・型の間隔 0.6（#681）。甲賀2 の咲耶と狐白は、`TsuyosaKumiHito` で移動・攻撃・体力を人物ごとに上書きする（#656）。人物の速さ（`HitoHayasa`）を持つ将は移動だけ人物の値が勝つので、甲賀2 の咲耶（`KariSakuyaNe`）は `HitoHayasaOnaji` に書かない
   - 窓口: `DumpOiteMugen` の枠の `chokko` と `DumpKyoteki` の `ouYosu`（`yosu` = Mukau・Machi・Tsuita、着くまでの秒 `byo`、位置 `ichi`、追う先 `saki`、先に狙う将 `nerai`、体が狙う相手 `taisho`）。記録は `TsuitaKyoten`・`DanGoto` と `Ou`・`OuHajime`・`OuTsuita`
 - 逃げる相手を、道をたどって追い続ける敵の将（#682 の本人の依頼 2026-12-27「さくや、こはく、その他の追撃武将も引き続き追ってきて。なんか追ってくるのが遅かった」）は、追手の `danGoto` と強敵の `ou` の行の省ける欄 `oikake = true`。段の表の `oikakeMichi`（拠点 ID を逃げる順に並べた道。隣どうしは配置のつながりで結ぶ）と一緒に書く。判断は `src/shared/Oikake.luau`、動かすのは `ChokkoService.oikakeru`。書かない段は今までどおり
   - 相手が（まっすぐの距離か、道のりの差で）`Config.OiteMugen.OiModori` まで近づいたら、`OiHanare` より離れるまで、まっすぐ追って戦う。離れていれば、途中で戦わずに、相手のいる側の次の拠点へ直行する（上の直行と同じ部品）。追手は 0.5 秒、強敵は 1 秒ごとに決め直す

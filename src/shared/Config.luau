@@ -5063,7 +5063,7 @@ local Config: Config = {
 			-- しといて。強い感じに」）
 			KariGanziRen = "KariGanzi",
 			KariGanziKo = "KariGanzi",
-			-- 甲賀2 の倒せない咲耶（KariSakuyaNe）は段に入れず、一緒に追って来る狐白と同じ組（KyotekiOu）の速さ（#681 の本人 2026-12-27
+			-- 甲賀2 の倒せない咲耶（KariSakuyaNe）は段に入れず、組 KyotekiOu の速さ（下の TsuyosaKumiHito。#681 の本人 2026-12-27
 			-- 「速さをあげて強さを際立たせる方向にしよう」）
 			KariGokoSai = "KariGoko",
 			KariShinraSai = "KariShinra",
@@ -5120,9 +5120,8 @@ local Config: Config = {
 			-- Binsoku と同じ。甲賀2 のシンラは 2 回ともこの組、ゴコウは 1 度目だけ（#681 の本人の依頼 2026-12-27「シンラのHPが低すぎるので
 			-- ゴコウと同じく2倍に」）
 			TairyokuNibai = { MaxHealth = 2, WalkSpeed = 1.2, KataHayasa = 1.2, KataKankaku = 1 / 1.2 },
-			-- 倒せないまま追って来る将（甲賀2 の咲耶と狐白。#673・#681 の本人の依頼 2026-12-27「速さをあげて強さを際立たせる方向にしよう」）。
-			-- 足は 30（操作キャラの歩きは 25〜27、疾走は 37.5 から。歩けば追いつかれ、当てて怯ませるか疾走すれば離せる）、型の間隔は
-			-- 0.6 倍、型の速さは 1.4 倍。体力と攻撃は変えない。どれも仮の値
+			-- ずっと追って来る将（甲賀2 の咲耶と狐白。#673・#681 の本人の依頼 2026-12-27「速さをあげて強さを際立たせる方向にしよう」）。
+			-- 型の間隔は 0.6 倍、型の速さは 1.4 倍。甲賀2 の 2 人の足・攻撃・体力は、下の TsuyosaKumiHito の値が勝つ
 			KyotekiOu = { WalkSpeed = 30 / 14, KataHayasa = 1.4, KataKankaku = 0.6 },
 			-- 逃げる相手を追う名の無い将（甲賀2 の船待ちと退き道の追手。#682 の本人の依頼 2026-12-27「なんか追ってくるのが遅かった」）。足だけ
 			-- 16.8 → 22。ほかの欄は既定の Binsoku と同じ。仮の値
@@ -5135,6 +5134,13 @@ local Config: Config = {
 			Oite = {
 				KariSakuya = { MaxHealth = 7 / 6 },
 				KariKohaku = { MaxHealth = 7 / 6 },
+			},
+			-- 甲賀2 の咲耶と狐白（#656 の本人の依頼 2026-12-28「咲耶、コハクが強すぎた。咲耶の速さを25、コハクを23ぐらいにして。通常3段は
+			-- 二人とも8%ぐらいで。ずっとついてくる分攻撃は弱め」「コハクは倒せるようにして。HP1000ぐらいで」）。攻撃は、体力 300・防御 10 の
+			-- 操作キャラが通常 3 段（威力の合計は咲耶 3.1、狐白 3.6）を全部受けて 24 減る値（士気などの補正の前）
+			KyotekiOu = {
+				KariSakuyaNe = { WalkSpeed = 25 / 14, Attack = 8.5 / 14 },
+				KariKohakuNe = { WalkSpeed = 23 / 14, Attack = 7.3 / 14, MaxHealth = 1000 / 600 },
 			},
 		},
 		-- 敵軍の上忍と首領で、部隊（Haichi.luau の tsuyosa）にもステージ（Stages.luau の shuryoTsuyosa）にも組が書かれていない時の
