@@ -3708,6 +3708,15 @@ function naibu.showSokogeki(text: string)
 	list:SetAttribute("SokogekiKaisu", kaisu.sokogekiKaisu)
 end
 
+-- 橋の封鎖で陣へ移した知らせ（#674）。どちらでもない墨の帯で、音は鳴らさない
+function naibu.showHashiTome(text: string)
+	local obi: ShiraseObiHyoji.Obi = { koho = { text }, sugata = { iro = "Futsu", hosoi = false }, namae = {} }
+	local _, title, detailLabel = showPanel(text, "", Colors.Gun[PLAYER_GUN], false, true, nil, nil, nil, nil, obi)
+	title.Position = UDim2.fromOffset(STRIPE + 10, (HEIGHT - title.Size.Y.Offset) / 2)
+	detailLabel.Visible = false
+	list:SetAttribute("SaigoHashiTome", text)
+end
+
 -- 策の成否の札（#472。ReplicatedStorage.Shared.SakuFuda）。見出し「{策の名} 成功／失敗」と、変わったことを 1 行。成功は自分の
 -- 軍の色、失敗は秘計の失敗と同じ灰色の帯。文は出す時の言語で組む。札が見えたコマで、成功は歓声・失敗は太鼓（#381。
 -- HokokuOto の Saku）。札の欄の無い段は出さない
@@ -4709,6 +4718,20 @@ function HikeiNoticeController.start()
 				ObiKanri.shirase("Kiki", nil, function()
 					naibu.showSokogeki(text)
 				end, "Sokogeki", true)
+			end
+		end)
+	end)
+	-- 橋の封鎖で陣へ移した知らせ（#674）。サーバーの HashiService が、移した本人の Player の Attribute に回数を書く（1 出撃に
+	-- 1 回）。急に景色が変わった理由なので、台詞の順番を待たずに出す
+	task.spawn(function()
+		local HashiOchi = require(ReplicatedStorage.Shared.HashiOchi)
+		local jibun = game:GetService("Players").LocalPlayer
+		jibun:GetAttributeChangedSignal(HashiOchi.SHIRASE_ATTRIBUTE):Connect(function()
+			if jibun:GetAttribute(HashiOchi.SHIRASE_ATTRIBUTE) ~= nil and GekihaHyoji.isActive() then
+				local text = Moji.get("HashiTome.Shirase")
+				ObiKanri.shirase("Kiki", nil, function()
+					naibu.showHashiTome(text)
+				end, "HashiTome", true)
 			end
 		end)
 	end)

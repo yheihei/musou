@@ -31,3 +31,18 @@ test("川を渡る道だけを拾い、向こう岸の端を橋向こうの陣�
 	expect(mukou).toBe("Jin")
 	expect(HashiOchi.okuOf(jin, KAWA, 50)).toEqual({ x = 0, z = -150 })
 end)
+
+test("橋の口の向こう岸の縁を塞ぐ。橋の側の人だけが負になる", function()
+	local kawa = {
+		{ x = -110, z = 0, sizeX = 180, sizeZ = 60 },
+		{ x = 110, z = 0, sizeX = 180, sizeZ = 60 },
+	}
+	local tome = HashiOchi.tomeOf(kawa, HONJIN)
+	expect(tome).toEqual({ x = 0, z = -30, haba = 40, ux = 1, uz = 0, nx = 0, nz = -1 })
+	if tome then
+		expect(HashiOchi.okuyukiOf(tome, 5, -32)).toBe(2)
+		expect(HashiOchi.okuyukiOf(tome, 5, 40)).toBe(-70)
+	end
+	-- 橋の口の無い川は塞がない
+	expect(HashiOchi.tomeOf(KAWA, HONJIN)).toBe(nil)
+end)

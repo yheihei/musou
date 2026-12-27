@@ -13,6 +13,9 @@ local Kawa = require("./Kawa")
 
 local HashiOchi = {}
 
+-- 橋の封鎖（#674）で陣へ移した人への知らせ。サーバーが、本人の Player にこの名前の Attribute で回数を書く
+HashiOchi.SHIRASE_ATTRIBUTE = "HashiTomeShirase"
+
 -- 移す先。Jin は橋向こうの陣、Oku は陣の奥、Kishi は守っている手前の拠点
 export type Saki = "Jin" | "Oku" | "Kishi"
 
@@ -95,6 +98,55 @@ function HashiOchi.waOf(naka: Butai.Point, index: number, kazu: number, hankei: 
 	end
 	local kaku = (index - 1) / kazu * 2 * math.pi
 	return { x = naka.x + math.cos(kaku) * hankei, z = naka.z + math.sin(kaku) * hankei }
+end
+
+-- 橋を塞ぐ所。(x, z) は橋の口の、向こう岸の縁の真ん中、haba は口の幅、(ux, uz) は縁に沿った向き、(nx, nz) は向こう岸への向き
+export type Tome = { x: number, z: number, haba: number, ux: number, uz: number, nx: number, nz: number }
+
+-- 橋の所で分けた川 kawa の、最初の空き（橋の口）の、基準の点 kijun から見て向こう岸の縁。空きが無ければ nil
+function HashiOchi.tomeOf(kawa: { Kawa.Shikaku }, kijun: Butai.Point): Tome?
+	for _, zentai in Kawa.tsunagu(kawa) do
+		local yoko = zentai.sizeX >= zentai.sizeZ
+		local kukan: { { number } } = {}
+		for _, shikaku in kawa do
+			if Kawa.naka({ zentai }, shikaku.x, shikaku.z) then
+				local naka = if yoko then shikaku.x else shikaku.z
+				local hankei = (if yoko then shikaku.sizeX else shikaku.sizeZ) / 2
+				table.insert(kukan, { naka - hankei, naka + hankei })
+			end
+		end
+		table.sort(kukan, function(a, b)
+			return a[1] < b[1]
+		end)
+		for index = 2, #kukan do
+			local hajime, owari = kukan[index - 1][2], kukan[index][1]
+			if owari <= hajime then
+				continue
+			end
+			local naka, haba = (hajime + owari) / 2, owari - hajime
+			if yoko then
+				local muki = if kijun.z > zentai.z then -1 else 1
+				local fuchi = zentai.z + muki * zentai.sizeZ / 2
+				return { x = naka, z = fuchi, haba = haba, ux = 1, uz = 0, nx = 0, nz = muki }
+			end
+			local muki = if kijun.x > zentai.x then -1 else 1
+			return {
+				x = zentai.x + muki * zentai.sizeX / 2,
+				z = naka,
+				haba = haba,
+				ux = 0,
+				uz = 1,
+				nx = muki,
+				nz = 0,
+			}
+		end
+	end
+	return nil
+end
+
+-- 点 (x, z) が、塞いだ縁から向こう岸へどれだけ入っているか（スタッド。負なら橋か手前の側）
+function HashiOchi.okuyukiOf(tome: Tome, x: number, z: number): number
+	return (x - tome.x) * tome.nx + (z - tome.z) * tome.nz
 end
 
 -- 点の並びをたどる長さ

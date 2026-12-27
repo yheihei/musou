@@ -146,6 +146,8 @@ local gyo: { { string } } = {
 	{ "RaishuNotice.Title", "{name}から増援が来襲！", "Reinforcements incoming from {name}!" },
 	-- 総攻撃の知らせ（Sokogeki.luau。敵軍が総攻撃を始めた時に足元の帯へ出す）
 	{ "Sokogeki.Title", "敵軍が総攻撃を開始！", "Enemy all-out attack!" },
+	-- 橋の封鎖で陣へ移した知らせ（#674。HashiService）
+	{ "HashiTome.Shirase", "橋は封鎖中！ 対岸の陣へ移った", "Bridge sealed! Moved to the far camp" },
 	{ "ShikiNotice.Josho.Title.Teki", "敵の士気が上昇！", "Enemy morale rose!" },
 	{ "ShikiNotice.Josho.Title.Mikata", "味方の士気が上昇！", "Allied morale rose!" },
 	{ "ShikiNotice.Saikocho.Title.Teki", "敵の士気は最高潮！", "Enemy morale at its peak!" },

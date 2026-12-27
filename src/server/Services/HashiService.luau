@@ -15,9 +15,14 @@
 --   画面でも落ちたまま）。橋の Model の Attribute Ochita は、勝った後のシーンの Kuzusu が、もう落ちた橋を落とし直さないための印
 -- - 橋の Model が無い区画（灰箱）は、見た目を飛ばして、人の移動と壁だけを替える
 -- - 戦闘が終わっても落ちたまま。元へ戻すのは、待機中に戻った時と、出撃の始め
+-- - 橋の封鎖（段の欄 hashiTome。#674）: 番の間、橋の口の向こう岸の縁に、出撃メンバーだけを止める板と、俵・逆茂木・縄の見た目を
+--   置く（HashiTome.luau）。橋の上と手前の岸にいるメンバーは、Tome.Kankaku 秒ごとの見回りで陣へ移す（爆ぜる時と同じ移し方）。
+--   移した人には、1 出撃に 1 回だけ理由を知らせる（本人の Attribute HashiOchi.SHIRASE_ATTRIBUTE。HikeiNoticeController が帯に
+--   出す）。待っている橋（machi）が爆ぜるまでは、段が替わっても外さない。段が飛んだ・戦闘が終わった時は外す
 -- - 今の段の欄 saishutsugeki を、再出撃を絞る拠点として SaishutsugekiService へ渡す（窓口の SetShiteiSaishutsugeki で差し替え）
 
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Butai = require(ReplicatedStorage.Shared.Butai)
@@ -31,7 +36,9 @@ local Kawa = require(ReplicatedStorage.Shared.Kawa)
 local KukakuDogu = require(ReplicatedStorage.Shared.KukakuDogu)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
+local Push = require(script.Parent.Parent.Combat.Push)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local HashiTome = require(script.Parent.Parent.HashiTome)
 local ButaiService = require(script.Parent.ButaiService)
 local DankaiService = require(script.Parent.DankaiService)
 local GeninKotaiService = require(script.Parent.GeninKotaiService)
@@ -79,6 +86,24 @@ local motoList: { Moto } = {}
 local kiroku: Kiroku? = nil
 -- 窓口の SetShiteiSaishutsugeki で決めた、再出撃を絞る拠点
 local shiteiOverride: string? = nil
+
+-- 橋の封鎖（#674）。kawa は 1 枚につないだ川、jin ははみ出した人を移す拠点が段に無い時の陣
+type TomeIma = {
+	stageId: string,
+	tome: HashiOchi.Tome,
+	kawa: { Kawa.Shikaku },
+	kijun: Butai.Point,
+	jin: string?,
+	folder: Folder,
+}
+local tomeIma: TomeIma? = nil
+-- 塞げなかったステージ（同じ警告をくり返さない）
+local tomeDame: string? = nil
+-- 窓口の SetHashiTome の差し替え（nil なら段の欄のまま）
+local tomeOverride: boolean? = nil
+-- この出撃で、移した理由を知らせた人と、移した記録
+local tomeShirase: { [Player]: boolean } = {}
+local tomeUtsushi: { string } = {}
 
 local function kukakuOf(stageId: string?): string?
 	local stage = Stages.get(stageId)
@@ -171,6 +196,104 @@ local function playerWoUtsusu(player: Player, index: number, jin: string, naka: 
 	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	return true
+end
+
+-- 封鎖の板と見た目を外す
+local function tomeHazusu()
+	local placed = tomeIma
+	if placed then
+		tomeIma = nil
+		placed.folder:Destroy()
+	end
+end
+
+-- 封鎖の板と見た目を置く
+local function tomeOku(stageId: string)
+	if tomeDame == stageId then
+		return
+	end
+	local kijun = honjinOf()
+	local tome = if kijun then HashiOchi.tomeOf(KukakuService.kawaOf(stageId, false), kijun) else nil
+	if not kijun or not tome then
+		tomeDame = stageId
+		warn(
+			`[HashiOchi] {stageId} に、橋の所で分けた川か味方の本陣が無いので、橋を塞げなかった`
+		)
+		return
+	end
+	local kawa = KukakuService.kawaOf(stageId, true)
+	local _, mukou = HashiOchi.wataruOf(kawa, kijun, michiList())
+	tomeIma = {
+		stageId = stageId,
+		tome = tome,
+		kawa = kawa,
+		kijun = kijun,
+		jin = mukou,
+		folder = HashiTome.oku(tome),
+	}
+end
+
+-- 橋の上と手前の岸にいるメンバーを、陣へ移す
+local function tomeMimawari(placed: TomeIma)
+	local jin = shiteiOverride or DankaiService.saishutsugekiOf() or placed.jin
+	local naka = if jin then KyotenService.centerOf(jin) else nil
+	if not jin or not naka then
+		return
+	end
+	local sumi: { Vector3 } = {}
+	for index, player in StageService.getMembers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if not root or not humanoid or humanoid.Health <= 0 then
+			continue
+		end
+		local x, z = root.Position.X, root.Position.Z
+		if
+			HashiOchi.okuyukiOf(placed.tome, x, z) >= -Config.HashiOchi.Tome.Yohaku
+			or Kawa.doko(placed.kawa, placed.kijun, x, z) == "Mukou"
+		then
+			continue
+		end
+		Push.stop(root)
+		if not playerWoUtsusu(player, index, jin, naka, sumi) then
+			continue
+		end
+		table.insert(tomeUtsushi, `{player.Name}:{math.round(x)},{math.round(z)}`)
+		if not tomeShirase[player] then
+			tomeShirase[player] = true
+			local mae = player:GetAttribute(HashiOchi.SHIRASE_ATTRIBUTE)
+			player:SetAttribute(HashiOchi.SHIRASE_ATTRIBUTE, (if type(mae) == "number" then mae else 0) + 1)
+		end
+	end
+end
+
+-- 封鎖を、今の段に合わせて置く・外す・見回る（Tome.Kankaku 秒ごと）
+local function tomeMinaosu()
+	local stageId = StageService.getStage()
+	if not stageId or StageService.getPhase() ~= "Battle" or KukakuService.hashiOchitaKa(stageId) then
+		tomeHazusu()
+		return
+	end
+	local fusagu = tomeOverride
+	if fusagu == nil then
+		-- 落ちる予定が済むまでは、段が替わっても外さない
+		fusagu = DankaiService.hashiTomeKa() or (tomeIma ~= nil and machi ~= nil)
+	end
+	if not fusagu then
+		tomeHazusu()
+		return
+	end
+	if tomeIma and tomeIma.stageId ~= stageId then
+		tomeHazusu()
+	end
+	if not tomeIma then
+		tomeOku(stageId)
+	end
+	local placed = tomeIma
+	if placed then
+		tomeMimawari(placed)
+	end
 end
 
 -- 橋の上と手前の岸の人を移す（冒頭のコメントの 2）。kawa はつないだ川
@@ -365,6 +488,8 @@ local function hazeru(stageId: string, jin: string)
 	r.kotai, r.modoshi = GeninKotaiService.kishiNaosu(zenbu)
 	r.naoshita = HoshinService.kishiNaosu()
 	ShogaiService.kawaNaosu()
+	-- 川の壁が 1 枚につながったので、封鎖はもう要らない
+	tomeHazusu()
 	buhinWoKesu(model)
 	local narabi = {}
 	for _, shikaku in kawa do
@@ -425,6 +550,7 @@ function HashiService.modosu()
 	kai += 1
 	machi = nil
 	kiroku = nil
+	tomeHazusu()
 	for _, moto in motoList do
 		moto.buhin.Transparency = moto.transparency
 		moto.buhin.CanCollide = moto.canCollide
@@ -502,6 +628,14 @@ local function dump(): string
 		buhin = #motoList,
 		kawa = KukakuService.kawaOf(stageId),
 		wataru = fusagi,
+		tome = {
+			dan = DankaiService.hashiTomeKa(),
+			override = tomeOverride,
+			oita = tomeIma ~= nil,
+			ichi = if tomeIma then tomeIma.tome else nil,
+			buhin = if tomeIma then #tomeIma.folder:GetDescendants() else nil,
+			utsushi = tomeUtsushi,
+		},
 		shitei = HashiService.shiteiOf(),
 		shiteiOverride = shiteiOverride,
 		kishi = kishi,
@@ -515,8 +649,24 @@ local function registerDebugCommands()
 		"",
 		"橋の様子（#666）を JSON で返す。ochita は落ちているか、machi は爆ぜるまでの残りの秒と人を移す拠点、model は区画の橋の部品の数"
 			.. "（無ければ灰箱）、kawa は今の川の四角、wataru は川を渡るつながりと通れない軍、shitei は再出撃を絞る拠点、kishi は"
-			.. "今どちらの岸（Kochira は味方の本陣の側・Kawa は川の上・Mukou は向こう）に誰がいるか、kiroku は爆ぜた時に移した人",
+			.. "今どちらの岸（Kochira は味方の本陣の側・Kawa は川の上・Mukou は向こう）に誰がいるか、kiroku は爆ぜた時に移した人、"
+			.. "tome は封鎖（dan は今の段の欄、oita は板があるか、ichi は塞いだ所と向き、utsushi は陣へ移した人と元の位置）",
 		dump
+	)
+	DebugCommand.register(
+		"SetHashiTome",
+		"<on|off|default>",
+		"橋の封鎖（#674）を、段の欄 hashiTome の代わりに付け外しする（default で段の欄に戻す）。待機中に戻るか出撃し直すと外れる。"
+			.. "様子は DumpHashi の tome",
+		function(atai)
+			if atai ~= "on" and atai ~= "off" and atai ~= "default" then
+				return "on off default"
+			end
+			tomeOverride = if atai == "default" then nil else atai == "on"
+			tomeDame = nil
+			tomeMinaosu()
+			return `Ok {atai} {tomeIma ~= nil}`
+		end
 	)
 	DebugCommand.register(
 		"OtosuHashi",
@@ -571,17 +721,36 @@ function HashiService.start()
 		return `{danId}:{tostring(jin)}`
 	end)
 	SaishutsugekiService.setShiteiProvider(HashiService.shiteiOf)
-	StageService.started:Connect(function(_info: StageService.StartInfo)
+	local function hajimeNiModosu()
 		shiteiOverride = nil
+		tomeOverride = nil
+		tomeDame = nil
+		table.clear(tomeShirase)
+		table.clear(tomeUtsushi)
 		HashiService.modosu()
-	end)
+	end
+	StageService.started:Connect(hajimeNiModosu)
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
+		if next ~= "Battle" then
+			tomeHazusu()
+		end
 		if next == "Lobby" then
-			shiteiOverride = nil
-			HashiService.modosu()
+			hajimeNiModosu()
 		elseif next ~= "Battle" and machi then
 			-- 待つ間に戦闘が終わったら落とさない（勝った後のシーンの橋に任せる）
 			HashiService.modosu()
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		tomeShirase[player] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Config.HashiOchi.Tome.Kankaku)
+			local ok, err = pcall(tomeMinaosu)
+			if not ok then
+				warn(`[HashiOchi] 橋の封鎖の見回りに失敗した: {err}`)
+			end
 		end
 	end)
 end

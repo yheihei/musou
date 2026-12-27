@@ -1672,6 +1672,19 @@ export type HashiOchiSection = {
 	KishiYohaku: number,
 	Oto: string,
 	Hibana: { Kazu: number, Rate: number, Hayasa: { number }, Okisa: number, Byo: { number } },
+	Tome: {
+		Kankaku: number,
+		Atsusa: number,
+		Kasane: number,
+		Shita: number,
+		Takasa: number,
+		Yohaku: number,
+		Kuchi: number,
+		Dogu: { { Na: string, Yoko: number } },
+		Kui: { Takasa: number, Futosa: number },
+		Nawa: { Takasa: { number }, Futosa: number, Tarumi: number },
+		Kemuri: number,
+	},
 }
 
 export type EventSceneMachiSection = {
@@ -12650,6 +12663,30 @@ local Config: Config = {
 		Oto = "OugiKaton", -- 爆ぜる音（Sounds.luau の名前）
 		-- 火花の予兆。Kazu は火花を出す所の数、Rate は 1 か所の 1 秒の粒の数、Hayasa は飛ぶ速さ、Okisa は粒の大きさ、Byo は残る秒
 		Hibana = { Kazu = 6, Rate = 45, Hayasa = { 10, 22 }, Okisa = 0.55, Byo = { 0.35, 0.8 } },
+		-- 橋の封鎖（段の欄 hashiTome。#674）。板は橋の口の、向こう岸の縁に置く。Kankaku は見回りの間（秒）、Atsusa は板の厚み、
+		-- Kasane は川の壁へ重ねる幅、Shita・Takasa は橋の面から下と上へ伸ばす長さ、Yohaku は縁から橋の側へこれより出た人を
+		-- 移す（スタッド）
+		Tome = {
+			Kankaku = 0.5,
+			Atsusa = 4,
+			Kasane = 2,
+			Shita = 14,
+			Takasa = 60,
+			Yohaku = 1.5,
+			-- 真ん中の口の幅（将と兵が通る。縄を張る）と、口の両側に並べる置物（Iga3Komono の DOGU の名前）。Yoko は橋の真ん中から
+			-- の距離で、左右に 1 つずつ置く。篝火のほかは人の胸までの物だけにする（向こう岸と夕陽を隠さない）
+			Kuchi = 8,
+			Dogu = {
+				{ Na = "Tawara2", Yoko = 6.1 },
+				{ Na = "Sakamogi", Yoko = 11.2 },
+				{ Na = "Tawara2", Yoko = 16.3 },
+				{ Na = "KagaribiHi", Yoko = 19.4 },
+			},
+			-- 口の両側の杭と、杭に渡す縄（Takasa は橋の面からの高さの並び、Tarumi は真ん中のたるみ）
+			Kui = { Takasa = 3.1, Futosa = 0.5 },
+			Nawa = { Takasa = { 1.5, 2.5 }, Futosa = 0.22, Tarumi = 0.35 },
+			Kemuri = 4, -- 出る時の土煙を並べる数
+		},
 	},
 
 	-- イベントシーンの寄せたショット（#415 の PM判断 2026-12-09 17:10 の side④。シーンの欄 yori。EventScenes.yoriOf）。

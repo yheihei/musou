@@ -149,6 +149,14 @@ function DankaiService.imaOf(): string?
 	return if dan then dan.id else nil
 end
 
+-- 今の段の間、区画の橋を塞ぐか（欄 hashiTome。#674）
+function DankaiService.hashiTomeKa(): boolean
+	local ima = state
+	local teigi = if ima then Dankai.get(ima.stageId) else nil
+	local dan = if ima and teigi then teigi.dan[ima.ima] else nil
+	return dan ~= nil and dan.hashiTome == true
+end
+
 -- 段 danId（省くと今の段）の間の再出撃を絞る拠点（欄 saishutsugeki。#666）。欄が無いか、段が無ければ nil
 function DankaiService.saishutsugekiOf(danId: string?): string?
 	local ima = state
