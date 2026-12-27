@@ -165,6 +165,8 @@ local SETTEI: Iga4Jin.JinSettei = {
 	honoo = Koga2Jin.HONOO_MAX,
 	akari = Koga2Jin.AKARI_MAX,
 	tane = 659,
+	-- 大櫓の垂れ幕（区画のほかの幕と同じ甲賀の緑）
+	monKuran = "Koga",
 	-- 関門は、炎の無い軽い櫓門。布は、先の拠点を取った軍の色と紋に替わる
 	mon = { Seki1 = "Kido", Seki2 = "Kido", Seki3 = "Kido" },
 	monKyoten = true,

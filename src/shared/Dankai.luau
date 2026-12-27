@@ -239,7 +239,7 @@ export type Koka = {
 		| "JoninHanareru"
 		-- FuneTsuku: 船が ichi に着き、離れていた将 jonin がその上に立つ（#668。FuneService）
 		| "FuneTsuku"
-		-- FuneNoru: 将 jonin が船へ向かい、船の上に立つ（#668。FuneService）
+		-- FuneNoru: 将 jonin が船へ向かい、船の上に立つ（#668。FuneService）。欄 ichi があれば、その点を通ってから船へ向かう
 		| "FuneNoru",
 	-- この効果を起こす条件（#405。冒頭の「条件つきの効果」）。省くと、段が成功でも失敗でも起こす
 	moshi: Moshi?,
@@ -951,7 +951,7 @@ local definitions: { [string]: Teigi } = {
 				id = "Goryu",
 				mokuhyo = "DankaiKoga2Goryu",
 				serifuSaki = true,
-				joken = { shurui = "Totatsu", kyoten = "HashiMukou", matsuByo = 6 },
+				joken = { shurui = "Totatsu", kyoten = "HashiMukou", matsuByo = 12 },
 				saishutsugeki = "HashiMukou",
 				hashiTome = true,
 				koka = {
@@ -1112,7 +1112,12 @@ local definitions: { [string]: Teigi } = {
 				koka = {
 					{ shurui = "Seiatsu", gun = "Mikatagun", kyoten = "Kawa3" },
 					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa3" },
-					{ shurui = "FuneNoru", jonin = { "KariUkaKo", "KariOtoKo" } },
+					-- 渡し場の陣の真ん中を通る（岩間の陣から岸へまっすぐ走ると、関の壁に当たる）
+					{
+						shurui = "FuneNoru",
+						jonin = { "KariUkaKo", "KariOtoKo" },
+						ichi = { kyoten = "Kawa3", zure = { x = 0, z = 0 } },
+					},
 					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{
 						shurui = "Serifu",

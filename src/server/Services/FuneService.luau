@@ -66,7 +66,7 @@ type Watashi = {
 type Jotai = "Hashiru" | "Hanareta" | "Kishihe" | "Notta"
 type Hito = {
 	jotai: Jotai,
-	-- 目指す点（省くと、船の着いた岸）
+	-- 目指す点（省くと、船の着いた岸）。船に乗りに走る将（Kishihe）では先に通る点で、通ったら消えて船の着いた岸へ向かう
 	ichi: Butai.Point?,
 	-- 走るのをやめる時刻
 	made: number,
@@ -341,6 +341,18 @@ local function hitoSusumeru(id: string, hito: Hito, now: number)
 		return
 	end
 	local mezasu = mezasuOf(id)
+	if hito.jotai == "Kishihe" and hito.ichi and f and now < hito.made then
+		-- 通る点に着いたか、もうその点より岸に近ければ、岸へ
+		local jonin = JoninService.get(id)
+		local kishi = f.ichi
+		if
+			tsuitaKa(id, hito.ichi)
+			or (jonin and Butai.distance(jonin.position, kishi) <= Butai.distance(hito.ichi, kishi))
+		then
+			hito.ichi = nil
+		end
+		return
+	end
 	local owari = now >= hito.made or (mezasu ~= nil and tsuitaKa(id, mezasu))
 	if not owari then
 		return

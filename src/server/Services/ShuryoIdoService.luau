@@ -73,14 +73,24 @@ function ShuryoIdoService.hajimeru(gun: string, kyotenId: string): boolean
 	local mae = idoOf[shuryo]
 	local ichi = if mae then mae.ichi else { x = jonin.position.x, z = jonin.position.z }
 	local saki = { x = center.x, z = center.z }
-	-- 前の移動の途中なら、残りの道でなく、向かっていた拠点からのつながりで向かい直す（通り過ぎた経由点へは戻らない）
 	local moto = if mae then mae.kyoten else jonin.kyoten
-	local motoCenter = KyotenService.centerOf(moto)
-	local michi = keiyutenOf(moto, kyotenId)
-	if motoCenter and #michi > 0 then
-		michi = Butai.keiyutenAhead({ x = motoCenter.x, z = motoCenter.z }, michi, saki, ichi)
+	local michi: { Butai.Point }
+	if mae and #mae.michi > 0 then
+		-- 前の移動の途中なら、残りの点（最後が前の拠点の中心）を通ってから次へ向かう。まっすぐ向かうと、間の関門の壁に当たって
+		-- 止まる（甲賀2 の退き道で、前の段が早く済んだ時。#678）
+		michi = table.clone(mae.michi)
+		if kyotenId ~= mae.kyoten then
+			table.move(keiyutenOf(moto, kyotenId), 1, 100, #michi + 1, michi)
+			table.insert(michi, saki)
+		end
+	else
+		local motoCenter = KyotenService.centerOf(moto)
+		michi = keiyutenOf(moto, kyotenId)
+		if motoCenter and #michi > 0 then
+			michi = Butai.keiyutenAhead({ x = motoCenter.x, z = motoCenter.z }, michi, saki, ichi)
+		end
+		table.insert(michi, saki)
 	end
-	table.insert(michi, saki)
 	idoOf[shuryo] = { kyoten = kyotenId, michi = michi, ichi = ichi, at = os.clock() }
 	return true
 end
