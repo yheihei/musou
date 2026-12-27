@@ -848,6 +848,25 @@ local definitions: { [string]: Haichi } = {
 				tsuyosa = "KyotekiOu",
 				deruZure = { x = 0, z = 10 },
 			},
+			-- 退き道の関で待つ、2 度目のゴコウとシンラ（#678）。前の段が済むと出る
+			{
+				id = "TekiGokoSai",
+				gun = "Tekigun",
+				jonin = "KariGokoSai",
+				hoshin = "Boei",
+				kyoten = "Kawa2",
+				machi = true,
+				yobiheiNashi = true,
+			},
+			{
+				id = "TekiShinraSai",
+				gun = "Tekigun",
+				jonin = "KariShinraSai",
+				hoshin = "Boei",
+				kyoten = "Kawa3",
+				machi = true,
+				yobiheiNashi = true,
+			},
 		},
 		shikenMejirushi = {
 			kukakuSizeX = 1000,

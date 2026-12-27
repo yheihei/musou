@@ -969,8 +969,8 @@ local definitions: { [string]: Teigi } = {
 					{
 						shurui = "JoninHanareru",
 						jonin = { "KariKongaKo" },
-						-- 川べりを東の山ぎわまで
-						ichi = { kyoten = "HashiMukou", zure = { x = 122, z = 70 } },
+						-- 川べりを東の関の手前まで
+						ichi = { kyoten = "HashiMukou", zure = { x = 95, z = 65 } },
 						okure = 14,
 					},
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
@@ -1022,7 +1022,8 @@ local definitions: { [string]: Teigi } = {
 					},
 				},
 			},
-			-- 3 つ目は倒せない 2 人を引きつけてしのぐ（咲耶は岩爺へ、狐白はプレイヤーへ。下の kyoteki の ou）→ 船が着く
+			-- 3 つ目は倒せない 2 人を引きつけてしのぐ（咲耶は岩爺へ、狐白はプレイヤーへ。下の kyoteki の ou）→ 船は橋の残骸で陣へ着けられず、
+			-- 東の渡し場に着く。1 つ目の関が開き、追手の出し足しは止まる
 			{
 				id = "Funamachi3",
 				mokuhyo = "DankaiKoga2Funamachi3",
@@ -1035,32 +1036,106 @@ local definitions: { [string]: Teigi } = {
 					{
 						shurui = "FuneTsuku",
 						jonin = { "KariKongaKo" },
-						ichi = { kyoten = "HashiMukou", zure = { x = 75, z = 75 } },
+						ichi = { kyoten = "Kawa3", zure = { x = 0, z = 49 } },
 					},
+					{ shurui = "MonAkeru", mon = "Seki1" },
+					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
+					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
+					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+					{
+						shurui = "Serifu",
+						narabi = {
+							{ speaker = "KariKongaKo", hyojo = "Ikari", id = "Koga2Fune2" },
+							{ speaker = "KariOtoKo", hyojo = "Yorokobi", id = "Koga2Seki1" },
+						},
+					},
+				},
+			},
+			-- 6〜8 川沿いの退き道（本人 2026-12-27「橋から船に向かうまでも3拠点ぐらい経てほしい。またそこで関門が設けられており、シンラや
+			-- ゴコウが再登場してほしい」）。プレイヤーが関の先を切り開き、岩爺・宇迦・於兎は 1 つ手前の拠点まで来て待つ。再出撃もその拠点。
+			-- 後ろの関は閉じないので、咲耶と狐白が遅れて追って来る（下の kyoteki の ou）
+			-- 6 1 つ目の関を抜けて川辺の陣を落とす → 2 つ目の関が開き、岩間の陣にゴコウが出る
+			{
+				id = "Seki1",
+				mokuhyo = "DankaiKoga2Seki1",
+				serifuSaki = true,
+				joken = { shurui = "Seiatsu", kyotenList = { "Kawa1" } },
+				saishutsugeki = "HashiMukou",
+				mamoruKyoten = { "HashiMukou" },
+				koka = {
+					{ shurui = "Shutsugen", butai = { "TekiGokoSai" } },
+					{ shurui = "MonAkeru", mon = "Seki2" },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa1" },
+					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa1" },
+					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
+					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
+					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+					{
+						shurui = "Serifu",
+						narabi = { { speaker = "KariGokoSai", hyojo = "Yorokobi", id = "Koga2GokoSai1" } },
+					},
+				},
+			},
+			-- 7 ゴコウを退ける → 岩間の陣が味方の物になり、3 つ目の関が開いて、渡し場の陣にシンラが出る
+			{
+				id = "Seki2",
+				mokuhyo = "DankaiKoga2Seki2",
+				serifuSaki = true,
+				joken = { shurui = "JoninGekiha", jonin = "KariGokoSai" },
+				gekihaSugu = true,
+				saishutsugeki = "Kawa1",
+				mamoruKyoten = { "Kawa1" },
+				koka = {
+					{ shurui = "Seiatsu", gun = "Mikatagun", kyoten = "Kawa2" },
+					{ shurui = "Shutsugen", butai = { "TekiShinraSai" } },
+					{ shurui = "MonAkeru", mon = "Seki3" },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa2" },
+					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa2" },
+					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
+					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
+					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+					{
+						shurui = "Serifu",
+						narabi = { { speaker = "KariShinraSai", hyojo = "Tsujo", id = "Koga2ShinraSai1" } },
+					},
+				},
+			},
+			-- 8 シンラを退ける → 渡し場の陣が味方の物になり、宇迦と於兎が船に乗る。岩爺が残って、先に行けと言う
+			{
+				id = "Seki3",
+				mokuhyo = "DankaiKoga2Seki3",
+				serifuSaki = true,
+				joken = { shurui = "JoninGekiha", jonin = "KariShinraSai" },
+				gekihaSugu = true,
+				saishutsugeki = "Kawa2",
+				mamoruKyoten = { "Kawa2" },
+				koka = {
+					{ shurui = "Seiatsu", gun = "Mikatagun", kyoten = "Kawa3" },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa3" },
 					{ shurui = "FuneNoru", jonin = { "KariUkaKo", "KariOtoKo" } },
 					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{
 						shurui = "Serifu",
 						narabi = {
-							{ speaker = "KariKongaKo", hyojo = "Yorokobi", id = "Koga2Fune2" },
-							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Saki", at = 5.5 },
-							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Watari2", at = 5.5 },
+							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Saki", at = 4 },
+							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Watari2", at = 4 },
 						},
 					},
 				},
 			},
-			-- 6 乗船: 船着き場に着く → 勝ち。もう船のそばにいても、岩爺の「先に行け！」が出るまでは済まない
+			-- 9 乗船: 船着き場に着く → 勝ち。もう船のそばにいても、岩爺の「先に行け！」が出るまでは済まない
 			{
 				id = "Jousen",
 				mokuhyo = "DankaiKoga2Jousen",
+				serifuSaki = true,
 				joken = {
 					shurui = "Totatsu",
-					kyoten = "HashiMukou",
-					zure = { x = 75, z = 75 },
+					kyoten = "Kawa3",
+					zure = { x = 0, z = 49 },
 					matsuByo = 18,
 				},
-				saishutsugeki = "HashiMukou",
-				mamoruKyoten = { "HashiMukou" },
+				saishutsugeki = "Kawa3",
+				mamoruKyoten = { "Kawa3" },
 			},
 		},
 		shori = "Dasshutsu",
@@ -1188,7 +1263,8 @@ local definitions: { [string]: Teigi } = {
 			},
 		},
 		-- 残り 1 分半で北から来る咲耶と狐白は倒せず、去りもしない。当たっても弾く（hajiku）。「強敵 現る」と士気の下げは咲耶の 1 回だけ。
-		-- 咲耶は岩爺を、狐白はプレイヤーを追う
+		-- 船待ちの間は咲耶が岩爺を、狐白がプレイヤーを追う。関の段からは、関が開くたびに遅れて次の拠点へ来て、2 人ともプレイヤーを追う（手早く
+		-- 抜ければ会わず、もたつくと挟まれ、船の前では必ず追いつく。岩爺を狙い続けると、見ていない所で倒れて負ける）
 		kyoteki = {
 			{
 				jonin = "KariSakuyaNe",
@@ -1198,7 +1274,10 @@ local definitions: { [string]: Teigi } = {
 				deruOto = "KyotekiDeru",
 				ou = {
 					Funamachi3 = { kyoten = "HashiMukou", nerai = "KariGanziKo" },
-					Jousen = { kyoten = "HashiMukou" },
+					Seki1 = { kyoten = "Kawa1", okure = 20 },
+					Seki2 = { kyoten = "Kawa2", okure = 25 },
+					Seki3 = { kyoten = "Kawa3", okure = 25 },
+					Jousen = { kyoten = "Kawa3", okure = 3 },
 				},
 			},
 			{
@@ -1207,7 +1286,13 @@ local definitions: { [string]: Teigi } = {
 				aura = "Kyoteki",
 				shizukaniDeru = true,
 				hajiku = true,
-				ou = { Funamachi3 = { kyoten = "HashiMukou" } },
+				ou = {
+					Funamachi3 = { kyoten = "HashiMukou" },
+					Seki1 = { kyoten = "Kawa1", okure = 20 },
+					Seki2 = { kyoten = "Kawa2", okure = 25 },
+					Seki3 = { kyoten = "Kawa3", okure = 25 },
+					Jousen = { kyoten = "Kawa3", okure = 3 },
+				},
 			},
 		},
 	},
