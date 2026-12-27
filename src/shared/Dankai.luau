@@ -1063,8 +1063,8 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
 					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
-					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa1" },
-					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa1" },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa1", chokko = true },
+					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa1", hashiru = true },
 					{
 						shurui = "Serifu",
 						narabi = {
@@ -1074,9 +1074,10 @@ local definitions: { [string]: Teigi } = {
 					},
 				},
 			},
-			-- 6〜8 川沿いの退き道（本人 2026-12-27「橋から船に向かうまでも3拠点ぐらい経てほしい。またそこで関門が設けられており、シンラや
-			-- ゴコウが再登場してほしい」）。プレイヤーが関の先を切り開き、岩爺・宇迦・於兎は 1 つ手前の拠点まで来て待つ。再出撃もその拠点。
-			-- 後ろの関は閉じないので、咲耶と狐白が遅れて追って来る（下の kyoteki の ou）
+			-- 6〜8 退き道（本人 2026-12-27「橋から船に向かうまでも3拠点ぐらい経てほしい。またそこで関門が設けられており、シンラや
+			-- ゴコウが再登場してほしい」）。関が開くたびに、岩爺・宇迦・於兎もプレイヤーと一緒に次の敵の拠点へ走る（#682 の本人
+			-- 2026-12-27「一緒に逃げる感じを出したい」）。再出撃は 1 つ手前の拠点。後ろの関は閉じないので、咲耶と狐白、名の無い追手が追い続ける
+			-- （下の oikakeMichi・kyoteki の ou・oiteMugen の danGoto）
 			-- 6 1 つ目の関を抜けて川辺の陣を落とす → 2 つ目の関が開き、岩間の陣にゴコウが出る
 			{
 				id = "Seki1",
@@ -1091,49 +1092,47 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
 					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
-					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa2" },
-					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa2" },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa2", chokko = true },
+					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa2", hashiru = true },
 					{
 						shurui = "Serifu",
 						narabi = { { speaker = "KariGokoSai", hyojo = "Yorokobi", id = "Koga2GokoSai1" } },
 					},
 				},
 			},
-			-- 7 ゴコウを退ける → 岩間の陣が味方の物になり、3 つ目の関が開いて、渡し場の陣にシンラが出る
+			-- 7 岩間の陣を落とし、ゴコウを退ける → 3 つ目の関が開いて、渡し場の陣にシンラが出る
 			{
 				id = "Seki2",
 				mokuhyo = "DankaiKoga2Seki2",
 				serifuSaki = true,
-				joken = { shurui = "JoninGekiha", jonin = "KariGokoSai" },
+				joken = { shurui = "Seiatsu", kyotenList = { "Kawa2" }, jonin = "KariGokoSai" },
 				gekihaSugu = true,
 				saishutsugeki = "Kawa1",
 				mamoruKyoten = { "HashiMukou", "Kawa1" },
 				koka = {
-					{ shurui = "Seiatsu", gun = "Mikatagun", kyoten = "Kawa2" },
 					{ shurui = "Shutsugen", butai = { "TekiShinraSai" } },
 					{ shurui = "MonAkeru", mon = "Seki3" },
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
 					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
-					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa3" },
-					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa3" },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Kawa3", chokko = true },
+					{ shurui = "TaiIdo", butai = { "MikataUka", "MikataOto" }, kyoten = "Kawa3", hashiru = true },
 					{
 						shurui = "Serifu",
 						narabi = { { speaker = "KariShinraSai", hyojo = "Tsujo", id = "Koga2ShinraSai1" } },
 					},
 				},
 			},
-			-- 8 シンラを退ける → 渡し場の陣が味方の物になり、宇迦と於兎が船に乗る。岩爺が残って、先に行けと言う
+			-- 8 渡し場の陣を落とし、シンラを退ける → 宇迦と於兎が船に乗る。岩爺が残って、先に行けと言う
 			{
 				id = "Seki3",
 				mokuhyo = "DankaiKoga2Seki3",
 				serifuSaki = true,
-				joken = { shurui = "JoninGekiha", jonin = "KariShinraSai" },
+				joken = { shurui = "Seiatsu", kyotenList = { "Kawa3" }, jonin = "KariShinraSai" },
 				gekihaSugu = true,
 				saishutsugeki = "Kawa2",
 				mamoruKyoten = { "HashiMukou", "Kawa1", "Kawa2" },
 				koka = {
-					{ shurui = "Seiatsu", gun = "Mikatagun", kyoten = "Kawa3" },
 					-- 渡し場の陣の真ん中を通る（岩間の陣から岸へまっすぐ走ると、関の壁に当たる）
 					{
 						shurui = "FuneNoru",
