@@ -6,8 +6,9 @@
 --   先に片付ける（やり直しはロビーを通らない）。ロビーのフェーズへ戻ったら片付ける。プレースには保存しない
 -- - 区画の中心は区画の範囲の目印（KukakuService.bounds）の位置、床の高さは口の中心の地面（Ground.heightAt）
 -- - 壁は門ごとに口の左右の 2 枚（<門 ID>Nishi・<門 ID>Higashi）で、区画を東西に端から端まで仕切る。同じ z に並べた門は
---   1 枚の壁に口が並び、門ごとの壁は隣の門との真ん中で分ける（Mon.hashiOf。#159 の伊賀3）。扉（<門 ID>Tobira）は
---   口を塞ぐ 1 枚。どれも上が平らな板で、跳び越えられない高さ（Takasa）。両軍の個体も止める（衝突のグループは既定）
+--   1 枚の壁に口が並び、門ごとの壁は隣の門との真ん中で分ける（Mon.hashiOf。#159 の伊賀3）。配置の欄 tate の門は、東西に
+--   抜ける（壁は南北に延び、名前は <門 ID>Kita・<門 ID>Minami）。kabeHani は壁の範囲（#676。どちらも Mon.luau）。
+--   扉（<門 ID>Tobira）は口を塞ぐ 1 枚。どれも上が平らな板で、跳び越えられない高さ（Takasa）。両軍の個体も止める（衝突のグループは既定）
 -- - 扉の見た目は、配置の門の欄 mitame（Mon.mitameOf。#371）で決める。ステージ ID・門 ID では分けない
 --   - Ita: 閉じている間は当たり判定のある赤い板、開いている間は当たり判定の無い薄い緑の板
 --   - Monpi（既定）: 両開きの門扉（形は Mon.monpiOf、数値は Config.luau の Mon 節の Monpi）。閉じている間は当たりの扉を
@@ -23,7 +24,7 @@
 -- - shimeru で開いている門を閉じたら「後から閉じた門」になる（開始時から閉じている門は、開けてから閉じるまでならない）。
 --   後から閉じた門は、閉じている間:
 --   - 戦闘のフェーズの間、Kankaku 秒おきに、倒れていない出撃メンバーのうち kyotenA の側（扉の中も）にいる人を、kyotenB の側の
---     口のすぐ内側へ移す（置き去りの防止。閉じた後に外へ再出撃した人も拾う）。閉じた時にも 1 回調べる。体力と兵力は変えない
+--     口のすぐ内側へ移す（kabeHani のある門は、壁の前にいる人だけ。Mon.nokoruKa。置き去りの防止。閉じた後に外へ再出撃した人も拾う）。閉じた時にも 1 回調べる。体力と兵力は変えない
 --   - 敵軍の兵站線のつながり kyotenA-kyotenB を止める（HeitansenService.block。敵軍の部隊が外の陣へ歩いて行かないように）。
 --     味方軍の兵站線は止めない。開けたら戻す（unblock）
 -- - 開始時から閉じている門は兵站線を触らない。止めると、門の手前の敵軍の砦と攻略の部隊が本陣へ帰る道を失い、孤立した
@@ -246,10 +247,11 @@ local function monpiWoKumu(ichi: Mon.Ichi, muki: number, placed: Current): Monpi
 			part.Size = Vector3.new(buhin.sizeY, buhin.sizeX, buhin.sizeZ)
 			shime = CFrame.new(ichiV) * CFrame.Angles(0, 0, math.pi / 2)
 		elseif buhin.shurui == "Byo" then
-			-- 乳鋲は扉を貫く円柱（円柱の軸は部品の X なので、Y 軸まわりに 90 度回して Z に向ける）
+			-- 乳鋲は扉を貫く円柱（円柱の軸は部品の X なので、Y 軸まわりに 90 度回して、門の口を抜ける向きに向ける）
+			local futosa, nagasa = Mon.kyokuOf(ichi, buhin.sizeX, buhin.sizeZ)
 			part.Shape = Enum.PartType.Cylinder
-			part.Size = Vector3.new(buhin.sizeZ, buhin.sizeY, buhin.sizeX)
-			shime = CFrame.new(ichiV) * CFrame.Angles(0, math.pi / 2, 0)
+			part.Size = Vector3.new(nagasa, buhin.sizeY, futosa)
+			shime = CFrame.new(ichiV) * CFrame.Angles(0, math.pi / 2 + math.rad(Mon.yawOf(ichi)), 0)
 		else
 			part.Size = Vector3.new(buhin.sizeX, buhin.sizeY, buhin.sizeZ)
 			shime = CFrame.new(ichiV)
@@ -375,10 +377,9 @@ local function build(stageId: string)
 		end
 		-- 床の高さは口の中心の地面。見つからなければ灰箱の床の高さ（0）
 		placed.yuka = Ground.heightAt(chushin.X + ichi.x, chushin.Z + ichi.z) or 0
-		local kabe = Mon.kabeOf(ichi, mejirushi.kukakuSizeX, list)
+		local kabe = Mon.kabeOf(ichi, mejirushi, list)
 		for index, shikaku in kabe do
-			local nishi = shikaku.x < ichi.x
-			local part = newPart(`{ichi.id}{if nishi then "Nishi" else "Higashi"}`, shikaku, placed)
+			local part = newPart(Mon.kabeNameOf(ichi, shikaku), shikaku, placed)
 			part.Color = colorOf(Config.Mon.KabeColor)
 			part:SetAttribute("Mon", ichi.id)
 			part:SetAttribute("Bango", index)
@@ -421,7 +422,7 @@ local function utsusu(placed: Current, jotai: Jotai)
 			continue
 		end
 		local position = root.Position
-		if Mon.gawaOf(ichi, jotai.muki, position.Z - placed.chushinZ) ~= "A" then
+		if not Mon.nokoruKa(ichi, jotai.muki, position.X - placed.chushinX, position.Z - placed.chushinZ) then
 			continue
 		end
 		local x, z = Mon.utsusuSakiOf(ichi, jotai.muki, bango)
@@ -535,11 +536,14 @@ function MonService.tojitaOf(): { IkikiTobi.Mon }
 		end
 		local ichi = jotai.ichi
 		local tobira = jotai.tobira
+		local kabe = Mon.sekaiOf(ichi, placed.chushinX, placed.chushinZ)
 		table.insert(list, {
 			id = ichi.id,
-			x = placed.chushinX + ichi.x,
-			z = placed.chushinZ + ichi.z,
+			x = kabe.x,
+			z = kabe.z,
 			haba = ichi.haba,
+			tate = kabe.tate,
+			kabeHani = kabe.kabeHani,
 			kyotenA = ichi.kyotenA,
 			kyotenB = ichi.kyotenB,
 			tojiTomeru = ichi.tojiTomeru,
@@ -583,7 +587,12 @@ local function describe(): { [string]: any }
 			if root and root:IsA("BasePart") then
 				table.insert(gawa, {
 					name = member.Name,
-					gawa = Mon.gawaOf(ichi, jotai.muki, root.Position.Z - placed.chushinZ),
+					gawa = Mon.gawaOf(
+						ichi,
+						jotai.muki,
+						root.Position.X - placed.chushinX,
+						root.Position.Z - placed.chushinZ
+					),
 				})
 			end
 		end
@@ -598,6 +607,8 @@ local function describe(): { [string]: any }
 			x = round(placed.chushinX + ichi.x),
 			z = round(placed.chushinZ + ichi.z),
 			haba = ichi.haba,
+			tate = ichi.tate == true,
+			kabeHani = ichi.kabeHani,
 			muki = jotai.muki,
 			kyotenA = ichi.kyotenA,
 			kyotenB = ichi.kyotenB,

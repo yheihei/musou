@@ -27,7 +27,7 @@
 --   出ている枠。段・門・別の出会いの側には触れない
 --
 -- 追う先（oisakiOf）
--- - いちばん近い出撃メンバーの今の位置。閉じた門の壁（区画を東西に端から端まで仕切る）を挟まないメンバーを先に選ぶ
+-- - いちばん近い出撃メンバーの今の位置。閉じた門の壁（Mon.hedateru。向きと壁の範囲は門の配置）を挟まないメンバーを先に選ぶ
 -- - 全員が閉じた門の壁の向こうなら、いちばん近いメンバーへ向かう途中の、最初の閉じた門の手前（MonMae）で待つ
 --   （データの上で閉じた門を抜けない。門が開いたら追う）
 --
@@ -58,6 +58,7 @@ local DanGoto = require("./DanGoto")
 local Dankai = require("./Dankai")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
+local Mon = require("./Mon")
 local PartySize = require("./PartySize")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
@@ -525,16 +526,18 @@ function OiteMugen.shirizokuOf(hyo: WakuHyo, dashita: { [string]: boolean }, iki
 end
 
 -- 位置 ichi の部隊が追う先（先頭のコメントの「追う先」）。members は倒れていない出撃メンバーの位置、tojitaMon は閉じている
--- 門の口の中心（壁は z の線で区画を東西に仕切る）、monMae は門の手前で待つ位置の、壁の線からの距離。
+-- 門の壁の線（Mon.sekaiOf）、monMae は門の手前で待つ位置の、壁の線からの距離。
 -- メンバーがいなければ nil（今の行き先のまま）
-function OiteMugen.oisakiOf(ichi: Ten, members: { Ten }, tojitaMon: { Ten }, monMae: number): Ten?
+function OiteMugen.oisakiOf(ichi: Ten, members: { Ten }, tojitaMon: { Mon.Kabe }, monMae: number): Ten?
 	-- ichi から saki へ向かう途中の、最初の閉じた門（壁の線が 2 点の間にあるもののうち、ichi にいちばん近いもの）
-	local function saegiruMon(saki: Ten): Ten?
-		local erabi: Ten? = nil
+	local function saegiruMon(saki: Ten): Mon.Kabe?
+		local erabi: Mon.Kabe? = nil
+		local erabiKyori = math.huge
 		for _, mon in tojitaMon do
-			if (mon.z - ichi.z) * (mon.z - saki.z) < 0 then
-				if not erabi or math.abs(mon.z - ichi.z) < math.abs(erabi.z - ichi.z) then
-					erabi = mon
+			if Mon.hedateru(mon, ichi.x, ichi.z, saki.x, saki.z) then
+				local kyori = math.abs(Mon.senKaraOf(mon, ichi.x, ichi.z))
+				if kyori < erabiKyori then
+					erabi, erabiKyori = mon, kyori
 				end
 			end
 		end
@@ -564,7 +567,8 @@ function OiteMugen.oisakiOf(ichi: Ten, members: { Ten }, tojitaMon: { Ten }, mon
 	if not mon then
 		return { x = chikai.x, z = chikai.z }
 	end
-	return { x = mon.x, z = mon.z + (if ichi.z > mon.z then monMae else -monMae) }
+	local x, z = Mon.temaeOf(mon, ichi.x, ichi.z, monMae)
+	return { x = x, z = z }
 end
 
 -- 単騎の追手が追う相手の候補と、道を切られたか（先頭のコメントの「道を切られた単騎の追手」）。members は倒れていない

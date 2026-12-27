@@ -122,6 +122,7 @@ local GuardOshi = require(ReplicatedStorage.Shared.GuardOshi)
 local Hirumi = require(ReplicatedStorage.Shared.Hirumi)
 local JoninKarada = require(ReplicatedStorage.Shared.JoninKarada)
 local KaradaIdo = require(ReplicatedStorage.Shared.KaradaIdo)
+local Mon = require(ReplicatedStorage.Shared.Mon)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local Shissou = require(ReplicatedStorage.Shared.Shissou)
@@ -497,7 +498,7 @@ local function tsukuru(id: string): (Model, string?)
 	return model, body.Name
 end
 
--- ステージ id の閉じている門（Haichi の shikenMejirushi の mon）の、ワールドの位置。壁は東西に区画を端から端まで仕切る
+-- ステージ id の閉じている門（Haichi の shikenMejirushi の mon）の、ワールドの壁の線（Mon.sekaiOf）
 local function tojitaMon(id: string): { Tsuiju.ShinroMon }
 	local result: { Tsuiju.ShinroMon } = {}
 	local stage = Stages.get(id)
@@ -507,18 +508,9 @@ local function tojitaMon(id: string): { Tsuiju.ShinroMon }
 	if mejirushi and mejirushi.mon and bounds then
 		for _, mon in mejirushi.mon do
 			if MonService.isAki(mon.id) == false then
-				table.insert(result, { x = bounds.Position.X + mon.x, z = bounds.Position.Z + mon.z })
+				table.insert(result, Mon.sekaiOf(mon, bounds.Position.X, bounds.Position.Z))
 			end
 		end
-	end
-	return result
-end
-
--- 閉じている門の壁の線の、ワールドの z の並び
-local function tojitaKabe(id: string): { number }
-	local result: { number } = {}
-	for index, mon in tojitaMon(id) do
-		result[index] = mon.z
 	end
 	return result
 end
@@ -1715,8 +1707,8 @@ local function butaiSusumeru(
 				and other.heisu > 0
 				and not other.fukuhei
 				and ButaiService.zoenOf(other.id) == nil
-				and not Tsuiju.hedateKa(moto.z, other.position.z, kabe)
-				and not Tsuiju.hedateKa(ichi.z, other.position.z, kabe)
+				and not Tsuiju.hedateKa(moto.x, moto.z, other.position.x, other.position.z, kabe)
+				and not Tsuiju.hedateKa(ichi.x, ichi.z, other.position.x, other.position.z, kabe)
 			then
 				table.insert(teki, { id = other.id, x = other.position.x, z = other.position.z })
 			end
@@ -1738,7 +1730,7 @@ local function butaiSusumeru(
 	end
 	kiroku.yakuwari = yakuwari
 	kiroku.butaiAite = aiteId
-	if Tsuiju.hedateKa(ichi.z, saki.z, kabe) then
+	if Tsuiju.hedateKa(ichi.x, ichi.z, saki.x, saki.z, kabe) then
 		butaiKazu.mon += 1
 		return
 	end
@@ -1806,7 +1798,7 @@ local function dokoButaiSusumeru(shuryo: string, chushin: Tsuiju.Point, speed: n
 				and other.heisu > 0
 				and not other.fukuhei
 				and ButaiService.zoenOf(other.id) == nil
-				and not Tsuiju.hedateKa(ichi.z, other.position.z, kabe)
+				and not Tsuiju.hedateKa(ichi.x, ichi.z, other.position.x, other.position.z, kabe)
 			then
 				table.insert(teki, { id = other.id, x = other.position.x, z = other.position.z })
 			end
@@ -1815,7 +1807,7 @@ local function dokoButaiSusumeru(shuryo: string, chushin: Tsuiju.Point, speed: n
 	local _, saki, aiteId =
 		Tsuiju.butaiYakuwariOf(true, { x = ichi.x, z = ichi.z }, chushin, ichi, teki, dokoJotai.butaiAite, butai.heisu)
 	dokoJotai.butaiAite = aiteId
-	if Tsuiju.hedateKa(ichi.z, saki.z, kabe) then
+	if Tsuiju.hedateKa(ichi.x, ichi.z, saki.x, saki.z, kabe) then
 		return
 	end
 	local sakiV = Vector3.new(saki.x, 0, saki.z)
@@ -1919,7 +1911,7 @@ local function hitoSusumeru(
 			and (mokuhyo ~= nil or not (kiroku.tsuiju and kiroku.yakuwari ~= "Kasei"))
 		then butai.position
 		else nil
-	local hedate = butaiIchi ~= nil and Tsuiju.hedateKa(butaiIchi.z, here.Z, kabe)
+	local hedate = butaiIchi ~= nil and Tsuiju.hedateKa(butaiIchi.x, butaiIchi.z, here.X, here.Z, kabe)
 	local aiteKyori: number? = nil
 	if butaiIchi and kiroku.tsuiju and aite and not mokuhyo then
 		local dx, dz = aite.Position.X - butaiIchi.x, aite.Position.Z - butaiIchi.z
@@ -1942,7 +1934,7 @@ local function hitoSusumeru(
 			if sho then
 				shoIdOf[index] = sho
 				item.mukatteiru = kiroku.shoSaki == sho and kiroku.shoNerai == "AiteNashi"
-				item.saegi = Tsuiju.shoSaegiOf(here.Z, at.Z, kabe, mitooshi(here.X, here.Z, at.X, at.Z))
+				item.saegi = Tsuiju.shoSaegiOf(here.X, here.Z, at.X, at.Z, kabe, mitooshi(here.X, here.Z, at.X, at.Z))
 			end
 			mato[index] = item
 		end
@@ -2089,7 +2081,7 @@ local function dokoSusumeru(aite: BasePart?, now: number)
 		local narabi = Tsuiju.shinroNarabiOf(if danId then hyo[danId] else nil, nil)
 		local shinro = if narabi then shinroFor(ima, narabi, dokoJotai.sho, Config.Tsuiju.Shinro.ShuryoMonMae) else nil
 		local tsugi = ima
-		local kabe = tojitaKabe(id)
+		local kabe = tojitaMon(id)
 		local speed = jonin.stats.WalkSpeed
 		if shinro then
 			dokoJotai.shinro = shinro.shurui
@@ -2099,7 +2091,7 @@ local function dokoSusumeru(aite: BasePart?, now: number)
 			-- 落とされた落石の岩にかかる道筋は、岩を除いた迂回路の次の点にする（#334。人物の歩きと同じ口）
 			local nx, nz = MichiShohekiService.nextPointUkai(ima.x, ima.z, gx, gz, GUN)
 			tsugi = Tsuiju.susumuIchiOf(ima, { x = nx, z = nz }, speed, dt)
-			if Tsuiju.hedateKa(ima.z, tsugi.z, kabe) then
+			if Tsuiju.hedateKa(ima.x, ima.z, tsugi.x, tsugi.z, kabe) then
 				dokoKazu.mon += 1
 				tsugi = ima
 			end
@@ -2115,7 +2107,7 @@ local function dokoSusumeru(aite: BasePart?, now: number)
 			local here = { x = jonin.position.x, z = jonin.position.z }
 			local px, pz = MichiShohekiService.nextPointUkai(here.x, here.z, tsugi.x, tsugi.z, GUN)
 			local saki = Tsuiju.susumuIchiOf(here, { x = px, z = pz }, speed, dt)
-			if not Tsuiju.hedateKa(here.z, saki.z, kabe) then
+			if not Tsuiju.hedateKa(here.x, here.z, saki.x, saki.z, kabe) then
 				JoninService.setPosition(shuryo, saki)
 			end
 		end
@@ -2129,7 +2121,7 @@ local function dokoSusumeru(aite: BasePart?, now: number)
 	local x, z = Tsuiju.sakiOf(there.X, there.Z, look.X, look.Z, Config.Tsuiju.Doko.Ban)
 	x, z = MichiShohekiService.clamp(x, z)
 	-- 閉じた門の壁の線が、首領と行き先の間にあるか
-	if Tsuiju.hedateKa(jonin.position.z, z, tojitaKabe(id)) then
+	if Tsuiju.hedateKa(jonin.position.x, jonin.position.z, x, z, tojitaMon(id)) then
 		dokoKazu.mon += 1
 		return
 	end
@@ -2158,7 +2150,7 @@ local function minaosu(now: number)
 	local id = stageId
 	local butaiAri = id ~= nil and Stages.goeiButaiKa(id) and StageService.getPhase() == "Battle"
 	local points = if butaiAri then memberPoints() else {}
-	local kabe = if butaiAri and id then tojitaKabe(id) else {}
+	local kabe = if butaiAri and id then tojitaMon(id) else {}
 	for _, kiroku in kirokuList do
 		local karada = kiroku.karada
 		if karada and ochita(karada) then
@@ -2998,16 +2990,15 @@ local function registerDebugCommands()
 				local haichi = if id then Haichi.get(id) else nil
 				local mejirushi = if haichi then haichi.shikenMejirushi else nil
 				local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
-				local mx: number? = nil
-				local mz: number? = nil
+				local kabe: Mon.Kabe? = nil
 				if mejirushi and mejirushi.mon and bounds then
 					for _, mon in mejirushi.mon do
 						if mon.id == monId then
-							mx, mz = bounds.Position.X + mon.x, bounds.Position.Z + mon.z
+							kabe = Mon.sekaiOf(mon, bounds.Position.X, bounds.Position.Z)
 						end
 					end
 				end
-				if not mx or not mz then
+				if not kabe then
 					error(`門 {tostring(monId)} が、出撃したステージの配置に無い`, 0)
 				end
 				if MonService.isAki(monId) ~= false then
@@ -3017,9 +3008,8 @@ local function registerDebugCommands()
 					)
 				end
 				-- 将は今いる側のまま、門の壁の線の近くへ。人物は反対側
-				local gawa = if sz >= mz then 1 else -1
-				sx, sz = MichiShohekiService.clamp(mx, mz + gawa * kyori / 2)
-				hx, hz = mx, mz - gawa * kyori / 2
+				hx, hz = Mon.temaeOf(kabe, sx, sz, -kyori / 2)
+				sx, sz = MichiShohekiService.clamp(Mon.temaeOf(kabe, sx, sz, kyori / 2))
 				DebugCommand.invoke("SetHoshinAI", false)
 				local butaiId = jonin.butai
 				if butaiId and ButaiService.get(butaiId) then
@@ -3036,7 +3026,7 @@ local function registerDebugCommands()
 			DebugCommand.invoke("WarpToJonin", player.Name, jonin.id)
 			local here = karada.root.Position
 			local dx, dz = sx - here.X, sz - here.Z
-			local hedate = id ~= nil and Tsuiju.hedateKa(here.Z, sz, tojitaKabe(id))
+			local hedate = id ~= nil and Tsuiju.hedateKa(here.X, here.Z, sx, sz, tojitaMon(id))
 			local mieru = JoninKotaiService.mitooshiOf(GUN)(here.X, here.Z, sx, sz)
 			local kotai = JoninKotaiService.modelOf(jonin.id) ~= nil
 			local hitoIchi = `{math.round(here.X)},{math.round(here.Z)}`

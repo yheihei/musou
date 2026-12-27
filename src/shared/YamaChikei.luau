@@ -15,15 +15,26 @@
 -- - 門の壁と外周の壁は、地形が高い所では埋まるか下が空く。道具が同じ所に見えない壁を置いて塞ぐ（kabeOf・sotoKabeOf）
 
 local Hayashi = require("./Hayashi")
+local Mon = require("./Mon")
 
 local YamaChikei = {}
 
 -- 拠点の台（位置と範囲は配置の構成の写し）。takasa は台の高さ
 export type Dai = { id: string, x: number, z: number, sizeX: number, sizeZ: number, takasa: number }
--- 門（位置と幅は配置の構成の写し）。takasa は口の地面の高さ（門の壁の床）。obi は、門の線の帯のうち歩く面にする東西の範囲
--- （区画の中心からの x。省くと区画の縁の手前 OBI_HASHI まで全部）。その外の帯は、壁の下が空かないよう高さを口に留める
--- だけで、山肌はその上にも立ち上がる
-export type MonDan = { id: string, x: number, z: number, haba: number, takasa: number, obi: { number }? }
+-- 門（位置と幅・向き tate・壁の範囲 kabeHani は配置の構成の写し。Mon.Kuchi）。takasa は口の地面の高さ（門の壁の床）。obi は、門の
+-- 線の帯のうち歩く面にする東西の範囲（区画の中心からの x。省くと区画の縁の手前 OBI_HASHI まで全部）。その外の帯は、壁の下が
+-- 空かないよう高さを口に留めるだけで、山肌はその上にも立ち上がる。帯は壁の範囲（kabeHani）の中だけに敷く。
+-- 東西に抜ける門（tate）は、x と z を入れ替えて読む（obi は区画の中心からの z）
+export type MonDan = {
+	id: string,
+	x: number,
+	z: number,
+	haba: number,
+	takasa: number,
+	obi: { number }?,
+	tate: boolean?,
+	kabeHani: Mon.KabeHani?,
+}
 -- つながり（拠点の並びと経由点は配置の構成の写し）。mon はくぐる門。keiyu の takasa は経由点の高さ。tochu は道の途中の
 -- 高さ（s は a の中心からの道のり）
 export type Tsunagari = {
@@ -54,6 +65,16 @@ export type Sawa = {
 export type TomeTen = { x: number, z: number, takasa: number? }
 export type Hani = { minX: number, maxX: number, minZ: number, maxZ: number, soko: number }
 
+-- 門の壁の四角（U.kabeOf）。yuka は口の地面の高さ、tate は門の向き
+export type Kabe = {
+	mon: string,
+	x: number,
+	z: number,
+	sizeX: number,
+	sizeZ: number,
+	yuka: number,
+	tate: boolean?,
+}
 -- 見えない壁を足す四角（真ん中と大きさ。省ける表 TASU_KABE の 1 行。置くのは KeshikiDogu.buildKabe）
 export type TasuKabe = { name: string, x: number, z: number, sizeX: number, sizeZ: number }
 
@@ -317,33 +338,21 @@ function YamaChikei.new(S: Settei)
 			dai.z + dai.sizeZ / 2 + yoyu
 	end
 
-	-- 門 mon の壁が受け持つ東西の範囲（Mon.hashiOf と同じ決まり。同じ線の隣の門とは、向かい合う口の端の真ん中で分ける。
-	-- 検査が Mon.kabeOf と照らす）
-	local function hashiOf(mon: MonDan): (number, number)
-		local hanX = hanOf()
-		local nishi, higashi = -hanX, hanX
-		for _, tonari in S.MON do
-			if tonari.id ~= mon.id and tonari.z == mon.z then
-				if tonari.x < mon.x then
-					nishi = math.max(nishi, (tonari.x + tonari.haba / 2 + mon.x - mon.haba / 2) / 2)
-				else
-					higashi = math.min(higashi, (mon.x + mon.haba / 2 + tonari.x - tonari.haba / 2) / 2)
-				end
-			end
-		end
-		return nishi, higashi
-	end
+	-- 門の計算（Mon.luau）へ渡す区画の大きさ
+	local kukaku: Mon.Kukaku = { kukakuSizeX = S.KUKAKU.sizeX, kukakuSizeZ = S.KUKAKU.sizeZ }
 
-	-- 同じ線で門 mon の西・東に隣り合う門（無ければ nil）
+	-- 同じ線で門 mon の西・東（tate の門は北・南）に隣り合う門（無ければ nil）
 	local function tonariOf(mon: MonDan): (MonDan?, MonDan?)
-		local nishi: MonDan? = nil
-		local higashi: MonDan? = nil
+		local sou = Mon.kyokuOf(mon, mon.x, mon.z)
+		local nishi: MonDan?, nishiSou = nil, -math.huge
+		local higashi: MonDan?, higashiSou = nil, math.huge
 		for _, tonari in S.MON do
-			if tonari.id ~= mon.id and tonari.z == mon.z then
-				if tonari.x < mon.x and (nishi == nil or tonari.x > nishi.x) then
-					nishi = tonari
-				elseif tonari.x > mon.x and (higashi == nil or tonari.x < higashi.x) then
-					higashi = tonari
+			if Mon.onajiSen(mon, tonari) then
+				local tonariSou = Mon.kyokuOf(tonari, tonari.x, tonari.z)
+				if tonariSou < sou and tonariSou > nishiSou then
+					nishi, nishiSou = tonari, tonariSou
+				elseif tonariSou > sou and tonariSou < higashiSou then
+					higashi, higashiSou = tonari, tonariSou
 				end
 			end
 		end
@@ -405,11 +414,14 @@ function YamaChikei.new(S: Settei)
 		end
 		if tsunagari.mon then
 			local mon = monOf(tsunagari.mon)
+			local _, monSen = Mon.kyokuOf(mon, mon.x, mon.z)
 			-- 門の線をまたぐ所の道のり
 			for index = 1, #sen - 1 do
 				local p, q = sen[index], sen[index + 1]
-				if (p.z - mon.z) * (q.z - mon.z) < 0 then
-					local s = p.s + (q.s - p.s) * (mon.z - p.z) / (q.z - p.z)
+				if Mon.hedateru(mon, p.x, p.z, q.x, q.z) then
+					local _, pn = Mon.kyokuOf(mon, p.x, p.z)
+					local _, qn = Mon.kyokuOf(mon, q.x, q.z)
+					local s = p.s + (q.s - p.s) * (monSen - pn) / (qn - pn)
 					local t = danTakasa(mon.takasa, k)
 					table.insert(dan, { s = s - S.MON_OKU, t = t })
 					table.insert(dan, { s = s + S.MON_OKU, t = t })
@@ -471,7 +483,7 @@ function YamaChikei.new(S: Settei)
 		end
 		-- 門の線の帯。高さの違う隣の門との分け目では、高い帯を低い側へ延ばし、低い帯を分け目から離す
 		for _, mon in S.MON do
-			local nishi, higashi = hashiOf(mon)
+			local nishi, higashi = Mon.hashiOf(mon, kukaku, S.MON)
 			local tn, th = tonariOf(mon)
 			local t = danTakasa(mon.takasa, k)
 			if tn then
@@ -482,32 +494,30 @@ function YamaChikei.new(S: Settei)
 				local tt = danTakasa(th.takasa, k)
 				higashi += if t > tt then S.OBI_NOBASU elseif t < tt then -S.OBI_HANASU else 0
 			end
-			local hanX = hanOf()
-			local x0 = math.max(nishi, -hanX + S.OBI_HASHI)
-			local x1 = math.min(higashi, hanX - S.OBI_HASHI)
+			local han = Mon.kyokuOf(mon, hanOf())
+			local _, monSen = Mon.kyokuOf(mon, mon.x, mon.z)
+			local s0 = math.max(nishi, -han + S.OBI_HASHI)
+			local s1 = math.min(higashi, han - S.OBI_HASHI)
+			-- 沿う向きの a から b までの帯
 			local function obi(shurui: string, name: string, a: number, b: number)
 				if b > a then
-					table.insert(list, {
-						shurui = shurui,
-						name = name,
-						x0 = a,
-						x1 = b,
-						z0 = mon.z - S.MON_OKU,
-						z1 = mon.z + S.MON_OKU,
-						t = t,
-						haba = 0,
-					})
+					local x0, z0 = Mon.kukakuOf(mon, a, monSen - S.MON_OKU)
+					local x1, z1 = Mon.kukakuOf(mon, b, monSen + S.MON_OKU)
+					table.insert(
+						list,
+						{ shurui = shurui, name = name, x0 = x0, x1 = x1, z0 = z0, z1 = z1, t = t, haba = 0 }
+					)
 				end
 			end
 			local hani = mon.obi
 			if hani then
 				-- 歩く面は口のまわりだけ。その外は高さの留め（山肌が上に立ち上がる）
-				local a, b = math.max(x0, hani[1]), math.min(x1, hani[2])
+				local a, b = math.max(s0, hani[1]), math.min(s1, hani[2])
 				obi("Obi", mon.id, a, b)
-				obi("ObiTome", `{mon.id}Nishi`, x0, a)
-				obi("ObiTome", `{mon.id}Higashi`, b, x1)
+				obi("ObiTome", `{mon.id}Nishi`, s0, a)
+				obi("ObiTome", `{mon.id}Higashi`, b, s1)
 			else
-				obi("Obi", mon.id, x0, x1)
+				obi("Obi", mon.id, s0, s1)
 			end
 		end
 		for _, tsunagari in S.TSUNAGARI do
@@ -863,31 +873,19 @@ function YamaChikei.new(S: Settei)
 	------------------------------------------------------------------------------------------------------------------
 	-- 門の壁・外周の壁（見えない壁の置き場所）
 
-	-- 門の壁の四角（口の左右。Mon.kabeOf と同じ形。検査が照らす）と、その門の口の地面の高さ（段の倍率 k）
-	function U.kabeOf(k: number): { { mon: string, x: number, z: number, sizeX: number, sizeZ: number, yuka: number } }
-		local list = {}
+	-- 門の壁の四角（口の左右。Mon.kabeOf）と、その門の向き・口の地面の高さ（段の倍率 k）
+	function U.kabeOf(k: number): { Kabe }
+		local list: { Kabe } = {}
 		for _, mon in S.MON do
-			local nishiHashi, higashiHashi = hashiOf(mon)
-			local nishi, higashi = mon.x - mon.haba / 2, mon.x + mon.haba / 2
-			local yuka = danTakasa(mon.takasa, k)
-			if nishi > nishiHashi then
+			for _, shikaku in Mon.kabeOf(mon, kukaku, S.MON) do
 				table.insert(list, {
 					mon = mon.id,
-					x = (nishiHashi + nishi) / 2,
-					z = mon.z,
-					sizeX = nishi - nishiHashi,
-					sizeZ = S.KABE.atsusa,
-					yuka = yuka,
-				})
-			end
-			if higashi < higashiHashi then
-				table.insert(list, {
-					mon = mon.id,
-					x = (higashi + higashiHashi) / 2,
-					z = mon.z,
-					sizeX = higashiHashi - higashi,
-					sizeZ = S.KABE.atsusa,
-					yuka = yuka,
+					x = shikaku.x,
+					z = shikaku.z,
+					sizeX = shikaku.sizeX,
+					sizeZ = shikaku.sizeZ,
+					yuka = danTakasa(mon.takasa, k),
+					tate = mon.tate,
 				})
 			end
 		end
@@ -969,16 +967,21 @@ function YamaChikei.new(S: Settei)
 		for _, mon in S.MON do
 			local t = danTakasa(mon.takasa, k)
 			local oku = S.MON_OKU - 2
-			for x = mon.x - mon.haba / 2, mon.x + mon.haba / 2, 2 do
-				for z = mon.z - oku, mon.z + oku, 2 do
-					result.monZure = math.max(result.monZure, math.abs(takasa(x, z) - t))
+			local kuchi, sen = Mon.kyokuOf(mon, mon.x, mon.z)
+			for sou = kuchi - mon.haba / 2, kuchi + mon.haba / 2, 2 do
+				for nuke = sen - oku, sen + oku, 2 do
+					local h = takasa(Mon.kukakuOf(mon, sou, nuke))
+					result.monZure = math.max(result.monZure, math.abs(h - t))
 				end
 			end
 		end
 		for _, kabe in U.kabeOf(k) do
 			local shita = kabe.yuka - S.KABE.shizumi
-			for x = kabe.x - kabe.sizeX / 2 + 1, kabe.x + kabe.sizeX / 2 - 1, 2 do
-				result.kabeSukima = math.max(result.kabeSukima, shita - takasa(x, kabe.z))
+			local naka, sen = Mon.kyokuOf(kabe, kabe.x, kabe.z)
+			local han = Mon.kyokuOf(kabe, kabe.sizeX, kabe.sizeZ) / 2
+			for sou = naka - han + 1, naka + han - 1, 2 do
+				local h = takasa(Mon.kukakuOf(kabe, sou, sen))
+				result.kabeSukima = math.max(result.kabeSukima, shita - h)
 			end
 		end
 		for _, okimono in S.OKIMONO do
@@ -1153,10 +1156,10 @@ function YamaChikei.new(S: Settei)
 				local _, e = U.narasu(dan, x, z)
 				local hanX, hanZ = hanOf()
 				local fuchi = math.min(hanX - math.abs(x), hanZ - math.abs(z)) + S.MORI_YOYU - 6
-				-- 門の線（壁は区画の幅いっぱい。歩く帯の外では山肌が壁を埋める）から 8 離す
+				-- 門の壁の線（kabeHani が無ければ区画の幅いっぱい。歩く帯の外では山肌が壁を埋める）から 8 離す
 				local kabe = math.huge
 				for _, mon in S.MON do
-					kabe = math.min(kabe, math.abs(z - mon.z) + S.MORI_YOYU - 8)
+					kabe = math.min(kabe, Mon.kabeKyoriOf(mon, x, z) + S.MORI_YOYU - 8)
 				end
 				return math.min(
 					e,

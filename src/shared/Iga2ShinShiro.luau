@@ -1413,17 +1413,18 @@ end
 -- 同じ線（同じ z）に並ぶ門とは、2 つの口の真ん中で分ける（合わせて 1 枚の壁に口が並ぶ。#240）。区画の端に届く側は、
 -- 隅櫓の石垣に少し食い込む所まで。門が 1 つの線は、今までどおり両端とも隅櫓まで
 local function kabeHashiOf(k: Kumi, mon: Mon): (number, number)
-	local sizeX = k.kosei.kukakuSizeX
-	local sumi = sizeX / 2 - SUMI_OKU - SUMI_HABA / 2 + 0.5
-	local nishi, higashi = MonKeisan.hashiOf(mon :: any, sizeX, k.monList :: any)
-	local nishiHashi, higashiHashi = MonKeisan.hashiKa(mon :: any, sizeX, k.monList :: any)
+	-- 城の門（石垣・櫓・曲輪の地面）は、南北に抜ける門の形だけを持つ。東西に抜ける門を組めるのは陣の道具（Iga4Jin.luau）
+	assert(not (mon :: any).tate, `門 {mon.id}: 城の道具は東西に抜ける門を組めない`)
+	local sumi = k.kosei.kukakuSizeX / 2 - SUMI_OKU - SUMI_HABA / 2 + 0.5
+	local nishi, higashi = MonKeisan.hashiOf(mon :: any, k.kosei, k.monList :: any)
+	local nishiHashi, higashiHashi = MonKeisan.hashiKa(mon :: any, k.kosei, k.monList :: any)
 	return if nishiHashi then -sumi else nishi, if higashiHashi then sumi else higashi
 end
 
 -- 門 mon の壁が区画の端（外周の壁）に当たる側（-1 は西、1 は東。西から順）。隅櫓を立てる所。門が 1 つの線は両方。
 -- 同じ線に並ぶ門は、いちばん西の門が西だけ、いちばん東の門が東だけ、間の門は無し（線 1 本に隅櫓は 2 つ）
 local function sumiMukiOf(k: Kumi, mon: Mon): { number }
-	local nishi, higashi = MonKeisan.hashiKa(mon :: any, k.kosei.kukakuSizeX, k.monList :: any)
+	local nishi, higashi = MonKeisan.hashiKa(mon :: any, k.kosei, k.monList :: any)
 	local result = {}
 	if nishi then
 		table.insert(result, -1)
@@ -1885,7 +1886,7 @@ local function akazuOf(k: Kumi): { [string]: { number } }
 		for _, point in tsunagari.keiyuten or {} do
 			for _, mon in k.monList do
 				-- 同じ線に並ぶ門では、その x を受け持つ門の壁にだけ付ける（1 か所に 1 つ）
-				local nishi, higashi = MonKeisan.hashiOf(mon :: any, k.kosei.kukakuSizeX, k.monList :: any)
+				local nishi, higashi = MonKeisan.hashiOf(mon :: any, k.kosei, k.monList :: any)
 				if
 					math.abs(point.z - mon.z) < 0.5
 					and point.x >= nishi

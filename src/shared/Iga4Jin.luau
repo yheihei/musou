@@ -842,12 +842,20 @@ local function kabeNarabe(ba: Ba, mon: Mon.Ichi, kata: string)
 	local K = Iga4Jin.KABE
 	local yuka = jimenOf(ba, mon.x, mon.z)
 	local ue = yuka + Iga4Jin.KABE_TAKASA - K.deru
-	local nishi, higashi = Mon.hashiOf(mon, k.kosei.kukakuSizeX, k.monList :: any)
+	-- 壁に沿う向きの座標（Mon.kyokuOf）で区間を切り、置く時に区画の位置へ戻す
+	local nishi, higashi = Mon.hashiOf(mon, k.kosei, k.monList :: any)
+	local kuchi, sen = Mon.kyokuOf(mon, mon.x, mon.z)
+	-- 壁に沿う sou の所の、壁の両面の地面の低い方
+	local function menJimen(sou: number): number
+		local ax, az = Mon.kukakuOf(mon, sou, sen - K.men)
+		local bx, bz = Mon.kukakuOf(mon, sou, sen + K.men)
+		return math.min(jimenOf(ba, ax, az), jimenOf(ba, bx, bz))
+	end
 	local sode = mon.haba / 2 + Iga4Jin.SODE - 0.5
 	local group = `Kabe{mon.id}`
 	ba.karui[group] = Iga4Jin.KARUI_MON[kata] == true
 	local kara = #k.list
-	for _, ku in D.kukanOf(nishi, higashi, { { mon.x - sode, mon.x + sode } }) do
+	for _, ku in D.kukanOf(nishi, higashi, { { kuchi - sode, kuchi + sode } }) do
 		-- 露出の区間（壁のどちらかの面の地面が、壁の上の端より低い）を、端から KABE.kizami おきに調べる
 		local ten: { number } = {}
 		local sx = ku[1]
@@ -859,17 +867,17 @@ local function kabeNarabe(ba: Ba, mon: Mon.Ichi, kata: string)
 		local deru: { { number } } = {}
 		local hajime: number? = nil
 		local mae = ku[1]
-		for index, x in ten do
-			local mieru = math.min(jimenOf(ba, x, mon.z - K.men), jimenOf(ba, x, mon.z + K.men)) < ue
+		for index, sou in ten do
+			local mieru = menJimen(sou) < ue
 			if mieru and not hajime then
-				hajime = x
+				hajime = sou
 			end
 			if hajime and (not mieru or index == #ten) then
-				local owari = if mieru then x else mae
+				local owari = if mieru then sou else mae
 				table.insert(deru, { math.max(ku[1], hajime - K.nobasu), math.min(ku[2], owari + K.nobasu) })
 				hajime = nil
 			end
-			mae = x
+			mae = sou
 		end
 		for _, item in deru do
 			local nagasa = item[2] - item[1]
@@ -879,8 +887,9 @@ local function kabeNarabe(ba: Ba, mon: Mon.Ichi, kata: string)
 			local karui = Iga4Jin.KARUI_MON[kata] == true
 			local mai = math.ceil(nagasa / (if karui then K.karui else K.nagasa))
 			for index = 1, mai do
-				local cx = item[1] + (index - 0.5) * nagasa / mai
-				local w = D.wakuOf(k, group, cx, mon.z, 0)
+				local naka = item[1] + (index - 0.5) * nagasa / mai
+				local cx, cz = Mon.kukakuOf(mon, naka, sen)
+				local w = D.wakuOf(k, group, cx, cz, Mon.yawOf(mon))
 				if kata == "Saku" then
 					sakuKesho(w, nagasa / mai, ba.monNuno)
 				else
@@ -889,8 +898,7 @@ local function kabeNarabe(ba: Ba, mon: Mon.Ichi, kata: string)
 					local han = nagasa / mai / 2
 					local n = math.max(1, math.ceil(han * 2 / K.kizami))
 					for step = 0, n do
-						local x = cx - han + step * han * 2 / n
-						hikui = math.min(hikui, jimenOf(ba, x, mon.z - K.men), jimenOf(ba, x, mon.z + K.men))
+						hikui = math.min(hikui, menJimen(naka - han + step * han * 2 / n))
 					end
 					yamaKesho(w, nagasa / mai, hikui - yuka, karui)
 				end
@@ -922,10 +930,14 @@ local function monKamae(ba: Ba, mon: Mon.Ichi, kata: string)
 	local group = `Mon{mon.id}`
 	ba.karui[group] = Iga4Jin.KARUI_MON[kata] == true
 	local kara = #k.list
-	local w = D.wakuOf(k, group, mon.x, mon.z, 0)
+	-- 口の中心から (u, v) の所の枠（u は壁に沿い、v は口を抜ける向き。Mon.wakuIchiOf）
+	local function wakuDe(u: number, v: number): Waku
+		return D.wakuOf(k, group, Mon.wakuIchiOf(mon, u, v))
+	end
+	local w = wakuDe(0, 0)
 	local saku = kata == "Saku"
 	local nuno = ba.monNuno
-	-- 攻め寄せる側（kyotenA の側）の向き。南なら 1
+	-- 攻め寄せる側（kyotenA の側）の、枠の v の向き
 	local temae = Mon.mukiOf(mon, k.kosei.kyoten)
 	for _, muki in { -1, 1 } do
 		local u = muki * (han + sodeHaba / 2)
@@ -986,14 +998,14 @@ local function monKamae(ba: Ba, mon: Mon.Ichi, kata: string)
 		else
 			-- 両翼の山の門: 攻め寄せる側の口の両脇に篝火
 			for _, muki in { -1, 1 } do
-				kagaribi(ba, D.wakuOf(k, group, mon.x + muki * (han + 4.5), mon.z + temae * 6.6, 0))
+				kagaribi(ba, wakuDe(muki * (han + 4.5), temae * 6.6))
 			end
 		end
 	end
 	-- 袖の上に幟 2 本（壁の上に立て、攻める側からも守る側からも見せる。櫓門は屋根の外）
 	local hataU = if saku then han + 7 else han + 15
 	for _, muki in { -1, 1 } do
-		nobori(D.wakuOf(k, group, mon.x + muki * hataU, mon.z, 0), muki, Iga4Jin.MON_NOBORI, nuno, takasa)
+		nobori(wakuDe(muki * hataU, 0), muki, Iga4Jin.MON_NOBORI, nuno, takasa)
 	end
 	noseru(ba, kara, jimenOf(ba, mon.x, mon.z))
 	ba.uchiwake.mon[mon.id] = #k.list - kara
@@ -1132,7 +1144,6 @@ end
 local function sakuListOf(ba: Ba, id: string): { Saku }
 	local k = ba.k
 	local kyoten = k.kosei.kyoten[id]
-	local sen = Mon.senOf(k.monList :: any)
 	local list: { Saku } = {}
 	for _, kabe in k.hani.kabe do
 		if kabe.kind ~= "Saku" or kabe.shikaku ~= `Kyoten:{id}` then
@@ -1141,10 +1152,10 @@ local function sakuListOf(ba: Ba, id: string): { Saku }
 		local dx, dz = kabe.bx - kabe.ax, kabe.bz - kabe.az
 		local nagasa = math.sqrt(dx * dx + dz * dz)
 		local chikai = false
-		for _, item in sen do
-			chikai = chikai or math.abs(kabe.az - item.z) < Iga4Jin.MON_AKI
+		for _, mon in k.monList do
+			chikai = chikai or Mon.chikaiHeikoKa(mon :: any, kabe.ax, kabe.az, kabe.bx, kabe.bz, Iga4Jin.MON_AKI)
 		end
-		if nagasa < 0.5 or (math.abs(dz) < 0.01 and chikai) then
+		if nagasa < 0.5 or chikai then
 			continue
 		end
 		table.insert(list, {
@@ -1597,13 +1608,11 @@ local function kumu(
 		monHyo = if settei then settei.mon or {} else Iga4Jin.MON,
 		monNuno = KURAN_NUNO[if settei and settei.monKuran then settei.monKuran else "Saika"],
 	}
-	-- 門は西から東、北から南の順（Mon.senOf）
-	for _, sen in Mon.senOf(k.monList :: any) do
-		for _, mon in sen.mon do
-			local kata = ba.monHyo[mon.id] or Iga4Jin.MON_KITEI
-			kabeNarabe(ba, mon, kata)
-			monKamae(ba, mon, kata)
-		end
+	-- 門は西から東、北から南の順。東西に抜ける門はその後（Mon.junOf）
+	for _, mon in Mon.junOf(k.monList :: any) do
+		local kata = ba.monHyo[mon.id] or Iga4Jin.MON_KITEI
+		kabeNarabe(ba, mon, kata)
+		monKamae(ba, mon, kata)
 	end
 	for _, id in k.ids do
 		jin(ba, id)

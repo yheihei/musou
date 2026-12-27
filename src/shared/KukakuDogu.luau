@@ -21,6 +21,8 @@
 --
 -- 流し方（MODE・TAMESHI・DAN・控え）は道具の頭の説明を見る。返す文字と Attribute の値は ASCII だけ
 
+local Mon = require("./Mon")
+
 local KukakuDogu = {}
 
 KukakuDogu.PLACE_ID = 115094692564083
@@ -61,7 +63,7 @@ export type Zu = {
 	sizeX: number,
 	sizeZ: number,
 	kyoten: { [string]: { x: number, z: number, sizeX: number, sizeZ: number } },
-	mon: { [string]: { x: number, z: number, haba: number } },
+	mon: { [string]: Mon.Kuchi },
 }
 
 -- 道具が決める値。stage はステージ ID、version は道具の版（置いた区画の印の値）、chizu は地図のファイル。zu は地図の表の
@@ -166,6 +168,14 @@ function KukakuDogu.new(api: Api, settei: Settei)
 		end
 	end
 
+	-- 門の口 mon の位置・幅と、書いてあれば向き・壁の範囲の文
+	local function kuchiBun(mon: Mon.Kuchi): string
+		local hani = mon.kabeHani
+		return `({mon.x}, {mon.z}) haba {mon.haba}`
+			.. (if mon.tate then " tate" else "")
+			.. (if hani then ` kabeHani {hani.hajime}..{hani.owari}` else "")
+	end
+
 	-- 配置の構成 haichi の区画・拠点・門が、地図 zu と合うか。違う所を文で返す（合えば空）
 	function D.awaseOf(haichi: any, zu: Zu): { string }
 		local mejirushi = haichi and haichi.shikenMejirushi
@@ -221,8 +231,8 @@ function KukakuDogu.new(api: Api, settei: Settei)
 				table.insert(chigai, `mon {id} is not in the map`)
 			elseif not b then
 				table.insert(chigai, `mon {id} is not in haichi`)
-			elseif a.x ~= b.x or a.z ~= b.z or a.haba ~= b.haba then
-				table.insert(chigai, `mon {id} is ({b.x}, {b.z}) haba {b.haba} (map: ({a.x}, {a.z}) haba {a.haba})`)
+			elseif not Mon.onajiKuchi(a, b) then
+				table.insert(chigai, `mon {id} is {kuchiBun(b)} (map: {kuchiBun(a)})`)
 			end
 		end
 		return chigai
@@ -242,7 +252,7 @@ function KukakuDogu.new(api: Api, settei: Settei)
 			end
 		end
 		for id, item in zu.mon do
-			if not naka(item.x, item.z, item.haba, 0) then
+			if not naka(item.x, item.z, Mon.kukakuOf(item, item.haba, 0)) then
 				table.insert(soto, `mon {id}`)
 			end
 		end

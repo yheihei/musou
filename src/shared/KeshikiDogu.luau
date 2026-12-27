@@ -22,6 +22,8 @@
 --
 -- 流し方（MODE・DAN・控え）は道具の頭の説明を見る。返す文字と Attribute の値は ASCII だけ
 
+local Mon = require("./Mon")
+
 local KeshikiDogu = {}
 
 KeshikiDogu.PLACE_ID = 115094692564083
@@ -234,7 +236,7 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 		end
 		for index, dan in Yama.MON do
 			local mon = monList[index]
-			if not mon or mon.id ~= dan.id or mon.x ~= dan.x or mon.z ~= dan.z or mon.haba ~= dan.haba then
+			if not mon or mon.id ~= dan.id or not Mon.onajiKuchi(mon, dan) then
 				table.insert(chigai, `mon {dan.id}`)
 			end
 		end

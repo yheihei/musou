@@ -12,10 +12,11 @@
 --   数えられる。扉の上に降りない）
 -- - 軌道: 跳んだ所から着地点へ水平はまっすぐ、高さは両端の間の直線に放物線を足す。門の線を越える時に足が扉の上
 --   （門の ue）から Yoyu の上にあるよう、放物線の高さを決める（Takasa より低くしない）
--- - 門は東西に端から端まで仕切る線（Mon.luau）なので、越える向きは南北
+-- - 越える向きは、門の口を抜ける向き（Mon.luau。ふつうの門は南北、tate の門は東西）
 
 local Config = require("./Config")
 local Gun = require("./Gun")
+local Mon = require("./Mon")
 
 export type Params = Config.IkikiTobiSection
 
@@ -28,6 +29,8 @@ export type Mon = {
 	x: number,
 	z: number,
 	haba: number,
+	tate: boolean?,
+	kabeHani: Mon.KabeHani?,
 	kyotenA: string,
 	kyotenB: string,
 	tojiTomeru: { Gun.Gun }?,
@@ -95,20 +98,21 @@ function IkikiTobi.koeruOf(
 	local best: Mon? = nil
 	local bestKyori = math.huge
 	for _, mon in tojita do
-		local mae = ichi.z - mon.z
-		local modoru = home.z - mon.z
-		local muko = saki.z - mon.z
+		local mae = Mon.senKaraOf(mon, ichi.x, ichi.z)
+		local modoru = Mon.senKaraOf(mon, home.x, home.z)
+		local muko = Mon.senKaraOf(mon, saki.x, saki.z)
 		-- 戻る位置と歩く先が門の線の向こう（扉の厚みの外）にあって、個体はこちら側
 		if math.abs(modoru) <= hanAtsusa or mae * modoru >= 0 or math.abs(muko) <= hanAtsusa or mae * muko >= 0 then
 			continue
 		end
-		if math.abs(mae) > p.ChikaKyori or math.abs(ichi.x - mon.x) > mon.haba / 2 + p.YokoKyori then
+		local yoko = math.abs(Mon.kyokuOf(mon, ichi.x, ichi.z) - Mon.kyokuOf(mon, mon.x, mon.z))
+		if math.abs(mae) > p.ChikaKyori or yoko > mon.haba / 2 + p.YokoKyori then
 			continue
 		end
 		if not jibunNoMon(mon, gun, jibun) then
 			continue
 		end
-		local kyori = math.abs(mae) + math.abs(ichi.x - mon.x)
+		local kyori = math.abs(mae) + yoko
 		if kyori < bestKyori then
 			best, bestKyori = mon, kyori
 		end
@@ -117,8 +121,10 @@ function IkikiTobi.koeruOf(
 		return nil, 0, 0
 	end
 	local uchi = math.max(best.haba / 2 - p.Fuchi, 0)
-	local x = best.x + math.clamp(ichi.x - best.x, -uchi, uchi)
-	local z = best.z + (if home.z > best.z then 1 else -1) * p.ChakuchiKyori
+	local ichiSou, sou = Mon.kyokuOf(best, ichi.x, ichi.z), Mon.kyokuOf(best, best.x, best.z)
+	local _, sen = Mon.kyokuOf(best, best.x, best.z)
+	local muki = if Mon.senKaraOf(best, home.x, home.z) > 0 then 1 else -1
+	local x, z = Mon.kukakuOf(best, sou + math.clamp(ichiSou - sou, -uchi, uchi), sen + muki * p.ChakuchiKyori)
 	return best, x, z
 end
 
@@ -131,9 +137,12 @@ function IkikiTobi.kidoOf(
 	params: Params?
 ): Kido
 	local p = params or Config.IkikiTobi
-	local zenbu = chakuchi.z - hajime.z
+	local _, mae = Mon.kyokuOf(mon, hajime.x, hajime.z)
+	local _, ato = Mon.kyokuOf(mon, chakuchi.x, chakuchi.z)
+	local _, sen = Mon.kyokuOf(mon, mon.x, mon.z)
+	local zenbu = ato - mae
 	-- 門の線を越える時の割合（端に寄りすぎると放物線が高くなりすぎるので 0.1〜0.9）
-	local f = if zenbu ~= 0 then math.clamp((mon.z - hajime.z) / zenbu, 0.1, 0.9) else 0.5
+	local f = if zenbu ~= 0 then math.clamp((sen - mae) / zenbu, 0.1, 0.9) else 0.5
 	local hitsuyo = mon.ue + p.Yoyu + ashi
 	local suji = hajime.y + (chakuchi.y - hajime.y) * f
 	local takasa = math.max(p.Takasa, (hitsuyo - suji) / (4 * f * (1 - f)))

@@ -30,6 +30,7 @@ local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Engun = require("./Engun")
 local Kata = require("./Kata")
+local Mon = require("./Mon")
 local Stats = require("./Stats")
 
 local Tsuiju = {}
@@ -177,22 +178,29 @@ function Tsuiju.chikaiKa(x: number, z: number, members: { { x: number, z: number
 	return false
 end
 
--- z0 と z1 の間に、閉じた門の壁の線（東西に区画を端から端まで仕切る。kabe は線の z の並び）があるか。線の上は隔てない
-function Tsuiju.hedateKa(z0: number, z1: number, kabe: { number }): boolean
-	for _, line in kabe do
-		if (z0 - line) * (z1 - line) < 0 then
+-- 位置 (ax, az) と (bx, bz) の間に、閉じた門の壁の線（kabe は、閉じた門の並び）があるか（Mon.hedateru）。線の上は隔てない
+function Tsuiju.hedateKa(ax: number, az: number, bx: number, bz: number, kabe: { Mon.Kabe }): boolean
+	for _, mon in kabe do
+		if Mon.hedateru(mon, ax, az, bx, bz) then
 			return true
 		end
 	end
 	return false
 end
 
--- 人物（z0）から見た敵軍の将の個体（z1）を、的にできない訳（#361 の PM判断 2026-12-06 03:20 の side 5。hitoSakiOf の
+-- 人物（位置 a）から見た敵軍の将の個体（位置 b）を、的にできない訳（#361 の PM判断 2026-12-06 03:20 の side 5。hitoSakiOf の
 -- mato の saegi）。間に閉じた門の壁の線があれば MonNoMuko（進路と同じ hedateKa。開いた門・線の上は隔てない）、mieru が
 -- false（呼ぶ側が、上忍と首領の個体が相手を選ぶ時と同じ見通しで確かめた。道の障壁の壁・落石の岩）なら Mienai。
 -- 的にできれば nil
-function Tsuiju.shoSaegiOf(z0: number, z1: number, kabe: { number }, mieru: boolean): Engun.Saegi?
-	if Tsuiju.hedateKa(z0, z1, kabe) then
+function Tsuiju.shoSaegiOf(
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	kabe: { Mon.Kabe },
+	mieru: boolean
+): Engun.Saegi?
+	if Tsuiju.hedateKa(ax, az, bx, bz, kabe) then
 		return "MonNoMuko"
 	end
 	return if mieru then nil else "Mienai"
@@ -628,12 +636,13 @@ end
 -- 独立した軍団の進路（本人の依頼 2026-11-24「脱出につながる敵拠点を順に狙う。途中で交戦可能な敵将がいれば足を止めて戦い、
 -- 撃破または撤退後には再進軍。閉門なら手前で待機。最終拠点を取っても生存敵将がいれば棒立ちにならない」）。
 -- 進路の拠点（順に狙う並び。sunda は味方軍が 1 度落としたか）、生きている敵軍の将（kotai は個体として出ているか）、
--- 閉じている門（位置。壁は東西に区画を端から端まで仕切る）
+-- 閉じている門（壁の線。Mon.sekaiOf）
 export type ShinroKyoten = { id: string, x: number, z: number, sunda: boolean }
 export type ShinroSho = { id: string, x: number, z: number, kotai: boolean }
-export type ShinroMon = { x: number, z: number }
--- 向かう先。Sho は敵軍の将（id は将のキャラクター ID）、Kyoten は拠点（id は拠点 ID）、Mon は閉じた門の手前で待つ位置
-export type Shinro = { shurui: "Sho" | "Kyoten" | "Mon", id: string?, x: number, z: number }
+export type ShinroMon = Mon.Kabe
+-- 向かう先。Sho は敵軍の将（id は将のキャラクター ID）、Kyoten は拠点（id は拠点 ID）、Mon は閉じた門の手前で待つ位置（tate は
+-- その門の向き。壁に沿って並ぶのに使う）
+export type Shinro = { shurui: "Sho" | "Kyoten" | "Mon", id: string?, x: number, z: number, tate: boolean? }
 
 -- 段の目標 mokuhyo の、人物 hitoId（nil なら同行する首領）が順に狙う拠点の並び。目標が無ければ nil
 function Tsuiju.shinroNarabiOf(mokuhyo: Dankai.GunMokuhyo?, hitoId: string?): { string }?
@@ -665,10 +674,6 @@ function Tsuiju.shinroOf(
 	monMae: number
 ): Shinro?
 	local params = Config.Tsuiju.Shinro
-	local kabe: { number } = {}
-	for index, each in mon do
-		kabe[index] = each.z
-	end
 	-- 範囲 hani の中の、閉じた門の同じ側の将のうち一番近いもの（kotaiDake なら個体として出ている将だけ）
 	local function chikaiSho(hani: number, kotaiDake: boolean): ShinroSho?
 		local best: ShinroSho? = nil
@@ -676,7 +681,7 @@ function Tsuiju.shinroOf(
 		local maeSho: ShinroSho? = nil
 		local maeKyori = math.huge
 		for _, each in sho do
-			if (each.kotai or not kotaiDake) and not Tsuiju.hedateKa(ima.z, each.z, kabe) then
+			if (each.kotai or not kotaiDake) and not Tsuiju.hedateKa(ima.x, ima.z, each.x, each.z, mon) then
 				local kyori = math.sqrt((each.x - ima.x) ^ 2 + (each.z - ima.z) ^ 2)
 				if each.id == mae and kyori <= hani + params.KirikaeSa then
 					maeSho, maeKyori = each, kyori
@@ -705,7 +710,7 @@ function Tsuiju.shinroOf(
 			break
 		end
 	end
-	if saki and not Tsuiju.hedateKa(ima.z, saki.z, kabe) then
+	if saki and not Tsuiju.hedateKa(ima.x, ima.z, saki.x, saki.z, mon) then
 		return { shurui = "Kyoten", id = saki.id, x = saki.x, z = saki.z }
 	end
 	local nokori = chikaiSho(params.OiHani, false)
@@ -714,17 +719,16 @@ function Tsuiju.shinroOf(
 	end
 	if saki then
 		local temae: ShinroMon? = nil
+		local temaeKyori = math.huge
 		for _, each in mon do
-			if
-				(ima.z - each.z) * (saki.z - each.z) < 0
-				and (not temae or math.abs(each.z - ima.z) < math.abs(temae.z - ima.z))
-			then
-				temae = each
+			local kyori = math.abs(Mon.senKaraOf(each, ima.x, ima.z))
+			if Mon.hedateru(each, ima.x, ima.z, saki.x, saki.z) and kyori < temaeKyori then
+				temae, temaeKyori = each, kyori
 			end
 		end
 		if temae then
-			local muki = if ima.z > temae.z then 1 else -1
-			return { shurui = "Mon", x = temae.x, z = temae.z + muki * monMae }
+			local x, z = Mon.temaeOf(temae, ima.x, ima.z, monMae)
+			return { shurui = "Mon", x = x, z = z, tate = temae.tate }
 		end
 	end
 	local sento = kyoten[1]
@@ -732,12 +736,13 @@ function Tsuiju.shinroOf(
 end
 
 -- 進路の先 shinro の周りの、並びの番号 ban（1 から kazu まで）の人物の持ち場。拠点と門の手前は、中心をはさんで x の向きに
--- 並ぶ（mokuhyoIchiOf）。将へ向かう間は将の位置そのもの（近づいてからの立つ位置は hitoSakiOf が決める）
+-- 並ぶ（mokuhyoIchiOf。東西に抜ける門の手前は、壁に沿う z の向き）。将へ向かう間は将の位置そのもの（近づいてからの立つ位置は hitoSakiOf が決める）
 function Tsuiju.shinroIchiOf(shinro: Shinro, ban: number, kazu: number): (number, number)
 	if shinro.shurui == "Sho" then
 		return shinro.x, shinro.z
 	end
-	return Tsuiju.mokuhyoIchiOf(shinro.x, shinro.z, ban, kazu)
+	local sou, nuke = Mon.kyokuOf(shinro, shinro.x, shinro.z)
+	return Mon.kukakuOf(shinro, Tsuiju.mokuhyoIchiOf(sou, nuke, ban, kazu))
 end
 
 -- 同行する首領のとどまる範囲の中心 ima を、次に歩く点 tsugi（道の障壁を回り込む点）へ、速さ speed で dt 秒だけ進めた位置。

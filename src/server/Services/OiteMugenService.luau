@@ -76,6 +76,7 @@ local Gun = require(ReplicatedStorage.Shared.Gun)
 local Haichi = require(ReplicatedStorage.Shared.Haichi)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local KawariJonin = require(ReplicatedStorage.Shared.KawariJonin)
+local Mon = require(ReplicatedStorage.Shared.Mon)
 local OiteMugen = require(ReplicatedStorage.Shared.OiteMugen)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
@@ -273,10 +274,9 @@ local function neraiMinaosu(c: Shutsugeki)
 	end
 end
 
--- 閉じている門（Haichi の shikenMejirushi の mon）の口の中心の、ワールドの位置。壁は東西に区画を端から端まで仕切る
--- （TsuijuService の tojitaMon と同じ引き方）
-local function tojitaMon(stageId: string): { OiteMugen.Ten }
-	local result: { OiteMugen.Ten } = {}
+-- 閉じている門（Haichi の shikenMejirushi の mon）の、ワールドの壁の線（Mon.sekaiOf。TsuijuService の tojitaMon と同じ引き方）
+local function tojitaMon(stageId: string): { Mon.Kabe }
+	local result: { Mon.Kabe } = {}
 	local stage = Stages.get(stageId)
 	local haichi = Haichi.get(stageId)
 	local mejirushi = if haichi then haichi.shikenMejirushi else nil
@@ -284,7 +284,7 @@ local function tojitaMon(stageId: string): { OiteMugen.Ten }
 	if mejirushi and mejirushi.mon and bounds then
 		for _, mon in mejirushi.mon do
 			if MonService.isAki(mon.id) == false then
-				table.insert(result, { x = bounds.Position.X + mon.x, z = bounds.Position.Z + mon.z })
+				table.insert(result, Mon.sekaiOf(mon, bounds.Position.X, bounds.Position.Z))
 			end
 		end
 	end
@@ -299,7 +299,7 @@ local function ouTanki(
 	waku: OiteMugen.Waku,
 	jonin: Jonin.Jonin,
 	members: { OiteMugen.Ten },
-	mon: { OiteMugen.Ten }
+	mon: { Mon.Kabe }
 )
 	-- 割り当てた狙う将（#667）へ歩いて行ければ、その将だけを追う。行けなければ、今までどおり出撃メンバーを追う
 	local mato = neraiIchi(c, jonin.id)
@@ -346,13 +346,7 @@ local function ouTanki(
 end
 
 -- 出して上忍が生きている枠の部隊を、割り当てた狙う将（#667）か、いちばん近い出撃メンバーへ向かわせる。sugu は、前に書いた先からの動きを見ずに書くか
-local function ou(
-	c: Shutsugeki,
-	waku: OiteMugen.Waku,
-	members: { OiteMugen.Ten },
-	mon: { OiteMugen.Ten },
-	sugu: boolean
-)
+local function ou(c: Shutsugeki, waku: OiteMugen.Waku, members: { OiteMugen.Ten }, mon: { Mon.Kabe }, sugu: boolean)
 	local butai = ButaiService.get(waku.butai)
 	local jonin = JoninService.get(waku.jonin)
 	if not jonin or Jonin.isDefeated(jonin) then

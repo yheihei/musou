@@ -237,6 +237,8 @@ export type EventSceneIchi = {
 -- 出撃地点の位置と向き。facing は北から時計回りの度（北は z の -）
 export type ShutsugekiIchi = { x: number, z: number, facing: number }
 -- 門（#159 の PM判断 2026-11-20）。区画を東西に端から端まで仕切る壁を z の位置に立て、x を中心に幅 haba の口を開ける。
+-- tate = true なら東西に抜ける門（#676）で、壁は x の位置で南北に延び、口は z を中心に開く（kyotenA は手前、kyotenB は先）。
+-- kabeHani は壁の範囲（tate の門は z、ふつうの門は x。区画の中心から）で、省くと区画の端から端まで。向きの計算は Mon.luau。
 -- 口は閉じている間、扉で塞ぐ（プレイヤーは通れない。MonService）。kyotenA と kyotenB は門をくぐるつながりの両端、
 -- aki は開始時に開いているか。開け閉めは段階の目標の効果（Dankai.luau の koka）と窓口の SetMon。
 -- 同じ z に門を並べると、1 枚の壁に口が並ぶ（#159 の伊賀3 の搦手門・大手門・水門。壁の分け方は Mon.hashiOf）。
@@ -251,6 +253,8 @@ export type MonIchi = {
 	kyotenA: string,
 	kyotenB: string,
 	aki: boolean,
+	tate: boolean?, -- 東西に抜ける門か。省くと南北に抜ける
+	kabeHani: Mon.KabeHani?, -- 壁の範囲 { hajime, owari }。省くと区画の端から端まで
 	tojiTomeru: { Gun.Gun }?,
 	-- 見た目の種類（#371。Mon.MITAME）。省くと門扉（Config.luau の Mon 節の Monpi の Kitei）。門扉にしない門は "Ita"
 	mitame: string?,
@@ -2760,9 +2764,18 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 		defined[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)] = true
 	end
 	local seen: { [string]: boolean } = {}
+	-- つながり（キー）の、拠点の中心と経由点をつなぐ道
+	local michi: { [string]: { { x: number, z: number } } } = {}
 	for _, ichi in mejirushi.tsunagari do
 		local key = Haichi.pairKey(ichi.kyotenA, ichi.kyotenB)
 		seen[key] = true
+		local a, b = mejirushi.kyoten[ichi.kyotenA], mejirushi.kyoten[ichi.kyotenB]
+		if a and b then
+			local ten: { { x: number, z: number } } = { a }
+			table.move(ichi.keiyuten, 1, #ichi.keiyuten, 2, ten)
+			table.insert(ten, b)
+			michi[key] = ten
+		end
 		if not defined[key] then
 			table.insert(problems, `目印の位置のつながり {key} は構成に無い`)
 		end
@@ -2777,25 +2790,57 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 			table.insert(problems, `つながり {key} の目印の位置が無い`)
 		end
 	end
+	-- つながり key の道が、壁の線 kabe を横切るか
+	local function yokogiru(kabe: Mon.Kabe, key: string): boolean
+		local ten = michi[key] or {}
+		for index = 2, #ten do
+			local a, b = ten[index - 1], ten[index]
+			if Mon.hedateru(kabe, a.x, a.z, b.x, b.z) then
+				return true
+			end
+		end
+		return false
+	end
 	local monIds: { [string]: boolean } = {}
 	for _, mon in mejirushi.mon or {} do
 		if monIds[mon.id] then
 			table.insert(problems, `門 {mon.id} が2つある`)
 		end
 		monIds[mon.id] = true
+		local monSou = Mon.kyokuOf(mon, mon.x, mon.z)
 		if not defined[Haichi.pairKey(mon.kyotenA, mon.kyotenB)] then
 			table.insert(problems, `門 {mon.id} のつながり {mon.kyotenA}・{mon.kyotenB} は構成に無い`)
 		end
-		if mon.haba <= 0 or not inside(mon.x, mon.z, mon.haba, 0) then
+		if mon.haba <= 0 or not inside(mon.x, mon.z, Mon.kukakuOf(mon, mon.haba, 0)) then
 			table.insert(problems, `門 {mon.id} が区画の範囲からはみ出す`)
 		end
-		-- 壁は区画を東西に仕切るので、つながりの両端の拠点は壁の南北に分かれ、どの拠点の範囲も壁に掛からない
+		-- 壁の範囲（kabeHani）は口を含み、区画の中に収まる。くぐるつながりの道は、口の中で壁を抜ける（範囲の外を通る道だと、門を
+		-- 閉じても塞がらない）
+		local hani = mon.kabeHani
+		if hani then
+			local kuchi = { hajime = monSou - mon.haba / 2, owari = monSou + mon.haba / 2 }
+			local han = Mon.kyokuOf(mon, halfX, halfZ)
+			if hani.hajime > kuchi.hajime or hani.owari < kuchi.owari or hani.hajime < -han or hani.owari > han then
+				table.insert(
+					problems,
+					`門 {mon.id} の壁の範囲が、口を含まないか区画からはみ出す`
+				)
+			end
+			local key = Haichi.pairKey(mon.kyotenA, mon.kyotenB)
+			if defined[key] and not yokogiru({ x = mon.x, z = mon.z, tate = mon.tate, kabeHani = kuchi }, key) then
+				table.insert(problems, `門 {mon.id} のつながりの道が、門の口をくぐらない`)
+			end
+		end
+		-- 壁は区画を仕切るので、つながりの両端の拠点は壁の線の両側に分かれ、どの拠点の範囲も壁に掛からない
 		local a, b = mejirushi.kyoten[mon.kyotenA], mejirushi.kyoten[mon.kyotenB]
-		if a and b and (a.z - mon.z) * (b.z - mon.z) >= 0 then
+		if a and b and Mon.senKaraOf(mon, a.x, a.z) * Mon.senKaraOf(mon, b.x, b.z) >= 0 then
 			table.insert(problems, `門 {mon.id} の両端の拠点が壁の同じ側にある`)
 		end
 		for id, ichi in mejirushi.kyoten do
-			if math.abs(ichi.z - mon.z) <= ichi.sizeZ / 2 then
+			local sou = Mon.kyokuOf(mon, ichi.x, ichi.z)
+			local hanSou, hanNuke = Mon.kyokuOf(mon, ichi.sizeX / 2, ichi.sizeZ / 2)
+			local soto = hani ~= nil and (sou + hanSou < hani.hajime or sou - hanSou > hani.owari)
+			if math.abs(Mon.senKaraOf(mon, ichi.x, ichi.z)) <= hanNuke and not soto then
 				table.insert(problems, `門 {mon.id} の壁が拠点 {id} の範囲に掛かる`)
 			end
 		end
@@ -2810,13 +2855,13 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 				table.insert(problems, `門 {mon.id} の閉じている間に止める軍 {tostring(gun)} は無い`)
 			end
 		end
-		-- 同じ z に並ぶ門（1 枚の壁に口が並ぶ。#159）は、口が重ならず、間に壁が残る。くぐるつながりは門ごとに別
+		-- 同じ線に並ぶ門（1 枚の壁に口が並ぶ。#159）は、口が重ならず、間に壁が残る。くぐるつながりは門ごとに別
 		local onajiSen: { [string]: boolean } = {}
 		for _, tonari in mejirushi.mon or {} do
-			if tonari.id ~= mon.id and tonari.z == mon.z then
+			if Mon.onajiSen(mon, tonari) then
 				local key = Haichi.pairKey(tonari.kyotenA, tonari.kyotenB)
 				onajiSen[key] = true
-				if math.abs(tonari.x - mon.x) <= (tonari.haba + mon.haba) / 2 then
+				if math.abs(Mon.kyokuOf(tonari, tonari.x, tonari.z) - monSou) <= (tonari.haba + mon.haba) / 2 then
 					table.insert(problems, `門 {mon.id} と門 {tonari.id} の口が重なる`)
 				end
 				if key == Haichi.pairKey(mon.kyotenA, mon.kyotenB) then
@@ -2824,15 +2869,15 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 				end
 			end
 		end
-		-- 壁をまたぐつながりは、この門をくぐるつながりだけ（ほかのつながりが壁を抜けない）。同じ z に並ぶ門のつながりは、
-		-- その門の口をくぐる
+		-- 壁をまたぐつながりは、この門をくぐるつながりだけ（ほかのつながりが壁を抜けない）。同じ線に並ぶ門のつながりは、
+		-- その門の口をくぐる。端から端までの壁は両端の拠点の側で、kabeHani のある壁は道が範囲の中を横切るかで見る
 		for _, tsunagari in haichi.tsunagari do
 			local ta, tb = mejirushi.kyoten[tsunagari.kyotenA], mejirushi.kyoten[tsunagari.kyotenB]
 			local key = Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)
 			if
 				ta
 				and tb
-				and (ta.z - mon.z) * (tb.z - mon.z) < 0
+				and (if hani then yokogiru(mon, key) else Mon.hedateru(mon, ta.x, ta.z, tb.x, tb.z))
 				and key ~= Haichi.pairKey(mon.kyotenA, mon.kyotenB)
 				and not onajiSen[key]
 			then
