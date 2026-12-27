@@ -385,10 +385,10 @@ Ugoki.KATA = {
 	GokoMukade = "GokoMukade",
 	GokoRanbu = "GokoRanbu",
 	-- 甲賀2 のシンラ（#662）
-	ShinraUchi = "ShinraUchi",
-	ShinraHane = "ShinraHane",
-	ShinraFumi = "ShinraFumi",
-	ShinraOki = "ShinraOki",
+	ShinraZutsuki = "ShinraZutsuki",
+	ShinraNagi = "ShinraNagi",
+	ShinraOtoshi = "ShinraOtoshi",
+	ShinraKayaku = "ShinraKayaku",
 	ShinraRanbu = "ShinraRanbu",
 	-- 伊賀1 の将のチャージ（#572）
 	AunSenpu = "AunSenpu",

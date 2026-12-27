@@ -4712,7 +4712,7 @@ local function eShuyakuTsujo(iro: { number }): KataHadeDanDef
 	}
 end
 
--- シンラの乱舞（#662）で、体の前の弧に並べた仕掛け 1 つの判定。yaw は弧の上の向き（度。右が正）、okure は 1 つ目からの秒
+-- シンラの乱舞（#662）で、鬼兜が体当たりする体の前の弧の 1 か所の判定。yaw は弧の上の向き（度。右が正）、okure は 1 つ目からの秒
 local function shinraRanbuNoTama(yaw: number, okure: number): HitDef
 	return {
 		Shape = { Kind = "Ring", Inner = 0, Radius = 3.5, Height = 8 },
@@ -11456,11 +11456,12 @@ local Config: Config = {
 					Haba = 1.6,
 				},
 			},
-			-- シンラの火薬の赤と、火の芯の黄（#662。手袋と鬼兜の赤い丸の色）。技の絵が主役なので、全員に掛かる層は控える
+			-- シンラの鬼兜の赤と、火の芯の黄（#662）。攻撃するのは鬼兜なので、本人の体に光・輪を出さない（乱舞は足さない）
 			KariShinra = {
 				Iro = { { 232, 44, 24 }, { 255, 214, 110 } },
 				Tsuyosa = 1,
 				DanBetsu = { Tsujo = eShuyakuTsujo({ 255, 150, 70 }), Charge = eShuyaku({ 255, 150, 70 }) },
+				RanbuNashi = true,
 			},
 			-- イチヤの七色
 			KariIchiya = {
@@ -15566,54 +15567,56 @@ local Config: Config = {
 					},
 				},
 			},
-			-- シンラ（#662。甲賀2 の橋を爆破する将。根の国の発明家）。両手の黒い手袋の赤い丸から仕掛け（黒い円盤に赤い丸）を撃ち出し、大技では
-			-- 地面に並べて、鬼兜に点火させる。通常は 打ち込み → 跳ね上げ → 踏み爆ぜ の 3 段。チャージの置き火薬は前へ投げて少し後に爆ぜ、
-			-- 乱舞の連鎖爆破は前の弧に並べた 5 つが左から順に爆ぜて、締めに鬼兜が真ん中へ落ちる。大技の当たりは体の前へずらした円
-			-- （判定の Mae）なので、背中の側と横へ抜ければ当たらない。宇迦・於兎・岩爺を守る場面に出るので、ゴコウより狭く、軽くしてある。
-			-- 人物の動き（UgokiShinra.luau）は型 ID と同じ名前で、秒は動きに合わせて攻撃の速さで割らない（Tosoku）。見た目の描き手は
-			-- src/client/KataEgaku/Shinra.luau、置き場所の計算は ShinraEnshutsu.luau。当たりの形・威力・秒は開発の仮の値（本人が遊んで直す）
+			-- シンラ（#662。甲賀2 の橋を爆破する将。根の国の発明家）。本人は指図するだけで、攻撃は全部、肩に浮いている鬼兜がする（本人
+			-- 2026-12-27「シンラは理系のひ弱キャラなので、自分は何もやらず、全部をカブトで攻撃した方がいいんじゃないかなあ？」）。だから
+			-- どの型も踏み込まない（Fumikomi なし）。通常は 頭突き → 角の薙ぎ → 落とし の 3 段。チャージは、鬼兜が火薬を運んで置き、点火して
+			-- 自分も吹き飛ぶ。乱舞は、鬼兜が火を噴きながら前の弧の 5 か所へ体当たりし、最後は大きくなって真ん中へ落ちる。
+			-- 鬼兜が出払っている間は本人ががら空きになる: 落とし・火薬・乱舞の当たりは体の前へずらした円（判定の Mae）で、背中の側と横へ
+			-- 抜ければ当たらず、後隙の終わりは鬼兜が肩へ戻る秒に合わせてある。宇迦・於兎・岩爺を守る場面に出るので、ゴコウより狭く、軽い。
+			-- 本人の動き（UgokiShinra.luau）は型 ID と同じ名前、鬼兜の動きは ShinraEnshutsu.luau の秒ごとの表で、どちらもこの秒に合わせて
+			-- あるので攻撃の速さで割らない（Tosoku）。見た目の描き手は src/client/KataEgaku/Shinra.luau。当たりの形・威力・秒は開発の仮の
+			-- 値（本人が遊んで直す）
 			KariShinra = {
-				-- 1 段目（打ち込み）。左足を踏み込み、右の掌で仕掛けを斜め下へ打ち込む。前の箱 7×6 なので、横へ外れて避ける
-				ShinraUchi = {
+				-- 1 段目（頭突き）。「行け」と指をさすと、鬼兜が少し下がってからまっすぐ飛ぶ。前の箱 9×4 と細長いので、横へ一歩で避けられる
+				ShinraZutsuki = {
 					Tosoku = true,
 					Enshutsu = {
-						Kind = "ShinraUchi",
-						Iro = { 255, 214, 110 },
-						Iro2 = { 232, 44, 24 },
+						Kind = "ShinraZutsuki",
+						Iro = { 232, 44, 24 },
+						Iro2 = { 52, 8, 10 },
 						Kazu = 1,
-						Nobi = 0.08,
-						Nokori = 0.22,
+						Nobi = 0.05,
+						Nokori = 0.2,
 						Gamen = 0,
 						GamenByo = 0,
 						Yure = 0,
 					},
-					Maai = 7,
+					Maai = 8,
 					Weight = 5,
-					YobiDosa = 0.4,
+					YobiDosa = 0.45,
 					Active = 0.1,
-					Recovery = 0.2,
-					Fumikomi = 1.2,
+					Recovery = 0.25,
 					Tsuibi = 20,
-					Tsugi = "ShinraHane",
+					Tsugi = "ShinraNagi",
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 7, Width = 6 },
-							Power = 0.7,
+							Shape = { Kind = "Box", Range = 9, Width = 4 },
+							Power = 0.75,
 							Reaction = "Flinch",
 							Knockback = 4,
 						},
 					},
 				},
-				-- 2 段目（跳ね上げ）。沈んだ姿から右足を踏み込み、左手で仕掛けをすくい上げて放つ。前の扇（半径 7・110 度）なので、
-				-- 後ろへ回るか離れて避ける。続きだけで出す
-				ShinraHane = {
+				-- 2 段目（角の薙ぎ）。手で払うと、鬼兜が横倒しになって右の後ろから左へ、角で薙ぐ。前の扇（半径 8・140 度）なので、後ろへ回るか
+				-- 離れて避ける。続きだけで出す
+				ShinraNagi = {
 					Tosoku = true,
 					Enshutsu = {
-						Kind = "ShinraHane",
-						Iro = { 255, 214, 110 },
-						Iro2 = { 232, 44, 24 },
+						Kind = "ShinraNagi",
+						Iro = { 232, 44, 24 },
+						Iro2 = { 52, 8, 10 },
 						Kazu = 1,
-						Nobi = 0.08,
+						Nobi = 0.07,
 						Nokori = 0.22,
 						Gamen = 0,
 						GamenByo = 0,
@@ -15621,63 +15624,62 @@ local Config: Config = {
 					},
 					Maai = 9,
 					Weight = 0,
-					YobiDosa = 0.35,
+					YobiDosa = 0.4,
 					Active = 0.1,
-					Recovery = 0.25,
-					Fumikomi = 1,
+					Recovery = 0.3,
 					Tsuibi = 20,
-					Tsugi = "ShinraFumi",
+					Tsugi = "ShinraOtoshi",
 					Hits = {
 						{
-							Shape = { Kind = "Sector", Radius = 7, Angle = 110 },
-							Power = 0.75,
+							Shape = { Kind = "Sector", Radius = 8, Angle = 140 },
+							Power = 0.8,
 							Reaction = "Flinch",
 							Tsuranuku = true,
 							Knockback = 5,
 						},
 					},
 				},
-				-- 3 段目（踏み爆ぜ）。左の膝を高く上げ、下駄で仕掛けを踏み込んで、前の地面を爆ぜさせる。前の箱 8×7。膝が上がったら横へ出る。
-				-- 低く残る後隙 0.85 秒が反撃の機会
-				ShinraFumi = {
+				-- 3 段目（落とし）。指を上から下へ振ると、鬼兜が高く上がり、逆さになって前の地面へ角から落ちる。前 6.5 の円（半径 4.5）。上がったら
+				-- 円から出る。角が刺さって抜けない後隙 1 秒が反撃の機会
+				ShinraOtoshi = {
 					Tosoku = true,
 					Enshutsu = {
-						Kind = "ShinraFumi",
-						Iro = { 255, 214, 110 },
-						Iro2 = { 232, 44, 24 },
-						Kazu = 1,
+						Kind = "ShinraOtoshi",
+						Iro = { 232, 44, 24 },
+						Iro2 = { 52, 8, 10 },
+						Kazu = 6,
 						Nobi = 0.1,
-						Nokori = 0.4,
+						Nokori = 0.35,
 						Gamen = 0,
 						GamenByo = 0,
-						Yure = 0.25,
+						Yure = 0.18,
 					},
 					Maai = 10,
 					Weight = 0,
-					YobiDosa = 0.55,
+					YobiDosa = 0.6,
 					Active = 0.1,
-					Recovery = 0.85,
-					Fumikomi = 1.5,
+					Recovery = 1,
 					Tsuibi = 20,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 8, Width = 7 },
-							Power = 1.1,
+							Shape = { Kind = "Ring", Inner = 0, Radius = 4.5, Height = 8 },
+							Mae = 6.5,
+							Power = 1.2,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,
 						},
 					},
 				},
-				-- チャージ（置き火薬）。下手で投げた仕掛けが前 7 スタッドの地面に止まり、鬼兜が降りて点火する。本人は爆ぜる前から得意げに
-				-- ヘッドホンへ手を添えている。予兆の円（半径 5）が 1.35 秒出るので、円から出て避ける。耐える。12 秒に 1 回まで。敵のガードの
-				-- 反撃にも選ばれる
-				ShinraOki = {
+				-- チャージ（置き火薬）。鬼兜が火薬を前 8 スタッドへ運んで置き、頭の炎で点火し、逃げ遅れて自分も吹き飛ぶ。本人は知らん顔で
+				-- ヘッドホンに手を当てている。予兆の円（半径 5）が 1.8 秒出るので、円から出て避ける。置いた火薬と円がずれないように、向き直りは
+				-- 付けない（Tsuibi なし）。耐える。12 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				ShinraKayaku = {
 					Tosoku = true,
 					Enshutsu = {
-						Kind = "ShinraOki",
-						Iro = { 255, 214, 110 },
-						Iro2 = { 232, 44, 24 },
+						Kind = "ShinraKayaku",
+						Iro = { 232, 44, 24 },
+						Iro2 = { 52, 8, 10 },
 						Kazu = 1,
 						Nobi = 0.1,
 						Nokori = 0.6,
@@ -15686,20 +15688,19 @@ local Config: Config = {
 						Yure = 0.35,
 					},
 					Charge = true,
-					Maai = 12,
+					Maai = 13,
 					Weight = 3,
 					Machi = 12,
 					HajimeMachi = 6,
-					YobiDosa = 1.35,
-					Active = 0.15,
+					YobiDosa = 1.8,
+					Active = 0.1,
 					Recovery = 1,
-					Tsuibi = 25,
 					Taeru = true,
 					YochoNokoru = true,
 					Hits = {
 						{
 							Shape = { Kind = "Ring", Inner = 0, Radius = 5, Height = 8 },
-							Mae = 7,
+							Mae = 8,
 							Power = 1.4,
 							Reaction = "Knockback",
 							Knockback = 55,
@@ -15707,18 +15708,18 @@ local Config: Config = {
 						},
 					},
 				},
-				-- 乱舞（連鎖爆破）。指揮者のように腕を振って仕掛けを 5 つ、前の弧（半径 8）へ並べ、足を踏み鳴らして号令すると、鬼兜が左から
-				-- 順に点火して走る（2.0 秒から 0.25 秒おき）。0.7 秒おいて、鬼兜が真ん中へ落ちて大きく爆ぜ、吹き飛ばす（無双の締めは
-				-- 吹き飛ばす決まり）。予兆の 2 秒のうちに前の円の外へ出る。後ろと横には当たらない。判定の終わりまで無敵。後隙 1.8 秒が
-				-- 反撃の機会
+				-- 乱舞（指揮）。指揮者のように手を振ると、鬼兜が火を噴きながら、前の弧（半径 8）の 5 か所へ左から右へ跳ねて体当たりする（2.0 秒
+				-- から、間がだんだん詰まる）。0.84 秒おいて、見上げるほど大きくなった鬼兜が真ん中へ落ち、吹き飛ばす（無双の締めは吹き飛ばす
+				-- 決まり）。本人は大きすぎると気づいて頭を抱える。予兆の 2 秒のうちに前の円の外へ出る。後ろと横には当たらない。判定の終わり
+				-- まで無敵。後隙 1.7 秒が反撃の機会
 				ShinraRanbu = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "ShinraRanbu",
-						Iro = { 255, 214, 110 },
-						Iro2 = { 232, 44, 24 },
-						Kazu = 5,
-						Nobi = 0.1,
+						Iro = { 232, 44, 24 },
+						Iro2 = { 52, 8, 10 },
+						Kazu = 6,
+						Nobi = 0.14,
 						Nokori = 0.6,
 						Gamen = 0,
 						GamenByo = 0,
@@ -15733,21 +15734,21 @@ local Config: Config = {
 					Machi = 45,
 					HajimeMachi = 25,
 					YobiDosa = 2,
-					Active = 1.75,
-					Recovery = 1.8,
+					Active = 1.9,
+					Recovery = 1.7,
 					Taeru = true,
 					YochoNokoru = true,
 					MusouHatsudo = true,
 					Hits = {
 						shinraRanbuNoTama(-64, 0),
-						shinraRanbuNoTama(-32, 0.25),
-						shinraRanbuNoTama(0, 0.5),
-						shinraRanbuNoTama(32, 0.75),
-						shinraRanbuNoTama(64, 1),
+						shinraRanbuNoTama(-32, 0.3),
+						shinraRanbuNoTama(0, 0.56),
+						shinraRanbuNoTama(32, 0.78),
+						shinraRanbuNoTama(64, 0.96),
 						{
 							Shape = { Kind = "Ring", Inner = 0, Radius = 8.5, Height = 8 },
 							Mae = 8,
-							Delay = 1.7,
+							Delay = 1.8,
 							Power = 1,
 							Reaction = "Knockback",
 							Knockback = 55,
