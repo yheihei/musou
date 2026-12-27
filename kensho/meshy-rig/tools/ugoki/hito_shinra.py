@@ -12,7 +12,7 @@ hito_clips.py の HITO から呼ばれる。
 """
 
 from hito import K, P, Clip
-from hito_fumikomi import aida, fumikomu, saigo
+from hito_fumikomi import SUSUMI, aida, fumikomu, saigo
 
 # 脚の長さ（スタッド）。型紙の骨の 49.34 × ImportScale 0.031289
 ASHI_STUD = 1.544
@@ -83,6 +83,87 @@ def shinra(h):
         kuse=dict(shizumi=1.15, katamuki=1.3, kaeshi=1.2, mae=0.42, takasa=0.18), furi=(0.3, 0.56), tsunagu=True,
         memo="シンラの通常 1 段目（ShinraUchi）。右肩を引いて掌を高く構え、左足を踏み込んで、掌を右上から左下へ押し込んで仕掛けを撃つ",
     )
-    # 作りかけ（通常 2・3・チャージ・乱舞は、この下に足す）
-    _ = (aida, saigo)
-    return [uchi, kamae]
+    # ----- 通常 2 段目（ShinraHane。0.7 秒、0.35 で当たる）跳ね上げ -----
+    # 左へひねって沈んだ姿のまま左手を膝の外まで落とし、右足を踏み込んで、左の下から右の上へすくい上げる。胸を反らして伸び上がる
+    b_kaburi = S(
+        sugu, r=((-0.3, -0.25, 0.9), 0.84, (-0.8, 0.2, 0.55), (-0.3, -0.9, 0.2), 60), l=((0.62, -0.76, -0.22), N, (0.35, -0.9, -0.1), (-0.5, 0.0, 0.85), 10, 0.6),
+        hy=-0.42, hyaw=28, cyaw=40, hpitch=22, cpitch=16, croll=-8, hdyaw=-6, hdpitch=-12,
+    )
+    b_ataru = S(
+        sugu, r=((0.62, -0.7, 0.0), 0.66, (-0.1, 0.1, 1.0), (-0.9, -0.1, 0.0), 15, 1.3), l=((0.06, 0.02, 1.0), N, (-0.1, 0.55, 0.83), (-0.2, 0.8, -0.5), 30),
+        hy=-0.24, hyaw=-14, cyaw=-26, hpitch=8, cpitch=-2, hdyaw=4, hdpitch=-4,
+    )
+    b_nuki = S(
+        sugu, r=((0.74, -0.5, -0.5), 0.94, (0.6, -0.5, -0.5), (-0.4, -0.8, 0.0), 10, 0.9), l=((0.56, 0.62, 0.56), N, (0.0, 0.95, 0.3), (0.2, 0.3, -0.93), 50),
+        hy=-0.1, hyaw=-28, cyaw=-46, hpitch=0, cpitch=-16, croll=8, hdyaw=10, hdpitch=-12,
+    )
+    hane = fumikomu(
+        "ShinraHane", 0.7, 0.35, sugu, b_kaburi, b_ataru, b_nuki, "r", muki=-1, susumu=1.0 / ASHI_STUD,
+        kuse=dict(shizumi=0.4, katamuki=1.3, kaeshi=1.2, mae=0.4, takasa=0.18), furi=(0.25, 0.5), tsunagu=True, mae=uchi,
+        memo="シンラの通常 2 段目（ShinraHane）。左へひねって沈んだまま左手を膝の外へ落とし、右足を踏み込んで、左の下から右の上へ仕掛けをすくい上げて伸び上がる",
+    )
+
+    # ----- 通常 3 段目（ShinraFumi。1.5 秒、0.55 で当たる）踏み爆ぜ -----
+    # 右足一本に乗って左の膝を腰まで上げ、両腕を左右で段違いに振り上げて溜める。右足で跳んで、下駄を地面へ叩きつける。両腕を後ろへ
+    # 払って低く残り、眼鏡へ手を添えながら起きる（後隙）
+    f3 = 1.5 / ASHI_STUD
+    c_hajime = saigo(hane)
+    r0 = c_hajime["rgf"]
+    c_shizumi = S(
+        sugu, r=((0.3, -0.6, 0.66), 0.8, (-0.3, 0.0, 0.95), (-0.6, -0.6, 0.0)), l=((0.35, -0.5, 0.75), 0.86, (-0.1, 0.1, 1.0), (-0.6, -0.6, 0.0)),
+        hy=-0.3, hx=-0.05, hyaw=-14, cyaw=-18, hpitch=16, cpitch=10,
+    )
+    c_hiza = S(
+        sugu, r=((0.72, 0.3, 0.5), 0.8, (-0.2, 0.9, 0.35), (-0.3, 0.1, 0.95), 80), l=((0.7, 0.72, -0.1), N, (0.45, 0.88, 0.0), (0.0, 0.0, 1.0), 60),
+        hx=-0.09, hy=-0.02, hz=0.12, hyaw=-20, cyaw=-10, hroll=6, croll=9, hpitch=-6, cpitch=-14, hdyaw=8, hdpitch=4, hdroll=-6,
+    )
+    c_ataru = S(
+        sugu, r=((0.72, -0.4, -0.56), N, (0.6, -0.4, -0.6), (-0.4, -0.8, 0.0), 10, 0.9), l=((0.86, -0.18, -0.46), N, (0.75, -0.2, -0.6), (-0.3, -0.9, 0.0), 10, 0.9),
+        hy=-0.34, hz=0.1, hyaw=14, cyaw=10, hroll=-4, croll=-7, hpitch=26, cpitch=20, hdpitch=-14,
+    )
+    c_nokori = P(c_ataru, hy=-0.46, hpitch=32, cpitch=24, hyaw=18, cyaw=16, ru=c_ataru["ru"] + 0.22, lu=c_ataru["lu"] + 0.3, hdpitch=-18)
+    megane = S(
+        sugu, r=((0.42, 0.42, 0.62), 0.74, (-0.5, 0.75, 0.2), (-0.6, -0.1, -0.7), 95), l=((0.66, -0.68, 0.05), 0.76, (-0.6, -0.5, 0.3), (-0.6, 0.0, -0.6), 85),
+        hy=-0.16, hyaw=6, cyaw=-8, hpitch=2, cpitch=-10, croll=4, hdyaw=-8, hdpitch=-10, hdroll=8,
+    )
+    l3, r3 = f3 + 0.42, f3 - 0.34
+    m_l, m_r = f3 + tachi["lgf"], f3 + tachi["rgf"]
+
+    def asi(l, r, lu=0.0, ru=0.0, lp=4.0, rp=20.0, **over):
+        return dict(dict(lgf=l, rgf=r, lgu=lu, rgu=ru, lgp=lp, rgp=rp, lgo=0.16, rgo=0.18, lgy=14, rgy=28), **over)
+
+    fumi = Clip("ShinraFumi", 1.5, [
+        K(0.0, c_hajime),
+        K(0.12, c_shizumi, **asi(c_hajime["lgf"], r0, lp=50, rp=4)),
+        K(0.2, aida(c_shizumi, c_hiza, 0.45, 0.4, 0.5), **asi(r0 - 0.3, r0, lu=0.34, lp=50, rp=4)),
+        K(0.32, c_hiza, **asi(r0 + 0.12, r0, lu=0.8, lp=22, rp=8)),
+        K(0.38, c_hiza, hy=0.03, cpitch=-18, croll=11, **asi(r0 + 0.16, r0, lu=0.86, lp=16, rp=16)),
+        K(0.45, c_hiza, hy=0.07, cpitch=-19, croll=11, **asi(r0 + 0.2, r0, lu=0.88, lp=14, rp=40)),
+        K(0.485, aida(c_hiza, c_ataru, 0.4, 0.25, 0.15), hy=0.1, **asi(r0 + (l3 - r0) * 0.5, r0 + 0.12, lu=0.74, ru=0.1, lp=8, rp=62)),
+        K(0.52, aida(c_hiza, c_ataru, 0.78, 0.6, 0.5), hy=-0.06, **asi(r0 + (l3 - r0) * 0.82, r0 + (r3 - r0) * 0.45, lu=0.36, ru=0.16, lp=2, rp=60)),
+        K(0.55, c_ataru, **asi(l3, r0 + (r3 - r0) * 0.75, lu=0.0, ru=0.12, lp=0, rp=56)),
+        K(0.6, aida(c_ataru, c_nokori, 0.7, 0.6, 0.6), **asi(l3, r3, ru=0.02, lp=0, rp=48)),
+        K(0.66, c_nokori, **asi(l3, r3, lp=0, rp=46)),
+        K(0.8, c_nokori, hy=-0.43, cpitch=20, **asi(l3, r3, lp=0, rp=46)),
+        K(0.94, c_nokori, hy=-0.45, cpitch=22, hdpitch=-20, **asi(l3, r3, lp=0, rp=46)),
+        K(1.08, aida(c_nokori, megane, 0.6, 0.45, 0.6, False), **asi(l3, r3, lp=0, rp=38)),
+        K(1.17, megane, **asi(l3, r3 + 0.1, ru=0.06, lp=0, rp=30)),
+        K(1.24, megane, hdpitch=-13, ru=megane["ru"] + 0.05, **asi(l3, m_r, lp=0, rp=14)),
+        K(1.32, megane, hy=-0.15, hdroll=10, **asi(l3, m_r, lp=2, rp=12)),
+        K(1.41, aida(megane, tachi, 0.6, 0.55, 0.5, False), **asi((l3 + m_l) / 2, m_r, lu=0.06, lp=4, rp=10)),
+        K(1.5, tachi, lgf=m_l, rgf=m_r),
+    ], utsu=0.55, fps=60, furi=(0.44, 0.7), lag=dict(hips=-0.01, chest=0.0, head=0.02, left=0.015),
+        adv=(0.55 + SUSUMI[0], 0.55 + SUSUMI[1], f3),
+        memo="シンラの通常 3 段目（ShinraFumi）。右足一本に乗って左の膝を高く上げ、跳んで下駄を叩きつけ、両腕を後ろへ払って低く残る。眼鏡へ手を添えながら起きる")
+
+    # 単発の攻撃（Kogeki。0.9 秒、0.3 で当たる。型を出さない設定の時だけ）
+    kogeki = Clip("Kogeki", 0.9, [
+        K(0.0, tachi),
+        K(0.09, aida(tachi, a_kaburi, 0.55, 0.5, 0.45), lgf=0.2, rgf=-0.16, lgo=0.12, rgo=0.14),
+        K(0.18, a_kaburi, lgf=0.2, rgf=-0.16, lgo=0.12, rgo=0.14),
+        K(0.3, a_ataru, lgf=0.4, rgf=-0.24, rgp=40),
+        K(0.38, a_nuki, lgf=0.4, rgf=-0.24, rgp=40),
+        K(0.6, a_nuki, hy=-0.27, lgf=0.4, rgf=-0.24, rgp=36),
+        K(0.9, tachi),
+    ], utsu=0.3, fps=30, furi=(0.17, 0.44), memo="シンラの攻撃。踏み込んで右の掌を右上から左下へ押し込む")
+    return [kogeki, uchi, hane, fumi, kamae]
