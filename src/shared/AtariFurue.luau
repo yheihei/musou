@@ -16,7 +16,11 @@ AtariFurue.OMOSA = "Omosa"
 -- 手応えの重さ omosa の形
 function AtariFurue.kataOf(omosa: unknown): Config.AtariFurueKata
 	local params = Config.AtariFurue
-	return if omosa == "Shime" then params.Shime elseif omosa == "Ougi" then params.Ougi else params.Karui
+	return if omosa == "Shime"
+		then params.Shime
+		elseif omosa == "Tame" then params.Tame
+		elseif omosa == "Ougi" then params.Ougi
+		else params.Karui
 end
 
 -- 当たってから keika 秒の、横のずれ（スタッド。左右を入れ替えながら小さく収まる）。kyori はカメラからの距離で、遠いほど大きく

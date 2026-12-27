@@ -871,6 +871,7 @@ export type HibanaSection = {
 export type KameraYureDef = {
 	Tsujo: number,
 	Shime: number,
+	Tame: number,
 	Ougi: number,
 }
 
@@ -878,6 +879,7 @@ export type KameraYureDef = {
 export type TegotaeTomeDef = {
 	Karui: number,
 	Shime: number,
+	Tame: number,
 	Ougi: number,
 }
 
@@ -957,6 +959,7 @@ export type AtariFurueSection = {
 	Enkin: number,
 	Karui: AtariFurueKata,
 	Shime: AtariFurueKata,
+	Tame: AtariFurueKata,
 	Ougi: AtariFurueKata,
 }
 
@@ -5642,7 +5645,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 14 },
-							Power = 1.8,
+							Power = 2.7,
 							Reaction = "Knockback",
 							Knockback = 55,
 							-- 爆煙はクライアントの WazaEgakuController（WazaEgaku/Bakuen）が描く（#579。前はサーバーの煙玉 Kemuri）
@@ -6019,7 +6022,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sector", Radius = 13, Angle = 360 },
-							Power = 2.2,
+							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Mitame = "Waza",
@@ -6589,7 +6592,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
-							Power = 2.2,
+							Power = 2.7,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Mitame = "Waza",
@@ -6856,7 +6859,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
-							Power = 2.3,
+							Power = 2.5,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Mitame = "Waza",
@@ -7124,7 +7127,7 @@ local Config: Config = {
 					Hits = {
 						{
 							Shape = { Kind = "Sphere", Radius = 13 },
-							Power = 2.3,
+							Power = 2.7,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Mitame = "Waza",
@@ -11713,7 +11716,7 @@ local Config: Config = {
 
 	-- 攻撃を当てたときのカメラの揺れ（#141 の PM判断 2026-11-01 16:07「金鬼は重さ」。締めを全部の武器種へ広げたのは #633 の
 	-- PM判断 2026-12-25）。当てた本人の画面だけで、形は KameraYure.luau。Bukishu は武器種ごとの強さ（スタッド。Tsujo は通常の
-	-- 当たり、Shime は締めの当たり、Ougi は奥義の最後の一段。0 は揺らさない）で、表に無い武器種は揺らさない。通常の当たりで揺れるのは
+	-- 当たり、Shime は通常の 6 段目と返し、Tame はチャージの締め、Ougi は奥義の最後の一段。0 は揺らさない）で、表に無い武器種は揺らさない。通常の当たりで揺れるのは
 	-- 斬馬刀だけで、重さの違いに残す。シャオランの奥義は相棒の層（WazaAibou の Yure）が揺らすので 0。
 	-- Nagasa は揺れの秒、Shindo は1秒の揺れの回数、Yoko は横の幅の倍率（重さは縦で出す）、Aida はまとめて当てても
 	-- 揺らし直さない秒。Ninzu は判定 1 つで Kazu 体以上に当てたときに締めと奥義の強さに掛ける倍率、Jogen はその後の上限。
@@ -11721,14 +11724,14 @@ local Config: Config = {
 	-- 見た目の値で、遊んで確かめた値ではない
 	KameraYure = {
 		Bukishu = {
-			Shuriken = { Tsujo = 0, Shime = 0.1, Ougi = 0.32 },
-			Doku = { Tsujo = 0, Shime = 0.1, Ougi = 0.32 },
-			Katana = { Tsujo = 0, Shime = 0.14, Ougi = 0.35 },
-			Zanbato = { Tsujo = 0.12, Shime = 0.32, Ougi = 0.45 },
-			Gofu = { Tsujo = 0, Shime = 0.12, Ougi = 0.35 },
-			Makimono = { Tsujo = 0, Shime = 0.12, Ougi = 0.35 },
-			Efude = { Tsujo = 0, Shime = 0.1, Ougi = 0.32 },
-			Taikyoku = { Tsujo = 0, Shime = 0.18, Ougi = 0 },
+			Shuriken = { Tsujo = 0, Shime = 0.1, Tame = 0.22, Ougi = 0.32 },
+			Doku = { Tsujo = 0, Shime = 0.1, Tame = 0.22, Ougi = 0.32 },
+			Katana = { Tsujo = 0, Shime = 0.14, Tame = 0.24, Ougi = 0.35 },
+			Zanbato = { Tsujo = 0.12, Shime = 0.32, Tame = 0.38, Ougi = 0.45 },
+			Gofu = { Tsujo = 0, Shime = 0.12, Tame = 0.22, Ougi = 0.35 },
+			Makimono = { Tsujo = 0, Shime = 0.12, Tame = 0.22, Ougi = 0.35 },
+			Efude = { Tsujo = 0, Shime = 0.1, Tame = 0.22, Ougi = 0.32 },
+			Taikyoku = { Tsujo = 0, Shime = 0.18, Tame = 0.26, Ougi = 0 },
 		},
 		Nagasa = 0.28,
 		Shindo = 14,
@@ -11742,8 +11745,9 @@ local Config: Config = {
 	-- 当たりの手応え（#633 の PM判断 2026-12-25。本人「より爽快により派手に」）。当てた本人の画面の見た目だけで、判定・行動の長さ・
 	-- 受付は変えない。合図は Tegotae.luau、止めの計算は AtariTome.luau、画角は Gakaku（クライアント）。
 	-- Aida は、次の判定がこの秒より早く来る途中の当たりを知らせない秒。
-	-- Tome は体の動きの止め（秒）。Karui は通常の 1〜5 段目とチャージの途中、Shime は締め、Ougi は奥義の最後の一段。Kihon は表に無い
-	-- 武器種の値。Ninzu は判定 1 つで Kazu 体以上に当てた締めと奥義に足す秒。Susumi は止めの間に進める割合、Oitsuki は止めの後に
+	-- Tome は体の動きの止め（秒）。Karui は通常の 1〜5 段目とチャージの途中、Shime は通常の 6 段目と返し、Tame は溜めて放つ
+	-- チャージの締め（溜めの隙に見合う重さ。6 段目より重く、奥義より軽い）、Ougi は奥義の最後の一段。Kihon は表に無い
+	-- 武器種の値。Ninzu は判定 1 つで Kazu 体以上に当てた、Karui のほかの当たりに足す秒。Susumi は止めの間に進める割合、Oitsuki は止めの後に
 	-- 追い付く速さの倍率、Jogen は遅れの上限の秒。0 にすれば止めない。
 	-- Gakaku は画角の一押し（度。負で寄り、正で開く）と、動く秒・保つ秒・戻す秒。締めは寄り、奥義の最後の一撃は、溜めで寄せた画面
 	-- （OugiMiseba 節の Gakaku）と逆に、すぐ開いてゆっくり戻す（#634）。どれも見た目の値で、遊んで確かめた値ではない
@@ -11753,11 +11757,11 @@ local Config: Config = {
 			Susumi = 0.08,
 			Oitsuki = 1.5,
 			Jogen = 0.13,
-			Kihon = { Karui = 0.034, Shime = 0.07, Ougi = 0.1 },
+			Kihon = { Karui = 0.034, Shime = 0.07, Tame = 0.095, Ougi = 0.1 },
 			Bukishu = {
-				Katana = { Karui = 0.034, Shime = 0.084, Ougi = 0.1 },
-				Zanbato = { Karui = 0.05, Shime = 0.1, Ougi = 0.12 },
-				Taikyoku = { Karui = 0.05, Shime = 0.084, Ougi = 0.12 },
+				Katana = { Karui = 0.034, Shime = 0.084, Tame = 0.098, Ougi = 0.1 },
+				Zanbato = { Karui = 0.05, Shime = 0.1, Tame = 0.115, Ougi = 0.12 },
+				Taikyoku = { Karui = 0.05, Shime = 0.084, Tame = 0.105, Ougi = 0.12 },
 			},
 			Ninzu = { Kazu = 5, Tasu = 0.017 },
 		},
@@ -11785,6 +11789,7 @@ local Config: Config = {
 		Enkin = 1.8,
 		Karui = { Haba = 0.18, Byo = 0.1, Tome = 0, Oitsuki = 0 },
 		Shime = { Haba = 0.34, Byo = 0.16, Tome = 0.06, Oitsuki = 0.09 },
+		Tame = { Haba = 0.38, Byo = 0.18, Tome = 0.075, Oitsuki = 0.09 },
 		Ougi = { Haba = 0.42, Byo = 0.2, Tome = 0.08, Oitsuki = 0.1 },
 	},
 
@@ -22785,8 +22790,10 @@ do
 		end
 	end
 	-- 刃の C4 だけ半径 14 へ広げた（#579）。酉花の C4 は半径 11 のまま、見た目は同じ爆煙の毒の様式（WazaEgaku/Bakuen。#581）
+	-- 威力も刃より低いまま（無傷の下忍は、この一撃と毒 2 回で倒れる）
 	local dokuC4 = doku.ChargeKogeki[4].Hits[1]
 	dokuC4.Shape.Radius = 11
+	dokuC4.Power = 1.8
 	Config.Bukishu.Doku = doku
 end
 

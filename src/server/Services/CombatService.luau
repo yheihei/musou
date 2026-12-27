@@ -864,6 +864,11 @@ local function perform(
 	-- 奥義の時刻は、攻撃の速さで割らない
 	local ougi = style.kogeki == Actions.Ougi
 	local hayasa = if ougi then 1 else PlayerService.getStats(player).AttackSpeed
+	-- 締めの重さ。溜めて放つチャージは、通常の 6 段目と返しより重い
+	local shimeOmosa: Tegotae.Omosa = if ougi
+		then "Ougi"
+		elseif style.kogeki == Actions.ChargeKogeki then "Tame"
+		else "Shime"
 	local oboe: TegotaeOboe = { ateta = false, machi = 0 }
 	local hits = ActionState.hits(timeline)
 	local times = table.create(#hits) :: { number }
@@ -891,7 +896,7 @@ local function perform(
 				local shime = HibanaHade.isShime(scheduled.at, shimeAt)
 				local otoShime = HibanaHade.isShime(scheduled.at, otoShimeAt)
 				-- 手応えの重さ（#633）。奥義はどれも最後の一段だけ
-				local tegotae = Tegotae.omosaOf(times, scheduled.at, otoShimeAt, ougi, hayasa)
+				local tegotae = Tegotae.omosaOf(times, scheduled.at, otoShimeAt, shimeOmosa, hayasa)
 				doHit(
 					player,
 					current,

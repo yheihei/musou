@@ -28,7 +28,7 @@ function KameraYure.new(): State
 	return { at = -math.huge, tsuyosa = 0 }
 end
 
--- 武器種 bukishu の、重さ omosa（Karui・Shime・Ougi）の判定 1 つで kazu 体に当てた揺れの強さ（スタッド）。揺らさないときは 0
+-- 武器種 bukishu の、重さ omosa（Tegotae.Omosa）の判定 1 つで kazu 体に当てた揺れの強さ（スタッド）。揺らさないときは 0
 function KameraYure.tsuyosaOf(bukishu: string, omosa: string, kazu: number): number
 	local params = Config.KameraYure
 	local def = params.Bukishu[bukishu]
@@ -38,7 +38,7 @@ function KameraYure.tsuyosaOf(bukishu: string, omosa: string, kazu: number): num
 	if omosa == "Karui" then
 		return def.Tsujo
 	end
-	local kihon = if omosa == "Ougi" then def.Ougi else def.Shime
+	local kihon = if omosa == "Ougi" then def.Ougi elseif omosa == "Tame" then def.Tame else def.Shime
 	local bai = if kazu >= params.Ninzu.Kazu then params.Ninzu.Bai else 1
 	return math.min(kihon * bai, math.max(params.Jogen, kihon))
 end

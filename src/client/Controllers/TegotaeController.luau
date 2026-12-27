@@ -92,7 +92,7 @@ local function uketoru(aizu: Tegotae.Aizu)
 		local oshi = if aizu.omosa == "Ougi" then Config.Tegotae.Gakaku.Ougi else Config.Tegotae.Gakaku.Shime
 		Gakaku.osu("Tegotae", oshi.Do * baiOf(Tegotae.BAI.Gakaku), oshi.Iri, oshi.Tamotsu, oshi.Modoshi)
 		kazoeru("Gakaku")
-		Shindo.narasu(aizu.omosa)
+		Shindo.narasu(if aizu.omosa == "Ougi" then "Ougi" else "Shime")
 	end
 end
 

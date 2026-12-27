@@ -3,8 +3,8 @@
 -- Attribute に 1 行で書き（kaku）、本人の画面の TegotaeController が読んで（yomu）、体の動きの止め（AtariTome）・カメラの揺れ（KameraYure）・画角の
 -- 一押し（Gakaku）に配る。値は Config.luau の Tegotae 節と KameraYure 節。Roblox の API は使わない
 --
--- - 重さは 3 つ。通常の 1〜5 段目とチャージの途中は Karui、締め（通常の 6 段目・C1〜C6 の最後・ガードカウンターの返し）は Shime、
---   奥義の最後の一段は Ougi。締めの直前（Aida 秒の中）に離れて出る当たりも締めに含める（C6 の、衝撃の前の重い一撃。連打の
+-- - 重さは 4 つ。通常の 1〜5 段目とチャージの途中は Karui、通常の 6 段目とガードカウンターの返しは Shime、溜めて放つチャージの
+--   締め（C1〜C6 の最後）は Tame、奥義の最後の一段は Ougi。Shime・Tame・Ougi をまとめて締めと呼ぶ。締めの直前（Aida 秒の中）に離れて出る当たりも締めに含める（C6 の、衝撃の前の重い一撃。連打の
 --   続きの当たりは含めない）
 -- - 次の判定がすぐ（Aida 秒より早く）来る途中の当たりは知らせない（多段の技がずっと止まって見えないように）
 -- - 締めは行動ごとに 1 回。途中の当たりで全員を倒し、最後の一段に相手が残っていなくても、当てた行動なら知らせる
@@ -19,7 +19,7 @@ local Tegotae = {}
 -- 当てた人の Player に書く Attribute の名前
 Tegotae.ATTRIBUTE = "Tegotae"
 
-export type Omosa = "Karui" | "Shime" | "Ougi"
+export type Omosa = "Karui" | "Shime" | "Tame" | "Ougi"
 
 -- 体を止めない合図の hajime
 Tegotae.TOMENAI = 0
@@ -37,14 +37,14 @@ export type Aizu = {
 -- 確かめる用に、手応えの種類ごとの倍率を変える workspace の Attribute（窓口の SetTegotae が書く。無ければ 1、0 なら出さない）
 Tegotae.BAI = { Tome = "TegotaeTome", Yure = "TegotaeYure", Gakaku = "TegotaeGakaku" }
 
-local OMOSA: { [string]: Omosa } = { Karui = "Karui", Shime = "Shime", Ougi = "Ougi" }
+local OMOSA: { [string]: Omosa } = { Karui = "Karui", Shime = "Shime", Tame = "Tame", Ougi = "Ougi" }
 -- 行動を始めた時刻を同じとみなす差（秒）。文字列にするときの丸めより広い
 local ONAJI = 0.001
 
 -- 行動の判定の時刻 times のうち、時刻 at の判定の重さ。知らせない判定なら nil。shimeAt は締めの時刻（奥義は最後の一段。無ければ
--- nil）、ougi は奥義か、hayasa は攻撃の速さ（times は速さで割った後の秒なので、判定の間は割る前の秒に戻して Aida と比べる。
+-- nil）、shimeOmosa はその行動の締めの重さ、hayasa は攻撃の速さ（times は速さで割った後の秒なので、判定の間は割る前の秒に戻して Aida と比べる。
 -- 速さの特技で、手応えの出る回数を変えない）
-function Tegotae.omosaOf(times: { number }, at: number, shimeAt: number?, ougi: boolean, hayasa: number?): Omosa?
+function Tegotae.omosaOf(times: { number }, at: number, shimeAt: number?, shimeOmosa: Omosa, hayasa: number?): Omosa?
 	local aida = Config.Tegotae.Aida / math.max(hayasa or 1, 0.01) - ONAJI
 	if shimeAt and at <= shimeAt + ONAJI and at >= shimeAt - math.max(aida, ONAJI) then
 		local renda = false
@@ -54,7 +54,7 @@ function Tegotae.omosaOf(times: { number }, at: number, shimeAt: number?, ougi: 
 			end
 		end
 		if not renda then
-			return if ougi then "Ougi" else "Shime"
+			return shimeOmosa
 		end
 	end
 	for _, tsugi in times do
