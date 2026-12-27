@@ -725,7 +725,7 @@ def oto_sosa(h):
     # 溜め（2026-12-27）。構えに早く着いて張りつめ、振りの速さは変えない。秒は Config の発生（Startup）の増えた分
     c1 = tameru(c1, 0.04, 0.13)
     c2 = tameru(c2, 0.1, 0.12, hari=dict(hy=-0.04, cyaw=-6))
-    c3 = hiraku(tameru(c3, 0.14, 0.08, tsuku=0.12, hari=dict(hy=-0.04, cyaw=6, croll=-3)), owari(a2), 0.11)
+    c3 = hiraku(tameru(c3, 0.14, 0.08, tsuku=0.12, hari=dict(hy=-0.04, cyaw=6, croll=-3), owari=0.76), owari(a2), 0.11)
     c4 = tameru(c4, 0.18, 0.055, tsuku=0.15, hari=dict(hyaw=-4, cyaw=-8, cpitch=-4, croll=3, hy=-0.02), ashi="issho")
     c5 = hiraku(tameru(c5, 0.14, 0.07, tsuku=0.12, hari=dict(hy=-0.04, cyaw=6, croll=-3, lf=-0.06)), owari(a4), 0.11)
     return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, kaeshi]
