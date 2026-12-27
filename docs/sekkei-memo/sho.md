@@ -36,7 +36,7 @@
     - 強敵の `tegotae = true`（#681）は、当てた手応え（白い光・当たりの音・火花・体の止めとカメラの揺れ・奥義のゲージ・毒の煙）もふつうの将と同じに返す。`JoninService.damage` の 4 つ目の返り値が「体力は減らないが当たった」で、CombatService・味方の将の加勢（`shoWoUtsu`）・兵の斬り（`semeAtaru`）が読む
     - 無双の途中と、戦場を離れる・船に乗る将は、今までどおり当たらない（強敵の理由だけで無敵の間に限る。`Muteki.dakeKa`）
     - 省いた行（伊賀3・伊賀4 の強敵）は、のけぞるが、光・音・火花・手応えは出ない
-  - 強さの組 `KyotekiOu` は移動 22/14・型の速さ 1.2・型の間隔 0.7。人物の速さ（`HitoHayasa`）を持つ将は、移動だけ人物の値が勝つ（咲耶は約 20 のまま）
+  - 強さの組 `KyotekiOu` は移動 30/14・型の速さ 1.4・型の間隔 0.6（#681）。人物の速さ（`HitoHayasa`）を持つ将は移動だけ人物の値が勝つので、甲賀2 の咲耶（`KariSakuyaNe`）は `HitoHayasaOnaji` に書かない
   - 窓口: `DumpOiteMugen` の枠の `chokko` と `DumpKyoteki` の `ouYosu`（`yosu` = Mukau・Machi・Tsuita、着くまでの秒 `byo`、位置 `ichi`、追う先 `saki`、先に狙う将 `nerai`、体が狙う相手 `taisho`）。記録は `TsuitaKyoten`・`DanGoto` と `Ou`・`OuHajime`・`OuTsuita`
 - 窮地の行の省ける欄（#665。`Dankai.Kyuchi`。省いた行は今までどおり。ステージ・人物では分けない）
   - `hikei = { shurui, id }`: 予兆に入った時に、落石か大火計を配置の ID の名指しで起こす（`HikeiService.useAt` の `meizashi`。発動者の ID は `Kyuchi:<罠 ID>`）。大火計は敵軍の予兆の 2 秒の後に当たるので、伏兵が囲むのは燃える 1 秒前。落石の岩は秒で崩れず、行がどう終わっても（救えた・倒れた・囲めずに消えた・予兆から戻った）崩す。使う場所には配置の印 `wanaDake` を付ける（[hikei.md](hikei.md)）。罠だけの大火計地域の地面の枠は、予兆から炎が消えるまでだけ出す
