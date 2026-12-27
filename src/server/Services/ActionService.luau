@@ -727,6 +727,12 @@ local function onAction(player: Player, action: unknown, argument: unknown, mark
 		return true
 	end
 	local releasing = action == Actions.Guard and argument == false
+	if action == Actions.Guard and not releasing and SentoTomari.chuKa() and not PartyService.isWaiting(player) then
+		-- 見せ場で戦場を止めている間（#680）に押したガードは、押したことだけ覚える。クライアントは押し始めに 1 度しか送らないので、
+		-- 捨てると、押したまま止めが明けても構えない（構えは下の Heartbeat が、明けたコマで始める）
+		guardHeld[player] = true
+		return true
+	end
 	if not releasing and not acceptsBattleInput(player) then
 		return false
 	end
@@ -1388,7 +1394,7 @@ function ActionService.start()
 			end
 			if machine.action ~= nil or machine.buffered ~= nil then
 				advance(player, nil)
-			elseif guardHeld[player] and getHumanoid(player) and not inScene then
+			elseif guardHeld[player] and getHumanoid(player) and not inScene and not SentoTomari.chuKa() then
 				advance(player, Actions.Guard)
 			end
 		end

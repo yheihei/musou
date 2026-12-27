@@ -858,8 +858,9 @@ JoninKotaiService.hitKarada = hitKarada
 -- 止めない）を添えて、将への正規の被ダメージの受け口（JoninService.damage）へ防御で軽減する前の威力 power を渡し、体力が
 -- 減ったら白く光らせて命中の音を鳴らす（倒せない強敵は、減らなくても当たったと返せば同じに出す。表の欄 tegotae。#681）。当たりの種類
 -- （kogeki）を付けないので構えでは防がれず、攻撃したプレイヤーも渡さない（撃破数に数えず、将の狙う相手も変えない）。威力と当てる回数は
--- 呼ぶ側が決める（ここでは変えない）。moto は当てた側の名札。与えたダメージを返す（減らなければ 0）
-function JoninKotaiService.shoWoUtsu(id: string, power: number, origin: Vector3, moto: string): number
+-- 呼ぶ側が決める（ここでは変えない）。moto は当てた側の名札。与えたダメージ（減らなければ 0）と、当たったか（減らなくても、
+-- 倒せない強敵が当たったと返せば true）を返す
+function JoninKotaiService.shoWoUtsu(id: string, power: number, origin: Vector3, moto: string): (number, boolean)
 	local amount, _, _, atatta = JoninService.damage(
 		id,
 		power,
@@ -868,11 +869,12 @@ function JoninKotaiService.shoWoUtsu(id: string, power: number, origin: Vector3,
 		moto
 	)
 	local teki = kotaiOf[id]
-	if (amount > 0 or atatta) and teki then
+	local ateta = amount > 0 or atatta == true
+	if ateta and teki then
 		Vfx.hit(teki.model)
 		playHitSound(teki.root.Position)
 	end
-	return amount
+	return amount, ateta
 end
 
 -- 軍 gun の相手の軍の下忍の体（と、敵軍なら窓口で出した敵）。ref は体のモデル
@@ -1212,14 +1214,16 @@ function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 			if ryo <= 0 then
 				return nil
 			end
-			local amount = JoninKotaiService.shoWoUtsu(id, ryo, origin, "Jonin:" .. kotai.id)
-			if amount <= 0 then
+			local amount, ateta = JoninKotaiService.shoWoUtsu(id, ryo, origin, "Jonin:" .. kotai.id)
+			if not ateta then
 				return nil
 			end
-			local kiroku = JoninKotaiService.engunAtari[kotai.id] or { kaisu = 0, damage = 0 }
-			kiroku.kaisu += 1
-			kiroku.damage += amount
-			JoninKotaiService.engunAtari[kotai.id] = kiroku
+			if amount > 0 then
+				local kiroku = JoninKotaiService.engunAtari[kotai.id] or { kaisu = 0, damage = 0 }
+				kiroku.kaisu += 1
+				kiroku.damage += amount
+				JoninKotaiService.engunAtari[kotai.id] = kiroku
+			end
 			return { result = "Hit", amount = amount, health = teki.humanoid.Health }
 		end,
 		kizetsu = base.kizetsu,
