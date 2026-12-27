@@ -705,8 +705,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga2Fune2",
-		"お待たせ！ みんな、乗って！",
-		"Sorry for the wait! Everyone, get on!",
+		"橋の残骸で、そこには着けられない！ 東の渡し場まで来て！",
+		"The bridge wreckage won't let me land there! Come to the ferry landing in the east!",
 	},
 	{
 		"Serifu.Koga2Sakuya1",

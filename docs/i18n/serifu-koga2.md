@@ -65,7 +65,7 @@
 | `Serifu.Koga2Hashi1` | 宇迦 | 橋が…！ これでは戻れないわ | The bridge...! Now we can't get back. |  |
 | `Serifu.Koga2Hashi2` | コンガ | 僕、船を探してくる！ それまで持ちこたえて！ | I'll go find a boat! Hold out until then! |  |
 | `Serifu.Koga2Fune1` | コンガ | 船、見つけたよ！ もう少しだけ待ってて！ | I found a boat! Just hold on a little longer! | 船待ちの残り 2:00 |
-| `Serifu.Koga2Fune2` | コンガ | お待たせ！ みんな、乗って！ | Sorry for the wait! Everyone, get on! |  |
+| `Serifu.Koga2Fune2` | コンガ | 橋の残骸で、そこには着けられない！ 東の渡し場まで来て！ | The bridge wreckage won't let me land there! Come to the ferry landing in the east! | 橋向こうの陣の下には着けられず、川沿いの関を抜ける訳になる（#678） |
 | `Serifu.Koga2Sakuya1` | 於兎 | 咲耶だ！ …ねえ、なんで返事してくれないの？ | It's Sakuya! ...Hey, why won't you answer me? |  |
 | `Serifu.Koga2Yaiba` | 宇迦 | 刃が通らない…！ 倒そうとしないで、引きつけて！ | Blades won't pierce them...! Don't try to win. Just draw them away! | 咲耶と狐白は倒せない（#678） |
 | `Serifu.Koga2Ganzi2` | 岩爺 | 咲耶…！ わしじゃ、分からんのか！ | Sakuya...! It is I! Do you not know me!? | 勝った後のシーンの K01「わしじゃ」と同じ It is I（#678） |
