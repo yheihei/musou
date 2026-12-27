@@ -11781,7 +11781,7 @@ local Config: Config = {
 	-- 自分の攻撃が当たった体の震えと留め（クライアントの AtariFurueController。計算は AtariFurue.luau。#633 の PM判断 2026-12-25）。
 	-- 判定と位置は変えず、当てた本人の画面でだけ体をずらす。Kirikae は左右を入れ替える秒、Kijun はこの距離（カメラから。スタッド）より
 	-- 遠い体を、距離に比例して Enkin 倍まで大きく震わせる、Jogen は同時に動かす体の上限。締めと奥義の最後の一段は、自分の体の止め
-	-- （Tegotae 節の Tome）と同じ間だけ当たった所に留め、Oitsuki 秒で吹き飛びに追い付かせる
+	-- （Tegotae 節の Tome）より少し短い間だけ当たった所に留め、Oitsuki 秒で吹き飛びに追い付かせる
 	AtariFurue = {
 		Jogen = 40,
 		Kirikae = 0.033,
@@ -22780,7 +22780,7 @@ local function utsushi(value: any): any
 	return copy
 end
 
--- 毒の武器種（酉花。#141 の PM判断 2026-11-01 16:07）。判定の形・時間・威力は手裏剣セットと同じで、C4 の煙玉・C5 の八方の撒き・
+-- 毒の武器種（酉花。#141 の PM判断 2026-11-01 16:07）。判定の形・時間・威力は手裏剣セットと同じ（C4 の半径と威力だけは下で上書き）で、C4 の煙玉・C5 の八方の撒き・
 -- C6 の雨と締めの当たりを毒にする（毒は Poison 節）。手足・弧・モーションは武器種ごとの表（Kiseki.luau・Furinuki 節・Motions.luau）
 do
 	local doku = utsushi(Config.Bukishu.Shuriken) :: BukishuDef
