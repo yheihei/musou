@@ -737,7 +737,7 @@ Motions.MeshySources = {
 				-- C5 素早く回りながら八方へ3回撒く
 				{ clip = 384, from = 0, to = 1.2, strip = "xz", utsu = { 0.4, 0.6, 0.8 }, kamae = 0.26 },
 				-- C6 上げた手から毒の手裏剣の雨を3回降らせ、手を下ろして地面を叩く
-				{ clip = 127, from = 1.2, to = 3.033, strip = "xz", utsu = { 1.33, 1.47, 1.6, 1.8 }, kamae = 1.22 },
+				{ clip = 127, from = 1.2, to = 2.8, strip = "xz", utsu = { 1.33, 1.47, 1.6, 1.8 }, kamae = 1.22 },
 			},
 			Guard = meshy(138, 0, 3.5),
 			GuardHit = meshy(140, 0.4, 1.1),

@@ -761,28 +761,38 @@ local function advanceOf(player: Player, timeline: ActionState.Timeline): number
 	return if bukishuOf(player).Fumikomi then timeline.Advance * fumikomiBai else timeline.Advance
 end
 
--- 時刻 t に始めたチャージ攻撃の、溜めの音と放つ音（Sounds.tameOtoOf）を鳴らす。溜めの間に行動が替わったら、溜めの音を止めて放つ音は出さない
+-- 時刻 t に始めたチャージ攻撃の、溜めの音と放つ音（Sounds.tameOtoOf）を鳴らす。最初の判定の時刻 firstAt までに行動が替わるか倒れたら、
+-- 溜めの音を止める。放つ音は、鳴らす時刻に同じ行動が続いている時だけ鳴らす
 local function narasuTame(
 	player: Player,
 	t: number,
 	root: BasePart,
+	firstAt: number,
 	oto: { tame: string, kara: number, hanatsu: string, machi: number }
 )
 	local sound = SoundPlayer.playAt(oto.tame, root, nil, oto.kara)
 	local character = root.Parent
-	local tsunagi: RBXScriptConnection? = nil
-	if sound and character then
-		tsunagi = character:GetAttributeChangedSignal("ActionStartedAt"):Connect(function()
-			local _, startedAt = ActionService.current(player)
-			if startedAt ~= t then
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if sound and character and humanoid then
+		-- 倒れた時は行動の始めの時刻が変わらないので、Died も受ける
+		local uketes = {
+			character:GetAttributeChangedSignal("ActionStartedAt"):Connect(function()
+				local _, startedAt = ActionService.current(player)
+				if startedAt ~= t then
+					sound:Stop()
+				end
+			end),
+			humanoid.Died:Connect(function()
 				sound:Stop()
+			end),
+		}
+		task.delay(firstAt, function()
+			for _, ukete in uketes do
+				ukete:Disconnect()
 			end
 		end)
 	end
 	task.delay(oto.machi, function()
-		if tsunagi then
-			tsunagi:Disconnect()
-		end
 		local _, startedAt = ActionService.current(player)
 		local current = getRoot(player)
 		if startedAt == t and current then
@@ -812,8 +822,8 @@ local function perform(
 		local firstAt = if first then first.at else nil
 		local tame = Sounds.tameOtoOf(bukishu, styleSound, firstAt, step)
 		local machi = Sounds.furiOtoMachiOf(bukishu, styleSound, firstAt)
-		if tame then
-			narasuTame(player, t, root, tame)
+		if tame and firstAt then
+			narasuTame(player, t, root, firstAt, tame)
 		elseif machi > 0 then
 			task.delay(machi, function()
 				local _, startedAt = ActionService.current(player)

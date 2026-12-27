@@ -9,7 +9,7 @@ Bukishu.Efude と Ougi.Timelines.DoshokuSaie の、攻撃の速さで割る前�
 
 import math
 
-from hito import Clip, K, P
+from hito import GROUPS, Clip, K, P, tameru
 from hito_clips import MAE_SHITA, SOTO_SHITA
 from hito_fumikomi import aida
 from hito_nemu import KOSHI_KOBUSHI, nemu
@@ -262,20 +262,31 @@ def nemu_sosa(h):
     # ----- C1 ウサピの頭突き（0.84 秒、0.34 で当たる）。目の前に大きく丸を描き、両手で前へ押し出す -----
     fude = ((0, 0.2, 0.98), (-0.95, 0.1, 0.1))
 
-    def maru(ro, ru, rf, **over):
-        return M(P(
-            sugu, hy=y0 - 0.08, hz=0.02, hyaw=-6, hpitch=4, cyaw=-6, cpitch=-2, hdpitch=-6,
-            ro=ro, ru=ru, rf=rf, relb=62, relbz=0.2, lo=0.5, lu=-0.5, lf=0.1, lelb=70, lelbz=0.7, **over,
-        ), r=fude, l=KOSHI_KOBUSHI)
+    HIROGE = ((0.8, 0.6, 0.0), (0.2, -0.3, 0.93))  # 外の上へ広げた左手
 
+    def maru(ro, ru, rf, w, **over):
+        # 丸を描く間は、腰を落として左腕を外の上へ広げたまま。w（0〜1）は右へ巻く進み
+        return M(P(
+            sugu, hx=-0.04 * w, hy=y0 - 0.34 - 0.06 * w, hz=-0.04 - 0.06 * w, hyaw=-6 - 14 * w, hpitch=14, cyaw=-6 - 18 * w, cpitch=4, hdyaw=16 * w, hdpitch=-10,
+            ro=ro, ru=ru, rf=rf, relb=62, relbz=0.2, lo=0.84, lu=0.34, lf=0.1, lelb=66, lelbz=0.2, **over,
+        ), r=fude, l=HIROGE)
+
+    hari1 = maru(0.3, 0.52, 0.74, 0.0, hdroll=5, croll=6)
+    kara1 = P(hari1, hy=hari1["hy"] + 0.03, lo=0.8, lu=-0.14, lelb=76, lelbz=0.5)  # 構えに着いた時。左腕は張りつめながら上がり切る
+    # 丸を描き終えた筆を、右肩の外へ大きく引く
     a = M(P(
-        sugu, hx=-0.02, hy=y0 - 0.26, hz=-0.1, hyaw=-22, hpitch=14, cyaw=-26, cpitch=6, hdyaw=20, hdpitch=-8,
-        ro=0.36, ru=-0.06, rf=0.34, relb=60, relbz=0.8, lo=0.34, lu=-0.08, lf=0.38, lelb=60, lelbz=0.8,
-    ), r=((-0.1, 0.8, 0.6), (-0.3, -0.6, 0.75)), l=((-0.1, 0.8, 0.6), (-0.3, -0.6, 0.75)))
+        sugu, hx=-0.08, hy=y0 - 0.46, hz=-0.14, hyaw=-30, hpitch=14, cyaw=-44, cpitch=2, croll=-14, hdyaw=36, hdpitch=-8, hdroll=-6,
+        ro=0.84, ru=0.14, rf=-0.2, relb=70, relbz=0.6, lo=0.7, lu=0.42, lf=0.42, lelb=66, lelbz=0.2,
+    ), r=((0.6, 0.75, -0.1), (-0.1, 0.2, 0.95)), l=HIROGE)
     b = M(P(
         sugu, hy=y0 - 0.2, hz=0.24, hyaw=4, hpitch=14, cyaw=2, cpitch=4, hdpitch=-14,
         ro=0.16, ru=0.06, rf=0.95, relb=62, relbz=0.0, lo=0.16, lu=0.04, lf=0.95, lelb=62, lelbz=0.0,
     ), r=((0.1, 0.75, 0.65), (0, -0.6, 0.8)), l=((0.1, 0.75, 0.65), (0, -0.6, 0.8)))
+
+    def hidari(w):
+        # 広げた左手は遅れて動く（LAG）ので、当たる時刻に右手とそろうよう先に進める
+        return {c: v for c, v in aida(a, b, 0, 0, w).items() if c in GROUPS["left"]}
+
     s = P(b, hy=y0 - 0.24, hz=0.28, hpitch=17, rf=0.98, lf=0.98)
     d = M(P(
         sugu, hy=y0 - 0.02, hz=0.08, hyaw=-12, hpitch=-4, cyaw=-10, cpitch=-10, croll=-4, hdpitch=-6, hdroll=7,
@@ -288,26 +299,28 @@ def nemu_sosa(h):
     )
     c1 = waza("ChargeKogeki1", 0.84, 0.34, [
         K(0.0, tachi),
-        K(0.045, maru(0.3, 0.52, 0.74, hdroll=3)),
-        K(0.085, maru(0.66, 0.14, 0.68, croll=-4)),
-        K(0.125, maru(0.36, -0.4, 0.78, croll=-2)),
-        K(0.165, maru(-0.24, -0.04, 0.9, croll=4)),
-        K(0.2, maru(0.06, 0.44, 0.84, croll=2)),
-        K(0.255, a),
-        K(0.285, aida(a, b, 0.46, 0.3, 0.14, False)),
-        K(0.313, aida(a, b, 0.86, 0.7, 0.52, False)),
+        K(0.045, kara1),
+        K(0.085, maru(0.66, 0.14, 0.68, 0.2, croll=-4)),
+        K(0.125, maru(0.36, -0.4, 0.78, 0.4, croll=-2)),
+        K(0.165, maru(-0.24, -0.04, 0.9, 0.6, croll=6)),
+        K(0.2, maru(0.06, 0.44, 0.84, 0.8, croll=-4)),
+        K(0.222, aida(maru(0.06, 0.44, 0.84, 0.8, croll=-4), a, 0.5, 0.45, 0.42)),
+        K(0.25, a),
+        K(0.277, a, hy=a["hy"] - 0.04, cyaw=-48, rf=-0.24),
+        K(0.298, aida(a, b, 0.5, 0.34, 0.22), **hidari(0.48)),
+        K(0.32, aida(a, b, 0.88, 0.74, 0.62), **hidari(0.92)),
         K(0.34, b),
         K(0.38, s),
         K(0.46, s, hy=s["hy"] + 0.03, hpitch=14, rf=0.93, lf=0.9),
         K(0.56, aida(s, d, 0.5, 0.45, 0.42, False)),
-    ] + kururi(0.62, 0.22, d), fm, (0.03, 0.4), "ネムの C1。ウサピの頭突き。歩み寄りながら目の前に大きな丸を一筆で描き、両手を胸へ引いて、右足の踏み込みで丸ごと前へ押し出す。終わりに筆をくるりと回す")
+    ] + kururi(0.62, 0.22, d), fm, (0.05, 0.4), "ネムの C1。ウサピの頭突き。左腕を広げて腰を落とし、歩み寄りながら目の前に大きな丸を一筆で描き、筆を右肩の外へ引いて、右足の踏み込みで丸ごと両手で前へ押し出す。終わりに筆をくるりと回す")
 
     # ----- C2 鯉の滝登り（0.8 秒、0.26 で当たる）。左の低い所で溜め、描き上げながら自分も跳ねる -----
     ha = owari(a1)
     a = M(P(
-        sugu, hx=0.04, hy=y0 - 0.5, hz=-0.02, hyaw=26, hpitch=26, cyaw=34, cpitch=16, croll=10, hdyaw=-20, hdpitch=-12,
-        ro=-0.5, ru=-0.72, rf=0.36, relb=42, relbz=0.0, lo=0.66, lu=-0.3, lf=-0.2, lelb=45, lelbz=0.7,
-    ), r=((-0.6, -0.76, 0.1), (0.3, -0.4, -0.86)), l=SOTO_SHITA)
+        sugu, hx=0.12, hy=y0 - 0.6, hz=-0.04, hyaw=30, hpitch=28, cyaw=42, cpitch=16, croll=24, hdyaw=-26, hdpitch=-14, hdroll=10,
+        ro=-0.54, ru=-0.7, rf=0.3, relb=42, relbz=0.0, lo=0.34, lu=-0.7, lf=0.1, lelb=70, lelbz=0.8,
+    ), r=((-0.86, -0.38, 0.0), (0.1, -0.5, -0.86)), l=KOSHI_KOBUSHI)
     b = M(P(
         sugu, hy=y0 - 0.14, hz=0.16, hyaw=0, hpitch=4, cyaw=-2, cpitch=-4, hdpitch=-12,
         ro=0.1, ru=0.16, rf=0.94, relb=65, relbz=0.0, lo=0.66, lu=-0.36, lf=-0.24, lelb=40, lelbz=0.7,
@@ -335,7 +348,7 @@ def nemu_sosa(h):
         K(0.0, ha),
         K(0.05, aida(ha, a, 0.5, 0.45, 0.45)),
         K(0.12, a),
-        K(0.18, a, hy=a["hy"] - 0.04, hpitch=29, cyaw=38),
+        K(0.18, a, hy=a["hy"] - 0.05, hpitch=31, cyaw=49, croll=27),
         K(0.21, aida(a, b, 0.42, 0.28, 0.14)),
         K(0.235, aida(a, b, 0.84, 0.7, 0.52)),
         K(0.26, b),
@@ -350,9 +363,9 @@ def nemu_sosa(h):
     # ----- C3 小鳥の群れ（1.1 秒。0.22 で打ち上げ、0.36・0.46・0.56・0.66 で小鳥が飛ぶ） -----
     ha = owari(a2)
     a = M(P(
-        ha, hx=-0.05, hy=y0 - 0.2, hz=-0.02, hyaw=-32, hpitch=8, cyaw=-56, cpitch=-2, croll=-10, hdyaw=36, hdpitch=-6,
-        ro=0.88, ru=0.06, rf=-0.3, relb=70, relbz=0.6, lo=0.1, lu=0.0, lf=0.9, lelb=45, lelbz=0.0,
-    ), r=((0.8, 0.3, -0.5), (0.2, 0.2, 0.95)), l=MAE_SHITA)
+        ha, hx=-0.1, hy=y0 - 0.26, hz=-0.1, hyaw=-38, hpitch=10, cyaw=-66, cpitch=-2, croll=-18, hdyaw=48, hdpitch=-6,
+        ro=0.88, ru=0.0, rf=-0.32, relb=70, relbz=0.6, lo=0.0, lu=0.08, lf=0.92, lelb=45, lelbz=0.0,
+    ), r=((0.86, 0.05, -0.5), (0.2, 0.2, 0.95)), l=MAE_SHITA)
     b = M(P(
         sugu, hy=y0 - 0.14, hz=0.16, hyaw=4, hpitch=8, cyaw=6, cpitch=0, hdpitch=-8,
         ro=0.1, ru=0.12, rf=0.96, relb=68, relbz=0.0, **ushiro,
@@ -404,9 +417,9 @@ def nemu_sosa(h):
     # ----- C4 牡丹の輪（0.86 秒、0.28 で当たる）。筆を引いて縮み、片足で一回転して花のように開く。その場 -----
     ha = owari(a3)
     a = M(P(
-        sugu, spin=-20, hy=y0 - 0.4, hyaw=-6, hpitch=20, cyaw=-22, cpitch=14, hdpitch=-8,
-        ro=-0.3, ru=-0.36, rf=0.6, relb=48, relbz=0.0, lo=-0.34, lu=-0.2, lf=0.6, lelb=48, lelbz=0.0,
-    ), r=((-0.7, -0.5, 0.5), (0.1, -0.6, -0.8)), l=((-0.7, 0.3, 0.6), (0, -0.9, 0.2)))
+        sugu, spin=-8, hx=-0.08, hy=y0 - 0.66, hyaw=-24, hpitch=34, cyaw=-34, cpitch=30, croll=-14, hdyaw=20, hdpitch=-8, hdroll=-8,
+        ro=0.66, ru=-0.6, rf=0.3, relb=60, relbz=0.6, lo=-0.4, lu=-0.44, lf=0.56, lelb=48, lelbz=0.0,
+    ), r=((0.88, -0.3, 0.1), (-0.3, -0.7, 0.6)), l=((-0.7, 0.3, 0.6), (0, -0.9, 0.2)))
     m1 = M(P(
         sugu, spin=70, hy=y0 - 0.34, hpitch=14, cyaw=-10, cpitch=8, hdpitch=-6,
         ro=0.5, ru=-0.5, rf=0.6, relb=48, relbz=0.0, lo=0.1, lu=-0.24, lf=0.7, lelb=48, lelbz=0.0,
@@ -423,8 +436,8 @@ def nemu_sosa(h):
     e = P(s, hy=y0 - 0.12, hpitch=0, cpitch=-8, ru=0.36, lu=0.3)
     fm = (
         Fumi(ha, 0.0, 0.4)
-        .oku("r", 0.05, p=30).oku("l", 0.06, f=-0.1, u=0.08, p=50)
-        .oku("r", 0.11, f=0.08, o=-0.02, u=0.09, p=50).oku("l", 0.12, f=-0.1, o=0.1, u=0.16, p=60)
+        .fumu("l", 0.01, 0.08, -0.12, o=0.1, y=14, takasa=0.06, p=30, keru=40).kakato("r", 0.08, 26).kakato("r", 0.105, 26).kakato("l", 0.105, 34)
+        .oku("r", 0.125, f=0.08, o=-0.02, u=0.09, p=46).oku("l", 0.145, f=-0.12, o=0.12, u=0.18, p=60)
         .oku("r", 0.2, f=0.04, o=-0.05, u=0.2, p=56).oku("l", 0.2, f=-0.16, o=0.22, u=0.4, p=62)
         .oku("r", 0.3, f=0.04, o=-0.04, u=0.24, p=58).oku("l", 0.3, f=-0.14, o=0.24, u=0.4, p=58)
         .oku("r", 0.36, f=0.05, o=0.0, u=0.14, p=46).oku("l", 0.37, f=-0.12, o=0.22, u=0.2, p=46)
@@ -442,8 +455,9 @@ def nemu_sosa(h):
         K(0.4, s),
         K(0.5, e),
         K(0.58, e, hy=y0 - 0.08),
-        K(0.66, P(aida(e, P(d, spin=360), 0.7, 0.6, 0.6, False), spin=360)),
-    ] + kururi(0.68, 0.18, P(d, spin=360), haba=40, kazu=4), fm, (0.1, 0.36), "ネムの C4。牡丹の輪。筆を胸の下へ抱えて小さく縮み、右足 1 本で左へひと回りしながら足もとに輪を描き、つぼみが開くように両腕を上へ大きく開く")
+        K(0.62, aida(e, P(d, spin=360), 0.36, 0.32, 0.36, False)),
+        K(0.66, aida(e, P(d, spin=360), 0.76, 0.7, 0.8, False)),
+    ] + kururi(0.68, 0.18, P(d, spin=360), haba=40, kazu=4), fm, (0.11, 0.36), "ネムの C4。牡丹の輪。筆を右膝の外へ低く引いて小さく縮み、右足 1 本で左へひと回りしながら足もとに輪を描き、つぼみが開くように両腕を上へ大きく開く")
 
     # ----- C5 落書き（1.24 秒。0.18・0.29・0.4・0.51・0.62 で描きなぐり、0.8 で大きな一筆） -----
     ha = owari(a4)
@@ -455,7 +469,11 @@ def nemu_sosa(h):
             ro=ro, ru=ru, rf=rf, relb=62, relbz=0.0, lo=0.68 + 0.05 * w, lu=0.12 * w, lf=0.12, lelb=62, lelbz=0.6,
         ), r=((saki, ru * 0.8, 0.8), (-0.95, 0.1, 0.1)), l=SOTO_SHITA)
 
-    g0 = guri(0.62, 0.62, 0.3, -1.0, 0.4)
+    # 溜め: つま先立ちで伸び上がり、筆を頭の上へまっすぐ立てて、左の拳を突き出した腰に当てる
+    g0 = M(P(
+        sugu, hx=-0.08, hy=-0.05, hz=0.08, hyaw=-10, hpitch=-6, hroll=8, cyaw=-18, cpitch=-12, croll=14, hdyaw=12, hdpitch=-8, hdroll=12,
+        ro=0.62, ru=0.76, rf=0.14, relb=66, relbz=0.0, lo=0.6, lu=-0.56, lf=-0.06, lelb=92, lelbz=0.5,
+    ), r=((0.1, 0.98, 0.15), (-0.95, 0.1, 0.1)), l=KOSHI_KOBUSHI)
     g = [
         guri(-0.36, -0.36, 0.84, 1.0, -0.4, -0.08),
         guri(0.52, 0.42, 0.72, -0.9, 0.3, 0.06),
@@ -485,7 +503,9 @@ def nemu_sosa(h):
     keys = [K(0.0, ha), K(0.06, aida(ha, g0, 0.7, 0.6, 0.6, False)), K(0.1, g0)]
     mae, t_mae = g0, 0.1
     for t, p in zip((0.18, 0.29, 0.4, 0.51, 0.62), g):
-        keys += [K(round(t_mae + (t - t_mae) * 0.55, 4), aida(mae, p, 0.6, 0.5, 0.4, False)), K(t, p)]
+        # 溜めから振る 1 拍目は、腕を伸ばしたまま前へ回す（真っすぐ通すと、肩の近くで肘が折れる）
+        kae = dict(ro=0.22, ru=0.46, rf=0.78) if mae is g0 else {}
+        keys += [K(round(t_mae + (t - t_mae) * 0.55, 4), aida(mae, p, 0.6, 0.5, 0.4, False, **kae)), K(t, p)]
         mae, t_mae = p, t
     c5 = waza("ChargeKogeki5", 1.24, [0.18, 0.29, 0.4, 0.51, 0.62, 0.8], keys + [
         K(0.66, aida(mae, a, 0.6, 0.55, 0.5, False)),
@@ -498,7 +518,7 @@ def nemu_sosa(h):
         K(0.94, s),
         K(1.06, s, hy=s["hy"] - 0.04, ru=0.36),
         K(1.24, d5),
-    ], fm, (0.72, 0.9), "ネムの C5。落書き。足を踏み替えながら、右の上・左の下・右の上・右の下・左の上・右と筆を振り回して描きなぐり、最後に右の外へ大きく引いて、左の上まで思い切り一筆で薙ぐ")
+    ], fm, (0.72, 0.9), "ネムの C5。落書き。つま先立ちで筆を高く立て、左の拳を腰に当てて溜め、足を踏み替えながら、右の上・左の下・右の上・右の下・左の上・右と筆を振り回して描きなぐり、最後に右の外へ大きく引いて、左の上まで思い切り一筆で薙ぐ")
 
     # ----- C6 虎の屏風（1.24 秒、0.5 で当たる）。大きく虎を描き、踏み込んで前を指す。爪の手で決める -----
     ha = owari(a5)
@@ -717,4 +737,13 @@ def nemu_sosa(h):
         K(1.35, d),
     ], fm, (0.77, 1.12), "ネムの返し。バツ返し。筆の軸で受けて片足で跳ね、右の上から左の下、左の上から右の下へと、目の前に大きなバツを二筆で描く。右足を後ろへ跳ね上げ、筆を立てて腰に手を当てる")
 
+    # 溜め（2026-12-27）。構えに早く着いて張りつめ、振りの速さは変えない。秒は Config の発生（Startup）の増えた分。C1 は、当たりから決まった秒だけ
+    # 前に始まる丸の絵（Config の WazaMitame の Hayame）に手を合わせるので、丸を描く前で張りつめる
+    c1 = tameru(c1, 0.06, 0.045, tsuku=0.055, hari={c: hari1[c] - kara1[c] for c in ("hy", "lo", "lu", "lelb", "lelbz")})
+    c2 = tameru(c2, 0.08, 0.12, hari=dict(hy=-0.03, cyaw=4, croll=2))
+    c3 = tameru(c3, 0.12, 0.11, hari=dict(hy=-0.05, cyaw=-6))
+    c4 = tameru(c4, 0.16, 0.105, hari=dict(hy=-0.03, cyaw=-6), ashi="issho", owari=0.4)
+    c5 = tameru(c5, 0.16, 0.1, hari=dict(hy=0.02, cpitch=-4))
+    # 溜めの間は、着けた足のままつま先立ちになる
+    c5.ashi = [c5.ashi[0]] + [(t, P(c5.ashi[0][1], lgp=44, rgp=48)) for t in (0.09, 0.16)] + c5.ashi[2:]
     return [a1, a2, a3, a4, a5, a6, c1, c2, c3, c4, c5, c6, ougi, kaeshi]
