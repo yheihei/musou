@@ -9,7 +9,7 @@ Bukishu.Taikyoku と Ougi.Timelines.RiriKuchiyose の、攻撃の速さで割る
 
 import math
 
-from hito import Clip, K, P
+from hito import Clip, K, P, hayameru
 from hito_fumikomi import aida
 from hito_oto_sosa import ASHI as OTO_ASHI
 from hito_oto_sosa import LAG, Fumi, owari
@@ -626,6 +626,9 @@ def shaoran_sosa(h):
         K(1.17, osameru),
         K(1.26, osameru, hy=y0 - 0.12, ru=-0.54, lu=-0.5),
     ], fm, (0.46, 0.6), "シャオランの C6。空からリーリー。沈んで両手でリーリーを真上へ放り投げ、伸び上がって見上げてから、右手で前の地面をまっすぐ指す。落ちた地響きで体が弾む")
+    # のけぞり（0.8 秒）の中に 5 段目から余裕を持って届くよう、当たりを 0.05 秒早める（0.49 秒。2026-12-27 本人「速くしよか」）。
+    # 放り投げはそのままの速さで残し、見上げて指すまでを詰める
+    c6 = hayameru(c6, 0.05, kara=0.245)
 
     # ----- 奥義 リーリーの口寄せ（2.65 秒。0.75 で押し出し、1.35〜1.44 で奥のリーリーが溜め、1.95 で腹から落ちる） -----
     # 印: 両手を横へ開いて胸の前で合わせ、ゆっくり沈む

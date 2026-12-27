@@ -9,7 +9,7 @@ Bukishu.Gofu と Ougi.Timelines.KyubiNoHomura の、攻撃の速さで割る前�
 
 import math
 
-from hito import Clip, K, P
+from hito import Clip, K, P, hayameru
 from hito_clips import MAE_SHITA, SOTO_SHITA, UE_MAE, UE_UCHI
 from hito_fumikomi import aida
 from hito_oto_sosa import ASHI as OTO_ASHI
@@ -552,6 +552,8 @@ def uka_sosa(h):
         K(1.04, aida(s, d, 0.55, 0.5, 0.45)),
         K(1.25, d),
     ], fm, (0.44, 0.58), "宇迦（操作）の C6。狐の大火。印を結んで沈み、右膝を上げて片足で伸び上がりながら両腕を尾のように開いて溜め、大きく踏み込んで前の地面へ両手を叩きつける")
+    # のけぞり（0.8 秒）の中に 5 段目から余裕を持って届くよう、当たりを 0.05 秒早める（0.47 秒。2026-12-27 本人「速くしよか」）
+    c6 = hayameru(c6, 0.05)
 
     # ----- 奥義 九尾の焔（2.2 秒。0.95・1.27 で左右へ薙ぎ、1.63 で両腕を叩きつける） -----
     a = M(P(

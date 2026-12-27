@@ -144,9 +144,9 @@ test(
 					local waza = if i <= dan then bukishu.Attack[i] else bukishu.ChargeKogeki[i]
 					for _, hit in ActionState.hits(waza) do
 						local at = hajime + hit.at / noryoku.AttackSpeed
-						-- サーバーは 1 コマごとに当てるので、1 コマの余裕を見る
-						if at + 1 / 60 > akeru then
-							error(`{id} の C{dan + 1} の前に {at + 1 / 60 - akeru} 秒足りない`)
+						-- 入力の遅れとサーバーのコマのずれのぶん、4 コマの余裕を見る
+						if at + 4 / 60 > akeru then
+							error(`{id} の C{dan + 1} の前に {at + 4 / 60 - akeru} 秒足りない`)
 						end
 						-- 1 つの技で飛ばしたら、そこで連撃は通っている
 						if hit.hit.Reaction ~= "Flinch" then

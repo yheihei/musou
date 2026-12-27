@@ -171,6 +171,22 @@ class Clip:
         return values
 
 
+def hayameru(clip, byo, kara=0.0):
+    """当たる時刻を byo 秒早めた写しを返す。kara 秒から当たるまでを同じ割合で詰め、当たった後は形と速さを変えずに前へ寄せる"""
+    moto = clip.utsu
+
+    def toki(t):
+        if t <= kara:
+            return t
+        return kara + (t - kara) * (moto - byo - kara) / (moto - kara) if t <= moto else t - byo
+
+    return Clip(
+        clip.name, toki(clip.length), [(toki(t), v) for t, v in clip.keys], utsu=toki(moto), loop=clip.loop, lag=clip.lag, fps=clip.fps,
+        memo=clip.memo, furi=clip.furi and tuple(toki(t) for t in clip.furi), adv=clip.adv and (toki(clip.adv[0]), toki(clip.adv[1]), clip.adv[2]),
+        tsunagu=clip.tsunagu, ashi=clip.ashi and [(toki(t), v) for t, v in clip.ashi], de=clip.de,
+    )
+
+
 class Hito:
     def __init__(self, rig):
         self.rig = rig
