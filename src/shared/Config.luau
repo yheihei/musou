@@ -3380,6 +3380,11 @@ export type OiteMugenSection = {
 	MonMae: number,
 	TankiOu: boolean,
 	TankiKireMachi: number,
+	-- 道をたどって追う行（段の表の oikake。#682。計算は Oikake.luau）
+	OiHanare: number,
+	OiModori: number,
+	KadoHanare: number,
+	DeruHanare: number,
 }
 
 export type RaishuSection = {
@@ -20444,6 +20449,16 @@ local Config: Config = {
 		-- 枠が空いて次の番でまた出る。とどまる将が枠をふさいで、岩を落としたら次の追手が出なくなるのを防ぐ）。追う先の見直し
 		-- （OiKankaku 2 秒）の 2 回ぶん（1 回だけの食い違いでは退かせない）。遊んで決めた値でない
 		TankiKireMachi = 4,
+		-- ここから下は、道をたどって追う行（段の表の oikake。#682。Oikake.luau）だけが使う。どれも仮の値（スタッド）
+		-- 近い相手をまっすぐ追っている将が、相手がこれより離れたら、途中で戦わない直行に替える。体が相手を狙う距離（Kata 節の
+		-- AggroRange 80）の内に収め、1 度替わったら OiModori まで詰めないと戻らない（境で行ったり来たりしない）
+		OiHanare = 75,
+		OiModori = 60,
+		-- 閉じた関の手前や最後の拠点の先で、道の曲がり角をたどって追う時に、これより近い角は着いたとみなして次へ向かう
+		KadoHanare = 48,
+		-- 追手を出す拠点を選ぶ時に、出撃メンバーがこの中にいる拠点を外す（見えている所に湧かせない。兵の体が出る距離 120 より広い）。
+		-- 出せる拠点が無ければ、離れるまで待つ
+		DeruHanare = 160,
 	},
 
 	-- 増援の来襲の知らせ（#330。本人の依頼 2026-12-05。「八の砦から増援が来襲！」と悪報の太鼓。文と決まりは
