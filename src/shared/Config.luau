@@ -11727,7 +11727,7 @@ local Config: Config = {
 			Shuriken = { Tsujo = 0, Shime = 0.1, Tame = 0.22, Ougi = 0.32 },
 			Doku = { Tsujo = 0, Shime = 0.1, Tame = 0.22, Ougi = 0.32 },
 			Katana = { Tsujo = 0, Shime = 0.14, Tame = 0.24, Ougi = 0.35 },
-			Zanbato = { Tsujo = 0.12, Shime = 0.32, Tame = 0.38, Ougi = 0.45 },
+			Zanbato = { Tsujo = 0.12, Shime = 0.32, Tame = 0.36, Ougi = 0.45 },
 			Gofu = { Tsujo = 0, Shime = 0.12, Tame = 0.22, Ougi = 0.35 },
 			Makimono = { Tsujo = 0, Shime = 0.12, Tame = 0.22, Ougi = 0.35 },
 			Efude = { Tsujo = 0, Shime = 0.1, Tame = 0.22, Ougi = 0.32 },
