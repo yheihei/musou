@@ -660,7 +660,7 @@ local hikeiDecider: ((situation: Situation) -> ())? = nil
 -- 上忍か首領が迎え撃ちの間かを返す関数（#134 の比べる設定。HonjinBunriService が登録する）
 local geigekiProvider: ((id: string) -> boolean)? = nil
 -- 上忍の率いる部隊が撤退か突破で行き先へ動いているか（相手を狙わずに部隊へ戻る）を返す関数（HoshinService が登録する。#102）
-local tettaiProvider: ((id: string) -> boolean)? = nil
+local tettaiProvider: ((id: string) -> (boolean, boolean?))? = nil
 -- 持ち場で待つ間に拠点の範囲の相手も迎え撃つ上忍の、その拠点 ID を返す関数（HoshinService が登録する。配置の mochibaKyoten）
 local mochibaKyotenProvider: ((id: string) -> string?)? = nil
 -- はめの見張りの出来事（窓口 DumpHamari。調整の前に、発動の理由・動けなかった秒・動けた秒・待ちの残りを読む。#108）
@@ -706,6 +706,13 @@ end
 function JoninKotaiService.modelOf(id: string): Model?
 	local kotai = kotaiOf[id]
 	return if kotai then kotai.model else nil
+end
+
+-- 出ている個体が今狙っている相手の名前（プレイヤーか体のモデル。窓口用。#673）。狙っていないか、出ていなければ nil
+function JoninKotaiService.neraiNamaeOf(id: string): string?
+	local kotai = kotaiOf[id]
+	local target = if kotai then kotai.target else nil
+	return if target then target.Name else nil
 end
 
 -- 出ている個体の、攻撃を受けた反応の種類（Combat/Hanno の Kind）。反応の外か、出ていなければ nil
@@ -1047,12 +1054,14 @@ local function mochibaKyotenOf(id: string): string?
 end
 
 -- 上忍の率いる部隊が撤退か突破で行き先へ動いているかを返す関数を登録する（nil で外す）。true の上忍の個体は相手を狙わず、
--- 戻る位置（率いる部隊の位置）へ歩いて部隊と一緒に下がる（#102）
-function JoninKotaiService.setTettaiProvider(provider: ((id: string) -> boolean)?)
+-- 戻る位置（率いる部隊の位置）へ歩いて部隊と一緒に下がる（#102）。2 つ目の返り値は、着くまで途中で戦わない将（HoshinService の
+-- chokkoSaseru。#673）か
+function JoninKotaiService.setTettaiProvider(provider: ((id: string) -> (boolean, boolean?))?)
 	tettaiProvider = provider
 end
 
--- 上忍 id の率いる部隊が撤退か突破で行き先へ動いているか。船に乗る・戦場を離れる将（#668）も、相手を狙わずに歩く
+-- 上忍 id の率いる部隊が撤退か突破で行き先へ動いているか。船に乗る・戦場を離れる将（#668）も、相手を狙わずに歩く。着くまで
+-- 途中で戦わない将（#673）は、プレイヤーに斬られたら、Kata 節の AttackerMemory 秒だけ向き直って戦う（隊は進み続ける）
 local function isTettai(id: string): boolean
 	if JoninService.isRidatsu(id) then
 		return true
@@ -1061,8 +1070,16 @@ local function isTettai(id: string): boolean
 	if not provider then
 		return false
 	end
-	local ok, result = pcall(provider, id)
-	return ok and result == true
+	local ok, result, chokko = pcall(provider, id)
+	if not ok or result ~= true then
+		return false
+	end
+	local kotai = if chokko then kotaiOf[id] else nil
+	local last = if kotai then kotai.lastAttacker else nil
+	if kotai and last and last:IsA("Player") then
+		return os.clock() - kotai.lastAttackedAt > Config.Kata.AttackerMemory
+	end
+	return true
 end
 
 -- 個体の戦う相手。敵軍の上忍と首領は、軍の相手（aiteByGun。出撃メンバー）に味方軍の下忍の体を足す（味方軍の相手はもともと

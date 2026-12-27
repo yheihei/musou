@@ -54,6 +54,7 @@
 
 local Characters = require("./Characters")
 local Config = require("./Config")
+local DanGoto = require("./DanGoto")
 local Dankai = require("./Dankai")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
@@ -210,6 +211,19 @@ function OiteMugen.hajimeru(state: State, settei: Settei?)
 	end
 	state.hajimatta = true
 	state.nokori = setteiOf(settei).Kankaku
+end
+
+-- 今の段 dan の番の間の表（欄 danGoto の行の値に替えた写し。#673）。行の無い段・全部済んだ後は teigi そのもの
+function OiteMugen.danTeigiOf(teigi: Dankai.OiteMugen, dan: string?): Dankai.OiteMugen
+	local gyo = DanGoto.choudo(teigi.danGoto, dan)
+	if not gyo then
+		return teigi
+	end
+	local utsushi = table.clone(teigi)
+	utsushi.nerai = gyo.nerai or teigi.nerai
+	utsushi.doji = gyo.doji or teigi.doji
+	utsushi.kyotenList = gyo.kyotenList or teigi.kyotenList
+	return utsushi
 end
 
 -- 終わりの段（表の欄 owari）が済んだ。もう次を出さない（#667）
@@ -623,9 +637,17 @@ local function dojiKensa(problems: { string }, stageId: string, teigi: Dankai.Oi
 		if teigi.kirikae then
 			dame("doji と切り替えの上忍（kirikae）は一緒に書かない")
 		end
-		-- 1 度だけの枠が済んだ後も、繰り返す枠だけで数がそろう
-		if #teigi.mumei - #ichidoKiri < doji then
-			dame(`名の無い枠のうち繰り返し出せる枠が、同時に出す数 {doji} より少ない`)
+		-- 1 度だけの枠が済んだ後も、繰り返す枠だけで数がそろう（段ごとの数のいちばん多い段でも。#673）
+		local ooi = doji
+		for _, gyo in teigi.danGoto or {} do
+			local danDoji = gyo.doji or doji
+			if danDoji < 1 or danDoji ~= math.floor(danDoji) then
+				dame("段ごとの同時に出す数（danGoto の doji）は 1 以上の整数にする")
+			end
+			ooi = math.max(ooi, danDoji)
+		end
+		if #teigi.mumei - #ichidoKiri < ooi then
+			dame(`名の無い枠のうち繰り返し出せる枠が、同時に出す数 {ooi} より少ない`)
 		end
 	elseif akiByo or #ichidoKiri > 0 or #sakiDashi > 0 then
 		dame("欄 akiByo・ichidoKiri・sakiDashi は、doji と一緒に書く")
@@ -665,30 +687,50 @@ local function dojiKensa(problems: { string }, stageId: string, teigi: Dankai.Oi
 			dame(`先に出す枠 {id} を、始まりの段までの効果 Shutsugen で出していない`)
 		end
 	end
-	local kyotenList = teigi.kyotenList
-	if kyotenList and #kyotenList == 0 then
-		dame("出撃する拠点の並び（kyotenList）が空")
+	local kyotenAru: { [string]: boolean } = {}
+	for _, kyoten in haichi.kyoten do
+		kyotenAru[kyoten.id] = true
 	end
-	for _, id in kyotenList or {} do
-		local aru = false
-		for _, kyoten in haichi.kyoten do
-			aru = aru or kyoten.id == id
+	local function kyotenListKensa(kyotenList: { string }?)
+		if kyotenList and #kyotenList == 0 then
+			dame("出撃する拠点の並び（kyotenList）が空")
 		end
-		if not aru then
-			dame(`出撃する拠点 {id} が配置に無い`)
+		for _, id in kyotenList or {} do
+			if not kyotenAru[id] then
+				dame(`出撃する拠点 {id} が配置に無い`)
+			end
 		end
+	end
+	kyotenListKensa(teigi.kyotenList)
+	local tsukiKyoten = teigi.tsukiKyoten
+	if tsukiKyoten and not kyotenAru[tsukiKyoten] then
+		dame(`着くまで戦わない拠点（tsukiKyoten）{tsukiKyoten} が配置に無い`)
 	end
 	-- 先に狙わせる将は、味方軍の部隊の上忍か首領（本人の ID）
 	local stage = Stages.get(stageId)
 	if stage then
 		mikata[stage.shuryo.mikatagun] = true
 	end
-	local mita: { [string]: boolean } = {}
-	for _, id in teigi.nerai or {} do
-		if not mikata[id] or mita[id] then
-			dame(`先に狙わせる将 {id} が、味方軍の部隊の上忍か首領に無いか、2 つある`)
+	local function neraiKensa(nerai: { string }?)
+		local mita: { [string]: boolean } = {}
+		for _, id in nerai or {} do
+			if not mikata[id] or mita[id] then
+				dame(`先に狙わせる将 {id} が、味方軍の部隊の上忍か首領に無いか、2 つある`)
+			end
+			mita[id] = true
 		end
-		mita[id] = true
+	end
+	neraiKensa(teigi.nerai)
+	-- 段ごとの差し替え（#673）は、同じステージの段だけ。出す数は、いつも決めた数だけ出しておく表（doji）でだけ替えられる
+	for danId, gyo in teigi.danGoto or {} do
+		if not bangoOf[danId] then
+			dame(`段ごとの差し替え（danGoto）の段 {danId} が段の表に無い`)
+		end
+		if gyo.doji and not doji then
+			dame(`段 {danId} の同時に出す数は、ふだんの数（doji）と一緒に書く`)
+		end
+		neraiKensa(gyo.nerai)
+		kyotenListKensa(gyo.kyotenList)
 	end
 end
 

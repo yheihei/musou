@@ -1075,6 +1075,12 @@ function JoninService.releaseMokutekichi(id: string): boolean
 	return true
 end
 
+-- 上忍 id の目的地を今差し替えているのが、関数 mokutekichi か（自分の掛けた差し替えだけを外す時に見る。プレイヤーの挑発や窮地の
+-- 足止めを外さない。#673）
+function JoninService.sashikaeKa(id: string, mokutekichi: () -> Jonin.Point?): boolean
+	return overrideOf[id] == mokutekichi
+end
+
 -- 将 id を持ち場 ichi から半径 hankei の中に留める（#447。耐える段の番の間だけ守る将を留める。Dankai.tomeruOf を
 -- DankaiService が渡す）。目的地の差し替え（overrideMokutekichi）と同じ道で持ち場へ向かわせ、率いる部隊の迎え撃ちには
 -- 付いて行かない。個体の追いかける範囲は、持ち場から hankei の円になる（JoninKotaiService が tomeruOf で読む）。

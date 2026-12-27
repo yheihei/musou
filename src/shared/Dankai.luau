@@ -427,7 +427,15 @@ export type OiteMugen = {
 	nerai: { string }?,
 	-- 来襲の知らせを、始まりの 1 回だけにする
 	raishuIkkai: boolean?,
+	-- 出した隊の将が、この拠点の範囲に 1 度入るまで、途中で戦わず・止まらずに来る（#673。ChokkoService。兵が尽きて 1 人になっても、
+	-- 出し直しても同じ。先の門が閉じている間は、今いる所で戦いながら開くのを待つ）。入ったら今の追い方。省くと、出た所から今の追い方
+	tsukiKyoten: string?,
+	-- 段の番の間だけ差し替える値（段 ID → 行。#673）。書いた欄だけ替え、行の無い段では上の値に戻る。nerai = {} なら誰も先に狙わない
+	-- （近い出撃メンバーへ）。doji が減っても、今いる将は消さない。owari の後は、どの行の nerai も使わない
+	danGoto: { [string]: OiteDan }?,
 }
+
+export type OiteDan = { nerai: { string }?, doji: number?, kyotenList: { string }? }
 
 -- 倒れたら負けになる味方の将（#664）。段 hajime が済んでから勝つまで、並べた将の誰かが倒れたら負け（GoeiShibo）
 export type TaoretaraMake = {
@@ -589,7 +597,15 @@ export type Kyoteki = {
 	-- 静かに出るか（#406。開始から戦場にいる強敵）。true なら、現れた時の味方の士気の下げ（Kyoteki 節の ShikiSage）と
 	-- 知らせ「強敵 {名前} 現る」を出さない（無敵・見た目・台詞 deru は変えない）。省くと出す（#249 のまま）
 	shizukaniDeru: boolean?,
+	-- 段ごとの追い方（段 ID → 行。#673）。その段の番が来て okure 秒（省くと 0）たったら、拠点 kyoten の範囲に入るまで、途中で戦わず・
+	-- 止まらずに来る（ChokkoService。追手の tsukiKyoten と同じ）。入ったら nerai の将（味方の将か首領。本人の ID）を追い、省くか狙えない間は
+	-- 近い出撃メンバーを追う。okure の間は今の所にとどまって戦う。行の無い段は前の行のまま。省くと配置の方針のまま
+	ou: { [string]: KyotekiOu }?,
+	-- 倒せない間は、当たっても飛ばず・のけぞらず、弾く音と火花を返すか（#673）。省くと今までどおり
+	hajiku: boolean?,
 }
+
+export type KyotekiOu = { kyoten: string, okure: number?, nerai: string? }
 
 -- 1回の出撃の記録
 export type State = {

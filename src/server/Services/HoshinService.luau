@@ -163,6 +163,9 @@ type Yusen = {
 	tokko: boolean?,
 	-- 段の効果 TaiIdo（mukawaseru。#657）で向かわせたか（配置の tokko と分ける。shirizokuKa）
 	mukau: boolean?,
+	-- 着くまで、体も途中で戦わせず・止まらせずに向かわせるか（chokkoSaseru。#673）。体（将と下忍）は撤退で歩く間と同じに相手を
+	-- 狙わず、途中の拠点の攻める軍にも数えない。道が無くて待つ間（先の門が閉じている）は戦う
+	chokko: boolean?,
 	-- 着いたら放して、この並びを新しい戦線にして攻めさせる（段の効果 TaiIdo の欄 sensen。#669）。省くと着いてとどまる
 	tsugi: { string }?,
 }
@@ -978,15 +981,48 @@ end
 
 -- 部隊が撤退か突破で行き先へ動いている間か（攻め先の後方を失って離脱している間。#102）。判断を止めている間、経路なしで待つ間、
 -- 突破の拠点の中で攻める間、帰り道の上で交戦している間（帰り道を塞ぐ相手や、突破の拠点の守備と戦う。Studio の
--- 確認で、突破の拠点の縁で守備と交戦する間も個体がプレイヤーを狙わなかったため）、戦闘のフェーズの外は false
+-- 確認で、突破の拠点の縁で守備と交戦する間も個体がプレイヤーを狙わなかったため）、戦闘のフェーズの外は false。
+-- 着くまで途中で戦わない隊（chokkoSaseru。#673）が進んでいる間も true
 function HoshinService.isTettaiIdo(butaiId: string): boolean
 	local decision = decisions[butaiId]
 	return enabled
 		and StageService.getPhase() == "Battle"
 		and decision ~= nil
-		and decision.tettai == true
+		and (decision.tettai == true or HoshinService.chokkoKa(butaiId))
 		and decision.next ~= nil
 		and ButaiService.aiteOf(butaiId) == nil
+end
+
+-- 部隊 butaiId（再編した部隊・配置の部隊 ID のどれでも）が、着くまで途中で戦わない隊（chokkoSaseru。#673）か
+function HoshinService.chokkoKa(butaiId: string): boolean
+	local entry = entries[butaiId]
+	local yusen = if entry then entry.yusen else nil
+	return yusen ~= nil and yusen.chokko == true and yusen.kaijo == nil
+end
+
+-- 着くまで途中で戦わない隊（chokkoSaseru。#673）の今の行き先の拠点。橋が落ちて替わることがある（kishiNaosu）。そうでない隊は nil
+function HoshinService.chokkoSakiOf(butaiId: string): string?
+	local entry = entries[butaiId]
+	local yusen = if entry then entry.yusen else nil
+	return if yusen and yusen.chokko and not yusen.kaijo then yusen.kyoten else nil
+end
+
+-- 着くまで途中で戦わない隊（chokkoSaseru。#673）を、着いた隊にする。行き先の拠点にとどまる方針だけを残し、交戦の待ちを解く
+function HoshinService.chokkoOwaru(butaiId: string)
+	local entry = entries[butaiId]
+	local yusen = if entry then entry.yusen else nil
+	if not entry or not yusen or not yusen.chokko then
+		return
+	end
+	yusen.chokko = nil
+	yusen.tokko = nil
+	yusen.mukau = nil
+	for id, other in entries do
+		if other == entry then
+			decisions[id] = nil
+			ButaiService.setKosenMachi(id, false)
+		end
+	end
 end
 
 -- 撤退の続きの判断を覚え、撤退の続きでなくなったら、離れた相手と始めた時刻を捨てる
@@ -1275,7 +1311,7 @@ end
 -- 部隊を失った上忍が、段の効果 TaiIdo（mukawaseru。#657）で自分の軍の拠点へ退く途中か。行き先の範囲に入るまで、撤退で歩く間と
 -- 同じに、個体は相手を狙わずに歩き、データの上の単騎の戦いにも加わらない（JoninService.shirizokuKa。隊が範囲に入るまで交戦を
 -- 待つのと同じ。近くに敵がいる限り歩かないと、隊の到着の段が済まない）。相手の軍の拠点へ攻め込む間と、挑発・窮地で目的地を
--- 差し替えている間は false
+-- 差し替えている間は false。着くまで途中で戦わない将（chokkoSaseru。#673）は、行き先の持ち主によらず、進む道がある間は true
 local function shirizokuKa(joninId: string): boolean
 	if not enabled or StageService.getPhase() ~= "Battle" or not JoninService.isTanki(joninId) then
 		return false
@@ -1288,6 +1324,13 @@ local function shirizokuKa(joninId: string): boolean
 	end
 	local jonin = JoninService.get(joninId)
 	local kyoten = KyotenService.get(yusen.kyoten)
+	if yusen.chokko then
+		local handan = tankiDecisions[joninId]
+		return jonin ~= nil
+			and handan ~= nil
+			and handan.next ~= nil
+			and not KyotenService.contains(yusen.kyoten, jonin.position)
+	end
 	return jonin ~= nil
 		and kyoten ~= nil
 		and kyoten.gun == jonin.gun
@@ -1319,6 +1362,13 @@ function HoshinService.isJoninTettaiIdo(joninId: string, taoreta: boolean?): boo
 		return tankiTettaiHandanKa(joninId)
 	end
 	return HoshinService.isTankiTettaiIdo(joninId)
+end
+
+-- 上忍 joninId の率いる部隊（部隊を失っていれば、配置で率いた部隊）が、着くまで途中で戦わない隊（chokkoSaseru。#673）か
+function HoshinService.joninChokkoKa(joninId: string): boolean
+	local jonin = JoninService.get(joninId)
+	local butaiId = if jonin then jonin.butai or haichiButaiOf[joninId] else nil
+	return butaiId ~= nil and HoshinService.chokkoKa(butaiId)
 end
 
 -- 部隊を失った上忍（と、部隊へ戻る道を落石の岩に切られた上忍。#129）の合流先を決め直す。単騎で戦う上忍（#181）は、突撃なら
@@ -1583,9 +1633,14 @@ local function decideButai(
 	HoshinService.goeiTsukeru(butai, decision, mae)
 	-- 突っ込む部隊（#507）は、yusen の拠点の範囲に入るまで交戦を待つ（途中の相手と組んで足を止めない。道の上の相手の個体とは
 	-- 歩きながら戦う）。入ったら待ちを解き、そこで交戦する
+	-- 着くまで途中で戦わない隊（chokko。#673）は、道が無くて待つ間（先の門が閉じている。next が無い）は待ちを解いて、その場で戦う
 	local yusen = entry.yusen
 	if yusen and yusen.tokko then
-		ButaiService.setKosenMachi(butai.id, not KyotenService.contains(yusen.kyoten, butai.position))
+		local machi = not KyotenService.contains(yusen.kyoten, butai.position)
+		if yusen.chokko and decision.next == nil then
+			machi = false
+		end
+		ButaiService.setKosenMachi(butai.id, machi)
 	end
 end
 
@@ -1690,6 +1745,44 @@ local function rethinkIwa(gun: Gun.Gun)
 		trackKyoten(butai)
 		decideButai(butai, entry, kyotenList, tsunagariList, tekiList)
 	end
+end
+
+-- 部隊 butaiId（配置の部隊 ID）の隊を、拠点 kyotenId の範囲に入るまで、途中で戦わせず・止まらせずに向かわせる（#673。
+-- ChokkoService が使う）。進み方は mukawaseru（途中の拠点を通り抜け、着くまで交戦を待つ）と同じで、ほかに体も相手を狙わずに歩き
+-- （isTettaiIdo・shirizokuKa）、次の判断を待たずに今すぐ向かう。再編した部隊と、兵が尽きて 1 人になった将も同じ表を引くので、
+-- 続けて向かう。着いたかを見て終わらせるのは呼ぶ側（chokkoOwaru）。方針で動かす部隊でないか、拠点が無ければ false
+function HoshinService.chokkoSaseru(butaiId: string, kyotenId: string): boolean
+	local entry = entries[butaiId]
+	if not entry or not HoshinService.mukawaseru(butaiId, kyotenId) then
+		return false
+	end
+	local yusen = entry.yusen
+	if yusen then
+		yusen.chokko = true
+	end
+	for joninId, haichiButai in haichiButaiOf do
+		if entries[haichiButai] == entry then
+			tankiDecisions[joninId] = nil
+		end
+	end
+	if StageService.getPhase() ~= "Battle" or not enabled then
+		return true
+	end
+	local kyotenList = kyotenInputs()
+	local tsunagariList = tsunagariInputs()
+	local tekiList = tekiInputs()
+	for _, butai in ButaiService.list() do
+		if
+			entries[butai.id] == entry
+			and not overrides[butai.id]
+			and not ButaiService.zoenOf(butai.id)
+			and not tsuigekiOf[butai.id]
+		then
+			trackKyoten(butai)
+			decideButai(butai, entry, kyotenList, tsunagariList, tekiList)
+		end
+	end
+	return true
 end
 
 -- 部隊 butaiId を point へ移し、拠点 kyotenId に着いたことにする（橋が落ちた時に岸の隊を移す。#666）。交戦をやめさせ、前の判断と
@@ -2709,8 +2802,9 @@ function HoshinService.start()
 	-- 挑発で誘い出されている上忍は、挑発の決まりのまま（狙って戦う）
 	EnemyService.setTettaiProvider(HoshinService.isTettaiIdo)
 	-- 撤退か突破で行き先へ歩く単騎の上忍も、プレイヤーを狙わずに歩く先へ下がる（#102 の PM判断 2026-10-28 09:45 の2）
-	JoninKotaiService.setTettaiProvider(function(joninId: string): boolean
-		return HoshinService.isJoninTettaiIdo(joninId)
+	-- 2 つ目は、着くまで途中で戦わない将（#673）か（プレイヤーに斬られた時だけ、しばらく向き直る）
+	JoninKotaiService.setTettaiProvider(function(joninId: string): (boolean, boolean?)
+		return HoshinService.isJoninTettaiIdo(joninId), HoshinService.joninChokkoKa(joninId)
 	end)
 	-- 段の効果 TaiIdo で退く途中の上忍は、データの上の単騎の戦いに加わらずに歩く（#657）
 	JoninService.shirizokuKa = shirizokuKa
