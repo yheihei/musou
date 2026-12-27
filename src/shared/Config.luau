@@ -1614,6 +1614,7 @@ export type KasanariSection = {
 
 -- 近くの味方への短い加勢（#102。Engun.luau）
 export type EngunSection = {
+	Tomaranai: { Shuryo: boolean, Kyoteki: boolean },
 	KohoHani: number,
 	RidatsuHani: number,
 	ShoWaku: number,
@@ -12729,6 +12730,10 @@ local Config: Config = {
 	-- 近くで実戦の最中の敵軍の将へ短く加勢し、相手がいなくなれば今までどおり持ち場へ戻る。味方軍の下忍の体は、部隊を率いる
 	-- 敵軍の将にも少数だけ斬りかかる（単騎の将への斬りかかりと同じ仕組み。Tanki.semeOf）。判断は Engun.luau。値は PM の仮の枠
 	Engun = {
+		-- 味方の将の当たりで止まらない敵軍の将の役どころ（#685 の本人の指示 2026-12-28）。true の役どころの将は、味方の将の当たりでは
+		-- のけぞらず吹き飛ばず、ダメージと軽い押しだけになる。Shuryo は首領の格（Jonin.shuryoKakuKa）、Kyoteki は強敵（段の表
+		-- Dankai.luau の kyoteki の行の将）。人物・ステージでは分けない。プレイヤーの攻撃の効き方は変わらない
+		Tomaranai = { Shuryo = true, Kyoteki = true },
 		-- 加勢に入る距離（スタッド）。加勢する味方軍の将から、実戦の最中の敵軍の将までがこの内
 		KohoHani = 25,
 		-- 加勢を続ける距離（スタッド）。いったん入った相手がこれより離れたら手放す（KohoHani より長くして、縁で出入りしない）

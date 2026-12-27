@@ -710,6 +710,8 @@ JoninService.taosenai = {} :: { [string]: boolean }
 -- 倒せない間も、当たりの手応えを普通の将と同じに返す強敵の印（#681。体力だけ減らない。damage の 4 つ目の返り値。KyotekiService が
 -- 付け外しし、出撃が終わると消える）
 JoninService.tegotae = {} :: { [string]: boolean }
+-- 強敵の印（#685。段の表の kyoteki の行の将。倒せるようになった後も強敵のまま。KyotekiService が現れた時に付け、出撃が終わると消える）
+JoninService.kyoteki = {} :: { [string]: boolean }
 -- 消える時の煙の種類（kesu の kemuri。段の表の JoninKieru の欄。#415 の side②）。無ければ幻の紫の煙
 JoninService.kieKemuri = {} :: { [string]: string }
 -- 将が最後に倒れた時の、倒した人の UserId（撃破の帰属。人が倒していなければ nil）と時刻（os.clock）。将の ID から引く（#635。
@@ -1728,6 +1730,7 @@ local function clear()
 	table.clear(JoninService.kieta)
 	table.clear(JoninService.taosenai)
 	table.clear(JoninService.tegotae)
+	table.clear(JoninService.kyoteki)
 	table.clear(JoninService.neraiSho)
 	table.clear(JoninService.ridatsu)
 	table.clear(JoninService.hanareta)

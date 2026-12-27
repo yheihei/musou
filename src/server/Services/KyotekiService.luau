@@ -181,6 +181,7 @@ local function mitsukeru()
 		jotai.deta = now
 		jotai.made = if saruByo then now + saruByo else nil
 		jotai.butai = jonin.butai
+		JoninService.kyoteki[jotai.teigi.jonin] = true
 		jotai.taosenai = Kyoteki.taosenaiKa(jotai.teigi, sunda)
 		local muteki = Kyoteki.mutekiByoOf(jotai.teigi, byo, sunda)
 		if muteki then

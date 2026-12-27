@@ -136,6 +136,13 @@ function Engun.iryokuOf(power: number, params: Params?, ninzu: number?): number
 	return math.max(0, power * p.ShoBairitsu / waru)
 end
 
+-- 味方の将の当たりで、のけぞりも吹き飛びもしない敵軍の将か（#685）。shuryo は首領の格か、kyoteki は強敵か。どの役どころが
+-- 止まらないかは Engun 節の Tomaranai が決める
+function Engun.tomaranaiKa(shuryo: boolean, kyoteki: boolean, params: Params?): boolean
+	local tomaranai = (params or Config.Engun).Tomaranai
+	return (shuryo and tomaranai.Shuryo) or (kyoteki and tomaranai.Kyoteki)
+end
+
 -- 味方の将（上忍と首領の個体・付いてくる人物）が敵軍の将を狙う理由（#361）。Dochu は道中の決まり（ほかに戦う相手がいても
 -- 狙える。上忍と首領の個体は加勢の枠、付いてくる人物は陣からの距離）、AiteNashi は、ほかに戦う相手がいないので向かう
 export type Nerai = "Dochu" | "AiteNashi"

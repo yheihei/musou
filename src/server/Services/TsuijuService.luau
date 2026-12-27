@@ -38,7 +38,7 @@
 --     1 回でも防いで解いたら、次の判断で型の間隔を待たずにチャージの型（TekiGuard 節の Charge）で反撃する（kataGakari.kogeki。
 --     2026-12-15 の本人「ガードして反撃行動取ってほしい」。前は 2026-12-02 の本人の判断で反撃しなかった）
 --   - 自分の攻撃が当たった相手の見え方も、上忍と首領の個体と同じ当て方へ通す（#215。JoninKotaiService の hitKarada・
---     shoWoUtsu）。下忍の体は判定の反応と白い光と命中の音、敵軍の将の個体はのけぞらせず押し戻すだけと白い光と命中の音。
+--     shoWoUtsu）。下忍の体も敵軍の将の個体も、判定の反応（のけぞり・吹き飛び・打ち上げ。将は #685 で、首領と強敵は押し戻すだけ）と白い光と命中の音。
 --     与えるダメージ・間隔・とどめを刺さない決まり（Tsuiju.shoHeDamageOf。#214）は変えない
 --   - 上忍と首領の個体と違うまま残す 4 つ（#215 の本人の判断 2026-12-02「今のまま残す」。理由は差のある所に書く）:
 --     ガードの後の反撃を出さない（kamaeYado）/ 受けるダメージは防御 0・下忍の斬りは固定値（ukeYado の ataru・hit）/
@@ -1078,7 +1078,7 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 		end
 	end
 	-- 敵軍の将の個体。味方軍の将の加勢の型と同じ当て方（JoninKotaiService.shoWoUtsu。
-	-- のけぞらせず押し戻すだけ・白い光・命中の音。#215）で当て、とどめは刺さない。1 つの型で当てる将は、形の中の
+	-- 判定の反応・白い光・命中の音。#215・#685）で当て、とどめは刺さない。1 つの型で当てる将は、形の中の
 	-- 一番近い 1 人だけ・1 回だけ（#206 の PM判断 2026-11-29 13:10 の線。型の範囲に将が 3 人入ると 3 人に当たり、味方だけの将への
 	-- 合計が単発の攻撃の 1.5 倍を超えた = 2026-11-29 の Studio の罠の段で 60 秒に 164 回。#197「味方の強さは今のまま」）
 	if next(run.shoAteta) == nil then
@@ -1096,7 +1096,8 @@ function kataGakari.ateru(kiroku: Kiroku, karada: Karada, run: KataRun, hit: Con
 			local ryo = Tsuiju.shoHeDamageOf(jonin.health, Config.Tsuiju.Shinro.ShoDamage)
 			run.shoAteta[sho] = true
 			if ryo > 0 then
-				local ataeta = JoninKotaiService.shoWoUtsu(sho, ryo, origin.position, "Hito:" .. id)
+				local kogekiShurui = Kata.kogekiOf(run.entry.def)
+				local ataeta = JoninKotaiService.shoWoUtsu(sho, ryo, origin.position, "Hito:" .. id, hit, kogekiShurui)
 				if ataeta > 0 then
 					kiroku.atari += 1
 					kiroku.shoAtari += 1
@@ -1542,7 +1543,15 @@ local function kogeki(kiroku: Kiroku, karada: Karada, now: number)
 			if ryo <= 0 then
 				return
 			end
-			local amount = JoninKotaiService.shoWoUtsu(sho, ryo, now2, "Hito:" .. kiroku.hito.id)
+			local kogekiDef = Config.Tsuiju.Kogeki
+			local amount = JoninKotaiService.shoWoUtsu(
+				sho,
+				ryo,
+				now2,
+				"Hito:" .. kiroku.hito.id,
+				{ Reaction = kogekiDef.Reaction, Knockback = kogekiDef.Knockback },
+				Kata.kogekiOf(nil)
+			)
 			if amount > 0 then
 				kiroku.atari += 1
 				kiroku.shoAtari += 1

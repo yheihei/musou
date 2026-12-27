@@ -292,12 +292,13 @@ export type HitResult = {
 	health: number?,
 }
 
--- 下忍の体へ当てる判定のうち、反応に要る欄（Config.HitDef の同じ欄。判定の形を持たない攻撃も同じ当て方に通せる）
+-- 下忍の体と敵軍の将へ当てる判定のうち、反応に要る欄（Config.HitDef の同じ欄。判定の形を持たない攻撃も同じ当て方に通せる）
 export type KaradaAtari = {
 	Reaction: Config.Reaction,
 	Knockback: number,
 	Futtobi: boolean?,
 	Oshi: number?,
+	Tsuranuku: boolean?,
 }
 
 -- 個体が戦う相手。軍ごとに、狙う相手の候補の一覧と、攻撃の当て方を渡す
@@ -305,8 +306,16 @@ export type Aite = {
 	-- 狙う相手と、判定を当てる相手の候補（位置と体の水平の半径）。ref は相手を見分ける値（プレイヤーは Player）
 	list: () -> { HitShape.Target<Instance> },
 	-- 相手 ref に、攻撃元の位置 origin・防御で軽減する前の威力 power・判定 hit の攻撃を当てる。当てられなければ nil。
-	-- sho は攻撃した将のキャラクター ID（下忍の体へ当てるときだけ使う。倒れた体の兵数の減少の出どころ。#102）
-	hit: (ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?) -> HitResult?,
+	-- sho は攻撃した将のキャラクター ID（下忍の体へ当てるときだけ使う。倒れた体の兵数の減少の出どころ。#102）。kataId は出している
+	-- 型（敵軍の将へ当てるときだけ使う。構えで防げる種類かを決める。#685）
+	hit: (
+		ref: Instance,
+		origin: Vector3,
+		power: number,
+		hit: Config.HitDef,
+		sho: string?,
+		kataId: string?
+	) -> HitResult?,
 	-- 相手 ref が気絶して動けないか（はめの無双を、明けて逃げる時間を残すまで待つ。#108）。無ければ見ない
 	kizetsu: ((ref: Instance) -> boolean)?,
 }
@@ -853,21 +862,44 @@ end
 -- あり、単発の攻撃は反応も光も渡していなかった）。ローカルを増やさないよう、モジュールの表に持つ
 JoninKotaiService.hitKarada = hitKarada
 
--- 将の個体 id に、将を止めない当たりを当てる（味方軍の将の加勢の型 engunAiteOf と、付いてくる人物の攻撃。#215）。
--- 下忍の体の斬り（semeAtaru）と同じ反応（のけぞらせず押し戻すだけ。飛んでいる・倒れている・起き上がる間はダメージだけ。型は
--- 止めない）を添えて、将への正規の被ダメージの受け口（JoninService.damage）へ防御で軽減する前の威力 power を渡し、体力が
--- 減ったら白く光らせて命中の音を鳴らす（倒せない強敵は、減らなくても当たったと返せば同じに出す。表の欄 tegotae。#681）。当たりの種類
--- （kogeki）を付けないので構えでは防がれず、攻撃したプレイヤーも渡さない（撃破数に数えず、将の狙う相手も変えない）。威力と当てる回数は
--- 呼ぶ側が決める（ここでは変えない）。moto は当てた側の名札。与えたダメージ（減らなければ 0）と、当たったか（減らなくても、
--- 倒せない強敵が当たったと返せば true）を返す
-function JoninKotaiService.shoWoUtsu(id: string, power: number, origin: Vector3, moto: string): (number, boolean)
-	local amount, _, _, atatta = JoninService.damage(
-		id,
-		power,
-		nil,
-		{ reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true },
-		moto
-	)
+-- 敵軍の将 id が、味方軍の将の当たりで止まらない（のけぞりも吹き飛びもしない）か。首領の格か強敵（Engun 節の Tomaranai。#685）
+function JoninKotaiService.mikataDeTomaranai(id: string): boolean
+	local jonin = JoninService.get(id)
+	return jonin ~= nil
+		and require(ReplicatedStorage.Shared.Engun).tomaranaiKa(
+			Jonin.shuryoKakuKa(jonin),
+			JoninService.kyoteki[id] == true
+		)
+end
+
+-- 敵軍の将の個体 id に、味方軍の将の当たりを当てる（加勢の型 engunAiteOf と、付いてくる人物の攻撃。#215）。
+-- 将への正規の被ダメージの受け口（JoninService.damage）へ防御で軽減する前の威力 power を渡し、体力が減ったら白く光らせて命中の音を
+-- 鳴らす（倒せない強敵は、減らなくても当たったと返せば同じに出す。表の欄 tegotae。#681）。反応（のけぞり・吹き飛ばし・打ち上げ）は判定 hit の
+-- まま渡し、受け方は将の共通の受け（ShoUke）が決める（#685 の本人の選択 2026-12-28。敵軍の将が味方軍の将へ当てる shoAite と同じ形）。
+-- 当たりの種類 kogeki（Kata.kogekiOf）で、将の構えが防げるかが決まる。首領と強敵（mikataDeTomaranai）だけは、下忍の斬り（semeAtaru）と
+-- 同じ当たり（のけぞらせず押し戻すだけ。飛んでいる・倒れている・起き上がる間はダメージだけ。型は止めず、構えでは防がれない）にする
+-- （#685 の本人の指示 2026-12-28。#102 の PM判断 2026-11-27 からそれまでは、どの将もこの当たりだった）。攻撃したプレイヤーは渡さない（撃破数に数えず、将の狙う相手も変えない）。威力と当てる回数は呼ぶ側が決める（ここでは変えない）。
+-- moto は当てた側の名札。与えたダメージ（減らなければ 0）と、当たったか（減らなくても、倒せない強敵が当たったと返せば true）を返す
+function JoninKotaiService.shoWoUtsu(
+	id: string,
+	power: number,
+	origin: Vector3,
+	moto: string,
+	hit: KaradaAtari,
+	kogeki: string
+): (number, boolean)
+	local uke: JoninService.Hit = if JoninKotaiService.mikataDeTomaranai(id)
+		then { reaction = "Flinch", origin = origin, force = 0, dakeIfBusy = true }
+		else {
+			reaction = hit.Reaction,
+			origin = origin,
+			force = hit.Knockback,
+			oshi = hit.Oshi,
+			tsuranuku = hit.Tsuranuku,
+			futtobi = hit.Futtobi,
+			kogeki = kogeki,
+		}
+	local amount, _, _, atatta = JoninService.damage(id, power, nil, uke, moto)
 	local teki = kotaiOf[id]
 	local ateta = amount > 0 or atatta == true
 	if ateta and teki then
@@ -1102,7 +1134,7 @@ end
 -- - 当てるのは狙っている敵軍の将だけ（型の範囲に入ったほかの敵軍の将には当てない）
 -- - 当てた型は、威力に ShoBairitsu を掛け、同じ将へ向かっている味方軍の将の人数（engunMukauOf）で割って、将への正規の
 --   被ダメージの受け口（JoninService.damage）へ渡す。攻撃したプレイヤーを渡さないので、倒しても誰の撃破数にも数えない。
---   反応は下忍の体の斬りと同じ（のけぞらせず押すだけ。型は止めない。semeAtaru）で、敵軍の将の狙う相手（プレイヤー優先）は
+--   反応は判定のまま（のけぞり・吹き飛ばし・打ち上げ。首領と強敵は押し戻すだけ。#685）で、敵軍の将の狙う相手（プレイヤー優先）は
 --   変えない。ほかに戦う相手がいなくて向かった将は、とどめを刺さない（Tsuiju.shoHeDamageOf。#214）
 -- このファイルはトップレベルのローカルが Luau の上限に近いので、状態と関数はモジュールの表に持つ
 JoninKotaiService.engunYuko = true
@@ -1192,7 +1224,14 @@ function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 			end
 			return targets
 		end,
-		hit = function(ref: Instance, origin: Vector3, power: number, hit: Config.HitDef, sho: string?): HitResult?
+		hit = function(
+			ref: Instance,
+			origin: Vector3,
+			power: number,
+			hit: Config.HitDef,
+			sho: string?,
+			kataId: string?
+		): HitResult?
 			local id = if ref:IsA("Model") then idOfModel[ref] else nil
 			local teki = if id then kotaiOf[id] else nil
 			if not id or not teki then
@@ -1214,7 +1253,9 @@ function JoninKotaiService.engunAiteOf(kotai: Kotai, base: Aite): Aite
 			if ryo <= 0 then
 				return nil
 			end
-			local amount, ateta = JoninKotaiService.shoWoUtsu(id, ryo, origin, "Jonin:" .. kotai.id)
+			local entry = if kataId then Kata.get(kataId) else nil
+			local kogeki = Kata.kogekiOf(if entry then entry.def else nil)
+			local amount, ateta = JoninKotaiService.shoWoUtsu(id, ryo, origin, "Jonin:" .. kotai.id, hit, kogeki)
 			if not ateta then
 				return nil
 			end
@@ -2296,7 +2337,7 @@ local function applyHit(
 		Vfx.hit(ref :: Model)
 		playHitSound((ref :: Model):GetPivot().Position)
 	end
-	local result = mamoru or aite.hit(ref, origin, power, hit, kotai.id)
+	local result = mamoru or aite.hit(ref, origin, power, hit, kotai.id, kataId)
 	-- プレイヤーに当たった音（#138）。下忍への当たりは hitKarada が鳴らす。続けて当たっても鳴らしすぎない
 	-- 上忍どうしの見た目だけの型の最中に届いた当たりは、型を出していないときと同じ音にする（#102 の PM判断 2026-11-13 09:42）
 	local ima = kotai.run
@@ -4676,6 +4717,8 @@ local function registerDebugCommands()
 					hirumi = Hanno.hirumiKirokuOf(kotai.body, now),
 					-- 体の反応の格（Shuryo・Jonin。のけぞりの窓と無双の最終段の吹き飛びの種類。Jonin.shuryoKakuKa。#243）
 					kaku = kotai.body.futtobi,
+					-- 味方軍の将の当たりで止まらないか（首領の格か強敵。#685。敵軍の将だけ）
+					tomaranai = if kotai.gun == "Tekigun" then JoninKotaiService.mikataDeTomaranai(id) else nil,
 					taeru = if kotai.run
 							and kotai.run.taeruMade
 							and now < kotai.run.taeruMade
