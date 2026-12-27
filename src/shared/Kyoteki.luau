@@ -132,7 +132,13 @@ end
 -- - taoseruDan があるのに taoseru の台詞が無い（倒せるようになったことが画面から分からない）
 -- - taoseruDan が無いのに taoseru の台詞がある（出ない行）
 -- - 台詞の並び（deru・saru・taoseru。#369）の行の ID が Serifu.luau の表に無い・秒が負か前の行より小さい（SerifuNarabi.kensa）
-function Kyoteki.kensa(list: { Dankai.Kyoteki }, danIds: { string }): { string }
+-- - 段ごとの追い方（ou。#673）の段が段の表に無い・遅れが負。basho（そのステージの配置の拠点の ID と、味方軍の部隊の上忍・首領の
+--   ID の集合）を渡すと、向かう拠点と先に狙う将も照らす
+function Kyoteki.kensa(
+	list: { Dankai.Kyoteki },
+	danIds: { string },
+	basho: { kyoten: { [string]: boolean }, mikata: { [string]: boolean } }?
+): { string }
 	local mondai = {}
 	for _, teigi in list do
 		for _, item in { { "deru", teigi.deru }, { "saru", teigi.saru }, { "taoseru", teigi.taoseru } } :: { { any } } do
@@ -148,6 +154,24 @@ function Kyoteki.kensa(list: { Dankai.Kyoteki }, danIds: { string }): { string }
 		end
 		if teigi.araware ~= nil and Config.Aura.Araware[teigi.araware] == nil then
 			table.insert(mondai, `{teigi.jonin} の araware {teigi.araware} は Aura 節の Araware に無い`)
+		end
+		for ouDan, gyo in teigi.ou or {} do
+			local okure = gyo.okure or 0
+			if not table.find(danIds, ouDan) then
+				table.insert(mondai, `{teigi.jonin} の ou の段 {ouDan} は段の表に無い`)
+			end
+			if not (okure >= 0) then
+				table.insert(mondai, `{teigi.jonin} の ou の段 {ouDan} の遅れ（okure）は 0 以上にする`)
+			end
+			if basho and not basho.kyoten[gyo.kyoten] then
+				table.insert(mondai, `{teigi.jonin} の ou の段 {ouDan} の拠点 {gyo.kyoten} が配置に無い`)
+			end
+			if basho and gyo.nerai and not basho.mikata[gyo.nerai] then
+				table.insert(
+					mondai,
+					`{teigi.jonin} の ou の段 {ouDan} の狙う将 {gyo.nerai} が、味方軍の部隊の上忍か首領に無い`
+				)
+			end
 		end
 		local dan = teigi.taoseruDan
 		if dan ~= nil and not table.find(danIds, dan) then

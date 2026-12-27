@@ -38,6 +38,14 @@
 -- - 倒せるようになった後に撃破されたら（ふつうの将と同じ道。撃破の札・撃破数・段の条件もふつうの将と同じ）、幻として
 --   消さず、兵も敗走させず、足止めの部隊を方針の判断へ戻して終える（秒で去らない行は、倒せない間に倒れても終える）
 --
+-- 段ごとの追い方（#673 の本人の依頼 2026-12-27。表の ou）
+-- - 今の段の行（無ければ前の段の行。DanGoto.saigo）が替わったら、okure 秒の間は今の所にとどまって戦う（前の行の拠点へ向かう途中なら、
+--   着くまで向かってからとどまる）
+-- - okure 秒の後、行の拠点に入るまで途中で戦わず・止まらずに向かい（ChokkoService。追手の tsukiKyoten と同じ部品）、入ったら nerai の
+--   将を追う。省いた行と、その将が倒れた・戦場を離れた間は、いちばん近い出撃メンバーを追う（OiteMugenService.oiSakiOf。閉じた門の
+--   手前で待つのも同じ）。体の戦いの相手選びにも渡す（JoninService.setNeraiSho）
+-- - 欄の無い行には何もしない（配置の方針のまま）
+--
 -- 窓口
 -- - DumpKyoteki で、強敵ごとの出たか・残り秒・体力・無敵か・去ったか・倒せないか・倒されたかと、記録を JSON で返す。
 --   台詞の並びの行は、送った Serifu・送れなかった SerifuShippai・飛ばした SerifuTobashi（riyu に Gekiha 撃破中か
@@ -49,15 +57,19 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local DanGoto = require(ReplicatedStorage.Shared.DanGoto)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
+local KawariJonin = require(ReplicatedStorage.Shared.KawariJonin)
 local Kyoteki = require(ReplicatedStorage.Shared.Kyoteki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
+local ChokkoService = require(script.Parent.ChokkoService)
 local DankaiService = require(script.Parent.DankaiService)
 local GundanService = require(script.Parent.GundanService)
 local HoshinService = require(script.Parent.HoshinService)
 local JoninService = require(script.Parent.JoninService)
+local OiteMugenService = require(script.Parent.OiteMugenService)
 local SerifuNarabi = require(ReplicatedStorage.Shared.SerifuNarabi)
 local SerifuService = require(script.Parent.SerifuService)
 local ShikiService = require(script.Parent.ShikiService)
@@ -68,8 +80,12 @@ local KyotekiService = {}
 type Kiroku = { at: number, dekigoto: string, id: string, riyu: string? }
 -- made は去る時刻（秒で去らない行は nil）。taosenai は最後に見た時に倒せなかったか（倒せるようになった変わり目で台詞を
 -- 1 本出す）。taosareta は撃破されて終えたか（Kyoteki.taosaretaKa）
+-- ou は段ごとの追い方（表の ou。#673）の今の行の段 dan と替わった時刻 at・向かわせ始めたか dashita・着いたのを記録したか tsuita・
+-- 待つ間にとどまる所 matsu
+type OuJotai = { dan: string, at: number, dashita: boolean, tsuita: boolean, matsu: { x: number, z: number }? }
 type Jotai = {
 	teigi: Dankai.Kyoteki,
+	ou: OuJotai?,
 	deta: number?,
 	made: number?,
 	satta: boolean,
@@ -83,6 +99,9 @@ local list: { Jotai } = {}
 -- この出撃で済んだ段（段 ID → true。DankaiService.sunda で覚える）
 local sunda: Kyoteki.Sunda = {}
 local kiroku: { Kiroku } = {}
+-- この出撃の段の ID の並びと、代わりの上忍（本人の ID → 代わり）
+local danNarabi: { string } = {}
+local kawari: KawariJonin.Hyo? = nil
 local startAt = os.clock()
 -- 出撃ごとの番（clear のたびに 1 足す）。送っている途中の台詞の並びを、次の出撃へ持ち越さない
 local kai = 0
@@ -99,6 +118,9 @@ local function clear()
 	table.clear(list)
 	table.clear(sunda)
 	table.clear(kiroku)
+	table.clear(danNarabi)
+	kawari = nil
+	ChokkoService.clear()
 	kai += 1
 end
 
@@ -183,11 +205,71 @@ local function tokeru(jotai: Jotai)
 	)
 end
 
+-- 段ごとの追い方（表の ou。#673。先頭のコメント）を 1 回進める
+local function ouSusumeru(jotai: Jotai)
+	local id = jotai.teigi.jonin
+	local gyo, dan = DanGoto.saigo(jotai.teigi.ou, danNarabi, DankaiService.imaOf())
+	local stage = stageId
+	local butai = jotai.butai
+	local ichi = ChokkoService.ichiOf(id)
+	if not gyo or not dan or not stage or not butai or not ichi then
+		return
+	end
+	local ou = jotai.ou
+	if not ou or ou.dan ~= dan then
+		ou = { dan = dan, at = os.clock(), dashita = false, tsuita = false, matsu = nil } :: OuJotai
+		jotai.ou = ou
+		JoninService.setNeraiSho(id, nil)
+		nokosu("Ou", `{id}:{dan}`)
+	end
+	local ima = ou :: OuJotai
+	if not ima.dashita then
+		if os.clock() - ima.at < (gyo.okure or 0) then
+			if ChokkoService.susumeru(id) == "Tsuita" then
+				local matsu = ima.matsu or ichi
+				ima.matsu = matsu
+				ChokkoService.ou(id, matsu)
+			end
+			return
+		end
+		ima.dashita = true
+		ChokkoService.hajimeru(id, butai, gyo.kyoten)
+		nokosu("OuHajime", `{id}:{gyo.kyoten}`)
+	end
+	if ChokkoService.susumeru(id) ~= "Tsuita" then
+		return
+	end
+	if not ima.tsuita then
+		ima.tsuita = true
+		nokosu("OuTsuita", `{id}:{gyo.kyoten}:{math.round((ChokkoService.byoOf(id) or 0) * 10) / 10}`)
+	end
+	local sho = if gyo.nerai then KawariJonin.yomikae({ gyo.nerai }, kawari)[1] else nil
+	if sho and not JoninService.neraeruKa(sho) then
+		sho = nil
+	end
+	JoninService.setNeraiSho(id, sho)
+	local mato = if sho then JoninService.get(sho) else nil
+	local saki =
+		OiteMugenService.oiSakiOf(stage, ichi, if mato then { x = mato.position.x, z = mato.position.z } else nil)
+	if saki then
+		ChokkoService.ou(id, saki)
+	end
+end
+
+-- 段ごとの追い方をやめる（去った・倒された。#673）
+local function ouOwaru(jotai: Jotai)
+	if jotai.ou then
+		JoninService.setNeraiSho(jotai.teigi.jonin, nil)
+		ChokkoService.wasureru(jotai.teigi.jonin)
+	end
+end
+
 -- 撃破された（倒せるようになった後か、秒で去らない行。Kyoteki.taosaretaKa）。幻として消さず、兵も敗走させず（ふつうの将の撃破と同じ）、足止めの部隊だけ戻す
 local function taosareta(jotai: Jotai)
 	jotai.taosareta = true
 	JoninService.setMuteki(jotai.teigi.jonin, "Kyoteki", nil)
 	nokosu("Taosareta", jotai.teigi.jonin)
+	ouOwaru(jotai)
 	local ashidome = jotai.teigi.ashidome
 	if ashidome then
 		HoshinService.release(ashidome, true)
@@ -198,6 +280,7 @@ end
 -- 場から消えた強敵の後始末: 率いていた部隊を同時に敗走で外し（#415 の side⑤。表の欄の無い行も同じ）、足止めの部隊を
 -- 方針の判断へ戻す。秒で去る時（saru）と、段の効果 JoninKieru で消された時（kieru）の両方が通る
 local function atoshimatsu(jotai: Jotai)
+	ouOwaru(jotai)
 	if jotai.butai then
 		local kazu = GundanService.haisoSaseru(jotai.butai)
 		nokosu("Haiso", `{jotai.butai}:{kazu}`)
@@ -265,6 +348,7 @@ local function susumeru()
 		if jonin and ashidome then
 			HoshinService.overridePosition(ashidome, jonin.position, Config.Kyoteki.OiKankaku + 1)
 		end
+		ouSusumeru(jotai)
 	end
 end
 
@@ -276,9 +360,15 @@ local function onStarted(info: StageService.StartInfo)
 	end
 	stageId = info.stageId
 	startAt = os.clock()
+	kawari = info.kawari
+	local dankai = Dankai.get(info.stageId)
+	for _, dan in if dankai then dankai.dan else {} do
+		table.insert(danNarabi, dan.id)
+	end
 	for _, item in teigi do
 		table.insert(list, {
 			teigi = item,
+			ou = nil,
 			deta = nil,
 			made = nil,
 			satta = false,
@@ -299,13 +389,25 @@ local function registerDebugCommands()
 			.. "倒せない段 taoseruDan・今は倒せないか taosenai・倒されたか taosareta（#309）・"
 			.. "静かに出る行か shizukaniDeru（#406。記録は ShikiSageru・Shirase の代わりに Shizuka）と、記録を JSON で返す。"
 			.. "記録の台詞の並びの行（#369）は Serifu 送った・SerifuShippai・SerifuTobashi 飛ばした（riyu Gekiha 撃破中・"
-			.. "TochakuMachi 到着待ち）・SerifuYame 残りを送らなかった（id は台詞 ID）",
+			.. "TochakuMachi 到着待ち）・SerifuYame 残りを送らなかった（id は台詞 ID）。段ごとの追い方（#673。表の ou のある行だけ）は"
+			.. "今の行の段 ouDan・向かい始めるまでの秒 ouNokori・動き ouYosu（kyoten 向かう拠点・様子 yosu Mukau 向かっている・"
+			.. "Machi 道が無くて待っている・Tsuita 着いた、着くまでの秒 byo・位置 ichi・追う先 saki・先に狙う将 nerai・体が今狙って"
+			.. "いる相手 taisho）で、記録は Ou（行が替わった）・OuHajime（向かわせ始めた）・OuTsuita（<将>:<拠点>:<秒>）",
 		function()
 			local result = {}
 			for _, jotai in list do
 				local jonin = JoninService.get(jotai.teigi.jonin)
+				local ou = jotai.ou
+				local gyo = if ou and jotai.teigi.ou then jotai.teigi.ou[ou.dan] else nil
 				table.insert(result, {
 					jonin = jotai.teigi.jonin,
+					ouDan = if ou then ou.dan else nil,
+					ouNokori = if ou
+							and gyo
+							and not ou.dashita
+						then math.max(math.ceil((gyo.okure or 0) - (os.clock() - ou.at)), 0)
+						else nil,
+					ouYosu = if ou then ChokkoService.describe(jotai.teigi.jonin) else nil,
 					deta = jotai.deta ~= nil,
 					nokori = if jotai.made and not jotai.satta
 						then math.max(math.ceil(jotai.made - os.clock()), 0)
