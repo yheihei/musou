@@ -1693,6 +1693,67 @@ export type HashiOchiSection = {
 		Kuroobi: number,
 		Camera: { Yoko: number, Oku: number, Takasa: number, Yori: number, Mato: number },
 		Yure: { Katachi: { Nagasa: number, Yoko: number } },
+		Kakusu: number,
+		Nokosu: { string },
+		Suimen: number,
+		Kyoku: { Mae: number, Bai: number, Iri: number, Ma: number, Modoshi: number },
+		Oto: { { Okure: number, Na: string, Onryo: number } },
+		Hi: {
+			Mae: number,
+			Owari: number,
+			Suji: { number },
+			Futosa: number,
+			Tama: number,
+			Uki: number,
+			Rate: number,
+			Okisa: number,
+			Iro: { number },
+			Kogeta: { number },
+		},
+		Bakuhatsu: { { Okure: number, Naga: number, Yure: number, Hikari: number } },
+		Hinotama: { Kazu: number, Okisa: { number }, Nobiru: number, Kieru: number, Chiru: number },
+		Kemuri: {
+			Kazu: number,
+			Okisa: { number },
+			Okure: number,
+			Nobiru: number,
+			Usureru: number,
+			Kieru: number,
+			Agaru: number,
+			Chiru: number,
+			Iro: { number },
+		},
+		Hibana: number,
+		Haneru: {
+			Kazu: number,
+			Ookisa: { number },
+			Yoko: { number },
+			Ue: { number },
+			Naga: number,
+			Mawari: number,
+			Omosa: number,
+			Rankan: number,
+		},
+		Oreru: { Hajime: number, Byo: number, Kakudo: number, Omosa: number },
+		Mizu: {
+			Okure: number,
+			Futosa: number,
+			Takasa: number,
+			Nokori: number,
+			Shibuki: number,
+			Iro: { number },
+			Hamon: { number },
+			HamonByo: number,
+			HamonHaba: number,
+		},
+		Zangai: {
+			Hajime: number,
+			Ukabu: number,
+			Maruta: { { Yoko: number, Naga: number, Nagasa: number, Futosa: number, Muki: number } },
+			Yure: { Takasa: number, Kakudo: number, Byo: number },
+			Mieru: number,
+			Kemuri: { Byo: number, Rate: number, Okisa: { number }, Ikiru: number, Hayasa: number },
+		},
 	},
 }
 
@@ -12709,6 +12770,106 @@ local Config: Config = {
 			Camera = { Yoko = 62, Oku = 14, Takasa = 5, Yori = 5, Mato = 3 },
 			-- 揺れの形（KameraYure.zureOf。始めが一番強く、Nagasa 秒で収まる）
 			Yure = { Katachi = { Nagasa = 0.8, Yoko = 0.6 } },
+			Kakusu = 2.4, -- 落ちた橋の部品をサーバーが透明にする時刻（爆ぜてからの秒。それまでは各自の画面で飛ばして落とす）
+			Nokosu = { "Ishi" }, -- 落とさず、透明にもしない部品の名前（両岸の石の橋台）
+			Suimen = -2.65, -- 水面の高さ（橋の面から。スタッド）
+			-- 曲。爆ぜる Mae 秒前から Bai 倍へ Iri 秒で下げ、カメラが替わる時（Miseba.Mae）に Ma 秒で切り、Ato で Modoshi 秒で戻す
+			Kyoku = { Mae = 5.5, Bai = 0.35, Iri = 0.8, Ma = 0.15, Modoshi = 0.25 },
+			-- 音（Okure は爆ぜてからの秒、Onryo は音量）。爆発は頭に山が来る音を重ねる。導火線は火遁の音で代える
+			Oto = {
+				{ Okure = -2.5, Na = "OugiKaton", Onryo = 0.14 },
+				{ Okure = 0, Na = "Ougi", Onryo = 0.9 },
+				{ Okure = 0, Na = "ZanbatoHit", Onryo = 0.7 },
+				{ Okure = 0, Na = "TenkiKaminari", Onryo = 0.35 },
+				{ Okure = 0.2, Na = "Ougi", Onryo = 0.55 },
+				{ Okure = 0.45, Na = "Ougi", Onryo = 0.7 },
+				{ Okure = 0.5, Na = "ZanbatoHit", Onryo = 0.6 },
+				{ Okure = 0.95, Na = "DokuHit", Onryo = 0.6 },
+			},
+			-- 導火線の火。封鎖の俵（橋の口）から橋の上を、爆ぜる Mae 秒前に走り始め、Owari 秒前に一番遠い橋脚へ着く。Suji は橋の
+			-- 真ん中からの横のずれ（火の筋の数）、Futosa は焼けた筋の幅、Tama は火の玉の大きさ、Uki は橋の面からの高さ、
+			-- Rate と Okisa は火花の数（1 秒に）と大きさ、Kogeta は焼けた筋の色
+			Hi = {
+				Mae = 2.5,
+				Owari = 0.15,
+				Suji = { -7, 7 },
+				Futosa = 0.5,
+				Tama = 1.5,
+				Uki = 0.4,
+				Rate = 90,
+				Okisa = 1,
+				Iro = { 255, 176, 72 },
+				Kogeta = { 255, 96, 28 },
+			},
+			-- 爆発 3 つ（Naga は橋の真ん中から向こう岸へのずれ。橋脚の列の所。Yure は揺れ、Hikari は画面の光の強さ）
+			Bakuhatsu = {
+				{ Okure = 0, Naga = 21, Yure = 2.2, Hikari = 0.3 },
+				{ Okure = 0.2, Naga = 0, Yure = 1.4, Hikari = 0.18 },
+				{ Okure = 0.45, Naga = -21, Yure = 1.3, Hikari = 0.18 },
+			},
+			-- 爆発 1 つの火球の札（Okisa は始めと一番大きい時のスタッド、Nobiru はそこまでの秒、Kieru は消える秒、Chiru は散らす幅）
+			Hinotama = { Kazu = 3, Okisa = { 10, 34 }, Nobiru = 0.26, Kieru = 0.75, Chiru = 9 },
+			-- 爆発 1 つの黒い煙の札。Okure 秒後に出て Nobiru 秒で広がり、Usureru から薄れて Kieru で消える。Agaru だけ昇る
+			Kemuri = {
+				Kazu = 3,
+				Okisa = { 14, 40 },
+				Okure = 0.14,
+				Nobiru = 0.8,
+				Usureru = 1.2,
+				Kieru = 2.7,
+				Agaru = 22,
+				Chiru = 13,
+				Iro = { 46, 40, 36 },
+			},
+			Hibana = 26, -- 爆発 1 つの火花の粒の数
+			-- 外へ跳ねて回る板（爆発 1 つに Kazu 枚。Ookisa は厚み・幅・長さ）と欄干（爆発から橋の長さの向きに Rankan 以内）。
+			-- Yoko・Ue は横と上の速さ（1 秒のスタッド）、Naga は橋の長さの向きの速さ、Mawari は回る速さ（1 秒のラジアン）
+			Haneru = {
+				Kazu = 8,
+				Ookisa = { 0.5, 1.7, 7.5 },
+				Yoko = { 7, 18 },
+				Ue = { 28, 50 },
+				Naga = 9,
+				Mawari = 8,
+				Omosa = 64,
+				Rankan = 11,
+			},
+			-- 残りの橋は、Hajime 秒から Byo 秒かけて真ん中から折れ（両岸の端を軸に Kakudo 度まで）、その後は Omosa で沈む
+			Oreru = { Hajime = 0.3, Byo = 0.95, Kakudo = 21, Omosa = 30 },
+			-- 水柱（爆発ごとに 1 本。Okure は爆発からの秒）と、しぶきの札の大きさ、広がる波紋（始めと終わりの半径・秒・帯の幅）
+			Mizu = {
+				Okure = 0.35,
+				Futosa = 7,
+				Takasa = 30,
+				Nokori = 0.8,
+				Shibuki = 24,
+				Iro = { 206, 226, 236 },
+				Hamon = { 4, 36 },
+				HamonByo = 1.5,
+				HamonHaba = 5,
+			},
+			-- 落ちた後の残骸（クライアントだけ。途中参加の人にも出す）。Hajime 秒から Ukabu 秒かけて水の下から浮く。Maruta は橋の
+			-- 真ん中からの横のずれ・向こう岸へのずれ・長さ・太さ・向き（度）。Mieru より遠いカメラでは揺らさない
+			Zangai = {
+				Hajime = 1.4,
+				Ukabu = 1.2,
+				Maruta = {
+					{ Yoko = -17, Naga = 24, Nagasa = 11, Futosa = 1.7, Muki = 24 },
+					{ Yoko = -4, Naga = 19, Nagasa = 8, Futosa = 1.3, Muki = -52 },
+					{ Yoko = 15, Naga = 22, Nagasa = 12, Futosa = 1.6, Muki = 68 },
+					{ Yoko = 24, Naga = 9, Nagasa = 7, Futosa = 1.2, Muki = -14 },
+					{ Yoko = 6, Naga = 5, Nagasa = 13, Futosa = 1.8, Muki = 12 },
+					{ Yoko = -13, Naga = 2, Nagasa = 9, Futosa = 1.4, Muki = -71 },
+					{ Yoko = -26, Naga = -8, Nagasa = 8, Futosa = 1.3, Muki = 38 },
+					{ Yoko = 18, Naga = -12, Nagasa = 10, Futosa = 1.6, Muki = -33 },
+					{ Yoko = 1, Naga = -17, Nagasa = 11, Futosa = 1.5, Muki = 55 },
+					{ Yoko = -16, Naga = -25, Nagasa = 9, Futosa = 1.4, Muki = -8 },
+				},
+				Yure = { Takasa = 0.22, Kakudo = 4, Byo = 3.4 },
+				Mieru = 260,
+				-- 残骸から昇る細い黒煙（爆ぜてから Byo 秒まで。Rate は 1 秒の粒の数、Ikiru は粒の秒）
+				Kemuri = { Byo = 75, Rate = 3, Okisa = { 2.5, 9 }, Ikiru = 6, Hayasa = 6 },
+			},
 		},
 	},
 

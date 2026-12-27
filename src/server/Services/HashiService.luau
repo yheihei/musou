@@ -429,7 +429,7 @@ local function hitoWoUtsusu(
 	end
 end
 
--- 橋の部品の当たりを消し、落ち切る頃に透明にする
+-- 橋の部品の当たりを消し、落ち切る頃に透明にする。見せ場にした橋は、見せ場の秒まで待ち、残す部品（Nokosu）は透明にしない
 local function buhinWoKesu(model: Instance?)
 	if not model then
 		return
@@ -449,13 +449,19 @@ local function buhinWoKesu(model: Instance?)
 	end
 	model:SetAttribute(OCHITA_ATTRIBUTE, true)
 	local def = Config.EventSceneDogu.Kuzusu
+	local miseba = workspace:GetAttribute(HashiOchi.MISEBA_ATTRIBUTE) == true
+	local kakusu = if miseba
+		then Config.HashiOchi.Miseba.Kakusu
+		else Config.HashiOchi.Kuzureru * def.Okure + math.sqrt(2 * def.Fukasa / def.Omosa)
 	local ima = kai
-	task.delay(Config.HashiOchi.Kuzureru * def.Okure + math.sqrt(2 * def.Fukasa / def.Omosa), function()
+	task.delay(kakusu, function()
 		if kai ~= ima then
 			return
 		end
 		for _, moto in motoList do
-			moto.buhin.Transparency = 1
+			if not (miseba and table.find(Config.HashiOchi.Miseba.Nokosu, moto.buhin.Name)) then
+				moto.buhin.Transparency = 1
+			end
 		end
 	end)
 end

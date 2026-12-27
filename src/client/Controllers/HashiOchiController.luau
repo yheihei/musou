@@ -7,6 +7,9 @@
 -- - Attribute が消えたら（待機中に戻った・出撃し直した・窓口で戻した）、火花を消し、落とした部品を元の位置へ戻す
 -- - 爆ぜてから読み込んだ人には崩れ方を出さない（サーバーが橋を透明にしている）
 -- - 区画に橋の Model が無ければ何も出さない（灰箱）
+-- - 見せ場（#674。workspace の MISEBA_ATTRIBUTE が true）なら、上の崩れ方の代わりに、導火線の火から水柱までの絵（HashiKuzure）と
+--   カメラ（HashiMiseba）を出し、曲を下げ、川に残骸を残す（HashiZangai）。最後の見せ場でカメラを奪ったかは、このモジュールの
+--   Attribute の SaigoMiseba（Ok か、奪わなかった理由）に書く
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,7 +17,10 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local HashiOchi = require(ReplicatedStorage.Shared.HashiOchi)
 local KukakuDogu = require(ReplicatedStorage.Shared.KukakuDogu)
 local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local BgmOnryo = require(script.Parent.Parent.BgmOnryo)
+local HashiKuzure = require(script.Parent.Parent.HashiKuzure)
 local HashiMiseba = require(script.Parent.Parent.HashiMiseba)
+local HashiZangai = require(script.Parent.Parent.HashiZangai)
 local MisebaMa = require(script.Parent.Parent.MisebaMa)
 local ShiinDogu = require(script.Parent.Parent.ShiinDogu)
 local BakuhatsuController = require(script.Parent.BakuhatsuController)
@@ -31,6 +37,15 @@ local folder: Folder? = nil
 local kai = 0
 -- ここで橋を落としたか（シーンが落とした橋は戻さない）
 local otoshita = false
+
+-- 見せ場の曲の下げ方の名前（予兆の間の下げと、カメラを奪う間の無音）
+local KYOKU = "HashiOchi"
+local KYOKU_MA = "HashiOchiMa"
+-- 爆ぜる時刻をこれだけ過ぎてから知った人には、崩れる絵を出さない（秒）
+local OSOI = 0.3
+-- 見せ場の絵と、曲を切る予約
+local enshutsu: HashiKuzure.Enshutsu? = nil
+local kyokuYotei: thread? = nil
 
 local function hibanaWoKesu()
 	if folder then
@@ -82,16 +97,72 @@ local function hibanaWoDasu(model: Model)
 	folder = created
 end
 
--- 見せ場（#674）のカメラを、爆ぜる時刻 at の Mae 秒前に始める。chigau は、待つ間に予定が替わったか
-local function misebaWoMatsu(kukaku: string, at: number, chigau: () -> boolean)
-	task.delay(math.max(at - workspace:GetServerTimeNow() - Config.HashiOchi.Miseba.Mae, 0), function()
-		local model = hashiOf(kukaku)
-		if chigau() or not model then
+-- 見せ場（#674）の曲を下げ、カメラが替わる間だけ切って、手元へ戻る時に戻す
+local function kyokuWoSageru(nokori: number)
+	local def = Config.HashiOchi.Miseba
+	local k = def.Kyoku
+	if nokori > def.Mae then
+		BgmOnryo.sageru(KYOKU, k.Bai, k.Iri, math.max(nokori - def.Mae - k.Iri, 0) + 0.5, k.Modoshi)
+	end
+	return task.delay(math.max(nokori - def.Mae, 0), function()
+		BgmOnryo.sageru(KYOKU_MA, 0, k.Ma, math.max(math.min(nokori, def.Mae) + def.Ato - k.Ma, 0), k.Modoshi)
+	end)
+end
+
+-- 見せ場を予定する。at は爆ぜる時刻、utsushi は橋の写しで見せるか（窓口）、chigau は待つ間に予定が替わったか。
+-- 橋か置き場所が無ければ false（呼ぶ側が今までの崩れ方を出す）
+local function misebaWoYotei(kukaku: string, at: number, utsushi: boolean, chigau: () -> boolean): boolean
+	local basho = HashiMiseba.bashoOf()
+	local model = hashiOf(kukaku)
+	if not basho or not model then
+		script:SetAttribute("SaigoMiseba", if basho then "HashiNashi" else "BashoNashi")
+		return false
+	end
+	local def = Config.HashiOchi.Miseba
+	local nokori = at - workspace:GetServerTimeNow()
+	task.delay(math.max(nokori - def.Kyoku.Mae, 0), function()
+		if not chigau() then
+			kyokuYotei = kyokuWoSageru(at - workspace:GetServerTimeNow())
+		end
+	end)
+	task.delay(math.max(nokori - HashiKuzure.maeOf(), 0), function()
+		if chigau() then
 			return
 		end
-		local riyu = HashiMiseba.kamera(at, model:GetBoundingBox().Position)
-		script:SetAttribute("SaigoMiseba", riyu or "Ok")
+		if enshutsu then
+			enshutsu.tomeru()
+		end
+		enshutsu = HashiKuzure.hajimeru(model, basho, at, utsushi)
 	end)
+	task.delay(math.max(nokori - def.Mae, 0), function()
+		if not chigau() then
+			script:SetAttribute("SaigoMiseba", HashiMiseba.kamera(at, model:GetBoundingBox().Position) or "Ok")
+		end
+	end)
+	if not utsushi then
+		task.delay(math.max(nokori, 0), function()
+			if not chigau() then
+				HashiZangai.dasu(HashiKuzure.wakuOf(model, basho), at)
+			end
+		end)
+	end
+	return true
+end
+
+-- 見せ場の途中でも、カメラと操作と曲を返し、絵を片付けて橋を戻す
+local function misebaWoYameru()
+	MisebaMa.owaru()
+	if enshutsu then
+		enshutsu.tomeru()
+		enshutsu = nil
+	end
+	if kyokuYotei then
+		pcall(task.cancel, kyokuYotei)
+		kyokuYotei = nil
+	end
+	BgmOnryo.modosu(KYOKU, Config.HashiOchi.Miseba.Kyoku.Modoshi)
+	BgmOnryo.modosu(KYOKU_MA, Config.HashiOchi.Miseba.Kyoku.Modoshi)
+	HashiZangai.kesu()
 end
 
 local function miru()
@@ -100,8 +171,7 @@ local function miru()
 	local kukaku, at = workspace:GetAttribute(KUKAKU_ATTRIBUTE), workspace:GetAttribute(AT_ATTRIBUTE)
 	if type(kukaku) ~= "string" or type(at) ~= "number" then
 		hibanaWoKesu()
-		-- 橋を戻す・出撃し直す・戦闘の外に出た時は、見せ場の途中でもカメラと操作を返す
-		MisebaMa.owaru()
+		misebaWoYameru()
 		if otoshita then
 			otoshita = false
 			ShiinDogu.modosu()
@@ -109,6 +179,27 @@ local function miru()
 		return
 	end
 	local nokori = at - workspace:GetServerTimeNow()
+	if workspace:GetAttribute(HashiOchi.MISEBA_ATTRIBUTE) == true then
+		if nokori < -OSOI then
+			-- 爆ぜた後に読み込んだ人には、残骸だけを出す。橋の Model が後から届くこともあるので待つ
+			task.spawn(function()
+				local basho = HashiMiseba.bashoOf()
+				local model = hashiOf(kukaku)
+				while basho and not model and kai == ima do
+					task.wait(1)
+					model = hashiOf(kukaku)
+				end
+				if basho and model and kai == ima then
+					HashiZangai.dasu(HashiKuzure.wakuOf(model, basho), at)
+				end
+			end)
+			return
+		elseif misebaWoYotei(kukaku, at, false, function()
+			return kai ~= ima
+		end) then
+			return
+		end
+	end
 	if nokori < -Config.HashiOchi.Kuzureru then
 		return
 	end
@@ -118,11 +209,6 @@ local function miru()
 			hibanaWoDasu(model)
 		end
 	end)
-	if workspace:GetAttribute(HashiOchi.MISEBA_ATTRIBUTE) == true then
-		misebaWoMatsu(kukaku, at, function()
-			return kai ~= ima
-		end)
-	end
 	task.delay(math.max(nokori, 0), function()
 		if kai ~= ima then
 			return
@@ -143,11 +229,11 @@ function HashiOchiController.start()
 	if workspace:GetAttribute(AT_ATTRIBUTE) ~= nil then
 		miru()
 	end
-	-- 窓口の MisebaHashi（見せ場だけをもう 1 度）
+	-- 窓口の MisebaHashi（見せ場だけをもう 1 度。橋の写しで見せる）
 	workspace:GetAttributeChangedSignal(HashiOchi.MOU_ATTRIBUTE):Connect(function()
 		local kukaku, at = workspace:GetAttribute(KUKAKU_ATTRIBUTE), workspace:GetAttribute(HashiOchi.MOU_ATTRIBUTE)
 		if type(kukaku) == "string" and type(at) == "number" then
-			misebaWoMatsu(kukaku, at, function()
+			misebaWoYotei(kukaku, at, true, function()
 				return workspace:GetAttribute(HashiOchi.MOU_ATTRIBUTE) ~= at
 			end)
 		end
