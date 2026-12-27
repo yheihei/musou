@@ -4,7 +4,7 @@
 --   lune run .agents/skills/charge-kogeki/scripts/shindan.luau Jin Nemu     人物を選ぶ
 -- 直す所は行の頭に「×」、見て決める所は「△」を付け、最後に数を出す。× があれば終了コード 1。
 -- 秒はどれも、人物の攻撃の速さで割った実際の秒。溜めの姿の良し悪し・音の聞こえ方・見た目は数えられないので、録画で見る。
--- 表の「敵が動けない」は、下忍が地上から飛んだ時の目安（宙で当て直す C3 は、実際より短く出る。将は飛ぶ高さが低い）。
+-- 表の「1体の威力」は、4 スタッド先の 1 体に当たる判定の合計。「敵が動けない」は、下忍が地上から飛んだ時の目安（宙で当て直す C3 は、実際より短く出る。将は飛ぶ高さが低い）。
 
 local process = require("@lune/process")
 
@@ -14,6 +14,7 @@ local AtariTome = require(R .. "AtariTome")
 local Characters = require(R .. "Characters") :: any
 local Config = require(R .. "Config") :: any
 local HibanaHade = require(R .. "HibanaHade") :: any
+local Hirumi = require(R .. "Hirumi")
 local HitShape = require(R .. "HitShape")
 local KameraYure = require(R .. "KameraYure")
 local Motions = require(R .. "Motions") :: any
@@ -25,8 +26,8 @@ local Ugoki = require(R .. "Ugoki") :: any
 local YOYU = 0.08
 -- 飛び道具が届くまでの秒を数える距離（スタッド）。連撃が届く間合いの遠い側
 local KYORI = 8
--- 1 体の威力を数える間合い（スタッド。攻撃の間合いの中ほど）と、的の体の半径（スタッド）
-local MAAI, HABA = 5, 1
+-- 1 体の威力を数える間合い（スタッド。近い間合い。八方の撒きは離れるほど当たる本数が減る）と、的の体の半径（スタッド）
+local MAAI, HABA = 4, 1
 -- 止めの遅れが、次の行動の受付まで残ってよい秒（今の 8 人の最大は 0.068）
 local NOKORI = 0.08
 -- 1 人に当て続けた時の、C4 までの連撃の威力の上限（通常の連打に対する割合）
@@ -336,22 +337,24 @@ local function shiraberu(id: string)
 		string.format("1 人に当て続けた時の威力は、C4 までの連撃が通常 6 段の %.2f 倍", wariai)
 	)
 
-	-- 将は、1 つの連なりでのけぞる秒の合計に上限がある。5 段目 → C6 まで通るか
-	local renda = 0
-	for i = 1, 4 do
-		renda += akeru(kumi.Attack[i])
-	end
-	renda = (renda - ActionState.hits(kumi.Attack[1])[1].at + ActionState.hits(kumi.Attack[5])[1].at) / hayasa
-	local hirumi = Config.Hirumi.Jonin
-	if renda + hirumi.Byo > hirumi.Gendo then
-		iu(
-			"△",
-			string.format(
-				"5 段目までののけぞりが %.2f 秒。将の上限 %.1f 秒を超え、C6 がつながらない",
-				renda + hirumi.Byo,
-				hirumi.Gendo
-			)
-		)
+	-- 将は、1 つの連なりでのけぞる秒の合計に上限がある。5 段目までの当たりを順に受けさせ、踏ん張られずに C6 へ続くか
+	for _, shuryo in { false, true } do
+		local mado = Hirumi.madoOf(shuryo)
+		local jotai, hajimari = Hirumi.new(), 0
+		for i = 1, 5 do
+			for _, h in ActionState.hits(kumi.Attack[i]) do
+				local kekka = Hirumi.kimeru(mado, jotai, hajimari + h.at / hayasa, false)
+				jotai = kekka.jotai
+				if kekka.kimekata ~= "Hirumu" then
+					iu(
+						"△",
+						`{if shuryo then "首領" else "上忍"}が通常 {i} 段目で踏ん張り、C6 までつながらない（Hirumi の Gendo {mado.Gendo} 秒）`
+					)
+					break
+				end
+			end
+			hajimari += akeru(kumi.Attack[i]) / hayasa
+		end
 	end
 
 	omosaNoJun("体の止め", function(omosa, kazu)
