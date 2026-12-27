@@ -44,6 +44,8 @@
 -- - okure 秒の後、行の拠点に入るまで途中で戦わず・止まらずに向かい（ChokkoService。追手の tsukiKyoten と同じ部品）、入ったら nerai の
 --   将を追う。省いた行と、その将が倒れた・戦場を離れた間は、いちばん近い出撃メンバーを追う（OiteMugenService.oiSakiOf。閉じた門の
 --   手前で待つのも同じ）。体の戦いの相手選びにも渡す（JoninService.setNeraiSho）
+-- - 行に oikake があれば（#682 の本人の依頼 2026-12-27「さくや、こはく、その他の追撃武将も引き続き追ってきて」）、okure 秒の後は、行の拠点へ
+--   入るのを待たずに、逃げる道（段の表の oikakeMichi）をたどって相手を追い続ける（OiteMugenService.oikakeru。追手の oikake と同じ部品）
 -- - 欄の無い行には何もしない（配置の方針のまま）
 -- - 倒せない間も手応えを返す行（#681。表の tegotae）は、強敵の理由の無敵と一緒に印（JoninService.tegotae）を付け外しする。当たりを
 --   「減らないが当たった」と返すのは JoninService.damage で、光・音・火花・手応えは当てた側（CombatService など）が出す
@@ -222,6 +224,17 @@ local function tokeru(jotai: Jotai)
 	)
 end
 
+-- 今の行 gyo の先に狙う将（nerai。代わりの上忍へ読み替える）を体の戦いに渡し、その将の今の位置を返す。省いた行と、今は狙えない間は nil
+local function neraiIchiOf(id: string, gyo: Dankai.KyotekiOu): { x: number, z: number }?
+	local sho = if gyo.nerai then KawariJonin.yomikae({ gyo.nerai }, kawari)[1] else nil
+	if sho and not JoninService.neraeruKa(sho) then
+		sho = nil
+	end
+	JoninService.setNeraiSho(id, sho)
+	local mato = if sho then JoninService.get(sho) else nil
+	return if mato then { x = mato.position.x, z = mato.position.z } else nil
+end
+
 -- 段ごとの追い方（表の ou。#673。先頭のコメント）を 1 回進める
 local function ouSusumeru(jotai: Jotai)
 	local id = jotai.teigi.jonin
@@ -237,18 +250,33 @@ local function ouSusumeru(jotai: Jotai)
 		ou = { dan = dan, at = os.clock(), dashita = false, tsuita = false, matsu = nil } :: OuJotai
 		jotai.ou = ou
 		JoninService.setNeraiSho(id, nil)
+		if not gyo.oikake or gyo.okure then
+			-- 道をたどって追っていた将（前の行の oikake。#682）は、今の所で終える
+			ChokkoService.oikakeOwaru(id)
+		end
 		nokosu("Ou", `{id}:{dan}`)
 	end
 	local ima = ou :: OuJotai
-	if not ima.dashita then
-		if os.clock() - ima.at < (gyo.okure or 0) then
-			if ChokkoService.susumeru(id) == "Tsuita" then
-				local matsu = ima.matsu or ichi
-				ima.matsu = matsu
-				ChokkoService.ou(id, matsu)
-			end
+	if not ima.dashita and os.clock() - ima.at < (gyo.okure or 0) then
+		if ChokkoService.susumeru(id) == "Tsuita" then
+			local matsu = ima.matsu or ichi
+			ima.matsu = matsu
+			ChokkoService.ou(id, matsu)
+		end
+		return
+	end
+	if gyo.oikake then
+		-- 道をたどって追い続ける（#682）。追う相手がいない間だけ、下の、行の拠点へ向かう動きになる
+		local ok, kawatta = OiteMugenService.oikakeru(stage, id, butai, neraiIchiOf(id, gyo))
+		if kawatta then
+			nokosu("Oikake", `{id}:{kawatta}`)
+		end
+		if ok then
+			ima.dashita = false
 			return
 		end
+	end
+	if not ima.dashita then
 		ima.dashita = true
 		ChokkoService.hajimeru(id, butai, gyo.kyoten)
 		nokosu("OuHajime", `{id}:{gyo.kyoten}`)
@@ -260,14 +288,7 @@ local function ouSusumeru(jotai: Jotai)
 		ima.tsuita = true
 		nokosu("OuTsuita", `{id}:{gyo.kyoten}:{math.round((ChokkoService.byoOf(id) or 0) * 10) / 10}`)
 	end
-	local sho = if gyo.nerai then KawariJonin.yomikae({ gyo.nerai }, kawari)[1] else nil
-	if sho and not JoninService.neraeruKa(sho) then
-		sho = nil
-	end
-	JoninService.setNeraiSho(id, sho)
-	local mato = if sho then JoninService.get(sho) else nil
-	local saki =
-		OiteMugenService.oiSakiOf(stage, ichi, if mato then { x = mato.position.x, z = mato.position.z } else nil)
+	local saki = OiteMugenService.oiSakiOf(stage, ichi, neraiIchiOf(id, gyo))
 	if saki then
 		ChokkoService.ou(id, saki)
 	end
@@ -416,7 +437,10 @@ local function registerDebugCommands()
 			.. "TochakuMachi 到着待ち）・SerifuYame 残りを送らなかった（id は台詞 ID）。段ごとの追い方（#673。表の ou のある行だけ）は"
 			.. "今の行の段 ouDan・向かい始めるまでの秒 ouNokori・動き ouYosu（kyoten 向かう拠点・様子 yosu Mukau 向かっている・"
 			.. "Machi 道が無くて待っている・Tsuita 着いた、着くまでの秒 byo・位置 ichi・追う先 saki・先に狙う将 nerai・体が今狙って"
-			.. "いる相手 taisho）で、記録は Ou（行が替わった）・OuHajime（向かわせ始めた）・OuTsuita（<将>:<拠点>:<秒>）",
+			.. "いる相手 taisho）で、記録は Ou（行が替わった）・OuHajime（向かわせ始めた）・OuTsuita（<将>:<拠点>:<秒>）。道をたどって追う行"
+			.. "（#682。oikake）は ouYosu の中の oikake（動き ugoki Chokko 直行している・Ou 追って戦っている、目指す拠点 kyoten、まっすぐ追う"
+			.. "ほど近いか chikai、相手の位置 aite、逃げる道の始めからの道のり jibunS・aiteS、隊と兵の速さ hayasa・kotai）で、記録は Oikake"
+			.. "（<将>:<目指す拠点か Ou>。動きが替わった時）",
 		function()
 			local result = {}
 			for _, jotai in list do

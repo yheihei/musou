@@ -38,12 +38,13 @@ test(
 			namae = {},
 			doji = 3,
 			nerai = { "X" },
-			danGoto = { Ni = { nerai = {} }, San = { doji = 2 } },
+			danGoto = { Ni = { nerai = {} }, San = { doji = 2, oikake = true } },
 		}
 		local ni = OiteMugen.danTeigiOf(moto, "Ni")
 		expect({ ni.nerai, ni.doji } :: { any }).toEqual({ {}, 3 } :: { any })
+		expect(ni.oikake).toBe(nil)
 		local san = OiteMugen.danTeigiOf(moto, "San")
-		expect({ san.nerai, san.doji } :: { any }).toEqual({ { "X" }, 2 } :: { any })
+		expect({ san.nerai, san.doji, san.oikake } :: { any }).toEqual({ { "X" }, 2, true } :: { any })
 		expect(OiteMugen.danTeigiOf(moto, "Shi")).toBe(moto)
 		expect(moto.doji).toBe(3)
 	end

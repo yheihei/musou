@@ -759,6 +759,11 @@ function ButaiService.kotaiSpeedOf(id: string): number?
 	return kotaiSpeedOf[id]
 end
 
+-- 部隊の差し替えた進む速さ（setSpeed。窓口用）。差し替えていない部隊は nil（Butai 節の Speed のまま）
+function ButaiService.hayasaOf(id: string): number?
+	return speedOf[id]
+end
+
 -- 部隊の個体の並び方（#356。KotaiNarabi.luau の輪など）。欄の無い部隊は nil
 function ButaiService.narabiOf(id: string): KotaiNarabi.Narabi?
 	return narabiOf[id]

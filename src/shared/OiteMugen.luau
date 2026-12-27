@@ -87,11 +87,13 @@ export type Jokyo = {
 	waku: { [string]: WakuJotai },
 	-- 戦場に生きて出ている上忍の、同じ人物かを見分ける ID（Characters.honninOf）の集合
 	ikiteru: { [string]: boolean },
+	-- 出せる拠点の全部が、出撃メンバーの近くか（kyotenOf の 2 つ目。#682）。省くと false
+	chikai: boolean?,
 }
 
 -- 見送った理由。KyotenNashi は拠点が枠の軍の拠点でない、Jogen は名の無い上忍が上限、Deteiru は名のある人物が全員出ている、
--- WakuNashi は選べる枠が無い、Shippai は出そうとして出せなかった（OiteMugenService が書く）
-export type Miokuri = "KyotenNashi" | "Jogen" | "Deteiru" | "WakuNashi" | "Shippai"
+-- WakuNashi は選べる枠が無い、Shippai は出そうとして出せなかった（OiteMugenService が書く）、Chikai は出せる拠点の全部が出撃メンバーの近く
+export type Miokuri = "KyotenNashi" | "Jogen" | "Deteiru" | "WakuNashi" | "Shippai" | "Chikai"
 
 -- 判断の結果（どれか 1 つ）
 export type Handan = {
@@ -214,7 +216,8 @@ function OiteMugen.hajimeru(state: State, settei: Settei?)
 	state.nokori = setteiOf(settei).Kankaku
 end
 
--- 今の段 dan の番の間の表（欄 danGoto の行の値に替えた写し。#673）。行の無い段・全部済んだ後は teigi そのもの
+-- 今の段 dan の番の間の表（欄 danGoto の行の値に替えた写し。#673。oikake は行の有る無しをそのまま写す。#682）。行の無い段・全部済んだ
+-- 後は teigi そのもの
 function OiteMugen.danTeigiOf(teigi: Dankai.OiteMugen, dan: string?): Dankai.OiteMugen
 	local gyo = DanGoto.choudo(teigi.danGoto, dan)
 	if not gyo then
@@ -224,6 +227,7 @@ function OiteMugen.danTeigiOf(teigi: Dankai.OiteMugen, dan: string?): Dankai.Oit
 	utsushi.nerai = gyo.nerai or teigi.nerai
 	utsushi.doji = gyo.doji or teigi.doji
 	utsushi.kyotenList = gyo.kyotenList or teigi.kyotenList
+	utsushi.oikake = gyo.oikake
 	return utsushi
 end
 
@@ -234,19 +238,32 @@ function OiteMugen.owaru(state: State)
 end
 
 -- 次に出す拠点（#667）。kyotenList の無い表は、いつも kyoten。ある表は、前に出した拠点の次から順に見て、枠の軍の拠点
--- （jibun が true）か、誰の拠点でも出す表（dareNoKyotenDemo）なら出す。出せる拠点が無ければ nil
-function OiteMugen.kyotenOf(teigi: Dankai.OiteMugen, state: State, jibun: (kyoten: string) -> boolean): string?
+-- （jibun が true）か、誰の拠点でも出す表（dareNoKyotenDemo）なら出す。出せる拠点が無ければ nil。
+-- yokeru（#682。出撃メンバーの近くの拠点なら true）を渡すと、その拠点を飛ばす。並びの出せる拠点を全部飛ばしたら kyoten から出し、それも
+-- 近ければ nil と true を返す（離れるまで待つ）
+function OiteMugen.kyotenOf(
+	teigi: Dankai.OiteMugen,
+	state: State,
+	jibun: (kyoten: string) -> boolean,
+	yokeru: ((kyoten: string) -> boolean)?
+): (string?, boolean)
 	local list = teigi.kyotenList
-	if not list then
-		return teigi.kyoten
-	end
-	for zure = 0, #list - 1 do
-		local id = list[(state.kyotenBan - 1 + zure) % #list + 1]
+	local tobashita = list == nil
+	for zure = 0, if list then #list - 1 else -1 do
+		local id = (list :: { string })[(state.kyotenBan - 1 + zure) % #(list :: { string }) + 1]
 		if teigi.dareNoKyotenDemo or jibun(id) then
-			return id
+			if not yokeru or not yokeru(id) then
+				return id, false
+			end
+			tobashita = true
 		end
 	end
-	return nil
+	if not tobashita then
+		return nil, false
+	elseif yokeru and yokeru(teigi.kyoten) then
+		return nil, true
+	end
+	return teigi.kyoten, false
 end
 
 -- 拠点 kyoten から出せたので、次の番をその次の拠点にする（kyotenList の無い表は何もしない）
@@ -303,6 +320,9 @@ end
 function OiteMugen.erabu(teigi: Dankai.OiteMugen, hyo: WakuHyo, state: State, jokyo: Jokyo, settei: Settei?): Handan
 	if not jokyo.kyotenAri and not teigi.dareNoKyotenDemo then
 		return { miokuri = "KyotenNashi" }
+	end
+	if jokyo.chikai then
+		return { miokuri = "Chikai" }
 	end
 	local ichidoKiri = teigi.ichidoKiri
 	-- 選べる枠（様子が分かり、上忍が出ておらず、同じ人物も出ていない。1 度だけの枠は、まだ出していない間だけ）
@@ -618,6 +638,7 @@ local MIOKURI_BUN: { [Miokuri]: string } = {
 	Deteiru = "名のある人物が全員、戦場に出ている",
 	WakuNashi = "選べる枠が無い",
 	Shippai = "出そうとして出せなかった",
+	Chikai = "出撃する拠点の全部が、出撃メンバーの近く",
 }
 
 function OiteMugen.miokuriBun(miokuri: Miokuri?): string?
@@ -738,6 +759,53 @@ local function dojiKensa(problems: { string }, stageId: string, teigi: Dankai.Oi
 	end
 end
 
+-- 逃げる道（段の表の oikakeMichi。#682）の誤りを problems に足す。追手と強敵の行の oikake の、どちらかがあれば要る
+local function oikakeKensa(problems: { string }, stageId: string, teigi: Dankai.Teigi, haichi: Haichi.Haichi?)
+	local iru = false
+	for _, gyo in if teigi.oiteMugen then teigi.oiteMugen.danGoto or {} else {} do
+		iru = iru or gyo.oikake == true
+	end
+	for _, kyoteki in teigi.kyoteki or {} do
+		for _, gyo in kyoteki.ou or {} do
+			iru = iru or gyo.oikake == true
+		end
+	end
+	if teigi.oiteMugen and teigi.oiteMugen.oikake then
+		table.insert(
+			problems,
+			`{stageId} の無限の追手の oikake は、段ごとの行（danGoto）にだけ書く`
+		)
+	end
+	local michi = teigi.oikakeMichi
+	if not michi then
+		if iru then
+			table.insert(
+				problems,
+				`{stageId} は oikake の行があるのに、逃げる道（oikakeMichi）が無い`
+			)
+		end
+		return
+	end
+	if #michi < 2 then
+		table.insert(problems, `{stageId} の逃げる道（oikakeMichi）の拠点は 2 つ以上にする`)
+	end
+	for index = 2, #michi do
+		local a, b = michi[index - 1], michi[index]
+		local aru = false
+		for _, tsunagari in if haichi then haichi.tsunagari else {} do
+			aru = aru
+				or (tsunagari.kyotenA == a and tsunagari.kyotenB == b)
+				or (tsunagari.kyotenA == b and tsunagari.kyotenB == a)
+		end
+		if not aru then
+			table.insert(
+				problems,
+				`{stageId} の逃げる道（oikakeMichi）の {a} と {b} が、配置のつながりに無い`
+			)
+		end
+	end
+end
+
 -- 表（Dankai.luau の oiteMugen）と数値の誤りを日本語の文で返す
 function OiteMugen.check(settei: Settei?): { string }
 	local p = setteiOf(settei)
@@ -757,6 +825,12 @@ function OiteMugen.check(settei: Settei?): { string }
 	if p.TankiKireMachi < 0 then
 		table.insert(problems, "道を切られた単騎の追手を退かせるまでの秒は 0 以上")
 	end
+	if p.OiModori <= 0 or p.OiHanare <= p.OiModori or p.KadoHanare <= 0 or p.DeruHanare < 0 then
+		table.insert(
+			problems,
+			"道をたどる追手の、詰める距離（OiModori）は正の数で、離れる距離（OiHanare）はそれより長く、出す拠点の離れは 0 以上"
+		)
+	end
 	local stageIds = {}
 	for stageId in Dankai.definitions do
 		table.insert(stageIds, stageId)
@@ -765,6 +839,7 @@ function OiteMugen.check(settei: Settei?): { string }
 	-- ステージ ID → そのステージの枠の部隊 ID（表のあるステージだけ）
 	local tsukatta: { [string]: { [string]: boolean } } = {}
 	for _, stageId in stageIds do
+		oikakeKensa(problems, stageId, Dankai.definitions[stageId], Haichi.get(stageId))
 		local teigi = Dankai.definitions[stageId].oiteMugen
 		if not teigi then
 			continue

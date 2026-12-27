@@ -447,12 +447,18 @@ export type OiteMugen = {
 	-- 出した隊の将が、この拠点の範囲に 1 度入るまで、途中で戦わず・止まらずに来る（#673。ChokkoService。兵が尽きて 1 人になっても、
 	-- 出し直しても同じ。先の門が閉じている間は、今いる所で戦いながら開くのを待つ）。入ったら今の追い方。省くと、出た所から今の追い方
 	tsukiKyoten: string?,
+	-- 段 danGoto の行の oikake（#682）を写す所（OiteMugen.danTeigiOf）。表には書かない（行にだけ書く）
+	oikake: boolean?,
 	-- 段の番の間だけ差し替える値（段 ID → 行。#673）。書いた欄だけ替え、行の無い段では上の値に戻る。nerai = {} なら誰も先に狙わない
 	-- （近い出撃メンバーへ）。doji が減っても、今いる将は消さない。owari の後は、どの行の nerai も使わない
 	danGoto: { [string]: OiteDan }?,
 }
 
-export type OiteDan = { nerai: { string }?, doji: number?, kyotenList: { string }? }
+-- oikake = true の段（#682）は、出ている追手の全員が、逃げる道（Teigi の oikakeMichi）をたどって近い出撃メンバー（nerai があれば割り当てた
+-- 将）を追い続ける。離れていれば途中で戦わずに次の拠点へ直行し、近づいたら戦う（Oikake.luau）。新しく出した隊も tsukiKyoten へは
+-- 寄らずに追う。出撃メンバーの近く（OiteMugen 節の DeruHanare）の拠点からは出さない（並びの全部が近ければ上の kyoten から、それも近ければ
+-- 離れるまで待つ）。省くと今までどおり
+export type OiteDan = { nerai: { string }?, doji: number?, kyotenList: { string }?, oikake: boolean? }
 
 -- 倒れたら負けになる味方の将（#664）。段 hajime が済んでから勝つまで、並べた将の誰かが倒れたら負け（GoeiShibo）
 export type TaoretaraMake = {
@@ -486,6 +492,10 @@ export type Teigi = {
 	oiteMugen: OiteMugen?,
 	-- 倒せない強敵（#249）。省くと無い
 	kyoteki: { Kyoteki }?,
+	-- 逃げる道（#682）。拠点 ID を、味方が逃げる順に並べる（2 つ以上。隣どうしは配置のつながりで結ばれていること）。追手（oiteMugen の
+	-- danGoto）と強敵（kyoteki の ou）の行の oikake が、この道のりで前後を決めて追う。始めの拠点が、道の外とつながる口。oikake を書くなら必ず書く
+	-- （OiteMugen.check）
+	oikakeMichi: { string }?,
 	-- 窮地（#339）。省くと無い
 	kyuchi: { Kyuchi }?,
 	-- 倒れたら負けになる味方の将（#664）。省くと無い
@@ -629,7 +639,9 @@ export type Kyoteki = {
 	deruOto: string?,
 }
 
-export type KyotekiOu = { kyoten: string, okure: number?, nerai: string? }
+-- oikake = true の行（#682）は、okure の後、kyoten へ入るのを待たずに、逃げる道（Teigi の oikakeMichi）をたどって相手を追い続ける
+-- （OiteDan の oikake と同じ）。kyoten は、追う相手がいない間の行き先になる
+export type KyotekiOu = { kyoten: string, okure: number?, nerai: string?, oikake: boolean? }
 
 -- 1回の出撃の記録
 export type State = {

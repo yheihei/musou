@@ -60,6 +60,10 @@
 --   着いていない隊は着くまで直行する
 -- - 段ごとの差し替え（欄 danGoto。#673）: 段の番が替わるたびに、今の段の行の値（nerai・doji・kyotenList）に替え（OiteMugen.danTeigiOf）、
 --   割り当てと追う先をすぐ書き直す。doji が減っても今いる将は残り、倒された後に出し足さないだけ
+-- - 道をたどって追い続ける（danGoto の行の oikake。#682 の本人の依頼 2026-12-27「引き続き追ってきて。なんか追ってくるのが遅かった」）:
+--   その段の間、出ている追手の全員が、逃げる道（段の表の oikakeMichi）をたどって相手を追う（ChokkoService.oikakeru。TICK ごとに決め直す）。
+--   新しく出した隊も tsukiKyoten へは寄らない。出撃メンバーの近く（DeruHanare）の拠点からは出さない。行の無い段になったら、直行を今の所で
+--   終えて上の追い方へ戻る
 --
 -- 窓口
 -- - HajimeOiteMugen・OwariOiteMugen で、段を待たずに始める・終わらせる
@@ -69,6 +73,7 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Butai = require(ReplicatedStorage.Shared.Butai)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dankai = require(ReplicatedStorage.Shared.Dankai)
@@ -190,11 +195,42 @@ local function gunNoKyotenKa(id: string, gun: Gun.Gun?): boolean
 	return kyoten ~= nil and kyoten.gun == gun
 end
 
--- 軍 gun の枠を次に出す拠点（表の kyoten か、kyotenList の次の番）。出せる拠点が無ければ nil
-local function kyotenOf(c: Shutsugeki, gun: Gun.Gun?): string?
-	return OiteMugen.kyotenOf(c.teigi, c.state, function(id: string): boolean
-		return gunNoKyotenKa(id, gun)
-	end)
+-- 倒れていない出撃メンバーの位置
+local function memberIchi(): { OiteMugen.Ten }
+	local result: { OiteMugen.Ten } = {}
+	for _, member in StageService.getMembers() do
+		local character = member.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+			table.insert(result, { x = root.Position.X, z = root.Position.Z })
+		end
+	end
+	return result
+end
+
+-- 軍 gun の枠を次に出す拠点（表の kyoten か、kyotenList の次の番）。出せる拠点が無ければ nil。道をたどって追う段（oikake。#682）では、
+-- 出撃メンバーの近くの拠点を外す（2 つ目は、出せる拠点の全部が近くて外したか）
+local function kyotenOf(c: Shutsugeki, gun: Gun.Gun?): (string?, boolean)
+	local members = if c.teigi.oikake then memberIchi() else nil
+	return OiteMugen.kyotenOf(
+		c.teigi,
+		c.state,
+		function(id: string): boolean
+			return gunNoKyotenKa(id, gun)
+		end,
+		if members
+			then function(id: string): boolean
+				local center = KyotenService.centerOf(id)
+				for _, member in if center then members else {} do
+					if center and Butai.distance(center, member) < Config.OiteMugen.DeruHanare then
+						return true
+					end
+				end
+				return false
+			end
+			else nil
+	)
 end
 
 -- 判断に渡す今の様子
@@ -214,7 +250,7 @@ local function jokyoOf(c: Shutsugeki): OiteMugen.Jokyo
 			ikiteru[Characters.honninOf(jonin.id)] = true
 		end
 	end
-	local kyoten = kyotenOf(c, gun)
+	local kyoten, chikai = kyotenOf(c, gun)
 	local kirikaeId = c.teigi.kirikae
 	local kirikae = if kirikaeId then JoninService.get(kirikaeId) else nil
 	return {
@@ -224,21 +260,8 @@ local function jokyoOf(c: Shutsugeki): OiteMugen.Jokyo
 		kirikae = kirikae ~= nil and Jonin.isDefeated(kirikae) and not JoninService.isKieta(kirikae.id),
 		waku = waku,
 		ikiteru = ikiteru,
+		chikai = chikai,
 	}
-end
-
--- 倒れていない出撃メンバーの位置
-local function memberIchi(): { OiteMugen.Ten }
-	local result: { OiteMugen.Ten } = {}
-	for _, member in StageService.getMembers() do
-		local character = member.Character
-		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-		if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
-			table.insert(result, { x = root.Position.X, z = root.Position.Z })
-		end
-	end
-	return result
 end
 
 -- 追手の上忍 joninId に割り当てた、狙う将の今の位置（#667）。割り当てが無いか、今は狙えなければ nil
@@ -346,11 +369,32 @@ local function ouTanki(
 	end
 end
 
+-- 枠 waku の上忍に、逃げる道をたどって、割り当てた狙う将（#667）か出撃メンバーを追わせる（#682。段の行の oikake）。追わせられなければ
+-- （相手がいない）false
+local function oikake(c: Shutsugeki, waku: OiteMugen.Waku, members: { OiteMugen.Ten }, mon: { Mon.Kabe }): boolean
+	if c.tankiSaki[waku.jonin] then
+		-- 単騎で追わせていた目的地の差し替え（ouTanki）は、この先を読まないので外す
+		c.tankiSaki[waku.jonin] = nil
+		c.tankiKireta[waku.jonin] = nil
+		JoninService.releaseMokutekichi(waku.jonin)
+	end
+	local mato = neraiIchi(c, waku.jonin)
+	local ok, kawatta =
+		ChokkoService.oikakeru(c.stageId, waku.jonin, waku.butai, if mato then { mato } else members, mon)
+	if kawatta then
+		nokosu(c, "Oikake", `{waku.butai}:{kawatta}`)
+	end
+	return ok
+end
+
 -- 出して上忍が生きている枠の部隊を、割り当てた狙う将（#667）か、いちばん近い出撃メンバーへ向かわせる。sugu は、前に書いた先からの動きを見ずに書くか
 local function ou(c: Shutsugeki, waku: OiteMugen.Waku, members: { OiteMugen.Ten }, mon: { Mon.Kabe }, sugu: boolean)
 	local butai = ButaiService.get(waku.butai)
 	local jonin = JoninService.get(waku.jonin)
 	if not jonin or Jonin.isDefeated(jonin) then
+		return
+	end
+	if c.teigi.oikake and oikake(c, waku, members, mon) then
 		return
 	end
 	if c.moto.tsukiKyoten then
@@ -380,6 +424,23 @@ local function ou(c: Shutsugeki, waku: OiteMugen.Waku, members: { OiteMugen.Ten 
 	end
 end
 
+-- 将 joninId（配置の部隊 butaiId）に、逃げる道をたどって、位置 mato（省くと近い出撃メンバー）を追わせる。倒せない強敵（KyotekiService の
+-- 欄 ou の oikake。#682）も同じ追い方をする。返り値は ChokkoService.oikakeru
+function OiteMugenService.oikakeru(
+	stageId: string,
+	joninId: string,
+	butaiId: string,
+	mato: OiteMugen.Ten?
+): (boolean, string?)
+	return ChokkoService.oikakeru(
+		stageId,
+		joninId,
+		butaiId,
+		if mato then { mato } else memberIchi(),
+		tojitaMon(stageId)
+	)
+end
+
 -- 位置 ichi の隊が追う先（近い出撃メンバーか、渡した位置 mato。閉じた門の向こうなら門の手前）。倒せない強敵（KyotekiService の
 -- 欄 ou。#673）も同じ引き方をする。追う相手がいなければ nil
 function OiteMugenService.oiSakiOf(stageId: string, ichi: OiteMugen.Ten, mato: OiteMugen.Ten?): OiteMugen.Ten?
@@ -405,8 +466,18 @@ local function ouZenbu(c: Shutsugeki)
 	end
 end
 
--- 直行している枠（表の tsukiKyoten。#673）の様子を見直し、着いた枠に追う先をすぐ書く。着くまでの秒を記録に残す
+-- 直行している枠（表の tsukiKyoten。#673）の様子を見直し、着いた枠に追う先をすぐ書く。着くまでの秒を記録に残す。道をたどって追う段
+-- （oikake。#682）では、出している枠の全部を決め直す（離れたら直行・近づいたら戦う、の替わりを OiKankaku まで待たせない）
 local function chokkoMinaosu(c: Shutsugeki)
+	if c.teigi.oikake then
+		local members, mon = memberIchi(), tojitaMon(c.stageId)
+		for _, waku in if #members > 0 or next(c.neraiOf) ~= nil then wakuList(c) else {} do
+			if c.dashita[waku.butai] then
+				ou(c, waku, members, mon, false)
+			end
+		end
+		return
+	end
 	local kyoten = c.moto.tsukiKyoten
 	if not kyoten then
 		return
@@ -458,7 +529,7 @@ local function oboeru(c: Shutsugeki, waku: OiteMugen.Waku)
 	c.tankiSaki[waku.jonin] = nil
 	c.tankiKireta[waku.jonin] = nil
 	local tsukiKyoten = c.moto.tsukiKyoten
-	if tsukiKyoten then
+	if tsukiKyoten and not c.teigi.oikake then
 		ChokkoService.hajimeru(waku.jonin, waku.butai, tsukiKyoten)
 	end
 end
@@ -479,6 +550,13 @@ local function danMinaosu(c: Shutsugeki)
 	local teigi = OiteMugen.danTeigiOf(c.moto, dan)
 	if teigi == c.teigi then
 		return
+	end
+	if c.teigi.oikake and not teigi.oikake then
+		for _, waku in wakuList(c) do
+			if c.dashita[waku.butai] then
+				ChokkoService.oikakeOwaru(waku.jonin)
+			end
+		end
 	end
 	c.teigi = teigi
 	nokosu(c, "DanGoto", if teigi == c.moto then "-" else tostring(dan))
@@ -727,7 +805,10 @@ local function registerDebugCommands()
 			.. "枠ごとの狙う将 nerai。記録は SakiDashi・Nerai・NeraiHazusu・Owari・Tsuita（出してから追う先を狙える距離に着くまでの秒）。"
 			.. "段ごとの差し替え（#673）を引いた段 dan（全部済んだら無い）・直行する拠点 tsukiKyoten と、枠ごとの直行 chokko（様子 yosu Mukau 向かって"
 			.. "いる・Machi 道が無くて待っている・Tsuita 着いた、着くまでの秒 byo、今の行き先 ima、位置 ichi、追う先 saki、先に狙う将 nerai、"
-			.. "体が今狙っている相手 taisho）。記録は DanGoto・TsuitaKyoten（<部隊>:<拠点>:<秒>）",
+			.. "体が今狙っている相手 taisho）。記録は DanGoto・TsuitaKyoten（<部隊>:<拠点>:<秒>）。道をたどって追う段（#682）か oikake と、"
+			.. "枠ごとの chokko の中の oikake（動き ugoki Chokko 直行している・Ou 追って戦っている、目指す拠点 kyoten、まっすぐ追うほど近いか "
+			.. "chikai、相手の位置 aite、逃げる道の始めからの道のり jibunS・aiteS、隊と兵の速さ hayasa・kotai）。記録は Oikake（<部隊>:<目指す"
+			.. "拠点か Ou>。動きが替わった時）。拠点の全部が近くて出さない間の miokuri は Chikai",
 		function()
 			local c = current
 			if not c then
@@ -798,10 +879,11 @@ local function registerDebugCommands()
 				tankiKireMachi = Config.OiteMugen.TankiKireMachi,
 				dan = DankaiService.imaOf(),
 				tsukiKyoten = c.moto.tsukiKyoten,
+				oikake = c.teigi.oikake == true,
 				doji = c.teigi.doji,
 				ima = ima,
 				aki = aki,
-				tsugiKyoten = kyotenOf(c, if c.hyo.mumei[1] then c.hyo.mumei[1].gun else nil),
+				tsugiKyoten = (kyotenOf(c, if c.hyo.mumei[1] then c.hyo.mumei[1].gun else nil)),
 				owatta = c.state.owatta,
 				nerai = nerai,
 				waku = waku,

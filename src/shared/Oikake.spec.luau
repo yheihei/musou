@@ -2,6 +2,7 @@
 local Butai = require("./Butai")
 local Mon = require("./Mon")
 local Oikake = require("./Oikake")
+local OiteMugen = require("./OiteMugen")
 local testkit = require("@testkit")
 
 local test, expect = testkit.test, testkit.expect
@@ -112,3 +113,25 @@ test("相手が何人もいれば、まっすぐの近さでなく、道のり�
 	expect(kekka.aite).toEqual(mae)
 	expect(Oikake.handan(MICHI, ushiro, nil, {}, false, {}, PARAMS)).toBe(nil)
 end)
+
+test(
+	"追手を出す拠点は、近い拠点を飛ばし、並びの全部が近ければふだんの拠点、それも近ければ待つ",
+	function()
+		local teigi = { kyoten = "Moto", hajime = "D", mumei = {}, namae = {}, kyotenList = { "A", "B" } }
+		local function jibun(id: string): boolean
+			return id ~= "Teki"
+		end
+		local function erabu(chikai: { string }): (string?, boolean)
+			return OiteMugen.kyotenOf(teigi, OiteMugen.new(), jibun, function(id: string): boolean
+				return table.find(chikai, id) ~= nil
+			end)
+		end
+		expect({ erabu({}) } :: { any }).toEqual({ "A", false } :: { any })
+		expect({ erabu({ "A" }) } :: { any }).toEqual({ "B", false } :: { any })
+		expect({ erabu({ "A", "B" }) } :: { any }).toEqual({ "Moto", false } :: { any })
+		expect({ erabu({ "A", "B", "Moto" }) } :: { any }).toEqual({ nil, true } :: { any })
+		-- 出せる拠点が無いだけなら、待つのでなく見送る
+		teigi.kyotenList = { "Teki" }
+		expect({ erabu({ "Teki" }) } :: { any }).toEqual({ nil, false } :: { any })
+	end
+)
