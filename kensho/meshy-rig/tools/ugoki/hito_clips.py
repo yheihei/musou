@@ -69,8 +69,9 @@ for _name, (_moto, _) in SOSA.items():
     if _moto in ASHI:
         ASHI[_name] = ASHI[_moto]
 # 操作キャラクターのチャージの溜めの姿。本体は公開したクリップのままで、振る前だけ重ねる（Ugoki.luau の TAME）。形は SOSA と同じ
-TAME = {"JinTame": ("Jin", "jin_tame")}
+TAME = {"JinTame": ("Jin", "jin_tame"), "TorikaTame": ("Torika", "torika_tame")}
 RIG_OF["Jin"] = ("jin", "assets/karada/Jin.rbxmx", True)
+RIG_OF["Torika"] = ("torika", "assets/karada/Torika.rbxmx", True)
 for _name, (_moto, _) in TAME.items():
     RIG_OF[_name] = RIG_OF[_moto]
 ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"

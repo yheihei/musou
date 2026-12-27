@@ -52,6 +52,7 @@ local UgokiSeori = require("./UgokiSeori")
 local UgokiGoko = require("./UgokiGoko")
 local UgokiShinra = require("./UgokiShinra")
 local UgokiShion = require("./UgokiShion")
+local UgokiTorikaTame = require("./UgokiTorikaTame")
 local UgokiUka = require("./UgokiUka")
 local UgokiUkaSosa = require("./UgokiUkaSosa")
 local UgokiYui = require("./UgokiYui")
@@ -291,6 +292,7 @@ Ugoki.SOSA = {
 -- 本体も骨の表で動かすキャラクター（SOSA）は、溜めも SOSA の動きに書く
 Ugoki.TAME = {
 	Jin = UgokiJinTame,
+	Torika = UgokiTorikaTame,
 } :: { [string]: { [string]: Clip } }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
