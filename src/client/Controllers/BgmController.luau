@@ -251,7 +251,7 @@ local function refresh()
 			then Bgm.danKyokuOf(hyo, danNarabiOf(stage), workspace:GetAttribute(Dankai.IMA_ATTRIBUTE), danKyoku)
 			else nil
 	end
-	setBattleSound(stage, danKyoku, phase == "Battle")
+	setBattleSound(stage, danKyoku, danKyoku ~= nil and phase == "Battle")
 	local me = PartyClient.me()
 	-- PartyState が届く前とパーティーにいないときも、待機中の人と同じくロビーの曲にする
 	local waiting = me == nil or me.waiting
