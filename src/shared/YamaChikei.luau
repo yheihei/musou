@@ -75,8 +75,9 @@ export type Kabe = {
 	yuka: number,
 	tate: boolean?,
 }
--- 見えない壁を足す四角（真ん中と大きさ。省ける表 TASU_KABE の 1 行。置くのは KeshikiDogu.buildKabe）
-export type TasuKabe = { name: string, x: number, z: number, sizeX: number, sizeZ: number }
+-- 見えない壁を足す四角（真ん中と大きさ。省ける表 TASU_KABE の 1 行。置くのは KeshikiDogu.buildKabe）。shita は壁の下の端の y
+-- （省くと MIENAI_KABE の shita。門の扉の上だけを塞ぎ、口は空けておく時に書く。#677）
+export type TasuKabe = { name: string, x: number, z: number, sizeX: number, sizeZ: number, shita: number? }
 
 -- ステージの設定。値の意味は Iga4Chikei.luau の同じ名前の欄
 export type Settei = {

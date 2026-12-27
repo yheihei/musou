@@ -349,6 +349,8 @@ type Ba = {
 	-- 門の構えの種類（門 ID → 種類）と、門と柵の幟・垂れ幕の布（伊賀4 は MON と雑賀の布）
 	monHyo: { [string]: string },
 	monNuno: Nuno,
+	-- 門の布を、門の先の拠点の所属の色と紋に替える布にするか（JinSettei の monKyoten）
+	monKyoten: boolean,
 }
 
 -- ほかの区画が、同じ陣の作り（陣幕・幟・建物・木戸・道具・木の柵）を自分の表で組むときに渡す物（jinBuhinOf）
@@ -369,6 +371,8 @@ export type JinSettei = {
 	-- 門の構えの種類（門 ID → 種類。省いた門は MON_KITEI）と、門と大櫓の幟・垂れ幕のクラン（省くと雑賀）
 	mon: { [string]: string }?,
 	monKuran: string?,
+	-- true なら、門の幟と垂れ幕を、クランの布の代わりに、門の先の拠点（kyotenB）の所属の軍の色と紋に替わる布にする（#677）
+	monKyoten: boolean?,
 }
 
 local function marume(value: number): number
@@ -836,6 +840,14 @@ local function yamaKesho(w: Waku, nagasa: number, umaru: number, karui: boolean)
 	end
 end
 
+-- 門 mon の幟と垂れ幕の布（クランの布か、門の先の拠点の所属に替わる布。JinSettei の monKyoten）
+local function monNunoOf(ba: Ba, mon: Mon.Ichi): Nuno
+	if not ba.monKyoten then
+		return ba.monNuno
+	end
+	return { color = GUN_NUNO[ba.k.kosei.gun[mon.kyotenB]] or NUNO_HOKA, kyotenIro = mon.kyotenB }
+end
+
 -- 門 mon の壁の化粧（Mon.kabeOf と同じ範囲。口と袖は空ける）。地形が壁の上の端より高い所には置かない
 local function kabeNarabe(ba: Ba, mon: Mon.Ichi, kata: string)
 	local k = ba.k
@@ -891,7 +903,7 @@ local function kabeNarabe(ba: Ba, mon: Mon.Ichi, kata: string)
 				local cx, cz = Mon.kukakuOf(mon, naka, sen)
 				local w = D.wakuOf(k, group, cx, cz, Mon.yawOf(mon))
 				if kata == "Saku" then
-					sakuKesho(w, nagasa / mai, ba.monNuno)
+					sakuKesho(w, nagasa / mai, monNunoOf(ba, mon))
 				else
 					-- この区間でいちばん低い地面（壁の両面を KABE.kizami おきに）
 					local hikui = math.huge
@@ -936,7 +948,7 @@ local function monKamae(ba: Ba, mon: Mon.Ichi, kata: string)
 	end
 	local w = wakuDe(0, 0)
 	local saku = kata == "Saku"
-	local nuno = ba.monNuno
+	local nuno = monNunoOf(ba, mon)
 	-- 攻め寄せる側（kyotenA の側）の、枠の v の向き
 	local temae = Mon.mukiOf(mon, k.kosei.kyoten)
 	for _, muki in { -1, 1 } do
@@ -1607,6 +1619,7 @@ local function kumu(
 		karuiHyo = if settei then settei.karui or {} else Iga4Jin.KARUI,
 		monHyo = if settei then settei.mon or {} else Iga4Jin.MON,
 		monNuno = KURAN_NUNO[if settei and settei.monKuran then settei.monKuran else "Saika"],
+		monKyoten = settei ~= nil and settei.monKyoten == true,
 	}
 	-- 門は西から東、北から南の順。東西に抜ける門はその後（Mon.junOf）
 	for _, mon in Mon.junOf(k.monList :: any) do

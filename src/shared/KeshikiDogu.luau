@@ -407,7 +407,8 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 		group.Name = KeshikiDogu.MIENAI_KABE
 		env.addTag(group, KeshikiDogu.NOT_GROUND)
 		local parts = 0
-		local function oku(name: string, x: number, z: number, sizeX: number, sizeZ: number)
+		local function oku(name: string, x: number, z: number, sizeX: number, sizeZ: number, kabeShita: number?)
+			local shita = kabeShita or hani.shita
 			local part = Instance.new("Part")
 			part.Name = name
 			part.Anchored = true
@@ -416,8 +417,8 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 			part.CastShadow = false
 			part.Locked = true
 			part.Transparency = 1
-			part.Size = Vector3.new(sizeX, hani.ue - hani.shita, sizeZ)
-			part.CFrame = CFrame.new(center.x + x, (hani.ue + hani.shita) / 2, center.z + z)
+			part.Size = Vector3.new(sizeX, hani.ue - shita, sizeZ)
+			part.CFrame = CFrame.new(center.x + x, (hani.ue + shita) / 2, center.z + z)
 			part.TopSurface = Enum.SurfaceType.Smooth
 			part.BottomSurface = Enum.SurfaceType.Smooth
 			part.Parent = group
@@ -432,7 +433,7 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 			oku(`{kabe.mon}{kazu[kabe.mon]}`, kabe.x, kabe.z, kabe.sizeX, kabe.sizeZ)
 		end
 		for _, kabe in Yama.TASU_KABE or {} do
-			oku(kabe.name, kabe.x, kabe.z, kabe.sizeX, kabe.sizeZ)
+			oku(kabe.name, kabe.x, kabe.z, kabe.sizeX, kabe.sizeZ, kabe.shita)
 		end
 		group.Parent = folder
 		return parts
