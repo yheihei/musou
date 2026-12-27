@@ -1177,6 +1177,8 @@ local definitions: { [string]: Teigi } = {
 			},
 		},
 		shori = "Dasshutsu",
+		-- 追手がたどる退き道（逃げる向きの順。#682）
+		oikakeMichi = { "HashiMukou", "Kawa1", "Kawa2", "Kawa3" },
 		-- 船を待つ間の追手。始めの 3 体はシンラ（1 度だけ）と大軍の先手 2 隊で、減ったら名の無い上忍を出し足す。1 列目の陣から来て、橋向こうの
 		-- 陣に着くまでは途中の拠点でも戦わない（tsukiKyoten。本人 2026-12-27「全員橋向かいの拠点に問答無用で来るように」）。狙う将は枠の
 		-- 並びの順に割り当て、あぶれた将はプレイヤーへ向かう。始めはシンラがあぶれるよう、枠の最後に置く
@@ -1185,7 +1187,6 @@ local definitions: { [string]: Teigi } = {
 			kyotenList = { "NishiJin", "NakaJin", "HigashiJin" },
 			dareNoKyotenDemo = true,
 			hajime = "Goryu",
-			owari = "Funamachi3",
 			mumei = { "TekiJin1", "TekiJin2", "TekiJin3", "TekiJin4", "TekiShinra" },
 			namae = {},
 			doji = 3,
@@ -1199,6 +1200,12 @@ local definitions: { [string]: Teigi } = {
 				Funamachi2 = { nerai = { "KariGanziKo", "KariUkaKo", "KariOtoKo" } },
 				-- 倒せない 2 人が加わる分、名の無い将は 2 体まで
 				Funamachi3 = { doji = 2 },
+				-- 退き道の追手は、待たずに追い続ける（本人 2026-12-27「引き続き追ってきて。なんか追ってくるのが遅かった」。#682）。出る拠点は
+				-- 退き道の後ろの方で、出撃メンバーの近くからは出さない
+				Seki1 = { doji = 2, nerai = {}, kyotenList = { "NishiJin", "NakaJin", "HigashiJin" }, oikake = true },
+				Seki2 = { doji = 2, nerai = {}, kyotenList = { "HashiMukou" }, oikake = true },
+				Seki3 = { doji = 2, nerai = {}, kyotenList = { "HashiMukou", "Kawa1" }, oikake = true },
+				Jousen = { doji = 2, nerai = {}, kyotenList = { "Kawa1", "Kawa2" }, oikake = true },
 			},
 		},
 		-- 罠が開いてから勝つまで、3 人の誰が倒れても負け（岩爺は首領なので、ふだんから負け）。操作キャラクターの代わりに出る上忍は、倒れても
@@ -1302,8 +1309,8 @@ local definitions: { [string]: Teigi } = {
 		},
 		-- 残り 1 分半で北から来る咲耶と狐白は倒せず、去りもしない。当てれば普通の将と同じに怯み、体力だけ減らない（tegotae。#681）。
 		-- 「強敵 現る」と士気の下げは咲耶の 1 回だけ。
-		-- 船待ちの間は咲耶が岩爺を、狐白がプレイヤーを追う。関の段からは、関が開くたびに遅れて次の拠点へ来て、2 人ともプレイヤーを追う（手早く
-		-- 抜ければ会わず、もたつくと挟まれ、船の前では必ず追いつく。岩爺を狙い続けると、見ていない所で倒れて負ける）
+		-- 船待ちの間は咲耶が岩爺を、狐白がプレイヤーを追う。関の段からは、2 人とも近いプレイヤーを、
+		-- 退き道に沿って待たずに追い続ける（#682。岩爺を狙い続けると、見ていない所で倒れて負ける）
 		kyoteki = {
 			{
 				jonin = "KariSakuyaNe",
@@ -1313,10 +1320,10 @@ local definitions: { [string]: Teigi } = {
 				deruOto = "KyotekiDeru",
 				ou = {
 					Funamachi3 = { kyoten = "HashiMukou", nerai = "KariGanziKo" },
-					Seki1 = { kyoten = "Kawa1", okure = 20 },
-					Seki2 = { kyoten = "Kawa2", okure = 25 },
-					Seki3 = { kyoten = "Kawa3", okure = 25 },
-					Jousen = { kyoten = "Kawa3", okure = 3 },
+					Seki1 = { kyoten = "Kawa1", oikake = true },
+					Seki2 = { kyoten = "Kawa2", oikake = true },
+					Seki3 = { kyoten = "Kawa3", oikake = true },
+					Jousen = { kyoten = "Kawa3", oikake = true },
 				},
 			},
 			{
@@ -1327,10 +1334,10 @@ local definitions: { [string]: Teigi } = {
 				tegotae = true,
 				ou = {
 					Funamachi3 = { kyoten = "HashiMukou" },
-					Seki1 = { kyoten = "Kawa1", okure = 20 },
-					Seki2 = { kyoten = "Kawa2", okure = 25 },
-					Seki3 = { kyoten = "Kawa3", okure = 25 },
-					Jousen = { kyoten = "Kawa3", okure = 3 },
+					Seki1 = { kyoten = "Kawa1", oikake = true },
+					Seki2 = { kyoten = "Kawa2", oikake = true },
+					Seki3 = { kyoten = "Kawa3", oikake = true },
+					Jousen = { kyoten = "Kawa3", oikake = true },
 				},
 			},
 		},
