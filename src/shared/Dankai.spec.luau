@@ -3,6 +3,8 @@ local Characters = require("./Characters")
 local Config = require("./Config")
 local Dankai = require("./Dankai")
 local Haichi = require("./Haichi")
+local Kyoteki = require("./Kyoteki")
+local OiteMugen = require("./OiteMugen")
 local Serifu = require("./Serifu")
 local Shohai = require("./Shohai")
 local Stages = require("./Stages")
@@ -92,7 +94,7 @@ end)
 
 -- 段の表と配置の検査は、誤りがあってもゲームが警告だけで進み、部隊が出ずに段が止まる（将の撃破を待つ段の、将の部隊に兵数が無い時
 -- など）ので、全部のステージで流す。値は確かめない
-test("どのステージの段の表と配置にも、検査の誤りが無い", function()
+test("どのステージの段の表・配置・追手・強敵にも、検査の誤りが無い", function()
 	local function atsumeru(butaiKa: (butai: Haichi.Butai) -> any): (stageId: string) -> { [string]: any }
 		return function(stageId: string): { [string]: any }
 			local haichi = Haichi.get(stageId)
@@ -157,11 +159,34 @@ test("どのステージの段の表と配置にも、検査の誤りが無い",
 		end),
 		atsumeru(function(butai)
 			return if butai.tobidogu then true else nil
-		end)
+		end),
+		function(stageId)
+			local stage = Stages.get(stageId)
+			return if stage then stage.shuryo.mikatagun else nil
+		end
 	)).toEqual({})
 	for stageId, haichi in Haichi.definitions do
 		expect({ stageId, Haichi.validate(haichi, Stages.definitions[stageId]) } :: { any }).toEqual(
 			{ stageId, {} } :: { any }
 		)
+	end
+	expect(OiteMugen.check()).toEqual({})
+	for stageId, def in Dankai.definitions do
+		local danIds = {}
+		for _, dan in def.dan do
+			table.insert(danIds, dan.id)
+		end
+		local stage = Stages.get(stageId)
+		local mikata: { [string]: boolean } = {}
+		for _, butai in if Haichi.get(stageId) then (Haichi.get(stageId) :: any).butai else {} do
+			if butai.jonin and butai.gun == "Mikatagun" then
+				mikata[butai.jonin] = true
+			end
+		end
+		if stage then
+			mikata[stage.shuryo.mikatagun] = true
+		end
+		local mondai = Kyoteki.kensa(def.kyoteki or {}, danIds, { kyoten = kyotenOf(stageId) or {}, mikata = mikata })
+		expect({ stageId, mondai } :: { any }).toEqual({ stageId, {} } :: { any })
 	end
 end)

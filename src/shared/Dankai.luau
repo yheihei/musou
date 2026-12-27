@@ -872,7 +872,8 @@ local definitions: { [string]: Teigi } = {
 	Koga2 = {
 		dan = {
 			-- 1 渡河: 橋を渡って橋向こうの陣を落とす → ゴコウが敵の本陣に出て、中の陣の番頭 2 人は戦わずにそこへ引いていく。味方の
-			-- 3 隊は自分の谷の野営まで駆け、そこから攻め上がる（奥まで行っているほど、退く途中の災難が増える）
+			-- 3 隊は自分の谷の野営まで駆け、そこから攻め上がる（奥まで行っているほど、退く途中の災難が増える）。橋は次の段から爆破まで、
+			-- 俵で塞いでプレイヤーを渡らせない（hashiTome。本人 2026-12-27「間違って通っちゃいそう」）
 			{
 				id = "Toka",
 				mokuhyo = "DankaiKoga2Toka",
@@ -907,6 +908,8 @@ local definitions: { [string]: Teigi } = {
 				mokuhyo = "DankaiKoga2Tsuigeki",
 				joken = { shurui = "JoninGekiha", jonin = "KariGoko" },
 				gekihaSugu = true,
+				saishutsugeki = "HashiMukou",
+				hashiTome = true,
 				koka = {
 					{ shurui = "Shutsugen", butai = { "TekiJin1", "TekiJin2" } },
 					{ shurui = "TaiIdo", butai = { "TekiJin1" }, kyoten = "NishiYaei" },
@@ -932,18 +935,23 @@ local definitions: { [string]: Teigi } = {
 					gundanList = { "MikataOto", "MikataUka", "MikataKonga" },
 					kyoten = "HashiMukou",
 				},
+				saishutsugeki = "HashiMukou",
+				hashiTome = true,
 				koka = {
 					{ shurui = "TaiIdo", butai = { "TekiJin1" }, kyoten = "NishiJin" },
 					{ shurui = "TaiIdo", butai = { "TekiJin2" }, kyoten = "HigashiJin" },
 				},
 			},
-			-- 4 合流: プレイヤーが橋向こうの陣へ戻る → シンラが橋を爆破して攻めて来る。コンガが船を探しに離れ、残る 2 人は体力を戻す。
-			-- 戻るまで橋を落とさないので、爆破は必ず見られる。台詞の言い終わり（1 本 5.5 秒）に爆発と離脱を合わせる
+			-- 4 合流: プレイヤーが橋向こうの陣へ戻る → シンラが橋を爆破して攻めて来る（爆ぜる所は見せ場）。1 列目の 3 つの陣は敵が取り返し、
+			-- シンラと先手 2 隊が陣へ直行する（下の oiteMugen の tsukiKyoten）。コンガが船を探しに離れ、残る 2 人は体力を戻す。戻るまで
+			-- 橋を落とさないので、爆破は必ず見られる。台詞の言い終わり（1 本 5.5 秒）に爆発と離脱を合わせる
 			{
 				id = "Goryu",
 				mokuhyo = "DankaiKoga2Goryu",
 				serifuSaki = true,
 				joken = { shurui = "Totatsu", kyoten = "HashiMukou", matsuByo = 6 },
+				saishutsugeki = "HashiMukou",
+				hashiTome = true,
 				koka = {
 					{ shurui = "Shutsugen", butai = { "TekiShinra" } },
 					{
@@ -952,10 +960,10 @@ local definitions: { [string]: Teigi } = {
 							{ speaker = "KariShinra", hyojo = "Tsujo", id = "Koga2Shinra" },
 							{ speaker = "KariUkaKo", hyojo = "Odoroki", id = "Koga2Hashi1" },
 							{ speaker = "KariKongaKo", hyojo = "Ikari", id = "Koga2Hashi2" },
-							{ speaker = "KariKongaKo", hyojo = "Yorokobi", id = "Koga2Fune1", at = 120 },
+							{ speaker = "KariKongaKo", hyojo = "Yorokobi", id = "Koga2Fune1", at = 180 },
 						},
 					},
-					{ shurui = "HashiOchi", okure = 5.5 },
+					{ shurui = "HashiOchi", okure = 5.5, miseba = true },
 					{
 						shurui = "JoninHanareru",
 						jonin = { "KariKongaKo" },
@@ -964,16 +972,60 @@ local definitions: { [string]: Teigi } = {
 						okure = 14,
 					},
 					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
-					{ shurui = "TaiIdo", butai = { "TekiJin1", "TekiJin2" }, kyoten = "HashiMukou" },
+					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "NishiJin", joninNokosu = true },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "NakaJin", joninNokosu = true },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "HigashiJin", joninNokosu = true },
 				},
 			},
-			-- 5 船待ち: 180 秒、橋向こうの陣で 岩爺・宇迦・於兎 を守る。敵の上忍が常に 3 体来る（下の oiteMugen）→ 船が着き、北から
-			-- 操られた咲耶と狐白が来る。宇迦と於兎が船に乗る
+			-- 5 船待ち: 橋向こうの陣で 岩爺・宇迦・於兎 を 5 分守る（本人 2026-12-27「3分、5分にしても良い」）。残りの秒は 3 つの段を通して
+			-- 5:00 から減る（nokoriTasu）。1 つ目はシンラがプレイヤーへ、先手 2 隊が宇迦・於兎へ来る
 			{
 				id = "Funamachi",
 				mokuhyo = "DankaiKoga2Funamachi",
 				serifuSaki = true,
-				joken = { shurui = "Taeru", byo = 180, kyoten = "HashiMukou" },
+				joken = { shurui = "Taeru", byo = 110, kyoten = "HashiMukou" },
+				saishutsugeki = "HashiMukou",
+				mamoruKyoten = { "HashiMukou" },
+				nokoriByo = true,
+				nokoriTasu = 190,
+				koka = {
+					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
+					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+				},
+			},
+			-- 2 つ目は敵の将 3 体が 岩爺・宇迦・於兎 を 1 人ずつ狙う。始めの 10 秒ごろ、コンガが船を見つけたと知らせる（4 段の台詞の並びの at）→
+			-- 残り 1 分半で、操られた咲耶と狐白が来る（本人「残り1分半で咲耶とコハクが登場してほしい。ここで、ああ倒せないヤバいって思って
+			-- ほしい」）
+			{
+				id = "Funamachi2",
+				mokuhyo = "DankaiKoga2Funamachi2",
+				joken = { shurui = "Taeru", byo = 100, kyoten = "HashiMukou" },
+				saishutsugeki = "HashiMukou",
+				mamoruKyoten = { "HashiMukou" },
+				nokoriByo = true,
+				nokoriTasu = 90,
+				koka = {
+					{ shurui = "Shutsugen", butai = { "TekiSakuya", "TekiKohaku" } },
+					{ shurui = "JoninKaifuku", jonin = { "KariUkaKo", "KariOtoKo" }, wariai = 1 },
+					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
+					{ shurui = "Hojuu", butai = { "MikataUka", "MikataOto" } },
+					{
+						shurui = "Serifu",
+						narabi = {
+							{ speaker = "KariOtoKo", hyojo = "Odoroki", id = "Koga2Sakuya1" },
+							{ speaker = "KariUkaKo", hyojo = "Odoroki", id = "Koga2Yaiba" },
+							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Ganzi2", at = 45 },
+						},
+					},
+				},
+			},
+			-- 3 つ目は倒せない 2 人を引きつけてしのぐ（咲耶は岩爺へ、狐白はプレイヤーへ。下の kyoteki の ou）→ 船が着く
+			{
+				id = "Funamachi3",
+				mokuhyo = "DankaiKoga2Funamachi3",
+				serifuSaki = true,
+				joken = { shurui = "Taeru", byo = 90, kyoten = "HashiMukou" },
 				saishutsugeki = "HashiMukou",
 				mamoruKyoten = { "HashiMukou" },
 				nokoriByo = true,
@@ -983,16 +1035,14 @@ local definitions: { [string]: Teigi } = {
 						jonin = { "KariKongaKo" },
 						ichi = { kyoten = "HashiMukou", zure = { x = 75, z = 75 } },
 					},
-					{ shurui = "Shutsugen", butai = { "TekiSakuya", "TekiKohaku" } },
-					{ shurui = "TaiIdo", butai = { "TekiSakuya", "TekiKohaku" }, kyoten = "HashiMukou" },
 					{ shurui = "FuneNoru", jonin = { "KariUkaKo", "KariOtoKo" } },
+					{ shurui = "JoninKaifuku", jonin = { "KariGanziKo" }, wariai = 0.6 },
 					{
 						shurui = "Serifu",
 						narabi = {
 							{ speaker = "KariKongaKo", hyojo = "Yorokobi", id = "Koga2Fune2" },
-							{ speaker = "KariOtoKo", hyojo = "Odoroki", id = "Koga2Sakuya1" },
-							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Saki", at = 11 },
-							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Watari2", at = 11 },
+							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Saki", at = 5.5 },
+							{ speaker = "KariGanziKo", hyojo = "Ikari", id = "Koga2Watari2", at = 5.5 },
 						},
 					},
 				},
@@ -1012,22 +1062,29 @@ local definitions: { [string]: Teigi } = {
 			},
 		},
 		shori = "Dasshutsu",
-		-- 船を待つ間の追手。始めの 3 体はシンラ（1 度だけ）と大軍の先手 2 隊で、減ったら名の無い上忍を出し足す。岩爺・宇迦・於兎を
-		-- 1 体ずつ先に狙う。1 列目の陣から来る（味方が落としていても出す）
+		-- 船を待つ間の追手。始めの 3 体はシンラ（1 度だけ）と大軍の先手 2 隊で、減ったら名の無い上忍を出し足す。1 列目の陣から来て、橋向こうの
+		-- 陣に着くまでは途中の拠点でも戦わない（tsukiKyoten。本人 2026-12-27「全員橋向かいの拠点に問答無用で来るように」）。狙う将は枠の
+		-- 並びの順に割り当て、あぶれた将はプレイヤーへ向かう。始めはシンラがあぶれるよう、枠の最後に置く
 		oiteMugen = {
 			kyoten = "NakaJin",
 			kyotenList = { "NishiJin", "NakaJin", "HigashiJin" },
 			dareNoKyotenDemo = true,
 			hajime = "Goryu",
-			owari = "Funamachi",
-			mumei = { "TekiShinra", "TekiJin1", "TekiJin2", "TekiJin3", "TekiJin4" },
+			owari = "Funamachi3",
+			mumei = { "TekiJin1", "TekiJin2", "TekiJin3", "TekiJin4", "TekiShinra" },
 			namae = {},
 			doji = 3,
 			akiByo = 5,
 			ichidoKiri = { "TekiShinra" },
 			sakiDashi = { "TekiShinra", "TekiJin1", "TekiJin2" },
-			nerai = { "KariGanziKo", "KariUkaKo", "KariOtoKo" },
+			nerai = { "KariUkaKo", "KariOtoKo" },
 			raishuIkkai = true,
+			tsukiKyoten = "HashiMukou",
+			danGoto = {
+				Funamachi2 = { nerai = { "KariGanziKo", "KariUkaKo", "KariOtoKo" } },
+				-- 倒せない 2 人が加わる分、名の無い将は 2 体まで
+				Funamachi3 = { doji = 2 },
+			},
 		},
 		-- 罠が開いてから勝つまで、3 人の誰が倒れても負け（岩爺は首領なので、ふだんから負け）。操作キャラクターの代わりに出る上忍は、倒れても
 		-- 士気が下がるだけ（本人 2026-12-27）
@@ -1035,6 +1092,7 @@ local definitions: { [string]: Teigi } = {
 			hajime = "Tsuigeki",
 			jonin = { "KariOtoKo", "KariUkaKo", "KariKongaKo" },
 			kawariShiki = "Futsu",
+			kikenWariai = 0.35,
 		},
 		-- 罠の前に倒れて退くと必ずの災難が起きないので、3 段が済むまでは体力を下限で止める（囲まれている間は止めない）
 		shita = {
@@ -1127,10 +1185,27 @@ local definitions: { [string]: Teigi } = {
 				mitame = "Fukuhei",
 			},
 		},
-		-- 船が着いた時に北から来る咲耶と狐白は倒せず、去りもしない。「強敵 現る」と士気の下げは咲耶の 1 回だけ
+		-- 残り 1 分半で北から来る咲耶と狐白は倒せず、去りもしない。当たっても弾く（hajiku）。「強敵 現る」と士気の下げは咲耶の 1 回だけ。
+		-- 咲耶は岩爺を、狐白はプレイヤーを追う
 		kyoteki = {
-			{ jonin = "KariSakuyaNe", byoDeSaru = false, aura = "Kyoteki" },
-			{ jonin = "KariKohakuNe", byoDeSaru = false, aura = "Kyoteki", shizukaniDeru = true },
+			{
+				jonin = "KariSakuyaNe",
+				byoDeSaru = false,
+				aura = "Kyoteki",
+				hajiku = true,
+				ou = {
+					Funamachi3 = { kyoten = "HashiMukou", nerai = "KariGanziKo" },
+					Jousen = { kyoten = "HashiMukou" },
+				},
+			},
+			{
+				jonin = "KariKohakuNe",
+				byoDeSaru = false,
+				aura = "Kyoteki",
+				shizukaniDeru = true,
+				hajiku = true,
+				ou = { Funamachi3 = { kyoten = "HashiMukou" } },
+			},
 		},
 	},
 	Iga3 = {

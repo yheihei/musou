@@ -814,7 +814,8 @@ local definitions: { [string]: Haichi } = {
 				machi = true,
 				yobiheiNashi = true,
 			},
-			-- 5 段の後（船が着いた時）に、北から来る咲耶と狐白（倒せない）
+			-- 船を待つ間の残り 1 分半で、北から来る咲耶と狐白（倒せない）。走れば離せる足で、振りは速い組（KyotekiOu）は狐白だけ。再編で部隊の
+			-- ID が替わると追えなくなるので、予備兵は持たせない
 			{
 				id = "TekiSakuya",
 				gun = "Tekigun",
@@ -822,6 +823,7 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Boei",
 				kyoten = "NakaJin",
 				machi = true,
+				yobiheiNashi = true,
 				deruZure = { x = 0, z = 60 },
 			},
 			{
@@ -831,6 +833,8 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Boei",
 				kyoten = "NakaJin",
 				machi = true,
+				yobiheiNashi = true,
+				tsuyosa = "KyotekiOu",
 				deruZure = { x = 0, z = 10 },
 			},
 		},

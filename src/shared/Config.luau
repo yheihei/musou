@@ -23334,7 +23334,16 @@ do
 		KattaByo = 12,
 		Kirikae = 1.2,
 		SusumiMoto = "Dan",
-		DanSusumi = { Toka = 0, Tsuigeki = 0.12, Kyushutsu = 0.3, Goryu = 0.45, Funamachi = 0.55, Jousen = 0.6 },
+		DanSusumi = {
+			Toka = 0,
+			Tsuigeki = 0.12,
+			Kyushutsu = 0.3,
+			Goryu = 0.45,
+			Funamachi = 0.5,
+			Funamachi2 = 0.53,
+			Funamachi3 = 0.56,
+			Jousen = 0.6,
+		},
 		SusumiByo = 30,
 		Tadayoi = {
 			-- 大軍の足が立てる土煙。北から南へ、低く薄く流れる
