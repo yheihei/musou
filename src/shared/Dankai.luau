@@ -15,7 +15,8 @@
 --   | JoninZenin | 上忍 joninList の全員が1度ずつ撃破された（順は問わない。#159 の PM判断 2026-11-20） |
 --   | JoninDareka | 上忍 joninList の誰か 1 人が1度撃破された（本人の指示 2026-11-27「敵将を1人倒すと開く」） |
 --   | Seiatsu | 拠点 kyotenList の全部が、1度ずつ味方軍に制圧された（順は問わない。取り返されても済んだまま）。数の欄 kazu を |
---   |         | 書くと、kyotenList のうち kazu 個が1度ずつ制圧されたら済む（#246。どの組み合わせでも。省くと全部） |
+--   |         | 書くと、kyotenList のうち kazu 個が1度ずつ制圧されたら済む（#246。どの組み合わせでも。省くと全部）。将の欄 |
+--   |         | jonin を書くと、その上忍も1度撃破されて、制圧と撃破の両方がそろったら済む（#682。どちらが先でもよい） |
 --   | HeikiZenin | 攻城兵器 heikiList の全部が働いた（#244。Heiki.luau。順は問わない。兵器は、この段の番の間だけ出るので、 |
 --   |            | 番の前には済まない。壊されて出し直した兵器も、働けば済む）。数の欄 kazu を書くと、heikiList のうち kazu 個が |
 --   |            | 働いたら済む（#547。制圧の kazu と同じ。省くと全部）。済んだ時に働いていない兵器は片付く（Heiki の Owari） |
@@ -171,6 +172,8 @@ export type Joken = {
 		| "TaiTochaku",
 	-- JoninGekiha: 撃破する上忍のキャラクター ID
 	-- Taeru: 番の間に倒れてはいけない将のキャラクター ID（配置の部隊の上忍。#405）。省くと秒だけで済み、失敗は無い（#667）
+	-- Seiatsu: 制圧と一緒に、1 度撃破する上忍のキャラクター ID（配置の部隊の上忍か敵軍の首領。#682。本人 2026-12-27「上忍撃破と
+	-- 陣制圧で次の道が開くようにしてもよかった」）。省くと制圧だけで済む
 	jonin: string?,
 	-- Totatsu: たどり着く拠点 ID（半径は Config.luau の Dankai 節の TotatsuHankei）
 	-- Taeru: 目標の指示で示す拠点 ID（将のいる場所。省くと示さない）
@@ -2089,13 +2092,17 @@ function Dankai.kachiTomeru(stageId: string?): boolean
 end
 
 -- 段の対象の名前（目標の指示の ID かの判断と、確認用の Attribute に使う。表の先頭の 1 つ）。上忍の撃破は上忍のキャラクター ID、
--- 到達は拠点 ID。丸い強調を出す対象は、出撃の進みで決まる taishoListOf（複数）
+-- 到達と制圧は拠点 ID。丸い強調を出す対象は、出撃の進みで決まる taishoListOf（複数）
 function Dankai.taishoOf(dan: Dan): string
 	local joken = dan.joken
 	-- 耐える段（#405）は、倒す相手でなく守る将なので、将でなく拠点（省いていれば段の ID）を対象にする（目標の指示を、
 	-- 将の最終離脱で捨てさせない）
 	if joken.shurui == "Taeru" then
 		return joken.kyoten or dan.id
+	end
+	-- 撃破する将もいる制圧の段（#682）は、将が倒れても陣が残るので、拠点を対象にする（目標の指示を、将の最終離脱で捨てさせない）
+	if joken.shurui == "Seiatsu" and joken.kyotenList and joken.kyotenList[1] then
+		return joken.kyotenList[1]
 	end
 	return joken.jonin
 		or joken.kyoten
@@ -2704,10 +2711,15 @@ function Dankai.nokoriTaiFugoOf(value: unknown): string?
 end
 
 -- 今の番の段の条件のうち、まだ撃破していない上忍のキャラクター ID（上忍の撃破の条件 JoninGekiha・JoninZenin・JoninDareka の
--- 対象。表の順）。ほかの条件の段と全部済んだ後は空。戦線の部隊が段の目標の将へ向かうのに使う（#274）
+-- 対象と、制圧の条件 Seiatsu の将の欄 jonin。表の順）。ほかの条件の段と全部済んだ後は空。戦線の部隊が段の目標の将へ向かうのに
+-- 使う（#274）
 function Dankai.nokoriJoninOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
 	local shurui = if dan then dan.joken.shurui else nil
+	if dan and shurui == "Seiatsu" then
+		local id = dan.joken.jonin
+		return if id and not state.gekiha[id] then { id } else {}
+	end
 	if shurui ~= "JoninGekiha" and shurui ~= "JoninZenin" and shurui ~= "JoninDareka" then
 		return {}
 	end
@@ -2716,7 +2728,8 @@ end
 
 -- 今の番の段の条件のうち、まだ済んでいない対象（上忍か拠点の ID。隊の到着の段は、まだ着いていない軍団 ID。表の順）。到達の段と
 -- 全部済んだ後は空。
--- 数の欄のある制圧と攻城兵器の段は、数が足りるまではまだ済んでいない対象の全部、足りたら空（落とさなかった拠点を残さない）
+-- 数の欄のある制圧と攻城兵器の段は、数が足りるまではまだ済んでいない対象の全部、足りたら空（落とさなかった拠点を残さない）。
+-- 撃破する将もいる制圧の段（#682）は、まだ倒していない将も入る（先頭）
 function Dankai.nokoriOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
 	local result = {}
@@ -2727,7 +2740,11 @@ function Dankai.nokoriOf(state: State): { string }
 	if joken.shurui == "TaiTochaku" then
 		return nokoriTaiListOf(state, dan)
 	end
-	if joken.shurui == "JoninGekiha" and joken.jonin and not state.gekiha[joken.jonin] then
+	if
+		(joken.shurui == "JoninGekiha" or joken.shurui == "Seiatsu")
+		and joken.jonin
+		and not state.gekiha[joken.jonin]
+	then
 		table.insert(result, joken.jonin)
 	end
 	-- 誰か 1 人の段も、済むまでは全員が対象（1 人倒れたら段が済むので、残りを示す間は無い）
@@ -2788,7 +2805,7 @@ end
 
 -- 拠点 kyoten を制圧したのを覚えた直後に、今の段の目標の指示をもう 1 回出して残りの拠点を示し直すか。hajimete は
 -- Dankai.seiatsu の返り値（この出撃で初めて覚えたか）。今の番が制圧の段で、その段の拠点で、初めてで、まだ残りがあるときだけ
--- （数の欄のある段は、数が足りたら残りは無い。nokoriOf）
+-- （数の欄のある段は、数が足りたら残りは無い。撃破する将もいる段は、将が残っていれば残りがある。nokoriOf）
 function Dankai.shimeshiNaosuOf(state: State, kyoten: string, hajimete: boolean): boolean
 	local dan = Dankai.imaOf(state)
 	if not hajimete or not dan or dan.joken.shurui ~= "Seiatsu" then
@@ -2855,7 +2872,8 @@ local function sundaKa(state: State, dan: Dan, totatsu: boolean): boolean
 	end
 	local list = kazoeruListOf(joken)
 	if list then
-		return #list > 0 and atoKazu(state, joken) == 0
+		-- 将の欄 jonin のある制圧の段（#682）は、将の撃破もそろってから済む
+		return #list > 0 and atoKazu(state, joken) == 0 and (joken.jonin == nil or state.gekiha[joken.jonin] == true)
 	end
 	return totatsu
 end
@@ -3313,6 +3331,18 @@ function Dankai.check(
 					if not kyoten[id] then
 						table.insert(problems, `{stageId} の段 {dan.id} の拠点 {id} が配置に無い`)
 					end
+				end
+				-- 一緒に撃破する将（#682）
+				local sho = joken.jonin
+				if sho ~= nil and not taishoKa(sho) then
+					table.insert(
+						problems,
+						`{stageId} の段 {dan.id} の上忍 {sho} が配置の部隊の上忍にも敵軍の首領にも無い`
+					)
+				elseif sho ~= nil and joninDan[sho] then
+					table.insert(problems, `{stageId} の上忍 {sho} が段 {joninDan[sho]} と {dan.id} にある`)
+				elseif sho ~= nil then
+					joninDan[sho] = dan.id
 				end
 			elseif joken.shurui == "HeikiZenin" then
 				-- 攻城兵器（#244）は、そのステージの表（Heiki.luau）にあり、兵器の出る段がこの段

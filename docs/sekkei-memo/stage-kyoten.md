@@ -53,6 +53,9 @@
   - `nokoriByo = true`: 耐える段の残りの秒を、制限時間の段と同じ所（目標の行の右の m:ss）に出す。過ぎれば済む秒なので、残りが少なくなっても危険の色にしない（workspace の Attribute `DankaiSeigenTaeru`）。書かない伊賀4 の耐える段は出ない
   - `mamoruKyoten`: 番の間、並べた拠点の耐久を減らさない（`KyotenService.setMamori`）。味方軍の物の間だけ守り、敵に取られていれば取り返せるように守らない
   - 窓口: `DumpDankai` の `gyoByo`・`gyoTaeru`（目標の行に出している秒と種類）・`mamoru`（守っている拠点）。残りは `SetDankaiNokori <秒>` で縮める
+- 制圧と撃破の両方で済む段（#682。ステージ ID では分けない）
+  - 制圧の条件 `Seiatsu` の省ける欄 `jonin`: 並べた拠点の制圧と、その将の撃破の両方がそろったら済む。どちらが先でもよく、番の前に済んでいた分も数える。書かなければ今までどおり制圧だけ
+  - 目標の光・矢印・ミニマップの丸は、残っている方だけに出る（`Dankai.nokoriOf`）。先に陣を落とした時は、残った将の指示をもう 1 度出す（`Dankai.shimeshiNaosuOf`）。窓口は `DumpDankai` の `nokori`
 - 隊を動かす段（#657。退く戦いのための共通の仕組みで、ステージ ID・人物 ID では分けない。表は `src/shared/Dankai.luau`）
   - 隊の到着: 条件 `{ shurui = "TaiTochaku", gundanList, kyoten, shimesu?, byo? }`。並べた軍団がみな `kyoten` の範囲に入ったら済む。1 度着いた隊は離れても着いたまま、将が倒れた隊も着いたと数える。囲まれている将の隊と、本陣から将へ走る増援は数えない。`shimesu` は目標の光と矢印を出す拠点（省くと `kyoten`）、`byo` は段が詰まらないための保険の秒。残りの隊の数は目標の行の右に「あと N 隊」と出る（`Dankai.nokoriTaiOf`）
   - 隊を向かわせる: 効果 `{ shurui = "TaiIdo", butai, kyoten, okure? }`（`HoshinService.mukawaseru`）。配置の方針を「`kyoten` へ突っ込んでとどまる」（`yusen`・`tokko`・`todomaru`）に書き替えるので、途中の拠点の持ち主によらず進み、範囲に入るまで交戦を待つ。後の `TaiIdo` で行き先を替えられ、遅れ（`okure` 秒）の間に別の行き先を渡された隊は、遅れた方の指示を捨てる。部隊を失った将が自分の軍の拠点へ退く間は、個体も敵を狙わずに歩き、データの上の戦いにも加わらない（`JoninService.shirizokuKa`）。相手の軍の拠点へ攻め込む間は戦いながら進む。欄 `sensen`（攻める先の並び。#669）を書くと、着いた時に放し、その並びを新しい戦線にして自力で攻めさせる（`tsuitaraHanasu`。元の戦線には戻さない）

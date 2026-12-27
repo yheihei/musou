@@ -61,6 +61,34 @@ test("残りの隊の数の文は、1 以上の数の時だけ作る", function(
 	expect(Dankai.nokoriTaiFugoOf(2) ~= nil).toBe(true)
 end)
 
+test(
+	"将の欄のある制圧の段は、制圧と撃破の両方がそろうまで済まず、残っている方だけを示す",
+	function()
+		Dankai.definitions.TameshiSeiatsu = {
+			dan = {
+				{ id = "Seki", mokuhyo = "X", joken = { shurui = "Seiatsu", kyotenList = { "A" }, jonin = "Sho" } },
+			},
+			shori = "Dasshutsu",
+		}
+		local state = Dankai.new("TameshiSeiatsu") :: Dankai.State
+		expect(Dankai.nokoriOf(state)).toEqual({ "Sho", "A" })
+		local hajimete = Dankai.seiatsu(state, "A")
+		expect(Dankai.susumu(state, false).sunda).toEqual({})
+		expect(Dankai.nokoriOf(state)).toEqual({ "Sho" })
+		expect(Dankai.nokoriJoninOf(state)).toEqual({ "Sho" })
+		expect(Dankai.shimeshiNaosuOf(state, "A", hajimete)).toBe(true)
+		Dankai.okiru(state, "Sho")
+		expect(Dankai.susumu(state, false).sunda).toEqual({ "Seki" })
+		-- 将だけを先に倒しても、陣が残る
+		local saki = Dankai.new("TameshiSeiatsu") :: Dankai.State
+		Dankai.okiru(saki, "Sho")
+		expect(Dankai.susumu(saki, false).sunda).toEqual({})
+		expect(Dankai.nokoriOf(saki)).toEqual({ "A" })
+		expect(Dankai.nokoriJoninOf(saki)).toEqual({})
+		Dankai.definitions.TameshiSeiatsu = nil :: any
+	end
+)
+
 test("守る将を省いた耐える段は、秒が過ぎれば済み、失敗しない", function()
 	local dan: Dankai.Dan = {
 		id = "Machi",
