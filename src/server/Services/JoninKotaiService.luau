@@ -4417,7 +4417,9 @@ local function tick()
 	-- まま残さない。このファイルはローカル変数の数が上限に近いので、require をその場に書く
 	if require(script.Parent.Parent.SentoTomari).chuKa() then
 		for _, kotai in kotaiOf do
-			Hanno.busy(kotai.body, now)
+			if not kotai.dying then
+				Hanno.busy(kotai.body, now)
+			end
 		end
 		return
 	end

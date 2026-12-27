@@ -472,8 +472,11 @@ function FuneService.start()
 	task.spawn(function()
 		while true do
 			task.wait(Config.Fune.Kankaku)
-			-- 見せ場で戦場を止めている間（#680）も、将を進めない
-			if StageService.getPhase() ~= "Battle" or SentoTomari.chuKa() then
+			if StageService.getPhase() ~= "Battle" then
+				continue
+			end
+			-- 見せ場で戦場を止めている間（#680）は進めない
+			if SentoTomari.chuKa() then
 				continue
 			end
 			local now = os.clock()
