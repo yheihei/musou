@@ -659,6 +659,11 @@ local gyo: { { string } } = {
 		"...They're putting up no fight at all. Are we being lured in?",
 	},
 	{
+		"Serifu.Koga2Hashi0",
+		"俵で橋を固めよ！ 敵を、ひとりも甲賀へ渡すでないぞ",
+		"Barricade the bridge with bales! Not one enemy may cross into Koga!",
+	},
+	{
 		"Serifu.Koga2Goko",
 		"また遊びに来てくれたのか、甲賀！ 咲耶ならこの奥だぜ！",
 		"Came to play again, Koga!? Sakuya's just up ahead!",
@@ -670,13 +675,13 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga2Wana2",
-		"罠じゃ！ 皆、橋まで退けい！",
-		"It is a trap! Everyone, fall back to the bridge!",
+		"罠じゃ！ 皆、わしの陣まで退けい！",
+		"It is a trap! Everyone, fall back to my camp!",
 	},
 	{
 		"Serifu.Koga2Sorou",
-		"皆、そろうたな。橋を渡るぞ",
-		"Good, all of you are here. Now, across the bridge.",
+		"皆、そろうたな。俵をどけい、橋を渡るぞ",
+		"Good, all of you are here. Clear the bales. We cross the bridge.",
 	},
 	{
 		"Serifu.Koga2Shinra",
@@ -707,6 +712,41 @@ local gyo: { { string } } = {
 		"Serifu.Koga2Sakuya1",
 		"咲耶だ！ …ねえ、なんで返事してくれないの？",
 		"It's Sakuya! ...Hey, why won't you answer me?",
+	},
+	{
+		"Serifu.Koga2Yaiba",
+		"刃が通らない…！ 倒そうとしないで、引きつけて！",
+		"Blades won't pierce them...! Don't try to win. Just draw them away!",
+	},
+	{
+		"Serifu.Koga2Ganzi2",
+		"咲耶…！ わしじゃ、分からんのか！",
+		"Sakuya...! It is I! Do you not know me!?",
+	},
+	{
+		"Serifu.Koga2Seki1",
+		"敵が関を開けた！ 今だ、抜けよう！",
+		"The enemy opened the barrier! Now's our chance, let's get through!",
+	},
+	{
+		"Serifu.Koga2GokoSai1",
+		"もう帰んのかよ！ もっと遊ぼうぜ！",
+		"Leaving already!? Come on, let's play some more!",
+	},
+	{
+		"Serifu.Koga2GokoSai2",
+		"ちぇっ。…いいのか？ 後ろ、来てるぜ！",
+		"Tch. ...Sure you've got time? Behind you, they're coming!",
+	},
+	{
+		"Serifu.Koga2ShinraSai1",
+		"退路は閉じた。計算どおりだ",
+		"Your escape route is closed. Exactly as calculated.",
+	},
+	{
+		"Serifu.Koga2ShinraSai2",
+		"…計算が、合わない",
+		"...My calculations do not add up.",
 	},
 	{
 		"Serifu.Koga2Saki",

@@ -660,10 +660,11 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Koga1Goryu2", kikkake = "Dankai", dan = "Goryu", speaker = "KariSakuyaKo", hyojo = "Kumon" },
 		{ id = "Koga1Goryu3", kikkake = "Dankai", dan = "Goryu", speaker = "KariKohakuKo", hyojo = "Tsujo" },
 	},
-	-- 甲賀2「岩爺の追撃」（#671。文は親 #656 の「台詞」の表のまま。Serifu.luau）
-	-- - 段の始まりの行は、前の段が済んだ時（Dankai）に置く。橋が落ちる時から先（4・5 段が済んだ時）は、秒をずらして並べるので
+	-- 甲賀2「岩爺の追撃」（#671。文は親 #656 の「台詞」の表のままで、橋の封鎖の行は #678。Serifu.luau）
+	-- - 段の始まりの行は、前の段が済んだ時（Dankai）に置く。橋が落ちる時から先（4 段が済んだ時から）は、秒をずらして並べるので
 	--   段の効果 Serifu（Dankai.luau）に置く
-	-- - ゴコウが倒れた時の一言（罠が開く合図）は本人の台詞なので TaihiSerifu.luau の組 GokoKoga2
+	-- - ゴコウが倒れた時の一言（罠が開く合図）は本人の台詞なので TaihiSerifu.luau の組 GokoKoga2。関で待つ 2 度目のゴコウと
+	--   シンラが倒れた時は、組 GokoSaiKoga2・ShinraSaiKoga2
 	-- - 囲まれた時の一言は Kyuchi.luau の FUKAKU、救った時のお礼は OREI
 	-- - 岩爺が捕まったことは、味方の誰も言わない（甲賀3 につながる。#656）
 	Koga2 = {
@@ -672,6 +673,7 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Koga2Kaishi3", kikkake = "Kaishi", speaker = "KariKongaKo", hyojo = "Tsujo" },
 		{ id = "Koga2Toka1", dan = "Toka", kikkake = "Dankai", speaker = "KariOtoKo", hyojo = "Yorokobi" },
 		{ id = "Koga2Toka2", dan = "Toka", kikkake = "Dankai", speaker = "KariUkaKo", hyojo = "Kumon" },
+		{ id = "Koga2Hashi0", dan = "Toka", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
 		{
 			id = "Koga2Goko",
 			toujo = true,

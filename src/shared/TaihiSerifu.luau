@@ -389,6 +389,20 @@ local KUMI: { [string]: Kumi } = {
 		shibori = true,
 		ichido = true,
 	},
+	-- 甲賀2 の関で待つ 2 度目のゴコウとシンラ（#678）。始めの出会いの文は罠が開く合図なので、出会いの ID で引いて替える。1 度目の
+	-- シンラは倒れても黙る（組が無い）
+	GokoSaiKoga2 = {
+		taihi = {},
+		saigo = { { id = "Koga2GokoSai2", hyojo = "Yorokobi" } },
+		shibori = true,
+		ichido = true,
+	},
+	ShinraSaiKoga2 = {
+		taihi = {},
+		saigo = { { id = "Koga2ShinraSai2", hyojo = "Kumon" } },
+		shibori = true,
+		ichido = true,
+	},
 	OtoKoga2 = {
 		taihi = { { id = "TaihiKoga2Oto", hyojo = "Ikari" } },
 		saigo = { { id = "SaigoKoga2Oto", hyojo = "Kumon" } },
@@ -478,7 +492,7 @@ local KUMI_OF: { [string]: string } = {
 
 -- ステージ ID から引く、そのステージだけ人物の組を替える表（人物の ID → 組の名前。#252 の do 2。12/03 17:10 の PM判断
 -- 「退避・最終離脱をステージごとに組で引く」）。ここに無い人物は KUMI_OF。アウンは伊賀1 の「兄者、すまねえ…！」が伊賀3 にも
--- 合うので替えない
+-- 合うので替えない。人物の ID の代わりに、別の出会いの ID も書ける（その出会いだけの文。人物の行より先に引く。#678）
 local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 	Iga3 = {
 		Atoza = "AtozaIga3",
@@ -507,13 +521,15 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 		KariUka = "UkaKoga1",
 		KariKogaBan2 = "KongaKoga1",
 	},
-	-- 甲賀2（#660）。人物（honnin）の ID で書く
+	-- 甲賀2（#660）。人物（honnin）の ID で書く。末尾が Sai の 2 行は、関で待つ 2 度目の出会いだけの文（#678）
 	Koga2 = {
 		KariGanzi = "GanziKoga2",
 		KariOto = "OtoKoga2",
 		KariUka = "UkaKoga2",
 		KariKogaBan2 = "KongaKoga2",
 		KariGoko = "GokoKoga2",
+		KariGokoSai = "GokoSaiKoga2",
+		KariShinraSai = "ShinraSaiKoga2",
 	},
 }
 
@@ -539,12 +555,13 @@ end
 -- 上忍 characterId の組の名前。人物で引く（Characters.honninOf。同じ人物の別の出会いの ID は最初の出会いの組。人物の定義に
 -- 別の出会いと書いていない ID は、その ID のまま引く）。組の無い上忍は nil。
 -- kumiOf は引く表（省くと KUMI_OF。spec が、行を外した表で漏れの検査を確かめるのに渡す）
--- stageId を渡すと、そのステージの組（STAGE_KUMI_OF）を先に引く
+-- stageId を渡すと、そのステージの組（STAGE_KUMI_OF）を先に引く（その出会いの ID の行 → 人物の行の順）
 function TaihiSerifu.kumiNameOf(characterId: string, kumiOf: { [string]: string }?, stageId: string?): string?
 	local honnin = Characters.honninOf(characterId)
 	local stageKumi = if stageId then STAGE_KUMI_OF[stageId] else nil
-	if stageKumi and stageKumi[honnin] then
-		return stageKumi[honnin]
+	local stageKumiName = if stageKumi then stageKumi[characterId] or stageKumi[honnin] else nil
+	if stageKumiName then
+		return stageKumiName
 	end
 	return (kumiOf or KUMI_OF)[honnin]
 end

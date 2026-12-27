@@ -113,12 +113,18 @@ local definitions: { [string]: string } = {
 	DankaiKoga1Kakomi = "砦前の陣を落とし、門を開けろ！",
 	DankaiKoga1Goryu = "咲耶のもとへ急げ！",
 	DankaiKoga1Kecchaku = "狐白を撃破せよ！",
-	-- 甲賀2「岩爺の追撃」の段の目標（#656 の本文の文）
+	-- 甲賀2「岩爺の追撃」の段の目標（#656 の本文の文。船待ちの 3 段と関の 3 段は #678）。関の将は名乗らない（表示は「？？？」）ので、
+	-- 名を出さない
 	DankaiKoga2Toka = "橋を渡り、向こう岸の陣を落とせ！",
 	DankaiKoga2Tsuigeki = "敵の本陣の将を撃破せよ！",
-	DankaiKoga2Kyushutsu = "囲まれた味方を救い、橋へ退かせろ！",
-	DankaiKoga2Goryu = "橋向こうの陣へ戻れ！",
+	DankaiKoga2Kyushutsu = "囲まれた味方を救い、陣へ退かせろ！",
+	DankaiKoga2Goryu = "岩爺の待つ陣へ戻れ！",
 	DankaiKoga2Funamachi = "船が来るまで、味方を守り抜け！",
+	DankaiKoga2Funamachi2 = "船が来るまで、味方を守り抜け！",
+	DankaiKoga2Funamachi3 = "咲耶と狐白を引きつけ、味方を守れ！",
+	DankaiKoga2Seki1 = "関を抜け、川辺の陣を落とせ！",
+	DankaiKoga2Seki2 = "立ちはだかる将を退け、関を開け！",
+	DankaiKoga2Seki3 = "船の前の将を退けろ！",
 	DankaiKoga2Jousen = "船に乗り込め！",
 	-- 甲賀1「消えた咲耶」の台詞（#590。親 #585 の表の文のまま。変えるときは親の表と一緒に直す）。出し方は SenkyoSerifu.luau の
 	-- Koga1、勝った後のシーンは EventScenes.luau の Koga1Kachi。根の国の名は出さない（敵軍の名は伏せる）。操作キャラクターを名指ししない
@@ -139,23 +145,34 @@ local definitions: { [string]: string } = {
 	-- 兵力 0・ソロで倒れた時のどれでも出る
 	Koga1Make = "もうもたないよ…。みんな、いったん退こう！",
 	Koga1Jikan = "時間をかけすぎちゃった…。みんな、いったん退こう",
-	-- 甲賀2「岩爺の追撃」（#671。文は親 #656 の「台詞」の表のまま。引き金は SenkyoSerifu.luau の Koga2 と、段の効果 Serifu
-	-- （Dankai.luau の Koga2 の 4・5 段）、勝った後のシーンは EventScenes.luau の Koga2Kachi）。シンラは名乗らない（表示は「？？？」）
+	-- 甲賀2「岩爺の追撃」（#671。文は親 #656 の「台詞」の表のままで、橋の封鎖と船待ちから先は #678。引き金は SenkyoSerifu.luau の
+	-- Koga2 と、段の効果 Serifu（Dankai.luau の Koga2 の 4 段から）、勝った後のシーンは EventScenes.luau の Koga2Kachi）。ゴコウと
+	-- シンラは名乗らない（表示は「？？？」）
 	Koga2Kaishi1 = "狐たちが見つけました。咲耶は狐白に連れられて、つい先ほど国境の川を越えたと…！",
 	Koga2Kaishi2 = "この先は甲賀の外じゃ。皆、無理はするな。咲耶も、おぬしらも、誰ひとり欠けてはいかんぞ",
 	Koga2Kaishi3 = "みんな、聞いたね。頭領の言いつけだよ",
 	Koga2Toka1 = "逃げてく逃げてく！ このまま咲耶のとこまで行っちゃおう！",
 	Koga2Toka2 = "…手応えがなさすぎるわ。誘われてる？",
+	Koga2Hashi0 = "俵で橋を固めよ！ 敵を、ひとりも甲賀へ渡すでないぞ",
 	Koga2Goko = "また遊びに来てくれたのか、甲賀！ 咲耶ならこの奥だぜ！",
 	Koga2Wana1 = "伏兵だ…！ 北からも、すごい数が来るよ！",
-	Koga2Wana2 = "罠じゃ！ 皆、橋まで退けい！",
-	Koga2Sorou = "皆、そろうたな。橋を渡るぞ",
+	Koga2Wana2 = "罠じゃ！ 皆、わしの陣まで退けい！",
+	Koga2Sorou = "皆、そろうたな。俵をどけい、橋を渡るぞ",
 	Koga2Shinra = "この橋には仕掛けをした。火を入れれば、一瞬で落ちる",
 	Koga2Hashi1 = "橋が…！ これでは戻れないわ",
 	Koga2Hashi2 = "僕、船を探してくる！ それまで持ちこたえて！",
 	Koga2Fune1 = "船、見つけたよ！ もう少しだけ待ってて！",
 	Koga2Fune2 = "お待たせ！ みんな、乗って！",
 	Koga2Sakuya1 = "咲耶だ！ …ねえ、なんで返事してくれないの？",
+	Koga2Yaiba = "刃が通らない…！ 倒そうとしないで、引きつけて！",
+	Koga2Ganzi2 = "咲耶…！ わしじゃ、分からんのか！",
+	Koga2Seki1 = "敵が関を開けた！ 今だ、抜けよう！",
+	-- 関で待つ 2 度目のゴコウとシンラ（#678）。1 は出た時（段の効果 Serifu）、2 は倒れた時（TaihiSerifu.luau の組 GokoSaiKoga2・
+	-- ShinraSaiKoga2）
+	Koga2GokoSai1 = "もう帰んのかよ！ もっと遊ぼうぜ！",
+	Koga2GokoSai2 = "ちぇっ。…いいのか？ 後ろ、来てるぜ！",
+	Koga2ShinraSai1 = "退路は閉じた。計算どおりだ",
+	Koga2ShinraSai2 = "…計算が、合わない",
 	Koga2Saki = "先に行け！ 咲耶は、わしが必ず連れて帰る",
 	Koga2Watari2 = "行けい！ 誰ひとり欠けてはならんと、言うたじゃろう！",
 	-- 負けと時間切れの締めの一言（親の表に無い開発の文。Ketchaku.luau）。Goei は守る 3 人の誰が倒れた時も岩爺が言う。Make は、
@@ -690,6 +707,7 @@ local monogatariIds: { [string]: true } = {
 	Koga2Kaishi3 = true,
 	Koga2Toka1 = true,
 	Koga2Toka2 = true,
+	Koga2Hashi0 = true,
 	Koga2Goko = true,
 	Koga2Wana1 = true,
 	Koga2Wana2 = true,
@@ -700,6 +718,11 @@ local monogatariIds: { [string]: true } = {
 	Koga2Fune1 = true,
 	Koga2Fune2 = true,
 	Koga2Sakuya1 = true,
+	Koga2Yaiba = true,
+	Koga2Ganzi2 = true,
+	Koga2Seki1 = true,
+	Koga2GokoSai1 = true,
+	Koga2ShinraSai1 = true,
 	Koga2Saki = true,
 	Koga2Watari2 = true,
 }
@@ -739,12 +762,15 @@ local sakidashiIds: { [string]: true } = {
 	KyuchiFukakuHinoteOto = true,
 	KyuchiFukakuBunshinKonga = true,
 	KyuchiFukakuFukuheiKonga = true,
-	-- 甲賀2 の罠が開いた時の 2 行と、橋が落ちる時の 3 行、別れ際の岩爺の 2 行（#671）。目標の札や囲まれた将の一言より先に出す
+	-- 甲賀2 の罠が開いた時の 2 行と、橋が落ちる時の 3 行、別れ際の岩爺の 2 行（#671）、船が陣に着けられず関へ向かう時の
+	-- 2 行（#678）。目標の札や囲まれた将の一言より先に出す
 	Koga2Wana1 = true,
 	Koga2Wana2 = true,
 	Koga2Shinra = true,
 	Koga2Hashi1 = true,
 	Koga2Hashi2 = true,
+	Koga2Fune2 = true,
+	Koga2Seki1 = true,
 	Koga2Saki = true,
 	Koga2Watari2 = true,
 }

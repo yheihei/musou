@@ -308,14 +308,39 @@ local gyo: { { string } } = {
 	{ "Serifu.DankaiKoga2Tsuigeki", "敵の本陣の将を撃破せよ！", "Defeat the enemy camp's leader!" },
 	{
 		"Serifu.DankaiKoga2Kyushutsu",
-		"囲まれた味方を救い、橋へ退かせろ！",
+		"囲まれた味方を救い、陣へ退かせろ！",
 		"Rescue the surrounded squads!",
 	},
-	{ "Serifu.DankaiKoga2Goryu", "橋向こうの陣へ戻れ！", "Return to the Bridge Camp!" },
+	{ "Serifu.DankaiKoga2Goryu", "岩爺の待つ陣へ戻れ！", "Return to Ganzi's camp!" },
 	{
 		"Serifu.DankaiKoga2Funamachi",
 		"船が来るまで、味方を守り抜け！",
 		"Protect allies until the boat!",
+	},
+	{
+		"Serifu.DankaiKoga2Funamachi2",
+		"船が来るまで、味方を守り抜け！",
+		"Protect allies until the boat!",
+	},
+	{
+		"Serifu.DankaiKoga2Funamachi3",
+		"咲耶と狐白を引きつけ、味方を守れ！",
+		"Draw Sakuya and Kohaku away!",
+	},
+	{
+		"Serifu.DankaiKoga2Seki1",
+		"関を抜け、川辺の陣を落とせ！",
+		"Take the Riverside Camp!",
+	},
+	{
+		"Serifu.DankaiKoga2Seki2",
+		"立ちはだかる将を退け、関を開け！",
+		"Defeat the barrier's leader!",
+	},
+	{
+		"Serifu.DankaiKoga2Seki3",
+		"船の前の将を退けろ！",
+		"Defeat the leader by the boat!",
 	},
 	{ "Serifu.DankaiKoga2Jousen", "船に乗り込め！", "Get on the boat!" },
 	{ "Serifu.DankaiIga3Kaisen", "前線の陣を落とせ！", "Capture the Forward Camp!" },
