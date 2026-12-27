@@ -102,7 +102,7 @@ test(
 		expect((handan({ x = 200, z = 250 }, nil, soto))).toBe("Nishi")
 		expect({ handan({ x = -200, z = 390 }, "Kuchi", soto) } :: { any }).toEqual({ nil, soto, false } :: { any })
 		expect({ handan({ x = 400, z = 400 }, "Higashi", { x = 400, z = 500 }) } :: { any }).toEqual(
-			{ nil, { x = 400, z = 500 }, false } :: { any }
+			{ nil, { x = 400, z = 500 }, true } :: { any }
 		)
 	end
 )

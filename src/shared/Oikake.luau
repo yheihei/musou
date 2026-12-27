@@ -4,12 +4,12 @@
 -- 段の表の oikakeMichi（拠点 ID を逃げる順に並べたもの）、距離は Config.luau の OiteMugen 節（OiModori・OiHanare・KadoHanare・MonMae）と
 -- Hoshin 節の MichiHanare、動かすのは ChokkoService.oikakeru
 --
--- - 相手が近ければ（まっすぐの距離が OiModori まで詰めたら、OiHanare より離れるまで）、まっすぐ追って戦う
+-- - 相手が近ければ（まっすぐの距離か、下の道のりの差の、短い方が OiModori まで詰めたら、OiHanare より離れるまで）、まっすぐ追って戦う。
+--   道のりの差も見るのは、谷の端と端にいる時に、前後を決めて行き過ぎないため
 -- - 離れていれば、相手のいる側の次の拠点へ直行する（途中で戦わない）。どちらが前かは、まっすぐの向きでなく、oikakeMichi の拠点の中心と
 --   経由点をつないだ折れ線に自分と相手を写して、始めからの道のりの大小で決める（写し方は Butai.utsusu）。U 字の道では、まっすぐだと
 --   尾根と関の壁に当たる
 --   - 次の拠点は、相手の側へ道をたどって最初の、自分が範囲の中にいない拠点。途中で相手に近づけば、上の「近ければ」になる
---   - 道のりの差が OiModori の内なら、前後を決めずにまっすぐ追う（谷の端と端）
 --   - 次の拠点との間に閉じた関がある時と、その先に拠点が無い時は、道の曲がり角をたどって相手へ向かう。閉じた関の向こうへは行かず、
 --     口の手前（MonMae）で待つ
 -- - 折れ線から MichiHanare より離れた人は、道の外にいる。道の外とつながる口は道の始めの拠点だけとみなす（甲賀2 の橋向こうの陣）
@@ -160,14 +160,12 @@ function Oikake.handan(
 		return { kyoten = kyoten, saki = nil, chikai = false, aite = mato, jibunS = jibunS, aiteS = aiteS }
 	end
 
-	if Butai.distance(jibun, mato) <= (if maeChikai then p.OiHanare else p.OiModori) then
+	local sa = if jibunS and aiteS then math.abs(aiteS - jibunS) else math.huge
+	if math.min(Butai.distance(jibun, mato), sa) <= (if maeChikai then p.OiHanare else p.OiModori) then
 		return ou(mato, true)
 	end
 	if not jibunS then
 		return if aiteS then chokko(michi.kyoten[1].id) else ou(mato, false)
-	end
-	if aiteS and math.abs(aiteS - jibunS) <= p.OiModori then
-		return ou(mato, false)
 	end
 
 	-- 相手の側の、次の拠点。途中に閉じた関が無ければ直行する

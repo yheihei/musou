@@ -40,7 +40,7 @@
   - 強さの組 `KyotekiOu` は移動 30/14・型の速さ 1.4・型の間隔 0.6（#681）。人物の速さ（`HitoHayasa`）を持つ将は移動だけ人物の値が勝つので、甲賀2 の咲耶（`KariSakuyaNe`）は `HitoHayasaOnaji` に書かない
   - 窓口: `DumpOiteMugen` の枠の `chokko` と `DumpKyoteki` の `ouYosu`（`yosu` = Mukau・Machi・Tsuita、着くまでの秒 `byo`、位置 `ichi`、追う先 `saki`、先に狙う将 `nerai`、体が狙う相手 `taisho`）。記録は `TsuitaKyoten`・`DanGoto` と `Ou`・`OuHajime`・`OuTsuita`
 - 逃げる相手を、道をたどって追い続ける敵の将（#682 の本人の依頼 2026-12-27「さくや、こはく、その他の追撃武将も引き続き追ってきて。なんか追ってくるのが遅かった」）は、追手の `danGoto` と強敵の `ou` の行の省ける欄 `oikake = true`。段の表の `oikakeMichi`（拠点 ID を逃げる順に並べた道。隣どうしは配置のつながりで結ぶ）と一緒に書く。判断は `src/shared/Oikake.luau`、動かすのは `ChokkoService.oikakeru`。書かない段は今までどおり
-  - 相手が `Config.OiteMugen.OiModori` まで近づいたら、`OiHanare` より離れるまで、まっすぐ追って戦う。離れていれば、途中で戦わずに、相手のいる側の次の拠点へ直行する（上の直行と同じ部品）。追手は 0.5 秒、強敵は 1 秒ごとに決め直す
+  - 相手が（まっすぐの距離か、道のりの差で）`Config.OiteMugen.OiModori` まで近づいたら、`OiHanare` より離れるまで、まっすぐ追って戦う。離れていれば、途中で戦わずに、相手のいる側の次の拠点へ直行する（上の直行と同じ部品）。追手は 0.5 秒、強敵は 1 秒ごとに決め直す
   - 前か後ろかは、`oikakeMichi` の拠点と経由点をつないだ折れ線に自分と相手を写した、道のりの大小で決める。まっすぐの向きは使わない（折り返す道では、尾根と関の壁に当たる）。道の外にいる将は、始めの拠点から入る
   - 次の拠点の手前の関が閉じている時と、最後の拠点の先では、曲がり角をたどって相手へ向かい、閉じた関の口の手前で待つ
   - 隊の速さは、率いる将の歩く速さにそろえる。下忍の体は、直行の間だけ将の速さで走る（`HoshinService.hayasaWoSoroeru`・`ButaiService.setSpeed` の `kotai`・`GeninKotaiService.syncZoenSpeed`）。将より速くはしない（隊が先に進んで将が走って止まるのを繰り返す）

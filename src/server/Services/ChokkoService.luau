@@ -50,6 +50,8 @@ local mokutekichiOf: { [string]: () -> Ten? } = {}
 local oikakeOf: { [string]: OikakeKiroku } = {}
 -- 今の出撃の逃げる道（段の表の oikakeMichi。初めて使う時に作り、clear で捨てる）と、作ったステージ
 local michi: Oikake.Michi? = nil
+-- 将の ID から引く、向かわせられなかった拠点（同じ警告を繰り返さない）
+local shippaiOf: { [string]: string } = {}
 local michiStage: string? = nil
 
 -- 将 joninId の今の位置（隊を率いていれば隊の位置）。いないか倒れていれば nil
@@ -96,8 +98,8 @@ function ChokkoService.oikakeOwaru(joninId: string)
 	tomeru(joninId)
 end
 
--- hajimeru の中身（道をたどって追っている間の、次の拠点への直行にも使う）
-local function mukawaseru(joninId: string, butaiId: string, kyotenId: string)
+-- hajimeru の中身（道をたどって追っている間の、次の拠点への直行にも使う）。向かわせられなければ false
+local function mukawaseru(joninId: string, butaiId: string, kyotenId: string): boolean
 	local jonin = JoninService.get(joninId)
 	if jonin and jonin.butai then
 		HoshinService.release(jonin.butai, true)
@@ -111,9 +113,14 @@ local function mukawaseru(joninId: string, butaiId: string, kyotenId: string)
 		HoshinService.chokkoOwaru(butaiId)
 		kiroku.tsuitaAt = now
 	elseif not HoshinService.chokkoSaseru(butaiId, kyotenId) then
-		warn(`[Chokko] {joninId}（{butaiId}）を {kyotenId} へ向かわせられなかった`)
+		if shippaiOf[joninId] ~= kyotenId then
+			shippaiOf[joninId] = kyotenId
+			warn(`[Chokko] {joninId}（{butaiId}）を {kyotenId} へ向かわせられなかった`)
+		end
 		kiroku.tsuitaAt = now
+		return false
 	end
+	return true
 end
 
 -- 将 joninId（配置の部隊 butaiId）を、拠点 kyotenId へ直行させる。もう中にいれば着いたことにする。向かわせられなければ（拠点か
@@ -204,7 +211,7 @@ end
 
 -- 将 joninId（配置の部隊 butaiId）に、逃げる道をたどって相手 aiteList を追わせる（#682。先頭のコメント）。tojitaMon は閉じている関の
 -- 壁の線（ワールド）。追わせたら true と、動きが替わった時だけその名前（窓口の記録用。直行する拠点の ID か Ou）。道か相手が無い・将が
--- いなければ何もせず false（呼ぶ側の今までの追い方になる）
+-- いない・次の拠点へ向かわせられない（方針の無い部隊）時は false（呼ぶ側の今までの追い方になる）
 function ChokkoService.oikakeru(
 	stageId: string,
 	joninId: string,
@@ -227,7 +234,10 @@ function ChokkoService.oikakeru(
 	local kyoten, saki = handan.kyoten, handan.saki
 	if kyoten then
 		if not kiroku or kiroku.tsuitaAt or kiroku.kyoten ~= kyoten then
-			mukawaseru(joninId, butaiId, kyoten)
+			if not mukawaseru(joninId, butaiId, kyoten) then
+				ChokkoService.oikakeOwaru(joninId)
+				return false, nil
+			end
 		else
 			ChokkoService.susumeru(joninId)
 		end
@@ -273,6 +283,7 @@ function ChokkoService.clear()
 	table.clear(sakiOf)
 	table.clear(mokutekichiOf)
 	table.clear(oikakeOf)
+	table.clear(shippaiOf)
 	michi, michiStage = nil, nil
 end
 
