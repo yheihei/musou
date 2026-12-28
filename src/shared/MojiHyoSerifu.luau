@@ -437,8 +437,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Iga4Inori",
-		"灯が点れば、もう隠せん。雑賀の鉄砲がわしを狙ってくるぞ。二分守り抜くか、寄せ手の将を討ち尽くしてくれい！",
-		"With the lamps lit, we can't hide it now. Saika's guns will come for me. Hold two minutes, or fell all their captains!",
+		"灯が点れば、もう隠せん。雑賀の鉄砲がわしを狙ってくるぞ。しばらくの間、守り抜いてくれい！",
+		"With the lamps lit, we can't hide it now. Saika's guns will come for me. Keep me safe for a while!",
 	},
 	{
 		"Serifu.Iga4IchiyaInori",
