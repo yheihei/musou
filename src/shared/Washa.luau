@@ -67,4 +67,17 @@ function Washa.ofStage(stageId: string?): { string }
 	return result
 end
 
+-- ステージ stageId に出る将の ID（敵の首領と NPC）
+function Washa.shoOf(stageId: string): { string }
+	local result: { string } = {}
+	local stage = Stages.get(stageId)
+	if stage then
+		tasu(result, stage.shuryo.tekigun)
+		for _, id in stage.npcs do
+			tasu(result, id)
+		end
+	end
+	return result
+end
+
 return Washa

@@ -4,6 +4,9 @@
 -- - ステージが決まった時（ロビーで選んだ時と出撃した時）に、そのステージの話者（Washa.ofStage）と組の操作キャラクターを読む
 -- - イベントシーンを流す時に、そのシーンと続けて流すシーンの話者を読む（EventSceneController が yomuWasha を呼ぶ）
 -- - 読み終えていない画像の顔の枠は、黒い地を見せない（ji）。台詞は待たせない
+-- - 出撃しているステージの将の顔は、読んだ後も 1 ピクセルで描き続ける（motsu）。読んで描くのをやめた画像は、
+--   戦闘中に出し直すと、討ち取りのカットイン（UchitoriEnshutsu）の頭の約 0.3 秒、顔の枠が空になることがある（2026-12-29 の
+--   甲賀2 の実測。描き続けた顔は頭から出た）
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +16,7 @@ local Bgm = require(ReplicatedStorage.Shared.Bgm)
 local KaoGraphic = require(ReplicatedStorage.Shared.KaoGraphic)
 local PartyClient = require(script.Parent.PartyClient)
 local Ui = require(script.Parent.Ui)
+local UchitoriMiseba = require(ReplicatedStorage.Shared.UchitoriMiseba)
 local Washa = require(ReplicatedStorage.Shared.Washa)
 
 local KaoSakiyomi = {}
@@ -26,6 +30,8 @@ local okiba: ScreenGui? = nil
 local yosu: { [string]: "Yomichu" | "Yonda" } = {}
 -- 画像 → 読み終えたら地を見せる枠と、見せる時の透け具合
 local machi: { [string]: { [ImageLabel]: number } } = {}
+-- 描き続けている画像 → その絵
+local motteru: { [string]: ImageLabel } = {}
 
 local function owatta(image: string, yonda: boolean)
 	yosu[image] = if yonda then "Yonda" else nil
@@ -54,17 +60,45 @@ local function getOkiba(): ScreenGui
 	return gui
 end
 
+-- 画像 image を、見えない濃さの 1 ピクセルで描く絵（親は付けない）
+local function chiisaiE(image: string): ImageLabel
+	local label = Instance.new("ImageLabel")
+	label.Image = image
+	label.BackgroundTransparency = 1
+	label.ImageTransparency = EGAKU_TOMEI
+	label.Size = UDim2.fromOffset(1, 1)
+	return label
+end
+
+-- 将 ids の討ち取りの顔だけを描き続ける。前に描いていたほかの顔はやめる
+local function motsu(ids: { string })
+	local iru: { [string]: boolean } = {}
+	for _, id in ids do
+		local image = UchitoriMiseba.kaoOf(id)
+		if image then
+			iru[image] = true
+			if not motteru[image] then
+				local label = chiisaiE(image)
+				label.Parent = getOkiba()
+				motteru[image] = label
+			end
+		end
+	end
+	for image, label in motteru do
+		if not iru[image] then
+			motteru[image] = nil
+			label:Destroy()
+		end
+	end
+end
+
 local function yomu(images: { string })
 	local labels: { [string]: ImageLabel } = {}
 	local list: { Instance } = {}
 	for _, image in images do
 		if not yosu[image] then
 			yosu[image] = "Yomichu"
-			local label = Instance.new("ImageLabel")
-			label.Image = image
-			label.BackgroundTransparency = 1
-			label.ImageTransparency = EGAKU_TOMEI
-			label.Size = UDim2.fromOffset(1, 1)
+			local label = chiisaiE(image)
 			labels[image] = label
 			table.insert(list, label)
 		end
@@ -126,6 +160,7 @@ function KaoSakiyomi.start()
 		local shutsugeki = workspace:GetAttribute(Bgm.STAGE_ATTRIBUTE)
 		local ids =
 			Washa.ofStage(if type(shutsugeki) == "string" then shutsugeki elseif state then state.stage else nil)
+		motsu(if type(shutsugeki) == "string" then Washa.shoOf(shutsugeki) else {})
 		for _, member in if state then state.members else {} do
 			if member.character then
 				table.insert(ids, member.character)
