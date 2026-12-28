@@ -7,15 +7,14 @@
 --   （RemoteSchema.ketchakuShuryoOf）
 -- - MatomeByo 秒の内の撃破は 1 枚にまとめる。名は撃破した順に並べ、顔は最後の 1 人（matomeru）。並べた名を 1 行に収めると画面で
 --   NaMin ピクセルより小さくなる時（英語の長い名と狭い画面）は、先に倒した将の名から省いて人数を添える（naOf）
--- - 名を隠している将（甲賀1 の「？？？」）と、顔の絵の無い名無しの上忍は、顔を出さずに文字だけにする（kaoOf）。名は札と同じ
---   表示名をそのまま出すので、正体は漏れない
+-- - 名を隠している将（「？？？」のゴコウとシンラ）も、顔は出す（本人 2026-12-29）。名は札と同じ表示名のまま。顔の絵の無い
+--   名無しの上忍は、顔を出さずに文字だけにする（kaoOf）
 -- - 出し方（Kata）は 3 つ。ふつう・危機の間の短い版（入りを早め、画角・色・揺れを付けない）・演出の軽減（帯と文字だけを、
 --   動かさずに薄く出す）
 -- - 位置と大きさは墨帯と同じ見本の画面（1280×720）のピクセルで持ち、画面に合わせた倍率を掛ける（okibaOf）。帯は画面の左端から
 --   伸ばし、ほかの部品と、真ん中の自分の体（karadaOf）を避ける。名が読めない大きさまで縮めても置けなければ nil（呼ぶ側は
 --   今までどおり札と台詞を出す）
 
-local Characters = require("./Characters")
 local Config = require("./Config")
 local GundanNotice = require("./GundanNotice")
 local KaoGraphic = require("./KaoGraphic")
@@ -82,12 +81,9 @@ function UchitoriMiseba.kataOf(kiki: boolean, keigen: boolean): Kata
 	return if keigen then "Keigen" elseif kiki then "Mijikai" else "Futsu"
 end
 
--- 将 jonin（キャラクター ID）の顔の画像。名を隠している将と、顔の絵の無い上忍は nil（文字だけの形にする）
+-- 将 jonin（キャラクター ID）の顔の画像。顔の絵の無い上忍は nil（文字だけの形にする）
 function UchitoriMiseba.kaoOf(jonin: string?): string?
-	if not jonin or Characters.naKakushiKa(jonin) then
-		return nil
-	end
-	return KaoGraphic.imageOf(jonin, UchitoriMiseba.KAO_HYOJO)
+	return if jonin then KaoGraphic.imageOf(jonin, UchitoriMiseba.KAO_HYOJO) else nil
 end
 
 -- 時刻 now の撃破 notice を、前の 1 枚 mae にまとめる（前の撃破から MatomeByo 秒の内。過ぎていれば新しい 1 枚）。まとめた 1 枚と、

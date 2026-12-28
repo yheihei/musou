@@ -38,10 +38,11 @@ test("自分が倒した最終撃破だけをカットインにする", function
 	expect(UchitoriMiseba.dasuKa(taihi, JIBUN)).toBe(false)
 end)
 
-test("名を隠している将と、顔の絵の無い上忍は顔を出さない", function()
+test("名を隠している将も顔を出し、顔の絵の無い上忍は出さない", function()
 	expect(UchitoriMiseba.kaoOf("Aun")).toBe(KaoGraphic.imageOf("Aun", "Kumon"))
-	expect(KaoGraphic.imageOf("KariGoko", "Kumon") ~= nil).toBe(true)
-	expect(UchitoriMiseba.kaoOf("KariGoko")).toBe(nil)
+	expect(UchitoriMiseba.kaoOf("KariGoko") ~= nil).toBe(true)
+	-- 2 度目の出会いの ID は、本人の顔を引く
+	expect(UchitoriMiseba.kaoOf("KariShinraSai")).toBe(UchitoriMiseba.kaoOf("KariShinra"))
 	expect(UchitoriMiseba.kaoOf("Inai")).toBe(nil)
 	expect(UchitoriMiseba.kaoOf(nil)).toBe(nil)
 end)
