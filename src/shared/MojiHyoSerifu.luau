@@ -1270,7 +1270,7 @@ local gyo: { { string } } = {
 		"Fuma takes the Front Gate. Here we repay our debt to Iga.",
 	},
 	{ "Serifu.Iga3Kaishi3", "お父様…今、行きます", "Father... I am coming now." },
-	-- 段の進み（前の段が済んだ時。Ninomaru1 は 6 段の衝車が働いた時）
+	-- 段の進み（前の段が済んだ時。Ninomaru1 はイズナを倒して二の丸門が開いた時）
 	{
 		"Serifu.Iga3Kishu",
 		"竹林に伏兵、沢に狐の影…。よく見えている。返り討ちにするぞ。",

@@ -295,7 +295,7 @@ local gyo: { { string } } = {
 	{ "Serifu.Iga4TsuigekiMokuhyo", "狐白を追え！", "Chase Kohaku!" },
 	{ "Serifu.Iga4Dan10Mokuhyo", "孫市を討て！", "Defeat Magoichi!" },
 	-- 段階の目標の指示（伊賀3「甲賀の城 総攻め」。#420）。形は伊賀2 と同じ。開発の仮の文。場所と人の名前は名前の表の英語。
-	-- 奥曲輪は Rear Bailey、衝車は Ram と短くした（見張りは MojiHyoIga3.spec）
+	-- 奥曲輪は Rear Bailey と短くした（見張りは MojiHyoIga3.spec）
 	{ "Serifu.DankaiKoga1Kyuen", "谷口の陣を落とせ！", "Capture the Valley Camp!" },
 	{
 		"Serifu.DankaiKoga1Kakomi",
@@ -356,11 +356,8 @@ local gyo: { { string } } = {
 		"Capture the 3 Baileys!",
 	},
 	{ "Serifu.DankaiIga3Okukuruwa", "奥曲輪を落とせ！", "Capture the Rear Bailey!" },
-	{
-		"Serifu.DankaiIga3Ninomaru",
-		"衝車を守り、二の丸の拠点を 2 つ落とせ！",
-		"Guard the Ram, take 2 baileys!",
-	},
+	{ "Serifu.DankaiIga3Monban", "二の丸門のイズナを撃破せよ！", "Defeat Izuna at the gate!" },
+	{ "Serifu.DankaiIga3Ninomaru", "二の丸の拠点を 2 つ落とせ！", "Capture 2 baileys!" },
 	{ "Serifu.DankaiIga3Honmaru", "本丸の岩爺を撃破せよ！", "Defeat Ganzi in the Inner Bailey!" },
 	-- 兵器が手前の拠点を待つ間、段の目標の文と差し替える指示（#300。Heiki.torikaeseFugoOf。#420）。kyoten は拠点の名前の符号。
 	-- 英語の 2 つの行は名前を並べると一番狭い画面の見出しに入らない（14px で約 250〜330px）ので、名前を書かない（対象は目標の光と
@@ -372,12 +369,11 @@ local gyo: { { string } } = {
 	{ "Heiki.Otose.Futatsu", "{kyoten1}・{kyoten2}を落とせ！", "Capture both bases!" },
 	{ "Heiki.Otose.Matome", "拠点を落とせ！", "Capture the bases!" },
 	-- 守る兵器の名前（Heiki.nameFugoOf・nameOf。キーは「Heiki.<ステージ>.<兵器 ID>.Name」。#420）。頭上の帯・危機の札の {kyoten}・
-	-- ミニマップの「護衛 → {名前}」に出る。日本語は Heiki.luau の表の name と同じ。衝車は段の指示と同じ Ram。
+	-- ミニマップの「護衛 → {名前}」に出る。日本語は Heiki.luau の表の name と同じ。衝車は短い Ram。
 	-- ミニマップの 2 行目（内側 184px）に下限の 11px で入る長さにする
 	{ "Heiki.Iga3.Tosekiki.Name", "投石機", "Catapult" },
 	{ "Heiki.Iga3.Shosha.Name", "衝車", "Ram" },
 	{ "Heiki.Iga3.Hiyadai.Name", "火矢台", "Arrow Rack" },
-	{ "Heiki.Iga3.Seiro.Name", "衝車", "Ram" },
 	{ "Heiki.Iga4.TomoshibiKita.Name", "北の灯", "North Lamp" },
 	{ "Heiki.Iga4.TomoshibiHigashi.Name", "東の灯", "East Lamp" },
 	{ "Heiki.Iga4.TomoshibiMinami.Name", "南の灯", "South Lamp" },

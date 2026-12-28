@@ -193,7 +193,8 @@ local definitions: { [string]: string } = {
 	DankaiIga3Kojo = "攻城兵器を守り切れ！",
 	DankaiIga3Sannomaru = "西曲輪・大手曲輪・東曲輪を落とせ！",
 	DankaiIga3Okukuruwa = "奥曲輪を落とせ！",
-	DankaiIga3Ninomaru = "衝車を守り、二の丸の拠点を 2 つ落とせ！",
+	DankaiIga3Monban = "二の丸門のイズナを撃破せよ！",
+	DankaiIga3Ninomaru = "二の丸の拠点を 2 つ落とせ！",
 	DankaiIga3Honmaru = "本丸の岩爺を撃破せよ！",
 	-- 差し替えた目標の文（兵器が手前の拠点を待つ間の「<拠点>を取り返せ！」）へ替わった時の、目標の音の合図（#314。
 	-- Dankai.KAE_MOKUHYO）。段の指示と同じ道で送るための ID で、この文は画面に出さない（クライアントが、サーバーの

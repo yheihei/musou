@@ -46,7 +46,8 @@ Iga3Chikei.KI_TAKASA_MAX = 300
 -- 壁のすぐ外の道と田畑の帯（区画の縁からの距離）。田畑の帯は東西だけ
 Iga3Chikei.MICHI = 6
 Iga3Chikei.TA = { kara = 6, made = 66 }
--- 段ごとの日（ClockTime。Config の Keshiki の Iga3 の Hajime・Owari と DanSusumi から。検査が照らす）と緯度
+-- 段ごとの日（ClockTime。Config の Keshiki の Iga3 の Hajime・Owari と DanSusumi から。検査が照らす）と緯度。
+-- 6 段の門番（Monban）は奥曲輪と同じ日なので書かない
 Iga3Chikei.HI = {
 	{ dan = "Kaisen", clock = 12.8 },
 	{ dan = "Kishu", clock = 13.305 },

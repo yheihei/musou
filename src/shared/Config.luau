@@ -21111,6 +21111,7 @@ local Config: Config = {
 				Kojo = 0.24,
 				Sannomaru = 0.42,
 				Okukuruwa = 0.58,
+				Monban = 0.58, -- 門番のイズナと戦う間は、奥曲輪の日のまま（Iga3Chikei.HI）
 				Ninomaru = 0.74,
 				Honmaru = 0.96,
 			},

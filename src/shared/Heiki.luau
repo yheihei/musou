@@ -190,7 +190,7 @@ local definitions: { [string]: { Teigi } } = {
 			-- 敵の下忍の個体を 3 体まで吹き飛ばす。本文の「門の向こう（西曲輪のあたり）」は、門の線の壁（上の端 26.6）の
 			-- 陰になって通常のカメラから着弾が見えず、下忍の個体もいないので、門の手前にした
 			utsu = { hajime = 2, kankaku = 6, x = -240, z = 78, chirashi = 8, hankei = 9, kazu = 3, futtobi = true },
-			-- 搦手門を破り、門の脇の壁の上の櫓 2 つを崩す（#245。櫓が残る間は 6 段の衝車を出せない）
+			-- 搦手門を破り、門の脇の壁の上の櫓 2 つを崩す（#245）
 			hataraki = {
 				{ shurui = "MonAkeru", mon = "KarameteMon" },
 				{ shurui = "YaguraKuzusu", yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" } },
@@ -222,24 +222,6 @@ local definitions: { [string]: { Teigi } } = {
 				{ shurui = "ShikiSageru", gun = "Tekigun" },
 				{ shurui = "MonAkeru", mon = "SuiMon" },
 			},
-		},
-		-- 6 段（二の丸）の頭の衝車（#245 の PM判断 2026-12-03 20:15）。二の丸門（区画の中心から 0,-155）の外側（南）43 の、
-		-- 中の櫓台の北寄り（拠点の範囲の中。北の縁から 18）に出る。手前の拠点は中の櫓台（#340。前は大手曲輪で、場所は
-		-- 0,-100。奥曲輪の 3 拠点を足して、二の丸門の前へ寄せた）。櫓 2 つが崩れるまで出ない。守り切ると、二の丸門の前まで
-		-- 進んで丸太で打ち、最後の一打で二の丸門が開く（3 段の大手門の衝車と同じ見た目の種類。#312 の動き）。
-		-- 前は井楼だった（#344 の本人の依頼 2026-12-05「井闌は上に乗って侵入するやつだと思うけど、扉がぱっと空いて意味不明
-		-- だった。衝車にしようか」）。見た目の種類と名前だけを替え、ID は Seiro のまま（窓口・記録・配置の部隊の欄 heiki・
-		-- 戦況の台詞の行が引く）。井楼の形（OkimonoMitame.luau の Seiro）は、ほかのステージで使えるよう残してある
-		{
-			id = "Seiro",
-			name = "衝車",
-			dan = "Ninomaru",
-			kyoten = "OkuNaka",
-			x = 0,
-			z = -112,
-			mitame = "Shosha",
-			hataraki = { { shurui = "MonAkeru", mon = "NinomaruMon" } },
-			yagura = { "NinoYaguraNishi", "NinoYaguraHigashi" },
 		},
 	},
 	-- 伊賀4 の雨乞いの祭壇の灯（#405。本人の確定 2026-12-07「祭壇の灯は、伊賀3 の攻城兵器の守りと要石の見た目替えで作る」）。
