@@ -951,6 +951,11 @@ local function stepSaiki(current: Gundan.State, gundan: Gundan.Gundan, jonin: Jo
 	if not Gundan.isSaikiReady(gundan, now) then
 		return
 	end
+	-- 再起を待たせる将（配置の部隊の saikiMatsu）が戦場に立っている間は、戻さない
+	local matsu = if gundan.saikiMatsu then JoninService.get(gundan.saikiMatsu) else nil
+	if matsu and not Jonin.isDefeated(matsu) then
+		return
+	end
 	-- 再起先の候補の並び（配置の部隊の saikiSaki。#366）のある軍団は、並びの中の自分の軍の安全な最初の拠点を先に選ぶ
 	local saki, reason = Gundan.saikisakiOf(kouhoOf(gundan.gun), gundan.gun, gundan.saikiSaki)
 	local rate, failure = Gundan.saiki(current, gundan.id, saki, now, reason)

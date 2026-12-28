@@ -99,7 +99,7 @@
 | `Serifu.Iga4KayakuSeiko` | 咲耶 | 火薬蔵、落としたよ！ これで鉄砲の込め直し、遅くなるはず！ | Powder stores down! Their reloading should slow now! | 火薬蔵は Powder Store。天真爛漫な言い方（#484） |
 | `Serifu.Iga4KayakuShippai` | 岩爺 | 火薬が残ったか…。灯を守る時が長うなるぞ | Their powder remains... We must guard the lamps longer. | 灯は lamp |
 | `Serifu.Iga4Tomoshibi` | 岩爺 | 四方に灯を点す。灯が点りきるまで、守ってくれ | I will light the four lamps. Guard them until they are lit. |  |
-| `Serifu.Iga4Inori` | 岩爺 | 灯が点れば、もう隠せん。祈りの間、雑賀の鉄砲がわしを狙ってくるぞ。二分、守り抜いてくれい！ | With the lamps lit, we can't hide it now. Saika's guns will come for me as I pray. Hold them off for two minutes! | #505 で孫市の狙撃から、イチヤが率いる鉄砲隊から 2 分守る文へ（本人の表のまま）。頭の一言は #491 |
+| `Serifu.Iga4Inori` | 岩爺 | 灯が点れば、もう隠せん。雑賀の鉄砲がわしを狙ってくるぞ。二分守り抜くか、寄せ手の将を討ち尽くしてくれい！ | With the lamps lit, we can't hide it now. Saika's guns will come for me. Hold two minutes, or fell all their captains! | #505 で孫市の狙撃から、イチヤが率いる鉄砲隊から 2 分守る文へ。頭の一言は #491。寄せ手の将を倒し切っても済むようにしたので、2026-12-28 に文を替えた |
 | `Serifu.Iga4IchiyaInori` | イチヤ | おーい、じいちゃん！ 悪いね、雨はちょっと勘弁な。イチヤさんの鉄砲隊、狙ってこー！ | Hey there, gramps! Sorry, no rain today, okay? Ichiya's gunners, take aim! | #509（口調の直し）。#505。最後の祈りの始めの 4 秒後。話者は祭壇へ来るイチヤ（`KariIchiyaInori`。名前は `Character.KariIchiyaInori.Name`） |
 | `Serifu.Iga4Inori2` | 岩爺 | 天よ、雨を…！ | Heaven, send rain...! |  |
 | `Serifu.Iga4AmagoiSeiko` | 岩爺 | 来たぞ、雨じゃ！ 火縄はもう使えん！ | Here it comes, rain! Their matchcords are useless now! | 火縄は matchcord |
@@ -232,7 +232,7 @@
 
 ## 長さ
 
-- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4Issei3`（73 字）・`Iga4Kuon`（66 字）・`KyuchiOreiSakuya`（69 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（114 字）・`Iga4MonomiShippai`（91 字）・`Iga4MonomiSeiko`（79 字）・`Iga4FuseKuru`（65 字）・`Iga4MonomiMikaeri`（73 字）・`Iga4YodoMikaeri`（83 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
+- 英語が 60 字を超える行（スマホ幅で 2 つに分かれる見込み。日本語も同じく分かれる見込み）: `Iga4Kaishi1`（81 字）・`Iga4Issei3`（73 字）・`Iga4Kuon`（66 字）・`KyuchiOreiSakuya`（69 字）・`Iga4YodoShippai`（63 字）・`Iga4Inori`（118 字）・`Iga4MonomiShippai`（91 字）・`Iga4MonomiSeiko`（79 字）・`Iga4FuseKuru`（65 字）・`Iga4MonomiMikaeri`（73 字）・`Iga4YodoMikaeri`（83 字）・`Iga4Uchu1`（86 字）・`Iga4Uchu2`（97 字）・`Iga4Yamazeme`（64 字）
 - 字数の見積もりと実画面の幅は、Studio とスマホ実機で確かめていない
 
 ## 残したこと

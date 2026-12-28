@@ -110,6 +110,53 @@ test("守る将を省いた耐える段は、秒が過ぎれば済み、失敗�
 	Dankai.definitions.TameshiTaeru = nil :: any
 end)
 
+test(
+	"攻めて来る将の欄のある耐える段は、倒し切れば秒を待たずに済み、守る将が倒れていれば失敗が先",
+	function()
+		Dankai.definitions.TameshiTaosu = {
+			dan = {
+				{ id = "Mae", mokuhyo = "X", joken = { shurui = "Seiatsu", kyotenList = { "A" } } },
+				{
+					id = "Inori",
+					mokuhyo = "X",
+					joken = {
+						shurui = "Taeru",
+						jonin = "Mamoru",
+						byo = 120,
+						joninList = { "Ichi", "Ni" },
+						nokoriList = { "Mae" },
+					},
+				},
+			},
+			shori = "Dasshutsu",
+		}
+		local tatsu = true
+		local function tatteiru(): boolean
+			return tatsu
+		end
+		local function hajimeru(): Dankai.State
+			local state = Dankai.new("TameshiTaosu") :: Dankai.State
+			Dankai.seiatsu(state, "A")
+			-- 番が来たのと同じ評価では、まだ誰も倒していないので済まない
+			expect(Dankai.susumu(state, false, 0, nil, tatteiru).sunda).toEqual({ "Mae" })
+			Dankai.okiru(state, "Ichi")
+			expect(Dankai.susumu(state, false, 1, nil, tatteiru).sunda).toEqual({})
+			Dankai.okiru(state, "Ni")
+			return state
+		end
+		local state = hajimeru()
+		-- 前の段から残る将が立っている間は済まない
+		expect(Dankai.susumu(state, false, 2, nil, tatteiru).sunda).toEqual({})
+		tatsu = false
+		expect(Dankai.susumu(state, false, 3, nil, tatteiru).sunda).toEqual({ "Inori" })
+		expect(Dankai.kekkaOf(state, "Inori")).toBe("Seiko")
+		local make = hajimeru()
+		Dankai.okiru(make, "Mamoru")
+		expect(Dankai.susumu(make, false, 2, nil, tatteiru).shippai).toEqual({ "Inori" })
+		Dankai.definitions.TameshiTaosu = nil :: any
+	end
+)
+
 test("戦場を止めていた秒だけ、今の段の残りの秒が減らない", function()
 	local joken: Dankai.Joken = { shurui = "Taeru", kyoten = "A", byo = 180 }
 	Dankai.definitions.TameshiTome =

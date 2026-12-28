@@ -27,7 +27,10 @@
 --   |       | 渡す）。番の前に 1 度倒れても、再起して番の時に立っている将は数えない（番の間に倒れなければ済む）。 |
 --   |       | 秒は susumu に渡す時刻で数える。省ける欄 tomeru = { hankei } を書くと、番の間だけ、守る将を持ち場（条件の |
 --   |       | 拠点 kyoten の中心）から半径 hankei の中に留める（#447。下の「番の間だけ守る将を留める」）。将 jonin を |
---   |       | 省くと、秒だけで済み、失敗は無い（#667） |
+--   |       | 省くと、秒だけで済み、失敗は無い（#667）。省ける欄 joninList を書くと、並べた将をこの出撃でみな 1 度ずつ |
+--   |       | 撃破したら、秒を待たずに済む（攻めて来る将を倒し切ったら待たせない。本人 2026-12-28）。番の間に守る将も |
+--   |       | 倒れていれば失敗が先。一緒に書ける欄 nokoriList の将が 1 人でも戦場に立っている間は済まない（前の段から |
+--   |       | 残っている将。出ない回もあり、出し直しもあるので、撃破の記録でなく今立っているかを見る） |
 --   | TaiTochaku | 隊 gundanList（配置の部隊 ID = 軍団 ID）の全部が、番の間に 1 度ずつ拠点 kyoten の範囲に着いた（#657。甲賀2 の |
 --   |            | しんがり）。率いる将が倒れている隊も着いたと数え、着いた隊は離れても着いたまま（tochakuMiru が覚える）。 |
 --   |            | byo を書くと、番が来てからその秒で残りも着いたことにする（段が詰まらない保険）。まだ着いていない隊の数を |
@@ -195,7 +198,10 @@ export type Joken = {
 	shimesu: string?,
 	-- JoninZenin: 全員を撃破する上忍のキャラクター ID（1人以上）
 	-- JoninDareka: 誰か 1 人を撃破すれば済む上忍のキャラクター ID（1人以上）
+	-- Taeru: 全員を撃破したら、秒を待たずに済む上忍のキャラクター ID（この段で出る将。省くと秒だけで済む）
 	joninList: { string }?,
+	-- Taeru: joninList と一緒に書く。この中の 1 人でも戦場に立っている間は、joninList を倒し切っても済まない（前の段から残る将）
+	nokoriList: { string }?,
 	-- Seiatsu: 全部を制圧する拠点 ID（1つ以上）
 	kyotenList: { string }?,
 	-- Seiatsu・HeikiZenin: kyotenList・heikiList のうち、この数だけ制圧する・働けば済む（1 以上、並びの数以下の整数。#246・#547）。
@@ -1570,6 +1576,21 @@ local definitions: { [string]: Teigi } = {
 --   （SenkyoSerifu.luau の Iga4 の遭遇の行）
 -- - 弁天の祝詞（#406。下の shikiJonin。弁天は中の柵の防衛で、6 段の始めに倒す。#501）・イチヤの伝令（#406。Haichi.luau の Iga4 の中の柵と鉄砲櫓の援軍の門）
 -- - 無限の追手・付いてくる人物はまだ無い
+-- 孫市の段の始めに、雑賀の本陣へ集まる敵将の部隊（名前つきの将 5 人と鉄砲頭 7 人。狐白は入れない）
+local IGA4_ATSUMARU = {
+	"TekiBenten",
+	"TekiNagisa",
+	"TekiIchiya",
+	"TekiKuon",
+	"TekiSeori",
+	"TekiTeppo1",
+	"TekiTeppo2",
+	"TekiTeppo3",
+	"TekiTeppo4",
+	"TekiTeppo5",
+	"TekiTeppo6",
+	"TekiTeppo8",
+}
 local IGA4_TOMOSHIBI = { "TomoshibiKita", "TomoshibiHigashi", "TomoshibiMinami", "TomoshibiNishi" }
 definitions.Iga4 = {
 	dan = {
@@ -1779,7 +1800,8 @@ definitions.Iga4 = {
 				},
 			},
 		},
-		-- 5 雨乞いの策（最後の祈り）: 岩爺が 120 秒祈る（#505。イチヤが率いる鉄砲隊から守る）。倒れなければ雨（敵士気 −25・味方 +20）。番の間に倒れたら（番が来た
+		-- 5 雨乞いの策（最後の祈り）: 岩爺が 120 秒祈る（#505。イチヤが率いる鉄砲隊から守る）。倒れないか、祭壇へ来る将を
+		-- 倒し切れば（本人 2026-12-28「待ち時間がけっこう長くて」）雨（敵士気 −25・味方 +20）。番の間に倒れたら（番が来た
 		-- 時にもう倒れていても）雨乞い失敗（敵士気 100、三段撃ちで込め直し 1.5 秒。やり直しは無い）
 		{
 			id = "Inori",
@@ -1791,9 +1813,20 @@ definitions.Iga4 = {
 				shippai = "Dankai.Iga4Inori.SakuShippai",
 			},
 			-- 番の間だけ、岩爺を祭壇の中心から 8 の中に留める（#447。迎え撃ちで祭壇を離れない）
-			joken = { shurui = "Taeru", jonin = "KariGanziRen", byo = 120, kyoten = "Saidan", tomeru = { hankei = 8 } },
+			joken = {
+				shurui = "Taeru",
+				jonin = "KariGanziRen",
+				byo = 120,
+				kyoten = "Saidan",
+				tomeru = { hankei = 8 },
+				-- 祈りの始めに出る 4 人を倒し切ったら、秒を待たずに雨
+				joninList = { "KariIchiyaInori", "KariYosete", "KariKirikomi", "KariTotsugeki" },
+				-- 灯を壊しに来て、祭壇に残っている将
+				nokoriList = { "KariKage1", "KariKage2", "KariYobi", "KariFuse", "KariBetsu" },
+			},
 			koka = {
-				-- 倒されていないイチヤは柵の内へ退く（#505。倒されていれば何もしない）
+				-- 倒されていないイチヤは柵の内へ退く（#505。倒されていれば何もしない）。退いても倒されても、この後は伝令の
+				-- イチヤが中の柵か鉄砲櫓から再出撃する（配置の TekiIchiya の saikiMatsu）
 				{ shurui = "JoninKieru", jonin = { "KariIchiyaInori" }, kemuri = "Tojo" },
 				-- 雨でも雨乞い失敗でも、平野の柵 3 つを開ける（#406。6 段の雨中の突破。雨なしの決戦も 6 段から先へ進める）
 				{ shurui = "MonAkeru", mon = "SakuMonNishi" },
@@ -1941,6 +1974,9 @@ definitions.Iga4 = {
 					narabi = { { speaker = "KariSakuyaRen", hyojo = "Odoroki", id = "Iga4TsuigekiSakuya", at = 1 } },
 				},
 				{ shurui = "JoninKieru", jonin = { "KariKohakuUra" }, kemuri = "Tojo" },
+				-- 狐白のほかの敵将は、孫市を守りに雑賀の本陣へ集まる（本人 2026-12-28。柵と山を落とされた将は、最後に残る
+				-- 絵巻蔵に再出撃して、そこにとどまっていた）。この後に再出撃する将も同じ
+				{ shurui = "TaiIdo", butai = IGA4_ATSUMARU, kyoten = "SaikaHonjin" },
 			},
 		},
 		-- 10 決着（#415）: 孫市（敵軍の首領）を倒す → 勝ち。雨を止める（雲が切れて西日。景色は勝った後の姿へ進む。雨の無い
@@ -2927,6 +2963,24 @@ function Dankai.sudeniOf(state: State, danId: string): boolean
 	return false
 end
 
+-- 耐える段の条件 joken の攻めて来る将を倒し切ったか（欄 joninList の全員を撃破し、欄 nokoriList の誰も戦場に立っていない）。
+-- 欄の無い段は false。段の番が来たのと同じ評価では、この段で出る将がまだ戦場に出ていないので、joninList は「今いない」でなく
+-- 撃破の記録で見る
+local function taoshikittaKa(state: State, joken: Joken, tatteiru: ((jonin: string) -> boolean)?): boolean
+	local list = joken.joninList or {}
+	for _, id in list do
+		if not state.gekiha[id] then
+			return false
+		end
+	end
+	for _, id in joken.nokoriList or {} do
+		if tatteiru and tatteiru(id) then
+			return false
+		end
+	end
+	return #list > 0
+end
+
 -- 済んだ段を進める。totatsu は、今の番が到達の段のときに、出撃メンバーの誰かが半径の中にいるか（totatsuOf の拠点で
 -- 呼ぶ側が調べる。到達の段でなければ false でよい）。1回の呼び出しで到達を使うのは、呼んだときの番の段だけ
 -- （続けて番の来た到達の段を、前の段の位置のまま済ませない）。
@@ -2940,7 +2994,15 @@ end
 -- taoreteiru は、将（キャラクター ID）が今、倒れているかを返す関数（呼ぶ側が戦場の将から引く。#405 の PM判断 2026-12-08
 -- 09:10）。渡すと、耐える段の番で守る将が今倒れていれば、その評価で失敗として進める（番が来た時にもう倒れていた将。
 -- 番が来たのと同じ呼び出しでも。秒を待たない）。渡さない呼び出しは、今までどおり番の間の撃破（okiru）だけを見る
-function Dankai.susumu(state: State, totatsu: boolean, now: number?, taoreteiru: ((jonin: string) -> boolean)?): Kekka
+-- tatteiru は、将が今、戦場に立っているかを返す関数（耐える段の欄 nokoriList の将を見る。まだ出ていない将は false）。渡さなければ
+-- 立っていないと見る
+function Dankai.susumu(
+	state: State,
+	totatsu: boolean,
+	now: number?,
+	taoreteiru: ((jonin: string) -> boolean)?,
+	tatteiru: ((jonin: string) -> boolean)?
+): Kekka
 	local teigi = definitions[state.stageId]
 	local sunda = {}
 	local kyuchiOkosu = {}
@@ -2962,7 +3024,9 @@ function Dankai.susumu(state: State, totatsu: boolean, now: number?, taoreteiru:
 			elseif taoreteiru and mamoru and taoreteiru(mamoru) then
 				state.taoreta[dan.id] = true
 				jikanGire = true
-			elseif not (byo and now and banAt and now - banAt >= byo) then
+			elseif
+				not (byo and now and banAt and now - banAt >= byo) and not taoshikittaKa(state, dan.joken, tatteiru)
+			then
 				break
 			end
 		elseif
@@ -3415,6 +3479,17 @@ function Dankai.check(
 				if joken.kyoten ~= nil and not kyoten[joken.kyoten] then
 					table.insert(problems, `{stageId} の段 {dan.id} の拠点 {joken.kyoten} が配置に無い`)
 				end
+				-- 倒し切ったら済む将の欄: どちらも配置の部隊の上忍
+				for _, list in { joken.joninList or {}, joken.nokoriList or {} } do
+					for _, id in list do
+						if not jonin[id] then
+							table.insert(
+								problems,
+								`{stageId} の段 {dan.id} の攻めて来る将 {id} が配置の部隊の上忍に無い`
+							)
+						end
+					end
+				end
 				if dan.seigenByo ~= nil then
 					table.insert(
 						problems,
@@ -3464,6 +3539,12 @@ function Dankai.check(
 				end
 			else
 				table.insert(problems, `{stageId} の段 {dan.id} の条件 {tostring(joken.shurui)} は無い`)
+			end
+			if joken.nokoriList ~= nil and (joken.shurui ~= "Taeru" or #(joken.joninList or {}) == 0) then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の残る将の欄（nokoriList）は、耐える条件に joninList と一緒に書く`
+				)
 			end
 			if joken.byo ~= nil and joken.shurui ~= "Taeru" and joken.shurui ~= "TaiTochaku" then
 				table.insert(

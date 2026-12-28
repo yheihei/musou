@@ -461,6 +461,12 @@ local function taoreteiru(id: string): boolean
 	return jonin ~= nil and Jonin.isDefeated(jonin)
 end
 
+-- 将 id が今、戦場に立っているか（Dankai.susumu の tatteiru。耐える段の欄 nokoriList）。まだ着いていない将と、いない将は false
+local function tatteiru(id: string): boolean
+	local jonin = JoninService.get(id)
+	return jonin ~= nil and not Jonin.isDefeated(jonin) and not JoninService.isTochakuMachi(id)
+end
+
 -- 隊の到着の段（TaiTochaku。#657）で見る、軍団の今の様子。将が今率いている部隊（再編で ID が変わっていてもよい）か、立っている
 -- 将が、拠点 kyotenId の範囲の中にいれば着いている。本陣から将へ走る増援の部隊は見ない（出た所が着く拠点のことがある）。
 -- 囲まれている将の隊（窮地で足を止めた隊）も見ない（将が戦場に残っているのに、合流した増援の位置で着いたことにしない）
@@ -908,7 +914,7 @@ local function hyoka(kyosei: boolean?, shippai: boolean?)
 	-- 時刻を渡して、制限時間のある段（段の欄 seigenByo。#399）の秒を数える。時間切れで進んだ段も済んだ段として効果を起こす
 	local kekka = if kyosei
 		then Dankai.tobasu(current, shippai)
-		else Dankai.susumu(current, totatsu(current), os.clock(), taoreteiru)
+		else Dankai.susumu(current, totatsu(current), os.clock(), taoreteiru, tatteiru)
 	for _, id in kekka.sunda do
 		if table.find(kekka.shippai, id) then
 			-- 制限時間のある段は時間切れ、耐える段は将が倒れた（#405）

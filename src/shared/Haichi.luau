@@ -145,6 +145,9 @@ export type Butai = {
 	-- 本陣に一番近い所、無ければ安全な本陣。Gundan.saikisakiOf）。戻った後の方針は変えない。上忍の部隊にだけ書ける。
 	-- 省くと今までどおり
 	saikiSaki: { string }?,
+	-- 率いる上忍の再起を待たせる将のキャラクター ID（本人 2026-12-28「イチヤも再出撃してほしい」）。その将が戦場に立っている
+	-- 間は再起しない（同じ人物が別の出会いの ID で戦っている間に、2 人並べない）。上忍の部隊にだけ書ける。省くと待たない
+	saikiMatsu: string?,
 	-- 率いる上忍が追う境界（#159 の PM判断 2026-11-20 15:45「E7-only boss pursuit boundary at the E6/E7 approach」。計算は
 	-- OiKyokai.luau、値は Config.luau の Kata 節の OiKyokai）。moto の拠点の中心から saki の拠点の中心へ向かう軸の上で、射影した
 	-- 距離が Deru を超えたプレイヤーを、この部隊の上忍の個体は狙う相手の候補から外す（Modoru を下回るまで外したまま）。saki の
@@ -2135,13 +2138,14 @@ local function iga4Boei(id: string, gun: Gun.Gun, jonin: string?, kyoten: string
 	return { id = id, gun = gun, jonin = jonin, hoshin = "Boei", kyoten = kyoten }
 end
 
--- 伊賀4 の持ち場を行き来する将の部隊（#452。部隊 ID・将・行き来する拠点の並び。配置の拠点は並びの先頭）。再起しない（#505。
--- 伝令のイチヤは最後の祈りの始めに柵から消えて、祭壇へ鉄砲隊を率いて来る（別の出会いの KariIchiyaInori）。倒したイチヤは伝令に
--- 戻らず、消えた後に柵へ再起して 2 人にならない）
-local function iga4Ikiki(id: string, jonin: string, ikiki: { string }): Butai
+-- 伊賀4 の持ち場を行き来する将の部隊（#452。部隊 ID・将・行き来する拠点の並び・再起を待たせる将。配置の拠点は並びの先頭）。
+-- 伝令のイチヤは最後の祈りの始めに柵から消えて、祭壇へ鉄砲隊を率いて来る（#505。別の出会いの KariIchiyaInori）。祭壇のイチヤが
+-- 倒れるか退くまでは再起を待ち（2 人にならない）、その後は並びの拠点から、ほかの将と同じ決まりで再出撃する（本人 2026-12-28）
+local function iga4Ikiki(id: string, jonin: string, ikiki: { string }, saikiMatsu: string): Butai
 	local butai = iga4Boei(id, "Tekigun", jonin, ikiki[1])
 	butai.ikiki = ikiki
-	butai.saikiNashi = true
+	butai.saikiSaki = ikiki
+	butai.saikiMatsu = saikiMatsu
 	return butai
 end
 
@@ -2360,11 +2364,19 @@ definitions.Iga4 = {
 		iga4Boei("TekiMagoichi", "Tekigun", nil, "SaikaHonjin"),
 		-- 名前つきの将 6 人（副将の狐白 = 狐白の陣、弁天 = 中の柵（#501。柵が開くと立ちはだかる）、凪紗 = 東の麓、イチヤ = 中の柵、久遠 = 尾根口（#500。久遠の伏兵の罠の主。下）、
 		-- 瀬織 = 西の火薬蔵）。拠点の防衛
-		iga4Boei("TekiKohaku", "Tekigun", "KariKohakuSai", "KohakuJin"),
+		-- 狐白は 8 段が済むまで倒せず、済んだ時に陣から消える（JoninKieru）。再起させると、45 秒後に絵巻蔵へ 2 人目の狐白が出る
+		{
+			id = "TekiKohaku",
+			gun = "Tekigun",
+			jonin = "KariKohakuSai",
+			hoshin = "Boei",
+			kyoten = "KohakuJin",
+			saikiNashi = true,
+		},
 		iga4Boei("TekiBenten", "Tekigun", "KariBenten", "SakuNaka"),
 		iga4Boei("TekiNagisa", "Tekigun", "KariNagisa", "HigashiFumoto"),
 		-- イチヤは中の柵と本山の鉄砲櫓の間を行き来する伝令（#452。着くたびに援軍の門が 1 回補充する）
-		iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" }),
+		iga4Ikiki("TekiIchiya", "KariIchiya", { "SakuNaka", "Yagura" }, "KariIchiyaInori"),
 		-- 久遠は久遠の伏兵の罠の主（#500。Dankai.luau の Iga4 の kyuchi の nushi）。待つ部隊で、3 段の窮地が最初に発動した時に
 		-- 伏兵の場所へ出る（段の効果には書かない）。所属は尾根口の防衛
 		{ id = "TekiKuon", gun = "Tekigun", jonin = "KariKuon", hoshin = "Boei", kyoten = "OneGuchi", machi = true },
@@ -3450,6 +3462,20 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 					table.insert(problems, `部隊 {butai.id} の再起先の候補に拠点 {id} が 2 回ある`)
 				end
 				sakiAtta[id] = true
+			end
+		end
+		-- 再起を待たせる将は、同じ配置のほかの部隊の上忍（別の将を待つ欄なので、自分は書けない）
+		local saikiMatsu = butai.saikiMatsu
+		if saikiMatsu then
+			local iru = false
+			for _, other in haichi.butai do
+				iru = iru or (other.id ~= butai.id and other.jonin == saikiMatsu)
+			end
+			if not butai.jonin or not iru then
+				table.insert(
+					problems,
+					`部隊 {butai.id} の再起を待たせる将 {saikiMatsu} が、ほかの部隊の上忍に無い`
+				)
 			end
 		end
 		local oiKyokai = butai.oiKyokai

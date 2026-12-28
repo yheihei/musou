@@ -434,6 +434,8 @@ export type Gundan = {
 	-- 再起先の候補の拠点 ID の並び（Haichi.luau の部隊の saikiSaki。#366）。再起先を選ぶ時に saikisakiOf へ渡す。nil なら
 	-- 今までどおりの選び方
 	saikiSaki: { string }?,
+	-- 再起を待たせる将（Haichi.luau の部隊の saikiMatsu）。その将が戦場に立っている間は、GundanService が再起させない
+	saikiMatsu: string?,
 	-- 上忍が撃破されたら、残った兵が敗走する軍団か（#212 の無限の追手。setGekihaHaiso・dashinaosu が付ける）。撃破の時に
 	-- 呼ぶ側（GundanService）が軍団の部隊を敗走で外すので、軍団はその場で退場し、同じ ID で出し直せる。予備兵も
 	-- 再起させない軍団と同じく損耗にする（gekiha）
@@ -482,6 +484,8 @@ export type AddSpec = {
 	-- 再起してよい回数の上限と、再起先の候補の拠点 ID の並び（上忍の軍団でだけ使う。省くと今までどおり。#366）
 	saikiKaisu: number?,
 	saikiSaki: { string }?,
+	-- 再起を待たせる将（上忍の軍団でだけ使う。省くと待たない）
+	saikiMatsu: string?,
 }
 
 -- 首領のキャラクター ID。軍で引く。首領のいない軍は nil
@@ -762,6 +766,7 @@ function Gundan.add(state: State, spec: AddSpec): (Gundan?, string?)
 		saikiNashi = if spec.kind == "Jonin" and spec.saikiNashi then true else nil,
 		saikiKaisu = if spec.kind == "Jonin" and spec.saikiKaisu then count(spec.saikiKaisu) else nil,
 		saikiSaki = if spec.kind == "Jonin" and spec.saikiSaki then table.clone(spec.saikiSaki) else nil,
+		saikiMatsu = if spec.kind == "Jonin" then spec.saikiMatsu else nil,
 		saihenCount = 0,
 	}
 	state.gundan[spec.id] = gundan
@@ -836,6 +841,7 @@ local function joninSpecOf(stageId: string, butai: Haichi.Butai, heisu: number, 
 		saikiNashi = butai.saikiNashi or (butai.gun == "Tekigun" and Stages.tekiSaikiNashiKa(stageId)),
 		saikiKaisu = butai.saikiKaisu,
 		saikiSaki = butai.saikiSaki,
+		saikiMatsu = butai.saikiMatsu,
 	}
 end
 
