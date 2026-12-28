@@ -150,7 +150,7 @@ uvx --offline --from mlx-whisper python $S/koe_yomi.py $P/work/media_new.mp4
 本人が投稿と時刻を頼んだときだけ予約する。動画だけの頼みなら、作って見せるところで止める。
 
 1. **時刻の被りを見る。** 予定タスクの一覧と、X の予約一覧（内蔵ブラウザで `https://x.com/compose/post/unsent/scheduled`。読むだけ）。被ったら本人の言葉（「ずらしてね」など）に従い、無ければ聞く
-2. **本文を書く。** `$P/post/text.txt`。1 行目は、本人を知らない人の手が止まる一言（「このちっちゃいパンダ、奥義がダイナミックすぎるw🐼」）。2 段目で何のゲームの何かを言う（「Robloxで作ってるCryptoNinja 1000 Slash、開発中の「甲賀編」の……」）。リンクは書かない（ゲームのリンクはリプに自動で付く）。280 を超えてよい。`~/Documents/yhei/.agents/skills/post-x/SKILL.md` の「2. 出す前の確認」を通す
+2. **本文を書く。** `$P/post/text.txt`。1 行目は、本人を知らない人の手が止まる一言（「このちっちゃいパンダ、奥義がダイナミックすぎるw🐼」）。2 段目で何のゲームの何かを言う（「Robloxで作ってるCryptoNinja 1000 Slash、開発中の「甲賀編」の……」）。リンクは本文にもリプにも付けない（本人 2026-12-28）。280 を超えてよい。`~/Documents/yhei/.agents/skills/post-x/SKILL.md` の「2. 出す前の確認」を通す
 3. **動画を写して予行する。** 投稿はされない
 
    ```bash
@@ -158,7 +158,7 @@ uvx --offline --from mlx-whisper python $S/koe_yomi.py $P/work/media_new.mp4
    python3 -I ~/Movies/Musou/daily_x/post_daily.py $P/post --at HH:MM --dry-run
    ```
 
-4. **1 回きりの予定タスクを作る。** 名前は `x-post-musou-<題>-<日付>`、投稿の 5 分前に起動。中身は `~/.claude/scheduled-tasks/x-post-musou-nemu-shaoran-20261225/SKILL.md` を写し、日時・フォルダ・本人の言葉・release と台帳の行を替える。`HOLD` で止まる、30 分過ぎたら出さない、`result.json` で二重に出さない、の 3 つは残す
+4. **1 回きりの予定タスクを作る。** 名前は `x-post-musou-<題>-<日付>`、投稿の 5 分前に起動。中身は `~/.claude/scheduled-tasks/x-post-musou-nemu-shaoran-20261225/SKILL.md` を写し、日時・フォルダ・本人の言葉・release と台帳の行を替える。`HOLD` で止まる、30 分過ぎたら出さない、`result.json` で二重に出さない、の 3 つは残す。写し元にある「自分へのリプでゲームのリンクを付ける」「リプのリンクが付いたかを報告する」は落とす
 5. **記録を書く。** `~/Documents/yhei/tweet/release/<日付>_<時刻>_musou_<題>.md`。形は `20261225_0530_musou_nemu_shaoran.md` にそろえる（素材・声・曲・本人の指示・KPI宣言・本文・検品）
 6. **報告する。** 動画と本文、頼みをどう読んだか、耳で聞いていないこと、使った声の回数。止め方は `$P/post/HOLD` を置くこと。予定の時刻に Mac が起きていてアプリが開いている必要があること。予定タスクを作った結果に許可モードの注意が出たら、それも伝える
 
