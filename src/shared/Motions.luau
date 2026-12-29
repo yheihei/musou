@@ -989,13 +989,10 @@ do
 	-- 持たずに剣を振ることになるので、拳と蹴りと手で放つ動きを流す。判定の形と時間は Config の Kata 節のまま
 	Motions.BoneKata = {
 		Hayate = {
-			-- 前蹴り。踏み込みから右足を前へ伸ばして当て（0.6）、足を戻して立つまで
-			Kesagiri = { id = s.ChargeKogeki[1], source = meshy(206, 0.1, 1.4, nil, { 0.6 }) }, -- id206
-			-- 連打。構えから左（0.62）・右（0.88）と打ち、続く左を挟んで締めの右の突き（1.37）で吹き飛ばし、構えに戻るまで
-			Renzan = { id = s.ChargeKogeki[6], source = meshy(200, 0.2, 1.9, nil, { 0.62, 0.88, 1.37 }) }, -- id200
 			-- 手で投げる。左足を踏み出して腕を頭の上へ振りかぶり、手を離し（1.58。手が一番前に出る所）、振り抜いて両足で立ち腕が下りるまで
 			Shurikenuchi = { id = s.Attack[3], source = meshy(393, 1, 3.1, nil, { 1.58 }) }, -- id393
-			-- チャージの Senpu・Daichiwari・Shogekiha は項目を置かず、人物ごとの骨の動き（Ugoki.luau の UgokiHayate。#572）で動かす
+			-- 前蹴りと連打（Kesagiri・Renzan。#689）とチャージの Senpu・Daichiwari・Shogekiha（#572）は項目を置かず、人物ごとの骨の動き（Ugoki.luau の
+			-- UgokiHayate）で動かす
 		},
 		-- カルマ（#108 の PM判断 2026-11-02 23:00）。左手に鎌、右手に分銅。薙ぎ（KarmaNage）と回し（KarmaMawashi）と瞳術（KarmaHitomi）と
 		-- 無双（KarmaMusou）は項目を置かず、待機のまま KusariController が腕と胸と頭の骨を書く（2026-11-03 10:00 の PM判断で、薙ぎの投げと

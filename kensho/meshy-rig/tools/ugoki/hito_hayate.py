@@ -10,6 +10,7 @@
 
 from hito import DEFAULTS, K, P, Clip
 from hito_fumikomi import aida
+from hito_hayate_tsujo import tsujo
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
 SAGE = ((0, -1, 0.3), (-0.3, -0.3, -0.9))  # 下げて軽く握った拳
@@ -333,4 +334,4 @@ def hayate(h):
         ashi(2.396),
     ], memo="ハヤテの衝撃波（Shogekiha）。腰を深く落として上体を右へひねり、両の掌を右の腰へ引いて溜める。左足を踏み出し、腰から返して両の掌を前へ押し放つ。押し込んだまま保ち、掌を引いて立つ")
 
-    return [senpu, daichiwari, shogekiha]
+    return [*tsujo(h), senpu, daichiwari, shogekiha]

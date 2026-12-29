@@ -11,7 +11,7 @@ from hito import Hito
 from hito_fumikomi import SUSUMI
 from hito_nameraka import BONES, kakudo, modosu
 from hito_tezukuri import FPS, Tezukuri
-from rig import add, length, qaxis, qmul, qnorm, qrot, qslerp, sub
+from rig import add, cross, dot, length, mul, norm, qaxis, qmul, qnorm, qrot, qslerp, sub
 from solve import Curve, Solver
 
 # 攻撃の速さが 1.2 倍の将で測った SUSUMI を、画面の秒へ戻す割合
@@ -19,6 +19,13 @@ SUSUMI_HAYASA = 1.2
 # 公開したクリップの腰の移動の、1 スタッドへの倍率（刃の Model.Scale）
 KOUKAI_SHAKUDO = 1 / 34
 ASHI = ("UpLeg", "Leg", "Foot", "ToeBase")
+
+
+def _mawasu(a, b):
+    """向き a を向き b へ、一番短く回す回転"""
+    a, b = norm(a), norm(b)
+    c = cross(a, b)
+    return qnorm((c[0], c[1], c[2], 1.0 + dot(a, b)))
 
 
 class Utsushi(Tezukuri):
@@ -77,6 +84,26 @@ class Utsushi(Tezukuri):
         """足 pre（lf・rf）を元のクリップのまま動かすか"""
         return not self.fumi or pre[0] not in self.fumi
 
+    def oroshi(self, pre, t):
+        """元のクリップのままの足の、着く所をずらす長さ（無ければ None）"""
+        return None
+
+    def _orosu(self, side, hip, ankle, moto_world, moto_pos, world):
+        """足首を ankle へ移す。膝の向きと足の向きは元のクリップのまま（_leg は膝の向きを決め直すので、途中から使うと脚が回る）"""
+        momo, sune = f"{side}UpLeg", f"{side}Leg"
+        rig = self.solver.rig
+        a, b = rig.thigh[side], rig.shin[side]
+        muki = sub(ankle, hip)
+        d = min(length(muki), (a + b) * 0.999)
+        n = norm(muki)
+        hiza0 = sub(moto_pos[sune], moto_pos[momo])
+        yoko = sub(hiza0, mul(n, dot(hiza0, n)))
+        x = (a * a - b * b + d * d) / (2 * d)
+        hiza = add(mul(n, x), mul(norm(yoko), math.sqrt(max(0.0, a * a - x * x))))
+        sune0 = sub(moto_pos[f"{side}Foot"], moto_pos[sune])
+        world[momo] = qmul(_mawasu(hiza0, hiza), moto_world[momo])
+        world[sune] = qmul(_mawasu(sune0, sub(mul(n, d), hiza)), moto_world[sune])
+
     def _motomeru(self, t):
         c = {"hy": 0.0, "t": t}
         for pre in ("lf", "rf"):
@@ -94,7 +121,10 @@ class Utsushi(Tezukuri):
             if self.moto_ka(pre):
                 # 元のクリップのままの足。腰を下げた分だけ脚を曲げ直す
                 hip = add(hips, qrot(world["Hips"], rig.bones[f"{side}UpLeg"]["t"]))
-                if c["hy"]:
+                zure = self.oroshi(pre, c["t"])
+                if zure:
+                    self._orosu(side, hip, add(moto_pos[foot], zure), moto_world, moto_pos, world)
+                elif c["hy"]:
                     self.solver._leg(side, hip, moto_pos[foot], moto_world[foot], c[pre + "y"], world, world["Hips"])
                     world[toe] = moto_world[toe]
                 continue
@@ -148,6 +178,9 @@ class UtsushiKoukai(Utsushi):
         self.solver, self._sage, self._oboe = Solver(rig, None), None, {}
         hajime, owari, utsu = kukan
         self._toki = [(0.0, hajime), (self.utsu, utsu), (self.length, owari)]
+        self._yomu(path)
+
+    def _yomu(self, path):
         self._koma = []
         with open(path) as f:
             for line in f:
@@ -177,3 +210,39 @@ class UtsushiKoukai(Utsushi):
             zure = (0.0, (p[1] + (q[1] - p[1]) * w) * KOUKAI_SHAKUDO * self.stud, 0.0)
             self._oboe[k] = (qs, zure, *modosu(rig, qs, add(rig.rest_pos["Hips"], zure)))
         return self._oboe[k]
+
+
+class UtsushiKata(UtsushiKoukai):
+    """公開したクリップを流していた将の型を写す。kata は (当たる秒の並び, 長さ, 1 回の当たりごとの踏み込み) で、秒は攻撃の速さ hayasa で割る前。
+    kukan は Motions.luau の MeshySources の区間 (from, to, 打つ秒の並び)。hajime は待機の足。oroshi は、元のまま動かす足（蹴り足など）を下ろす所
+    {"r": (ずらし始める秒, 着く秒, 左右, 前後)}。着いた後はそこに残す。susumi_ma は体が前へ進む間（当たる秒から。省くと SUSUMI）"""
+
+    def __init__(self, name, path, rig, kata, kukan, hayasa, stud, fumi=None, hajime=None, oroshi=None, susumi_ma=None, memo=""):
+        utsu, nagasa, self.fumikomi = kata
+        self._oroshi = oroshi or {}
+        self._ma = susumi_ma or tuple(x * hayasa / SUSUMI_HAYASA for x in SUSUMI)
+        self.name, self.memo, self.tsunagu, self.hayasa = name, memo, False, hayasa
+        self.length, self.utsu = nagasa, list(utsu) if len(utsu) > 1 else utsu[0]
+        self.fps, self.loop, self.furi, self.de = 60, False, None, None
+        self.stud, self.fumi, self.hajime, self.mae = stud, fumi, hajime, None
+        self.solver, self._sage, self._oboe = Solver(rig, None), None, {}
+        self._utsu = list(utsu)
+        self._toki = [(0.0, kukan[0]), *zip(utsu, kukan[2]), (self.length, kukan[1])]
+        self._yomu(path)
+
+    def susumi(self, t):
+        out = 0.0
+        for u in self._utsu:
+            t0, t1 = u + self._ma[0], u + self._ma[1]
+            out += self.fumikomi * self.stud * max(0.0, min(1.0, (t - t0) / (t1 - t0)))
+        return out
+
+    def oroshi(self, pre, t):
+        if pre[0] not in self._oroshi or t <= self._oroshi[pre[0]][0]:
+            return None
+        t0, t1, x, z = self._oroshi[pre[0]]
+        rig, st = self.solver.rig, self.stud
+        toe, koshi = self.utsusu(t)[3]["LeftToeBase" if pre == "lf" else "RightToeBase"], rig.rest_pos["Hips"]
+        w = min(1.0, (t - t0) / (t1 - t0))
+        w = w * w * (3 - 2 * w)
+        return ((koshi[0] + x * st - toe[0]) * w, 0.0, (koshi[2] + z * st - toe[2]) * w)

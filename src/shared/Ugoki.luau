@@ -447,6 +447,9 @@ Ugoki.KATA = {
 	AtozaJiwari = "AtozaJiwari",
 	AtozaShogeki = "AtozaShogeki",
 	-- ハヤテは上忍・首領の共通の型を出す。共通の型 ID でも、動きを持つ人物（HYO に同じ名前の動きのある人物）にだけ効く
+	-- 前蹴りと連打（#689）は、公開したクリップの写しで、足だけ組み直した
+	Kesagiri = "Kesagiri",
+	Renzan = "Renzan",
 	Senpu = "Senpu",
 	Daichiwari = "Daichiwari",
 	Shogekiha = "Shogekiha",
