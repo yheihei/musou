@@ -1695,7 +1695,7 @@ def solve(name):
     if name in NAMERAKA:
         import hakaru
 
-        nameraka_ni(name, hito, clips, hakaru.stud_of(SOSA[name][0] if name in SOSA else name))
+        nameraka_ni(name, hito, [c for c in clips if not hasattr(c, "yaku")], hakaru.stud_of(SOSA[name][0] if name in SOSA else name))
     for clip in clips:
         if FPS % clip.fps != 0:
             raise ValueError(f"{name} {clip.name}: fps は {FPS} を割り切る数")

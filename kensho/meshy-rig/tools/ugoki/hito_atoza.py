@@ -18,6 +18,7 @@ import hakaru
 from hito import DEFAULTS, GROUPS, K, P, Clip
 from hito_clips import ken
 from hito_fumikomi import aida
+from hito_kanabo import tsujo
 
 # 両手で握る時の、右手首から左手首までの柄の上の間（スタッド）
 NIGIRI_AIDA = 0.2
@@ -241,4 +242,4 @@ def atoza(h):
         ashi(2.64),
     ], memo="アトザのチャージ（AtozaShogeki）。衝撃。右へひねって棍棒を両手で右の肩の上の後ろへ振りかぶって溜め、左足を大きく踏み出して前の地面へまっすぐ打ち下ろす。棍棒を地面に着けたまま前へ押し出し、倒れ込んで走る衝撃を見送る")
 
-    return [jiwari, shogeki]
+    return [*tsujo(h, "Atoza"), jiwari, shogeki]

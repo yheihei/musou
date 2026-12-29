@@ -48,6 +48,8 @@ def dan_of(bukishu, dan, kodo="Attack"):
 
 
 class Tezukuri:
+    hajime = None
+
     """moto は solve.py の Clip。dan は dan_of の表、stud は 1 スタッドに当たる GLB の長さ。mae は前の段（足の始めを、その終わりから続ける）"""
 
     def __init__(self, name, moto, solver, dan, stud, fumi=None, mae=None, tsunagu=False, memo=""):
@@ -74,6 +76,10 @@ class Tezukuri:
         c = self.moto.channels_at(self._curves, t * self.bai)
         return c[pre + "x"], c[pre + "z"] + c[pre + "w"] - self.moto.root_z(t * self.bai), c[pre + "u"], c[pre + "y"], c[pre + "p"]
 
+    def koshi_z(self, t):
+        """腰の、休息の姿からの前後のずれ（GLB の長さ）"""
+        return self.moto.channels_at(self._curves, t * self.bai)["hz"]
+
     def ashi(self, t, pre):
         """足の、体から見た (左右, 前後, 高さ, 向き, 踵)"""
         if not self.fumi:
@@ -81,7 +87,14 @@ class Tezukuri:
         rig, st = self.solver.rig, self.stud
         side = "Left" if pre == "lf" else "Right"
         toe, koshi = rig.rest_pos[f"{side}ToeBase"], rig.rest_pos["Hips"]
-        ax, az, au, muki, _ = self.mae.ashi(self.mae.length, pre) if self.mae else self.moto_no_ashi(0.0, pre)
+        if self.mae:
+            ax, az, au, muki, _ = self.mae.ashi(self.mae.length, pre)
+        elif self.hajime:
+            # 待機の足（左右・前後・向き。腰の休息の真下から）で始める
+            x, z, muki = self.hajime[pre[0]]
+            ax, az, au = koshi[0] + x * st - toe[0], koshi[2] + z * st - toe[2], 0.0
+        else:
+            ax, az, au, muki, _ = self.moto_no_ashi(0.0, pre)
         muki = (muki + 180.0) % 360.0 - 180.0
         zentai, ima = self.susumi(9.0), self.susumi(t)
         chuu = 0.0
@@ -107,7 +120,7 @@ class Tezukuri:
                 chuu = -(1.0 - s)
                 break
         # 腰の真下から見て、体より後ろに残るほど踵を上げる
-        ushiro = (self.moto.channels_at(self._curves, t * self.bai)["hz"] - (az - ima + toe[2] - koshi[2])) / st
+        ushiro = (self.koshi_z(t) - (az - ima + toe[2] - koshi[2])) / st
         kakato = KAKATO * max(0.0, min(1.0, (ushiro - 0.35) / 0.95))
         if chuu < 0.0:
             kakato = max(kakato * -chuu, KAKATO * 0.5 * -chuu * _takasa.at(min(1.0, w * 1.6)))
@@ -200,9 +213,9 @@ def main():
 
     import hito_clips
 
-    for name in sys.argv[1:] or [n for n in hito_clips.HITO if n in hito_clips.TEZUKURI]:
+    for name in sys.argv[1:] or [*hito_clips.TEZUKURI, "Aun", "Atoza"]:
         _, clips, baked = hito_clips.solve(name)
-        for c in clips:
+        for c in [c for c in clips if hasattr(c, "yaku")]:
             n, u = len(baked[c.name]["pos"]), round(c.utsu * FPS)
             sage = [c.sageru(min(c.length, i / FPS)) / c.stud if c.fumi else 0.0 for i in range(n)]
             nobi = max(c.nobi(c.channels_at(min(c.length, i / FPS))) for i in range(n))

@@ -17,6 +17,7 @@ import math
 from hito import DEFAULTS, K, P, Clip
 from hito_clips import KEN_TAOSHI, SOTO_SHITA, ken, mawaru
 from hito_fumikomi import aida
+from hito_kanabo import tsujo
 from rig import norm, qaxis, qconj, qmul, qrot
 
 # 手の向き（指の向き, 掌の向く向き）。o 外・u 上・f 前
@@ -199,4 +200,4 @@ def aun(h):
         "左足を体の真下へ踏み込んで軸にし、腰 → 胸 → 腕の順に解いて棍棒を腰の高さで水平に払い、右足を浮かせてひと回りする。"
         "棍棒に引かれて上体が左へ流れ、左足を踏み直して担ぎ直す",
     )
-    return [senpu]
+    return [*tsujo(h, "Aun"), senpu]

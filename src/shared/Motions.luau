@@ -1044,25 +1044,13 @@ do
 	-- 担ぎ上げ切ったコマから判定の時刻に打つコマへ等速で振る（kensho/meshy-rig/tools/ugoki/kanaoni.py のキー）。新しい公開はない
 	local z = Motions.BoneBukishu.Zanbato
 	Motions.BoneKata.Aun = {
-		-- 右の後ろへ引き絞り（0.36）、右から左へ払い（0.5）、振り抜く（0.7）
-		AunHarai = kata(z.Attack[1], 1201, 0, 1.05, 0.36, { 0.5 }, 0.7),
-		-- 引き戻し（0.3）、左から右へ返し（0.375）、振り抜く（0.6）
-		AunKaeshi = kata(z.Attack[2], 1202, 0, 0.875, 0.3, { 0.375 }, 0.6),
-		-- 頭の上へ担ぎ上げ（0.4）、棍棒の先が地面に届くコマで叩きつけ（0.54）、止まる（0.8）
-		AunTataki = kata(z.Attack[3], 1203, 0, 1.1, 0.4, { 0.54 }, 0.8),
-		-- チャージ（AunSenpu）は項目を置かず、人物ごとの骨の動き（Ugoki.luau の UgokiAun。#572）で動かす
+		-- 通常の 3 段（#689）とチャージ（AunSenpu。#572）は項目を置かず、人物ごとの骨の動き（Ugoki.luau の UgokiAun）で動かす
 		-- ゆっくり担ぎ上げ（0.8）、棍棒の先が地面に届くコマで叩き（0.94）、深く沈んで止まる（1）。大きな体のまま後隙の間に起きる
 		AunKyojin = kata(z.ChargeKogeki[6], 1216, 0, 2, 0.8, { 0.94 }, 1),
 	}
 	-- アトザの棍棒（#108）。アウンと同じく金鬼の牛刀のクリップで、新しい公開はない
 	Motions.BoneKata.Atoza = {
-		-- 深く引き絞り（0.58）、踏み込んで払い（0.65）、振り抜く（0.95）
-		AtozaHarai = kata(z.ChargeKogeki[1], 1211, 0, 1.4, 0.58, { 0.65 }, 0.84),
-		-- 屈んで溜め（0.42）、床から振り上げ（0.5）、頭の上まで（0.82）
-		AtozaKachiage = kata(z.ChargeKogeki[2], 1212, 0, 1.3125, 0.42, { 0.5 }, 0.66),
-		-- 跳んで担ぎ（0.5）、棍棒の先が地面に届くコマで叩き下ろし（0.62）、沈んで止まる（1）
-		AtozaTataki = kata(z.Attack[6], 1206, 0, 1.6, 0.5, { 0.62 }, 1),
-		-- チャージ（AtozaJiwari・AtozaShogeki）は項目を置かず、人物ごとの骨の動き（Ugoki.luau の UgokiAtoza。#572）で動かす
+		-- 通常の 3 段（#689）とチャージ（AtozaJiwari・AtozaShogeki。#572）は項目を置かず、人物ごとの骨の動き（Ugoki.luau の UgokiAtoza）で動かす
 		-- ゆっくり担ぎ上げ（0.8）、最初の輪の時刻に棍棒の先が地面に届き（0.94）、深く沈んだまま輪が広がるのを待つ（1）。判定は3回でも打つコマは1回
 		AtozaOmagatoki = kata(z.ChargeKogeki[6], 1216, 0, 2, 0.8, { 0.94 }, 1),
 	}

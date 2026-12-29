@@ -162,6 +162,8 @@ def hakaru_clip(name, rig, hito, clip, baked, sc):
 
 def hitori(name):
     rig, clips, baked = H.solve(name)
+    # 手で作ったクリップを焼いた動きは、形が違うので hito_tezukuri.py で点検する
+    clips = [c for c in clips if not hasattr(c, "yaku")]
     sc = 1.0 / (hakaru.stud_of(name) if name in H.RIG_OF and name not in H.SOSA and name not in H.TAME and name not in H.SHIBAI else hakaru.stud_of(moto_of(name))) if moto_of(name) else 1.0 / 34.0
     hito = Hito(rig)
     by = {c.name: c for c in clips}
@@ -238,7 +240,6 @@ def main():
             opt[a] = True
         else:
             args.append(a)
-    # 手で作ったクリップを焼いた人物は、形が違うので hito_tezukuri.py で点検する
     names = args or [n for n in H.HITO if n not in H.TEZUKURI]
     kekka = {}
     with ProcessPoolExecutor(min(8, os.cpu_count() or 4)) as pool:

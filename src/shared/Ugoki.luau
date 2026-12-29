@@ -211,7 +211,7 @@ Ugoki.HYO = {
 	Nemu = UgokiNemu,
 	-- 操作キャラクターのシャオラン（#601）。構えだけ
 	Shaoran = UgokiShaoran,
-	-- 伊賀1 の将（#572。チャージだけ。通常・乱舞・待機は公開したクリップのまま。型は攻撃の速さで秒を割るので Ugoki.BAI で直す）
+	-- 伊賀1 の将（#572。アウンとアトザは通常とチャージ、ハヤテはチャージだけ。乱舞・待機は公開したクリップのまま。型は攻撃の速さで秒を割るので Ugoki.BAI で直す）
 	Aun = UgokiAun,
 	Atoza = UgokiAtoza,
 	Hayate = UgokiHayate,
@@ -434,8 +434,14 @@ Ugoki.KATA = {
 	ShinraOtoshi = "ShinraOtoshi",
 	ShinraKayaku = "ShinraKayaku",
 	ShinraRanbu = "ShinraRanbu",
-	-- 伊賀1 の将のチャージ（#572）
+	-- 伊賀1 の将の通常の 3 段（#689。棍棒の振りは金鬼のクリップの写しで、足だけ組み直した）とチャージ（#572）
+	AunHarai = "AunHarai",
+	AunKaeshi = "AunKaeshi",
+	AunTataki = "AunTataki",
 	AunSenpu = "AunSenpu",
+	AtozaHarai = "AtozaHarai",
+	AtozaKachiage = "AtozaKachiage",
+	AtozaTataki = "AtozaTataki",
 	AtozaJiwari = "AtozaJiwari",
 	AtozaShogeki = "AtozaShogeki",
 	-- ハヤテは上忍・首領の共通の型を出す。共通の型 ID でも、動きを持つ人物（HYO に同じ名前の動きのある人物）にだけ効く
