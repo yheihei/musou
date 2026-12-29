@@ -143,8 +143,10 @@ for i, x in list do
 		iu("△", string.format("%.2f %s が共通の歩きのクリップで歩く", x.at, name))
 	end
 	local clip = if s.mei then Ugoki.clipOf(name, s.mei) else nil
+	-- つなぐ動きは、終わりの姿で少しだけ次を待つ（Ugoki.omomiOf）
+	local machi = if clip and clip.tsunagu then Ugoki.TSUNAGI.MACHI else 0
 	local made = if tsugi then tsugi.at else nagasa
-	if clip and not clip.loop and made - x.at > clip.length + 0.01 then
+	if clip and not clip.loop and made - x.at > clip.length + machi + 0.01 then
 		iu(
 			"△",
 			string.format(

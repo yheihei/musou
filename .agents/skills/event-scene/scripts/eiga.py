@@ -206,13 +206,17 @@ def naraberu(ban, video, pts):
 jotai = M.tool("get_studio_state")
 if "Current Studio Mode: Edit" not in jotai:
     sys.exit("Edit ではないので、何もせずに止まる: " + jotai[:80].replace("\n", " "))
-totta, kiroku = [], {}
+totta, kiroku, tomeru = [], {}, True
 signal.alarm(int(75 + A_.dan + A_.matsu + A_.byo))
 try:
     M.tool("start_stop_play", is_start=True)
     time.sleep(7)
-    na = luau("Server", 'return if workspace.DistributedGameTime < 40 then game.Players:GetPlayers()[1].Name else ""').strip()
-    assert na, "自分が始めたテストプレイではない"
+    # start は、ほかの人のテストプレイ中でも成功を返す。始まってからの秒が長ければ自分の回ではないので、触らず、止めもしない
+    byo = luau("Server", 'return string.format("%.1f", workspace.DistributedGameTime)').strip()
+    if byo.replace(".", "", 1).isdigit() and float(byo) > 20:
+        tomeru = False
+        raise SystemExit(f"始まってから {byo} 秒たっている。自分のテストプレイではないので離れる")
+    na = luau("Server", "return game.Players:GetPlayers()[1].Name").strip()
     # 題字の画面を抜ける
     M.tool("user_keyboard_input", datamodel_type="Client", actions=[{"action": "keyPress", "key_code": "Return"}, {"action": "wait", "wait_time_ms": 1000}])
     mado("SelectStage", na, A_.stage)
@@ -268,8 +272,9 @@ try:
             W(doko, shu, luau(doko, HYOJI.replace("@SHU@", shu)))
 finally:
     signal.alarm(0)
-    M.tool("start_stop_play", is_start=False)
-    time.sleep(1)
+    if tomeru:
+        M.tool("start_stop_play", is_start=False)
+        time.sleep(1)
     W(M.tool("get_studio_state")[:40].replace("\n", " "))
 W("カットの変わり目", " ".join("%.2f" % x for x in kiroku["cut"]))
 for k, v in dict(kiroku["ashi"]).items():  # 空の時は [] で返る
