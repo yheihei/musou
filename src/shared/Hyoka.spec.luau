@@ -69,12 +69,22 @@ test("点の合計で S・A・B・C を分ける", function()
 	expect(Hyoka.inOf(kazuOf({ elapsed = 300 }), SETSU)).toBe("C")
 	-- 速 2
 	expect(Hyoka.inOf(kazuOf({ elapsed = 60 }), SETSU)).toBe("B")
-	-- 速 2・傷 1
-	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0 }), SETSU)).toBe("A")
-	-- 速 2・傷 1・武 1
-	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0, gekihasu = 10 }), SETSU)).toBe("A")
+	-- 速 2・将 1
+	expect(Hyoka.inOf(kazuOf({ elapsed = 60, taishosu = 1 }), SETSU)).toBe("A")
+	-- 速 2・将 1・傷 1
+	expect(Hyoka.inOf(kazuOf({ elapsed = 60, taishosu = 1, hidan = 0 }), SETSU)).toBe("A")
 	-- 速 2・傷 1・武 1・将 1
 	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0, gekihasu = 10, taishosu = 1 }), SETSU)).toBe("S")
+end)
+
+test("敵将の出た戦いで 1 人も討ち取らなければ、点が足りても B で止まる", function()
+	-- 速 2・傷 1・武 2（合計は S の境目）
+	local ten = { elapsed = 60, hidan = 0, gekihasu = 20 }
+	expect(Hyoka.inOf(kazuOf(ten), SETSU)).toBe("B")
+	-- 敵将の出ない戦いでは止めない
+	expect(Hyoka.inOf(kazuOf({ elapsed = 60, hidan = 0, gekihasu = 20, deta = 0 }), SETSU)).toBe("S")
+	-- 止めるだけで、点の足りない人を B に上げない
+	expect(Hyoka.inOf(kazuOf({ elapsed = 300 }), SETSU)).toBe("C")
 end)
 
 test("ステージの上書きは、書いた値だけを替える", function()

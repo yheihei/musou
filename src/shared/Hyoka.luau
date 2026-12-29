@@ -9,6 +9,8 @@
 --   合計が体力の最大の何本分か。合計が S・A・B の境目以上でその印、届かなければ C
 -- - 配点は敵将と傷が中心で、強い敵に自分で向かって食らわずに勝った人が S になる（2026-12-29 の本人の指示）。速は Config の
 --   境目を空にしてあり、今は点が付かない
+-- - 敵将の出た戦いで 1 人も討ち取らなかった人は、点が足りても B まで（逃げて味方に任せても、傷が無ければ A になるため。
+--   2026-12-29 の本人の指示）
 -- - 将の数は、自分のとどめで倒した回数。再起した将や出し直した追手をもう一度倒せば、もう一度数える（討ち取りの知らせが出る
 --   回数と同じ）。戦場に出た敵将の数は、同じ将を 1 人と数える
 -- - 評価を付けるのは勝った時だけ。敗北（時間切れを含む）は付けず、数だけを送る。待機中の人・途中で抜けた人・出撃の後に入った人は、
@@ -93,14 +95,16 @@ function Hyoka.tenOf(kazu: Kazu, kijun: Config.HyokaKijun): Ten
 	}
 end
 
--- 評価の印
+-- 評価の印。敵将が出たのに、将の点が 1 つも付かない人は B で止める
 function Hyoka.inOf(kazu: Kazu, kijun: Config.HyokaKijun): In
 	local ten = Hyoka.tenOf(kazu, kijun)
 	local goukei = ten.bu + ten.sho + ten.soku + ten.kizu
-	if goukei >= kijun.S then
-		return "S"
-	elseif goukei >= kijun.A then
-		return "A"
+	if kazu.deta == 0 or ten.sho > 0 then
+		if goukei >= kijun.S then
+			return "S"
+		elseif goukei >= kijun.A then
+			return "A"
+		end
 	end
 	return if goukei >= kijun.B then "B" else "C"
 end
