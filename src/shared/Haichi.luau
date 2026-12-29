@@ -1044,8 +1044,8 @@ local definitions: { [string]: Haichi } = {
 						Te = { x = 590.8, y = 3.7, z = 506.2, lookX = 585.2, lookY = 2.8, lookZ = 509.2 },
 						-- 顔を上げる咲耶
 						SakuyaKao = { x = 587.2, y = 3.5, z = 510.2, lookX = 585, lookY = 3.7, lookZ = 506.9 },
-						-- 届きかけた手が止まる。左の外から、背の右手をつかむ手が入る
-						Tomaru = { x = 590.9, y = 3.2, z = 509.3, lookX = 585, lookY = 2.95, lookZ = 509.6 },
+						-- 届きかけた手が止まる。左の外から、背の右手をつかむ手が入る。左へ振ると、待つ狐白の面が頭から写る
+						Tomaru = { x = 590.9, y = 3.2, z = 509.3, lookX = 585, lookY = 2.95, lookZ = 509.2 },
 						-- 岩爺の正面。肩の後ろに狐の面
 						Tsukamaru = { x = 586.5, y = 3.7, z = 507.7, lookX = 585.35, lookY = 3.65, lookZ = 511.4 },
 						-- 船の上の 3 人

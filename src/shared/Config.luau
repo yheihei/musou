@@ -21410,10 +21410,11 @@ local Config: Config = {
 			-- 門・橋の爆破・鬨の声・強敵の登場（#673〜#675）。本人が聴く前の仮の値。橋と鬨の声は HashiOchi 節の Miseba.Oto の Onryo で鳴らす
 			MonHiraku = 0.7,
 			KyotekiDeru = 0.7,
-			-- イベントシーンの芝居の音（#687）。曲を絞った静かな場面で鳴る。本人が聴く前の仮の値
-			AshiShizuka1 = 0.3,
-			AshiShizuka2 = 0.3,
-			AshiKakekomi = 0.4,
+			-- イベントシーンの芝居の音（#687）。曲を絞った静かな場面で鳴る。足音は目立たない小ささに保つ（本人 2026-12-29）。
+			-- つかむ音と刀の音は、本人が聴く前の仮の値
+			AshiShizuka1 = 0.1,
+			AshiShizuka2 = 0.1,
+			AshiKakekomi = 0.13,
 			UdeTsukamu = 0.6,
 			KatanaSageru = 0.25,
 			-- ロビーの庭の環境音（#338）。音を聞いて合わせる前の仮の値。BGM の邪魔をしないよう、ロビーの曲（Bgm 節の
