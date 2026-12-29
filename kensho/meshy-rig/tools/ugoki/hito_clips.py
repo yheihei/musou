@@ -1597,7 +1597,7 @@ def make_rig(name):
 
 
 # 姿から姿への移りを滑らかにする人物（hito_nameraka.py・hito_ashi.py。2026-12-29 本人の「全キャラ直して」）。値は、人物ごとの外し方:
-# jisa・ashi・tsunagi は、時差・足の運び・段のつなぎを効かせない動きの名前（True で全部）、nozoku は何も効かせない動き（確定した形）。
+# jisa・ashi・tsunagi・tomenai は、時差・足の運び・段のつなぎ・止まりの動きを効かせない動きの名前（True で全部）、nozoku は何も効かせない動き（確定した形）。
 # くり返す動き（構え）には効かせない
 NAMERAKA = {
     mei: {}
@@ -1628,6 +1628,9 @@ for _name, _mei in {
 # 伸び切った脚の膝が急に動く動き。腰を少し落として直す
 for _name, _mei in {"Konga": ("KongaKaeshi",), "Hayate": ("Senpu",), "OtoSosa": ("Attack4",), "Uka": ("UkaNimai", "UkaKitsunebi")}.items():
     NAMERAKA[_name] = {**NAMERAKA[_name], "hiza": _mei}
+# 締めの止めが目安（15%）より短くなる動き。書いた止めをそのまま残す
+for _name, _mei in {"Sakuya": ("Tobi",), "Rei": ("ReiMawari",)}.items():
+    NAMERAKA[_name] = {**NAMERAKA[_name], "tomenai": _mei}
 # 操作キャラクターの足の運びと時差は手で作り込んであるので、跳ね・首・届かない足だけを直す
 for _name in SOSA:
     NAMERAKA[_name] = {**NAMERAKA[_name], "ashi": True, "jisa": True}
