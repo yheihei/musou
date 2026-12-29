@@ -96,6 +96,8 @@ GROUPS = {
 }
 GROUP_OF = {c: g for g, cs in GROUPS.items() for c in cs}
 
+from hito_nameraka import NARASU_CH, OKURE, TEKUBI, TEKUBI_CH, kakudo, kubi, modosu, narasu, okure_of  # noqa: E402
+
 
 def K(t, pose=None, **over):
     """キー。pose（値の表）に over を重ねる"""
@@ -135,13 +137,21 @@ class Clip:
         self.tsunagu = tsunagu
         self.ashi = ashi
         self.de = de
+        # 姿から姿への移りを滑らかにするか（hito_nameraka.py。hito_clips.py の NAMERAKA の人物だけ。無ければ前と同じ表になる）
+        self.nameraka = False
+        # 滑らかにする動きに、組ごとの時差も足すか
+        self.jisa = True
+        # 組み直した足の運び（チャンネル → キーの並び。hito_ashi.py の okikae）
+        self.ashi_kumi = None
+        # 足が届くように腰を寄せて下げる割合（1/60 秒ごと。hito_ashi.py の todokaseru）
+        self.koshi_tasu = None
 
     def susumi(self, t):
         """秒 t までに体が前へ進んだ長さ（脚の長さを 1 とした比。adv が無ければ 0）"""
         if not self.adv:
             return 0.0
-        t0, t1, kyori = self.adv
-        return kyori * max(0.0, min(1.0, (t - t0) / (t1 - t0)))
+        # 何度も踏み込む動き（乱舞）は、間の並び
+        return sum(kyori * max(0.0, min(1.0, (t - t0) / (t1 - t0))) for t0, t1, kyori in (self.adv if isinstance(self.adv, list) else [self.adv]))
 
     def curves(self):
         channels = {}
@@ -158,16 +168,34 @@ class Clip:
             made = self.ashi[-1][0]
             for name in GROUPS["feet"]:
                 channels[name] = [(t, v[name]) for t, v in self.ashi] + [k for k in channels[name] if k[0] > made + 1e-6]
+        channels.update(self.ashi_kumi or {})
         return {name: Curve(sorted(keys, key=lambda k: k[0])) for name, keys in channels.items()}
 
     def channels_at(self, curves, t):
         values = dict(DEFAULTS)
+        kiki = okure_of(self, t) if self.nameraka and self.jisa else 0.0
         for name, curve in curves.items():
-            lag = self.lag.get(GROUP_OF[name], 0.0)
+            kumi = GROUP_OF[name]
+            lag = self.lag.get(kumi, 0.0)
+            if kiki:
+                if kumi not in self.lag:
+                    lag += OKURE.get(kumi, 0.0) * kiki
+                if name[1:] in TEKUBI_CH:
+                    lag += TEKUBI * kiki
             values[name] = curve.at(t - lag)
+            # 踵の上げ下げ・つま先の向き・体の回りは、1 コマで立ち上がらないように前後のコマとならす（着けたつま先は動かない）
+            if self.nameraka and name in NARASU_CH and 1 / FPS <= t <= self.length - 1 / FPS:
+                values[name] = (curve.at(t - lag - 1 / FPS) + 2 * values[name] + curve.at(t - lag + 1 / FPS)) / 4
+        if self.nameraka:
+            kubi(values)
         if self.adv:
             for name in ("lgf", "rgf"):
                 values[name] -= self.susumi(t)
+        if self.koshi_tasu:
+            from hito_ashi import yoseru
+
+            i = min(len(self.koshi_tasu) - 1, max(0, int(round(t * FPS))))
+            values = yoseru(values, self.koshi_tasu[i])
         return values
 
 
@@ -442,4 +470,9 @@ def bake(clip, hito):
         worlds.append(world)
         for key in ("short_r", "short_l", "short_leg"):
             worst[key] = max(worst[key], check[key])
+    if clip.nameraka:
+        rots = narasu(clip, rots, {"Left": [curves["lgu"].at(i / FPS) for i in range(frames)], "Right": [curves["rgu"].at(i / FPS) for i in range(frames)]})
+        worst["pop"] = max(kakudo(a, b) for m, r in zip(rots, rots[1:]) for a, b in zip(m, r))
+        for i, r in enumerate(rots):
+            worlds[i], positions[i] = modosu(hito.rig, r, positions[i]["Hips"])
     return {"rots": rots, "hips": hips, "pos": positions, "world": worlds, "check": {k: round(v, 2) for k, v in worst.items()}}

@@ -339,7 +339,7 @@ def shaoran_sosa(h):
     fm = (
         AshiFumi(ha, 2.8, 0.42)
         .kakato("r", 0.1, 34).kakato("l", 0.12, 8)
-        .fumu("r", 0.18, 0.31, 0.56, y=4, takasa=0.18, keru=44).fumu("l", 0.27, 0.42, -0.3, y=20, takasa=0.07, p=38, keru=52)
+        .fumu("r", 0.18, 0.31, 0.56, y=4, takasa=0.18, keru=44).fumu("l", 0.27, 0.42, -0.3, y=20, takasa=0.1, p=38, keru=52)
         .fumu("l", 0.62, 0.76, 0.0, y=12, takasa=0.09, p=6, keru=34)
     )
     a6 = waza("Attack6", 0.86, 0.32, [

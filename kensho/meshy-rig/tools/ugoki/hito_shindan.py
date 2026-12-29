@@ -31,22 +31,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hakaru  # noqa: E402
 import hito_clips as H  # noqa: E402
 import hito_e  # noqa: E402
+import hito_kata  # noqa: E402
 from hito import BONES, FPS, Hito  # noqa: E402
 from hito_fumikomi import SUSUMI  # noqa: E402
 from rig import length, sub  # noqa: E402
 
-CONFIG = open(os.path.join(H.REPO, "src", "shared", "Config.luau")).read()
 KANSETSU = ("Hips", "Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot", "Spine")
 # 足が地面に着いていると見る高さ（スタッド）
 SETCHI = 0.08
 
 
 def kata_of(mei):
-    """Config.luau の型 mei の、踏み込みの距離と続きの型（無ければ 0 と None）"""
-    m = re.search(r"\n\t+" + mei + r" = \{\n(.*?)\n\t+Hits = ", CONFIG, re.S)
-    text = m.group(1) if m else ""
-    f, t = re.search(r"Fumikomi = ([\d.]+)", text), re.search(r'Tsugi = "(\w+)"', text)
-    return float(f.group(1)) if f else 0.0, t.group(1) if t else None
+    """動き mei の型の、踏み込みの距離と続きの動き（無ければ 0 と None）"""
+    kata = hito_kata.kata_of(mei)
+    return (kata["fumikomi"], kata["tsugi"]) if kata else (0.0, None)
 
 
 def tsugi_of(name, mei):

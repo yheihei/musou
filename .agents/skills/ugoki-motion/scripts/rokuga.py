@@ -94,7 +94,12 @@ def toru(cid, kata):
         time.sleep(2)
         if slua(ARU % cid) == "yes":
             break
-        W(cid, "まだ出ていない。段を進める", A(d("SusumeDankai"), 60))
+        kaeri = A(d("SusumeDankai"), 60)
+        W(cid, "まだ出ていない。段を進める", kaeri)
+        if "NoDankai" in str(kaeri):
+            # 進める段がもう無いので、待っても出ない
+            W("飛ばす", cid)
+            return False
         time.sleep(2)
         d("SkipEventScene", NAME)
     else:

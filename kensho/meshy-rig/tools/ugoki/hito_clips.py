@@ -1596,11 +1596,96 @@ def make_rig(name):
     return Rig(rig_path(name), ASHI.get(name, 1.0), katagami=katagami, tarinai=bool(row) and len(row) > 2 and row[2])
 
 
+# 姿から姿への移りを滑らかにする人物（hito_nameraka.py・hito_ashi.py。2026-12-29 本人の「全キャラ直して」）。値は、人物ごとの外し方:
+# jisa・ashi・tsunagi は、時差・足の運び・段のつなぎを効かせない動きの名前（True で全部）、nozoku は何も効かせない動き（確定した形）。
+# くり返す動き（構え）には効かせない
+NAMERAKA = {
+    mei: {}
+    for mei in (
+        "Sakuya", "Kohaku", "Ganzi", "Oto", "Uka", "Oen", "Konga", "Izuna", "Rei", "Yui", "Anne", "Shion",
+        "Nagisa", "Ichiya", "Kuon", "Magoichi", "Benten", "Seori", "Goko", "Shinra", "Aun", "Atoza", "Hayate",
+        "OtoSosa", "UkaSosa", "NemuSosa", "ShaoranSosa",
+    )
+}
+# 本人が良いと言った形（伊賀4 の通常 18 本・紫苑の 3 段・シャオランの回し蹴りと奥義）には効かせない
+for _name, _mei in {
+    "Nagisa": ("NagisaUchi", "NagisaHarai", "NagisaMakiuchi"),
+    "Ichiya": ("IchiyaHarai", "IchiyaHane", "IchiyaHitofude"),
+    "Kuon": ("KuonTsume", "KuonHarai", "KuonHaze"),
+    "Magoichi": ("MagoichiJudai", "MagoichiNicho", "MagoichiRensha"),
+    "Benten": ("BentenBachi", "BentenKaeshi", "BentenTsurune"),
+    "Seori": ("SeoriUchi", "SeoriNagi", "SeoriKuiuchi"),
+    "Shion": ("ShionKaki", "ShionKaeshi", "ShionKosa"),
+    "ShaoranSosa": ("Attack2", "Attack3", "Ougi"),
+}.items():
+    NAMERAKA[_name] = {"nozoku": _mei}
+# 時差を足すと振りの一番速い所が 1 割より落ちる動き（放る・手をつく・舞う・撃つ・叩く）
+for _name, _mei in {
+    "Sakuya": ("Kuchiyose",), "Kohaku": ("Nagi", "Oroshi"), "Yui": ("YuiHanafubuki",), "Oto": ("OtoUsagi",),
+    "Magoichi": ("MagoichiKomeuchi",), "Hayate": ("Daichiwari",),
+}.items():
+    NAMERAKA[_name] = {**NAMERAKA[_name], "jisa": _mei}
+# 伸び切った脚の膝が急に動く動き。腰を少し落として直す
+for _name, _mei in {"Konga": ("KongaKaeshi",), "Hayate": ("Senpu",), "OtoSosa": ("Attack4",), "Uka": ("UkaNimai", "UkaKitsunebi")}.items():
+    NAMERAKA[_name] = {**NAMERAKA[_name], "hiza": _mei}
+# 操作キャラクターの足の運びと時差は手で作り込んであるので、跳ね・首・届かない足だけを直す
+for _name in SOSA:
+    NAMERAKA[_name] = {**NAMERAKA[_name], "ashi": True, "jisa": True}
+
+
+# 姿の止まりに動きを残す人物（伊賀2・伊賀3 の敵将と、令・餡音。結は本人が良いと言った止めを残す）
+TOMENAI = ("Sakuya", "Kohaku", "Ganzi", "Oto", "Uka", "Oen", "Konga", "Izuna", "Rei", "Anne")
+
+
+def nameraka_ni(name, hito, clips, stud):
+    """人物 name の動きに、滑らかにする部品を効かせる（踏み込みと続きの型は Config.luau から読む）"""
+    import hito_ashi
+    import hito_kata
+    from hito_nameraka import tomenai, tsunageru
+
+    hyo = NAMERAKA[name]
+
+    def hazusu(kumi, mei):
+        v = hyo.get(kumi, ())
+        return v is True or mei in v or mei in hyo.get("nozoku", ())
+
+    taisho = {c.name: c for c in clips if not c.loop and c.name not in hyo.get("nozoku", ())}
+    jimen = {mei for mei, c in taisho.items() if c.adv}
+    for mei, c in taisho.items():
+        if name in TOMENAI and not hazusu("tomenai", mei):
+            tomenai(c)
+    for mei, c in taisho.items():
+        kata = hito_kata.kata_of(mei)
+        if kata and not hazusu("tsunagi", mei) and not c.tsunagu and kata["tsugi"] in taisho:
+            tsugi = kata["tsugi"]
+            tsunageru(c, taisho[tsugi], hito_kata.kata_of(tsugi)["omomi"] > 0)
+        # 踏み込みを Config から付ける（もう adv を書いた動きはそのまま）
+        if kata and kata["fumikomi"] and not c.adv and not hazusu("ashi", mei):
+            hito_ashi.susumu_wo(c, kata["fumikomi"] * stud / hito.leg)
+    mae_of = {c.tsuzuki: c for c in taisho.values() if getattr(c, "tsuzuki", None)}
+    for mei, c in taisho.items():
+        # 足のキーを手で書いた動き（ashi）は、もう一歩ずつ運んでいる
+        if not hazusu("ashi", mei) and (c.ashi is None or mei in hyo.get("ashi_yaru", ())):
+            mae = mae_of.get(mei)
+            kakeru = isinstance(c.adv, list) and (c.adv[0][2] > hito_ashi.TOBI_KYORI or len(c.adv) > 1)
+            if kakeru:
+                c.adv = None
+            hito_ashi.okikae(c, jimen=mei in jimen, mae=mae if mae and mae.ashi_kumi else None, kakeru=kakeru)
+        c.nameraka = True
+        c.jisa = not hazusu("jisa", mei)
+        hito_ashi.todokaseru(c, hito, mei in hyo.get("hiza", ()))
+        c.fps = 60 if c.length <= 3.05 else 30
+
+
 def solve(name):
     rig = make_rig(name)
     hito = Hito(rig)
     clips = HITO[name](hito)
     baked = {}
+    if name in NAMERAKA:
+        import hakaru
+
+        nameraka_ni(name, hito, clips, hakaru.stud_of(SOSA[name][0] if name in SOSA else name))
     for clip in clips:
         if FPS % clip.fps != 0:
             raise ValueError(f"{name} {clip.name}: fps は {FPS} を割り切る数")
