@@ -238,7 +238,8 @@ def main():
             opt[a] = True
         else:
             args.append(a)
-    names = args or list(H.HITO)
+    # 手で作ったクリップを焼いた人物は、形が違うので hito_tezukuri.py で点検する
+    names = args or [n for n in H.HITO if n not in H.TEZUKURI]
     kekka = {}
     with ProcessPoolExecutor(min(8, os.cpu_count() or 4)) as pool:
         for name, r in pool.map(hitori, names):

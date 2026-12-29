@@ -36,6 +36,7 @@ local UgokiHayate = require("./UgokiHayate")
 local UgokiIchiya = require("./UgokiIchiya")
 local UgokiIzuna = require("./UgokiIzuna")
 local UgokiJinTame = require("./UgokiJinTame")
+local UgokiKanaOniSosa = require("./UgokiKanaOniSosa")
 local UgokiKohaku = require("./UgokiKohaku")
 local UgokiKonga = require("./UgokiKonga")
 local UgokiKuon = require("./UgokiKuon")
@@ -64,6 +65,7 @@ local UgokiKongaShibai = require("./UgokiKongaShibai")
 local UgokiNeShinobiShibai = require("./UgokiNeShinobiShibai")
 local UgokiOtoShibai = require("./UgokiOtoShibai")
 local UgokiSakuyaShibai = require("./UgokiSakuyaShibai")
+local UgokiSekishusaiSosa = require("./UgokiSekishusaiSosa")
 local UgokiUkaShibai = require("./UgokiUkaShibai")
 
 local Ugoki = {}
@@ -293,6 +295,9 @@ Ugoki.SOSA = {
 	Uka = UgokiUkaSosa,
 	Nemu = UgokiNemuSosa,
 	Shaoran = UgokiShaoranSosa,
+	-- 金鬼と石舟斎は通常攻撃だけ（#689。腕と胴は公開したクリップと同じキーで、足だけ組み直した）。チャージ・奥義は公開したモーションのまま
+	KanaOni = UgokiKanaOniSosa,
+	Sekishusai = UgokiSekishusaiSosa,
 } :: { [string]: { [string]: Clip } }
 
 -- 操作キャラクターのチャージ攻撃の溜めの姿（キャラクター ID ごと。2026-12-27 本人「発生前に溜めがあったり」「一旦刃で試してみて」）。
@@ -496,7 +501,7 @@ end
 
 -- 操作キャラクター characterId が、骨の表で動く所を持つか（UgokiController が毎フレーム見る体か）
 function Ugoki.sosaKa(characterId: string): boolean
-	return Ugoki.HITO[characterId] ~= nil or Ugoki.TAME[characterId] ~= nil
+	return Ugoki.HITO[characterId] ~= nil or Ugoki.SOSA[characterId] ~= nil or Ugoki.TAME[characterId] ~= nil
 end
 
 -- キャラクター characterId が型 kataId で流す動きの名前。無ければ nil

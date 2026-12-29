@@ -62,8 +62,14 @@ RIG_OF = {
 ASHI = {"Oto": 0.70, "Oen": 0.75, "Uka": 0.73}
 # 操作キャラクターの攻撃の動き（#596）。将と同じ体で、将の表とは別の表 Ugoki<名前>.luau に書く。(将の名前, キーのファイル hito_<id>.py)
 SOSA = {"OtoSosa": ("Oto", "oto_sosa"), "UkaSosa": ("Uka", "uka_sosa"), "NemuSosa": ("Nemu", "nemu_sosa"), "ShaoranSosa": ("Shaoran", "shaoran_sosa")}
+# 石舟斎・金鬼は、手で作ったクリップのキーを骨の表へ焼く（hito_tezukuri.py。#689）。通常攻撃だけ
+RIG_OF["KanaOni"] = "kanaoni"
+RIG_OF["Sekishusai"] = "sekishusai"
+SOSA["KanaOniSosa"] = ("KanaOni", "kanaoni_sosa")
+SOSA["SekishusaiSosa"] = ("Sekishusai", "sekishusai_sosa")
+TEZUKURI = ("KanaOniSosa", "SekishusaiSosa")
 # 生成物の頭に書く Issue の番号（無ければ #596）
-SOSA_NO_ISSUE = {"UkaSosa": "#597", "NemuSosa": "#600", "ShaoranSosa": "#601"}
+SOSA_NO_ISSUE = {"KanaOniSosa": "#689", "SekishusaiSosa": "#689", "UkaSosa": "#597", "NemuSosa": "#600", "ShaoranSosa": "#601"}
 for _name, (_moto, _) in SOSA.items():
     RIG_OF[_name] = RIG_OF[_moto]
     if _moto in ASHI:
@@ -1633,7 +1639,8 @@ for _name, _mei in {"Sakuya": ("Tobi",), "Rei": ("ReiMawari",)}.items():
     NAMERAKA[_name] = {**NAMERAKA[_name], "tomenai": _mei}
 # 操作キャラクターの足の運びと時差は手で作り込んであるので、跳ね・首・届かない足だけを直す
 for _name in SOSA:
-    NAMERAKA[_name] = {**NAMERAKA[_name], "ashi": True, "jisa": True}
+    if _name in NAMERAKA:
+        NAMERAKA[_name] = {**NAMERAKA[_name], "ashi": True, "jisa": True}
 
 
 # 姿の止まりに動きを残す人物（伊賀2・伊賀3 の敵将と、令・餡音。結は本人が良いと言った止めを残す）
@@ -1692,7 +1699,7 @@ def solve(name):
     for clip in clips:
         if FPS % clip.fps != 0:
             raise ValueError(f"{name} {clip.name}: fps は {FPS} を割り切る数")
-        baked[clip.name] = bake(clip, hito)
+        baked[clip.name] = clip.yaku(hito) if hasattr(clip, "yaku") else bake(clip, hito)
     return rig, clips, baked
 
 
