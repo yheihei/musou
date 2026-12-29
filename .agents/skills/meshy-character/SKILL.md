@@ -238,13 +238,13 @@ python3 -I "$SKILL/scripts/karada_kijun.py" "$WORK/head_kogata/s080/rig.fbx"
 
 ```bash
 # 実寸（目の高さ 4.0）で測って標準と並べる。@ の後ろは型紙の ImportScale。外れた項目に（中心からの %）が付く。--md で issue に貼る表
-python3 -I "$SKILL/scripts/karada_kijun.py" --kijun josei "於兎=$C/oto/taikei/sakuya_awase/rig.fbx@0.039620" "令=$C/rei/kogata-1207/s0792/rig.fbx@0.035640"
+python3 -I "$SKILL/scripts/karada_kijun.py" --kijun josei "於兎=$C/oto/taikei/sakuya_awase/rig.fbx@0.039620" "令=$C/rei/kogata-1229/s0665/rig.fbx@0.036240"
 
 # 頭の倍率ごとの実寸（渡した FBX の頭に掛ける倍率。目の高さ 4.0 を保つ ImportScale も出る）
-python3 -I "$SKILL/scripts/karada_kijun.py" --kijun josei --kouho "$C/rei/kogata-1207/s0792/rig.fbx@0.035640"
+python3 -I "$SKILL/scripts/karada_kijun.py" --kijun josei --kouho "$C/rei/kogata-1229/s0665/rig.fbx@0.036240"
 
 # 目の高さをそろえた実寸で並べて描く（全員に @ImportScale。カルマは入らない）
-python3 -I "$SKILL/scripts/karada_narabi.py" --retsu 5 "$WORK/narabi" "於兎=oto:oto/taikei/sakuya_awase/rig.fbx@0.039620" "令=rei:rei/kogata-1207/s0792/rig.fbx@0.035640"
+python3 -I "$SKILL/scripts/karada_narabi.py" --retsu 5 "$WORK/narabi" "於兎=oto:oto/taikei/sakuya_awase/rig.fbx@0.039620" "令=rei:rei/kogata-1229/s0665/rig.fbx@0.036240"
 
 # 基準の値を変えたら、表の行を作り直して照らす
 python3 -I "$SKILL/scripts/karada_kijun.py" --kijun josei --gyo
@@ -254,8 +254,9 @@ python3 -I "$SKILL/scripts/karada_kijun.py" --kensa
 - 基準の値（カルマも女性の標準も）は `scripts/karada_kijun.json` にだけ置く。上の表の行は `--gyo` の出力を写したもので、`--kensa` が同じかを見る。道具に人物ごとの分岐は無い
 - 標準から外れてよい人物（絵が大柄・耳や髪の飾り）は、同じファイルの `sabun` に `{"hito": "<札>", "komoku": "<項目>", "sa": <中心に足す値>, "riyu": "<理由>"}` を足す。札が同じ行だけ中心がずれ、理由が行の終わりに出る。札は `sabun` の `hito` と同じ字で渡す（令・結・餡音・紫苑・咲耶・酉花・イズナ）
 - 実寸の項目は 股（`Hips` の骨の高さ）・肩幅（左右の `Arm` の骨の間）・頭幅・頭高・頭面積・胴・腕・脚。「芯」は頭の正面の塗りから半径 0.45 の円が入らない出っ張り（耳・リボン・細い髪・小さい団子）を落とした頭。幅 0.9 を超える団子（令）と背中へ広く下ろした髪（イズナ）は落ちないので、芯の値は図と一緒に読む。団子が円より細くなる倍率で芯の値が段になって下がる
-- 測る FBX は取り込み済みの版にする。型紙の部品の大きさ（`size`）と FBX の頂点の幅・高さ・奥行きが同じなら同じ版（2026-12-07 に女性 10 人で一致。令は `kogata-1207/s0792`（#397）、結・餡音・紫苑・咲耶は `head_kogata/s090`、おえんは `taikei/sakuya_awase`、於兎・宇迦は髪の重みだけを直した `taikei/kami_omomi`（#621。頂点は `sakuya_awase` と同じ）、イズナは `head_kogata/s090`、酉花は元のまま。狐白は咲耶の `s090` と頂点が同じ）
+- 測る FBX は取り込み済みの版にする。型紙の部品の大きさ（`size`）と FBX の頂点の幅・高さ・奥行きが同じなら同じ版（2026-12-07 に女性 10 人で一致。令は `kogata-1229/s0665`、咲耶は `kogata-1229/s0756`（どちらも 2026-12-29）、結・餡音・紫苑は `head_kogata/s090`、おえんは `taikei/sakuya_awase`、於兎・宇迦は髪の重みだけを直した `taikei/kami_omomi`（#621。頂点は `sakuya_awase` と同じ）、イズナは `head_kogata/s090`、酉花は元のまま。狐白は咲耶と同じメッシュで、狐面は咲耶の頭と同じ倍率で縮める）
 - `karada_narabi.py` の札に候補を書かないと、頭を縮める前の GLB の形で描かれる。今の体を描くときも取り込み済みの FBX を候補に書く
+- 女性の頭の大きさはシャオランと於兎にそろえる（本人 2026-12-29）。あごから頭頂（耳・結い髪・団子は数えない）が約 1.35、こめかみの幅が約 1.25（目 4.0 の実寸）。「芯の頭高」は結い髪や団子まで数えて大きく出るので、頭だけを目盛りつきで描いて読む（例 `~/musou-work/characters/_tools_1229/kao.py`、候補の並べは `kouho.py`）
 - 酉花は全高 5 で取り込んだ体（目の高さ 約 4.07）なので、目 4.0 にそろえた値は実寸の 0.98 倍
 
 - 細い・脚が長いと言われたら、太さの前に頭身を比べる（本人 2026-12-06「そもそも頭身がちょっとちがうのかね」）。型紙の `ImportScale` で実寸（目 4.0）に直し、股の骨の高さ・頭幅・肩幅を並べる。咲耶は股 2.31・頭幅 1.63・肩幅 1.00、作ったままの於兎・おえん・宇迦は股 2.66〜2.75・頭幅 1.25〜1.46・肩幅 0.77〜0.87 だった（三面図が約 4 頭身で出ていた）。順は 頭（`head_kogata.py`）→ 脚（`ashi_mijikaku.py`）→ 太さ（`body_hosoku.py`）
