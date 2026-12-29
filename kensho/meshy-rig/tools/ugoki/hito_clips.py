@@ -1493,6 +1493,37 @@ for _name, _mod in HEI.items():
     HITO[_name] = _koga(_mod)
 
 
+# イベントシーンの芝居（#687）。型・構えの表とは別の表 Ugoki<名前>.luau に書き、Ugoki.luau の SHIBAI が引く。形は (元の人物, hito_shibai.py の
+# 関数の名前)。根の国の忍（NeShinobi）は下忍の体なので、兵の組と同じくリグを直に指す
+SHIBAI = {
+    "GanziShibai": ("Ganzi", "ganzi"),
+    "SakuyaShibai": ("Sakuya", "sakuya"),
+    "KohakuShibai": ("Kohaku", "kohaku"),
+    "KongaShibai": ("Konga", "konga"),
+    "OtoShibai": ("Oto", "oto"),
+    "UkaShibai": ("Uka", "uka"),
+    "NeShinobiShibai": (None, "shinobi"),
+}
+HEI_RIG["NeShinobiShibai"] = ("genin_nenokuni", "genin_nenokuni.glb")
+
+
+def _shibai(kansu):
+    def yobu(h):
+        import importlib
+
+        return getattr(importlib.import_module("hito_shibai"), kansu)(h)
+
+    return yobu
+
+
+for _name, (_moto, _kansu) in SHIBAI.items():
+    if _moto:
+        RIG_OF[_name] = RIG_OF[_moto]
+        if _moto in ASHI:
+            ASHI[_name] = ASHI[_moto]
+    HITO[_name] = _shibai(_kansu)
+
+
 def encode(value):
     n = int(round((max(-1.0, min(1.0, value)) + 1.0) * KIZAMI))
     return ALPHA[n // 62] + ALPHA[n % 62]
@@ -1501,7 +1532,7 @@ def encode(value):
 def luau_of(name, clips, baked):
     lines = [
         "--!strict",
-        f"-- {name} の動き（{SOSA_NO_ISSUE.get(name, '#596') + '。操作キャラクターの攻撃' if name in SOSA else '操作キャラクターのチャージの溜めの姿' if name in TAME else '#403。兵の組' if name in HEI else '#294〜#298' if name in KOGA else '#463' if name in IGA4 else '#572' if name in IGA1 else '#591' if name in KOGA1 else '#662' if name in KOGA2 else SOSA_KAMAE_NO_ISSUE[name] if name in SOSA_KAMAE else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
+        f"-- {name} の動き（{SOSA_NO_ISSUE.get(name, '#596') + '。操作キャラクターの攻撃' if name in SOSA else '操作キャラクターのチャージの溜めの姿' if name in TAME else '#403。兵の組' if name in HEI else '#687。イベントシーンの芝居。キーは hito_shibai.py' if name in SHIBAI else '#294〜#298' if name in KOGA else '#463' if name in IGA4 else '#572' if name in IGA1 else '#591' if name in KOGA1 else '#662' if name in KOGA2 else SOSA_KAMAE_NO_ISSUE[name] if name in SOSA_KAMAE else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
         "-- 形と読み方は Ugoki.luau。koma は 1 コマ 1 行で、骨 22 本の Bone.Transform の回転（x・y・z・w を 2 文字ずつ）、",
         "-- koshi は 1 コマに 3 つで、Hips の Transform の位置（型紙の骨の長さ。体の縮尺を掛けて使う）",
         "",
@@ -1562,7 +1593,7 @@ def make_rig(name):
     """人物のリグ。RIG_OF の行が (GLB のフォルダ, 型紙のパス) なら、型紙の骨の休息で上書きする"""
     row = RIG_OF.get(name)
     katagami = os.path.join(REPO, row[1]) if isinstance(row, tuple) else None
-    return Rig(rig_path(name), ASHI.get(name, 1.0), katagami=katagami, tarinai=len(row) > 2 and row[2])
+    return Rig(rig_path(name), ASHI.get(name, 1.0), katagami=katagami, tarinai=bool(row) and len(row) > 2 and row[2])
 
 
 def solve(name):

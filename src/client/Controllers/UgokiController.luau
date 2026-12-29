@@ -612,7 +612,7 @@ end
 local function subete(models: { Instance }, serverNow: number, now: number, dt: number)
 	for _, model in models do
 		local characterId = model:GetAttribute("CharacterId")
-		if model:IsA("Model") and type(characterId) == "string" and Ugoki.hitoOf(characterId) then
+		if model:IsA("Model") and type(characterId) == "string" and Ugoki.kakuKa(characterId) then
 			step(model, characterId, serverNow, now, dt, false)
 		end
 	end

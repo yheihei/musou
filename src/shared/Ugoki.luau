@@ -23,6 +23,8 @@
 -- - 操作キャラクターの攻撃も、公開したモーションの無い武器種はこの動きで出す（2026-12-22。#596）。表は SOSA（人物の HITO と
 --   キャラクターの ID で分ける）で、合図は MEI・AT ではなく、ActionService が書く行動の Attribute（Action・ActionStep・
 --   ActionStartedAt・ActionDuration）をそのまま読む（actionClipOf）。将の型の動き（HYO）には混ぜない
+-- - イベントシーンの芝居（2026-12-29。#687）は、別の表 SHIBAI（キャラクターの ID で分ける）。台本の手順 Shibai・Move が、自分の画面の
+--   役者の体にだけ MEI・AT を書いて出す。型・構えの表には混ぜない
 -- - 人物と根拠（公式の設定と、解釈の資料）は docs/jinbutsu-ugoki.md
 
 local UgokiAnne = require("./UgokiAnne")
@@ -56,6 +58,13 @@ local UgokiTorikaTame = require("./UgokiTorikaTame")
 local UgokiUka = require("./UgokiUka")
 local UgokiUkaSosa = require("./UgokiUkaSosa")
 local UgokiYui = require("./UgokiYui")
+local UgokiGanziShibai = require("./UgokiGanziShibai")
+local UgokiKohakuShibai = require("./UgokiKohakuShibai")
+local UgokiKongaShibai = require("./UgokiKongaShibai")
+local UgokiNeShinobiShibai = require("./UgokiNeShinobiShibai")
+local UgokiOtoShibai = require("./UgokiOtoShibai")
+local UgokiSakuyaShibai = require("./UgokiSakuyaShibai")
+local UgokiUkaShibai = require("./UgokiUkaShibai")
 
 local Ugoki = {}
 
@@ -295,6 +304,20 @@ Ugoki.TAME = {
 	Torika = UgokiTorikaTame,
 } :: { [string]: { [string]: Clip } }
 
+-- イベントシーンの芝居の動き（キャラクター ID ごと。#687）。台本の手順 Shibai と Move の mei だけが、名前を直に書いて出す。型・構えの表
+-- （HYO）とは別の表なので、戦闘の動きは変わらない。HITO に無い人物（根の国の忍。下忍の体）も、ここにあれば書ける
+Ugoki.SHIBAI = {
+	KariGanziKo = UgokiGanziShibai,
+	KariSakuyaNe = UgokiSakuyaShibai,
+	KariKohakuNe = UgokiKohakuShibai,
+	KariKongaKo = UgokiKongaShibai,
+	KariOtoKo = UgokiOtoShibai,
+	KariUkaKo = UgokiUkaShibai,
+	KariNeJin1 = UgokiNeShinobiShibai,
+	KariNeJin2 = UgokiNeShinobiShibai,
+	KariNeJin3 = UgokiNeShinobiShibai,
+} :: { [string]: { [string]: Clip } }
+
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞
 -- （#194 の本人の試遊 2026-11-24「通常攻撃とチャージが既製品のまま」「無双乱舞を撃ってこない」）。
 -- 終わりの 13 は付いてくる 4 人（令・結・餡音・紫苑）の通常の 2 段（紫苑は 3 段）とチャージ（Kata 節の MikataKojin。#207・#208 の
@@ -437,11 +460,17 @@ function Ugoki.katsuguOf(characterId: string): { [string]: boolean }?
 	return if hito then Ugoki.KATSUGU[hito] else nil
 end
 
--- キャラクター characterId の動き mei。無ければ nil
+-- キャラクター characterId の動き mei。型・構えの表に無ければ、芝居の表から引く。どちらにも無ければ nil
 function Ugoki.clipOf(characterId: string, mei: string): Clip?
 	local hito = Ugoki.HITO[characterId]
 	local hyo = if hito then Ugoki.HYO[hito] else nil
-	return if hyo then hyo[mei] else nil
+	local shibai = Ugoki.SHIBAI[characterId]
+	return (if hyo then hyo[mei] else nil) or (if shibai then shibai[mei] else nil)
+end
+
+-- キャラクター characterId が、骨の表で書く動きを持つか（UgokiController が毎フレーム見る体か）
+function Ugoki.kakuKa(characterId: string): boolean
+	return Ugoki.HITO[characterId] ~= nil or Ugoki.SHIBAI[characterId] ~= nil
 end
 
 -- 操作キャラクターの行動 action（段 step）の動きの名前。段で分かれる行動は、名前の後ろに段を付ける
