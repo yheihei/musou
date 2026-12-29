@@ -67,17 +67,18 @@ RIG_OF["KanaOni"] = "kanaoni"
 RIG_OF["Sekishusai"] = "sekishusai"
 SOSA["KanaOniSosa"] = ("KanaOni", "kanaoni_sosa")
 SOSA["SekishusaiSosa"] = ("Sekishusai", "sekishusai_sosa")
-TEZUKURI = ("KanaOniSosa", "SekishusaiSosa")
+RIG_OF["Jin"] = ("jin", "assets/karada/Jin.rbxmx", True)
+RIG_OF["Torika"] = ("torika", "assets/karada/Torika.rbxmx", True)
+SOSA["TorikaSosa"] = ("Torika", "torika_sosa")
+TEZUKURI = ("KanaOniSosa", "SekishusaiSosa", "TorikaSosa")
 # 生成物の頭に書く Issue の番号（無ければ #596）
-SOSA_NO_ISSUE = {"KanaOniSosa": "#689", "SekishusaiSosa": "#689", "UkaSosa": "#597", "NemuSosa": "#600", "ShaoranSosa": "#601"}
+SOSA_NO_ISSUE = {"KanaOniSosa": "#689", "SekishusaiSosa": "#689", "TorikaSosa": "#689", "UkaSosa": "#597", "NemuSosa": "#600", "ShaoranSosa": "#601"}
 for _name, (_moto, _) in SOSA.items():
     RIG_OF[_name] = RIG_OF[_moto]
     if _moto in ASHI:
         ASHI[_name] = ASHI[_moto]
 # 操作キャラクターのチャージの溜めの姿。本体は公開したクリップのままで、振る前だけ重ねる（Ugoki.luau の TAME）。形は SOSA と同じ
 TAME = {"JinTame": ("Jin", "jin_tame"), "TorikaTame": ("Torika", "torika_tame")}
-RIG_OF["Jin"] = ("jin", "assets/karada/Jin.rbxmx", True)
-RIG_OF["Torika"] = ("torika", "assets/karada/Torika.rbxmx", True)
 for _name, (_moto, _) in TAME.items():
     RIG_OF[_name] = RIG_OF[_moto]
 ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"

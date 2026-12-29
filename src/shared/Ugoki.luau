@@ -66,6 +66,7 @@ local UgokiNeShinobiShibai = require("./UgokiNeShinobiShibai")
 local UgokiOtoShibai = require("./UgokiOtoShibai")
 local UgokiSakuyaShibai = require("./UgokiSakuyaShibai")
 local UgokiSekishusaiSosa = require("./UgokiSekishusaiSosa")
+local UgokiTorikaSosa = require("./UgokiTorikaSosa")
 local UgokiUkaShibai = require("./UgokiUkaShibai")
 
 local Ugoki = {}
@@ -295,9 +296,10 @@ Ugoki.SOSA = {
 	Uka = UgokiUkaSosa,
 	Nemu = UgokiNemuSosa,
 	Shaoran = UgokiShaoranSosa,
-	-- 金鬼と石舟斎は通常攻撃だけ（#689。腕と胴は公開したクリップと同じキーで、足だけ組み直した）。チャージ・奥義は公開したモーションのまま
+	-- 金鬼・石舟斎・酉花は通常攻撃だけ（#689。腕と胴は公開したクリップと同じキーで、足だけ組み直した）。チャージ・奥義は公開したモーションのまま
 	KanaOni = UgokiKanaOniSosa,
 	Sekishusai = UgokiSekishusaiSosa,
+	Torika = UgokiTorikaSosa,
 } :: { [string]: { [string]: Clip } }
 
 -- 操作キャラクターのチャージ攻撃の溜めの姿（キャラクター ID ごと。2026-12-27 本人「発生前に溜めがあったり」「一旦刃で試してみて」）。

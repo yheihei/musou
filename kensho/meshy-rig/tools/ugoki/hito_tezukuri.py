@@ -82,7 +82,7 @@ class Tezukuri:
 
     def ashi(self, t, pre):
         """足の、体から見た (左右, 前後, 高さ, 向き, 踵)"""
-        if not self.fumi:
+        if not self.fumi or pre[0] not in self.fumi:
             return self.moto_no_ashi(t, pre)
         rig, st = self.solver.rig, self.stud
         side = "Left" if pre == "lf" else "Right"

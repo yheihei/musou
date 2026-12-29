@@ -11,11 +11,13 @@ from hito import Hito
 from hito_fumikomi import SUSUMI
 from hito_nameraka import BONES, kakudo, modosu
 from hito_tezukuri import FPS, Tezukuri
-from rig import add, length, qaxis, qmul, qrot, sub
+from rig import add, length, qaxis, qmul, qnorm, qrot, qslerp, sub
 from solve import Curve, Solver
 
 # 攻撃の速さが 1.2 倍の将で測った SUSUMI を、画面の秒へ戻す割合
 SUSUMI_HAYASA = 1.2
+# 公開したクリップの腰の移動の、1 スタッドへの倍率（刃の Model.Scale）
+KOUKAI_SHAKUDO = 1 / 34
 ASHI = ("UpLeg", "Leg", "Foot", "ToeBase")
 
 
@@ -71,6 +73,10 @@ class Utsushi(Tezukuri):
     def koshi_z(self, t):
         return self.utsusu(t)[1][2]
 
+    def moto_ka(self, pre):
+        """足 pre（lf・rf）を元のクリップのまま動かすか"""
+        return not self.fumi or pre[0] not in self.fumi
+
     def _motomeru(self, t):
         c = {"hy": 0.0, "t": t}
         for pre in ("lf", "rf"):
@@ -85,6 +91,13 @@ class Utsushi(Tezukuri):
         nobi = 0.0
         for side, pre in (("Left", "lf"), ("Right", "rf")):
             foot, toe = f"{side}Foot", f"{side}ToeBase"
+            if self.moto_ka(pre):
+                # 元のクリップのままの足。腰を下げた分だけ脚を曲げ直す
+                hip = add(hips, qrot(world["Hips"], rig.bones[f"{side}UpLeg"]["t"]))
+                if c["hy"]:
+                    self.solver._leg(side, hip, moto_pos[foot], moto_world[foot], c[pre + "y"], world, world["Hips"])
+                    world[toe] = moto_world[toe]
+                continue
             turn = qaxis((0, 1, 0), c[pre + "y"])
             katamuki = qmul(turn, qaxis((1, 0, 0), c[pre + "p"]))
             ankle = add(add(rig.rest_pos[toe], (c[pre + "x"], c[pre + "u"], c[pre + "z"])), qrot(katamuki, sub(rig.rest_pos[foot], rig.rest_pos[toe])))
@@ -120,3 +133,47 @@ class Utsushi(Tezukuri):
             worlds.append(w)
             positions.append(p)
         return {"rots": rots, "hips": hips, "pos": positions, "world": worlds, "check": {"short_r": 0.0, "short_l": 0.0, "short_leg": 0.0, "pop": round(tobi, 2)}}
+
+
+class UtsushiKoukai(Utsushi):
+    """公開したクリップを流していた操作キャラクターの段を、その人物の骨の表へ写す。path は公開したクリップのキー（骨ごとの Pose の回転軸・角・位置。
+    Studio の AnimationClipProvider で読んだ物。手元の GLB とは骨が 10〜30 度違うので使わない）、kukan は Motions.luau の MeshySources の区間 (from, to, utsu)、
+    dan は dan_of の表。fumi に書かない足は、元のクリップのまま動かす"""
+
+    def __init__(self, name, path, rig, dan, kukan, stud, fumi=None, mae=None, tsunagu=False, memo=""):
+        self.name, self.memo, self.tsunagu, self.dan = name, memo, tsunagu, dan
+        self.length, self.utsu = round(dan["Startup"] + dan["Active"] + dan["Recovery"], 4), dan["Startup"]
+        self.fps, self.loop, self.furi, self.de = 60, False, None, None
+        self.stud, self.fumi, self.mae = stud, fumi, mae
+        self.solver, self._sage, self._oboe = Solver(rig, None), None, {}
+        hajime, owari, utsu = kukan
+        self._toki = [(0.0, hajime), (self.utsu, utsu), (self.length, owari)]
+        self._koma = []
+        with open(path) as f:
+            for line in f:
+                byo, hone = line.strip().split("|")
+                kaiten, koshi = {}, None
+                for x in hone.split(";"):
+                    mei, *v = x.split()
+                    v = [float(a) for a in v]
+                    s = math.sin(v[3] / 2)
+                    kaiten[mei] = qnorm((v[0] * s, v[1] * s, v[2] * s, math.cos(v[3] / 2)))
+                    if mei == "Hips":
+                        koshi = v[4:]
+                self._koma.append((float(byo), kaiten, koshi))
+
+    def susumi(self, t):
+        return Tezukuri.susumi(self, t)
+
+    def utsusu(self, t):
+        k = round(t, 5)
+        if k not in self._oboe:
+            byo = self.clip_no_byo(t)
+            i = min(max(j for j, x in enumerate(self._koma) if x[0] <= byo), len(self._koma) - 2)
+            (t0, a, p), (t1, b, q) = self._koma[i], self._koma[i + 1]
+            w = min(1.0, (byo - t0) / (t1 - t0))
+            qs = [qslerp(a[n], b[n], w) if n in a else (0.0, 0.0, 0.0, 1.0) for n in BONES]
+            rig = self.solver.rig
+            zure = (0.0, (p[1] + (q[1] - p[1]) * w) * KOUKAI_SHAKUDO * self.stud, 0.0)
+            self._oboe[k] = (qs, zure, *modosu(rig, qs, add(rig.rest_pos["Hips"], zure)))
+        return self._oboe[k]

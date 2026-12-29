@@ -170,12 +170,13 @@ KamaeController.start()
 KuchuUdeController.start()
 -- 骨の体の顔を少し上げる（本人の 2026-11-03）
 KaradaKaoController.start()
-TaikiController.start()
 SettchiController.start()
 KusariController.start()
 JakutaiController.start()
--- 伊賀2 の 7 人の人物ごとの動きを骨に書く（#194。待機の姿と分銅の後に書く）
+-- 人物ごとの動きを骨に書く（#194）
 UgokiController.start()
+-- 待機の姿は、人物ごとの動きの下に敷く（#689）。PreSimulation は後からつないだ方が先に呼ばれるので、骨へ書くほかの仕組みより後につなぐ
+TaikiController.start()
 -- 狐火・管狐の獣の体の動きを骨に書く（#383 #384）
 KemonoController.start()
 KyojinController.start()

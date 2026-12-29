@@ -11,6 +11,8 @@
 -- - TachiKarada の入口で渡された体（イベントシーンの役者。#495）にも同じ決まりで書く。渡された体は HumanoidRootPart を固定して
 --   台本が動かすので、速さは位置の変わりで測り、固定を倒れたとは見ない（TachiKarada.hayasaOf）
 -- - 初めて書く体は、度合いを溶かし込まずに目標から始める（#521。Taiki.yoseOf の hajime）
+-- - 骨の表の動き（UgokiController）の間は、待機の姿を下に敷いたままにする（#689）。UgokiController が後から上に書くので、動きは
+--   出だしから表のとおりに見え、終わりは待機の姿へそのまま戻る（抜いてしまうと、標準の立ちへ一度流れて足が滑る）
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +27,7 @@ local Kusari = require(ReplicatedStorage.Shared.Kusari)
 local Taiki = require(ReplicatedStorage.Shared.Taiki)
 local HoneKaki = require(script.Parent.Parent.HoneKaki)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
+local UgokiController = require(script.Parent.UgokiController)
 
 local TaikiController = {}
 
@@ -293,10 +296,11 @@ local function step(model: Model, characterId: string, kata: boolean, now: numbe
 	end
 end
 
--- 今の待機の姿の度合い（0〜1）。待機の姿の無い体は 0。KaradaKaoController が顔を上げる分を弱めるのに使う
+-- 今見えている待機の姿の度合い（0〜1。上に書く骨の表の動きの分は除く）。待機の姿の無い体は 0。KaradaKaoController が顔を上げる分を
+-- 弱めるのに使う
 function TaikiController.omomiOf(model: Model): number
 	local entry = entries[model]
-	return if entry then entry.omomi else 0
+	return if entry then entry.omomi * (1 - UgokiController.dosaOf(model)) else 0
 end
 
 function TaikiController.start()
@@ -307,7 +311,9 @@ function TaikiController.start()
 			for _, model in folder:GetChildren() do
 				local characterId = model:GetAttribute("CharacterId")
 				if model:IsA("Model") and type(characterId) == "string" then
-					step(model, characterId, model:GetAttribute(Kusari.AT) ~= nil, now, dt)
+					local kata = model:GetAttribute(Kusari.AT) ~= nil
+						and not UgokiController.hyoGaAruKa(model, characterId, false)
+					step(model, characterId, kata, now, dt)
 				end
 			end
 		end
@@ -316,7 +322,9 @@ function TaikiController.start()
 			if character then
 				local characterId = character:GetAttribute("CharacterId") or player:GetAttribute("CharacterId")
 				if type(characterId) == "string" then
-					step(character, characterId, character:GetAttribute("Action") ~= nil, now, dt)
+					local kata = character:GetAttribute("Action") ~= nil
+						and not UgokiController.hyoGaAruKa(character, characterId, true)
+					step(character, characterId, kata, now, dt)
 				end
 			end
 		end

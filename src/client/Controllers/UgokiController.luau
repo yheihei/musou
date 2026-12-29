@@ -641,6 +641,18 @@ local function katazukeru()
 	end
 end
 
+-- 体 model の今の行動か型に、骨の表の動きがあるか（TaikiController が、その間も待機の姿を下に敷くのに使う。#689）
+function UgokiController.hyoGaAruKa(model: Model, characterId: string, sosa: boolean): boolean
+	local _, clip = aizuOf(model, characterId, sosa)
+	return clip ~= nil
+end
+
+-- 今の動きの度合い（0〜1）。書いていない体は 0
+function UgokiController.dosaOf(model: Model): number
+	local entry = entries[model]
+	return if entry and entry.clip then entry.dosa else 0
+end
+
 function UgokiController.start()
 	local created = Instance.new("Folder")
 	created.Name = KIROKU_FOLDER
