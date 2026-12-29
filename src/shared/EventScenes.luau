@@ -660,6 +660,9 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Camera", shot = "SakuyaKao", fov = 40 },
 			{ kind = "Shibai", yakusha = "KariSakuyaNe", mei = "Miageru" },
 			{ kind = "Wait", time = 0.8 },
+			-- 狐白は、カメラの後ろへ先に出しておく。次のカットの頭で出すと、1 コマだけ待機の姿が写る
+			{ kind = "Appear", yakusha = "KariKohakuNe", sude = true },
+			{ kind = "Shibai", yakusha = "KariKohakuNe", mei = "Matsu" },
 			{
 				kind = "Serifu",
 				id = "K02",
@@ -672,7 +675,6 @@ local definitions: { [string]: EventScene } = {
 			-- 8. もう少し伸ばした手が止まる。背の右手を、後ろから狐白がつかんでいる
 			{ kind = "Camera", shot = "Tomaru", fov = 37 },
 			{ kind = "Shibai", yakusha = "KariGanziKo", mei = "Tomaru" },
-			{ kind = "Appear", yakusha = "KariKohakuNe", sude = true },
 			{ kind = "Shibai", yakusha = "KariKohakuNe", mei = "Tsukamu" },
 			{ kind = "Kyoku", bai = 0, time = 0.9 },
 			{ kind = "Wait", time = 1.15 },

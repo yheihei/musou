@@ -972,7 +972,7 @@ PM の下書きから変えた所
 |---|---|
 | 岩爺 | `Okuru` 手を振り下ろして船を行かせる・`Unazuku`・`Mukau` 追手へ構える・`Kizuku` 構えを解く・`Sashidasu` 手を差し出す・`Tomaru` 手が止まる・`Ukagau` |
 | 咲耶 | `Matsu` 歩き出す前で止まる・`Aruku` 頭を垂れて歩く・`Miageru` 顔だけ上がる・`Tatsu` |
-| 狐白 | `Tsukamu` 後ろから腕をつかむ・`Nozoku` 肩の後ろから面をのぞかせる |
+| 狐白 | `Matsu` 踏み込む前に画の外で待つ・`Tsukamu` 後ろから腕をつかむ・`Nozoku` 肩の後ろから面をのぞかせる |
 | 追手 | `Tomaru` 走って止まり構える・`Akeru` 刀を下げて道を開ける |
 | 船の 3 人 | コンガ `Kogu`・`Tomeru`・`Unadareru`、於兎・宇迦 `Miru`・`Fuseru` |
 

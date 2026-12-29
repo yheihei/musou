@@ -4,6 +4,29 @@
 -- koshi は 1 コマに 3 つで、Hips の Transform の位置（型紙の骨の長さ。体の縮尺を掛けて使う）
 
 return {
+	-- 狐白。踏み込む前に、画の外で待つ姿（Tsukamu の始め）
+	Matsu = {
+		fps = 1,
+		length = 2,
+		loop = true,
+		tsunagu = true,
+		koshi = {
+			0.43,
+			-13.02,
+			76.95,
+			0.43,
+			-13.02,
+			76.95,
+			0.43,
+			-13.02,
+			76.95,
+		},
+		koma = {
+			"YOYKV70SVBV3Ue00VOVDUf01VVVIUf01SjS3UC0BSdS9U60BROUeSx0EVHXXFo40jBY8ZC4HLlWsRy1XRbUeYK0NgCbMaC3dBbYJbtrFSUSrOp0hjBQ4Xiv3iPVnU23IWyUVUTzCUeUeUe00eeZERBx2lRTZV552a3VHV6yoZsTdUe0T",
+			"YOYKV70SVBV3Ue00VOVDUf01VVVIUf01SjS3UC0BSdS9U60BROUeSx0EVHXXFo40jBY8ZC4HLlWsRy1XRbUeYK0NgCbMaC3dBbYJbtrFSUSrOp0hjBQ4Xiv3iPVnU23IWyUVUTzCUeUeUe00eeZERBx2lRTZV552a3VHV6yoZsTdUe0T",
+			"YOYKV70SVBV3Ue00VOVDUf01VVVIUf01SjS3UC0BSdS9U60BROUeSx0EVHXXFo40jBY8ZC4HLlWsRy1XRbUeYK0NgCbMaC3dBbYJbtrFSUSrOp0hjBQ4Xiv3iPVnU23IWyUVUTzCUeUeUe00eeZERBx2lRTZV552a3VHV6yoZsTdUe0T",
+		},
+	},
 	-- 狐白。岩爺の背の後ろから踏み込み、右手で、背へ回した右の前腕をつかんで引く
 	Tsukamu = {
 		fps = 30,

@@ -202,6 +202,7 @@ def kohaku(h):
     hiku = M(P(nobasu, cyaw=2, hz=0.06, ro=-0.43, ru=-0.5, rf=0.34, relb=50), r=TSUKAMU_TE)
     # 始めの約 1 秒は体 2 つ分だけ後ろで待つ（画の外）。岩爺の右手が引かれる 1.12〜1.2 秒に、届いて引く
     matsu = P(hisomu, hz=-1.5, hy=-0.24, lgf=-1.2, rgf=-1.7)
+    machi = Clip("Matsu", 2.0, [K(0.0, matsu), K(2.0, matsu)], loop=True, fps=1, tsunagu=True, memo="狐白。踏み込む前に、画の外で待つ姿（Tsukamu の始め）")
     tsukamu = Clip("Tsukamu", 6.0, [
         K(0.0, matsu), K(0.92, matsu), K(1.03, aida(matsu, nobasu, 0.6, 0.6, 0.7), lgf=0.0, lgu=0.1, rgf=-0.6), K(1.12, nobasu), K(1.2, hiku), K(1.32, hiku, hz=0.03), K(1.55, hiku), K(6.0, hiku),
     ], fps=30, tsunagu=True, memo="狐白。岩爺の背の後ろから踏み込み、右手で、背へ回した右の前腕をつかんで引く")
@@ -213,7 +214,7 @@ def kohaku(h):
     nozoki = Clip("Nozoku", 8.0, [
         K(0.0, hiku), K(0.5, hiku, hy=-0.18, lu=-0.6, lf=0.3), K(1.15, nozoku, lu=0.02), K(1.35, nozoku), K(1.6, nozoku, hdroll=16), K(8.0, nozoku, hdroll=17, hdyaw=8),
     ], fps=20, tsunagu=True, memo="狐白。つかんだまま、岩爺の右の肩の後ろから狐面をのぞかせ、左手を肩に乗せる")
-    return [tsukamu, nozoki]
+    return [machi, tsukamu, nozoki]
 
 
 # ===== コンガ =====
