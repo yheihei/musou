@@ -6,6 +6,7 @@
 -- - oku は続く増減（目標と、近づく秒を渡す。0 を渡すと戻って消える）
 -- - 距離でなく画角で動かすのは、標準のカメラのズーム・壁の手前へ寄せる処理・ガードの向き合わせを壊さないため
 -- - カメラが標準（Custom・Track）でない間（イベントシーン・決着・ロビーの選択）は足さず、元の画角へ戻す
+-- - kotei は画角を度で決めて保つ（イベントシーンのショット。#687）。nil を渡すと元の画角へ戻す
 -- - OS の「動きを減らす」の設定では動かさない。小さい画面では小さくする
 -- - サーバーへ送る視界（CameraViewController）は、下忍を画面の外に出す計算に使うので、寄せても元の画角（motoOf）より狭くしない。
 --   広げている間（疾走。#639）は、広がった今の画角を送る
@@ -33,6 +34,9 @@ local zougen: { [string]: Zougen } = {}
 local bound = false
 -- 増減を足す前の画角。動かしていない間は nil
 local moto: number? = nil
+
+-- 決めて保っている画角。無ければ nil
+local koteiKaku: number? = nil
 
 local function nameraka(u: number): number
 	return u * u * (3 - 2 * u)
@@ -88,6 +92,10 @@ local function step(dt: number)
 		-- カメラが無いコマで終えると、足した画角を戻せない。出るまで待つ
 		return
 	end
+	if koteiKaku then
+		camera.FieldOfView = koteiKaku
+		return
+	end
 	local kijun = moto
 	if not kijun or next(zougen) == nil then
 		owaru()
@@ -101,18 +109,24 @@ local function step(dt: number)
 	camera.FieldOfView = kijun + math.clamp(gokei, haba[1], haba[2])
 end
 
+-- 元の画角を覚えて、毎フレームの処理を始める（もう始めていれば何もしない）
+local function tsunagu()
+	if bound then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	moto = if camera then camera.FieldOfView else nil
+	bound = true
+	RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + 2, step)
+end
+
 local function hajimeru(name: string): Zougen
 	local z = zougen[name]
 	if not z then
 		z = { ima = 0, oshi = nil, mokuhyo = 0, byo = 0 }
 		zougen[name] = z
 	end
-	if not bound then
-		local camera = workspace.CurrentCamera
-		moto = if camera then camera.FieldOfView else nil
-		bound = true
-		RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + 2, step)
-	end
+	tsunagu()
 	return z
 end
 
@@ -152,6 +166,23 @@ function Gakaku.oku(name: string, do_: number, byo: number)
 	z.oshi = nil
 	z.mokuhyo = mokuhyo
 	z.byo = byo
+end
+
+-- 画角を kaku 度に決めて保つ。nil を渡すと、元の画角へ戻す
+function Gakaku.kotei(kaku: number?)
+	if kaku == koteiKaku then
+		return
+	end
+	if kaku then
+		tsunagu()
+	end
+	koteiKaku = kaku
+	local camera = workspace.CurrentCamera
+	local saki = kaku or moto
+	if camera and saki then
+		-- カットを切り替えた同じコマから効かせる
+		camera.FieldOfView = saki
+	end
 end
 
 -- 増減を足す前の画角（度）

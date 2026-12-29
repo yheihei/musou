@@ -33,8 +33,11 @@
 -- - 倒れた姿・起き上がり・目の光・手を取る・腕を下ろす（Appear の taoreta・Okiru・MeHikari・Tsukamu・UdeOrosu。#590・#611）は
 --   YakushaShigusa が動かす。
 --   倒れた姿は上空で待たせる間に作っておき、起き上がるか、下がると終わる
--- - 場の仕掛け（橋を落とす Kuzusu・画面を闇に包む Yami。#660）は ShiinDogu が動かす。闇はシーンを片付ける時に消し、落とした物は
---   待機中に戻った時か、次のシーンを始める時に元へ戻す。船に乗せて出す（Appear の noru・za）・船ごと動かす（Hakobu）も同じ（#671）
+-- - 場の仕掛け（橋を落とす Kuzusu。#660）は ShiinDogu が動かす。落とした物は待機中に戻った時か、次のシーンを始める時に元へ戻す。
+--   船に乗せて出す（Appear の noru・za）・船ごと動かす（Hakobu）・船にカメラを据える（Camera の noru）も同じ（#671・#687）
+-- - 芝居の動き（Shibai・Move の mei。#687）は、体の Attribute に動きの名前と手順の時刻を書き、UgokiController が骨へ書く。
+--   始まりは手順の予定の時刻なので、遅れて進めても歩く距離とずれない
+-- - 画角（Camera の fov）・曲の絞り（Kyoku）・効果音（Oto）・カメラのそばの明かり（hojo）は、途中でスキップされても stop で元へ戻す
 -- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -52,9 +55,12 @@ local KemuriDama = require(ReplicatedStorage.Shared.KemuriDama)
 local MotionPlayer = require(ReplicatedStorage.Shared.MotionPlayer)
 local Motions = require(ReplicatedStorage.Shared.Motions)
 local RemoteSchema = require(ReplicatedStorage.Shared.RemoteSchema)
-local Serifu = require(ReplicatedStorage.Shared.Serifu)
+local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
+local Ugoki = require(ReplicatedStorage.Shared.Ugoki)
 local AntenClient = require(script.Parent.Parent.AntenClient)
+local BgmOnryo = require(script.Parent.Parent.BgmOnryo)
 local Dialogue = require(script.Parent.Parent.Dialogue)
+local Gakaku = require(script.Parent.Parent.Gakaku)
 local KaoSakiyomi = require(script.Parent.Parent.KaoSakiyomi)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
@@ -94,6 +100,12 @@ local FREEZE_INPUTS: { Enum.KeyCode } = {
 }
 -- プレイヤーのキャラクターを毎フレーム隠し直す処理の名前
 local HIDE_STEP = "EventSceneHide"
+-- 出ている役者の仕草の手順
+local SHIGUSA: { [string]: boolean } =
+	{ Okiru = true, MeHikari = true, Tsukamu = true, UdeOrosu = true, Shibai = true, Muku = true }
+-- 曲を絞る口（BgmOnryo）での名前と、絞ったままにする秒数の上限（シーンを終える時に戻す）
+local KYOKU = "EventScene"
+local KYOKU_TAMOTSU = 600
 
 -- PlayEventScene に添えて届く役者とカメラの位置（サーバーの EventSceneService.Setting）
 type Setting = {
@@ -112,6 +124,8 @@ type Actor = {
 	root: BasePart,
 	-- 立ち位置（目印の位置と向き。高さは地面に合わせた HumanoidRootPart の高さ）
 	home: CFrame,
+	-- 立ち位置の向き（Appear の muki で回す前。Muku の元）
+	muki: CFrame,
 	idleId: string?,
 	walkId: string?,
 	runId: string?,
@@ -149,6 +163,12 @@ type Playback = {
 	mae: Playback?,
 	-- 最初のカットに切り替えるまで、自分の黒で隠しているか
 	kuro: boolean,
+	-- 今進めている手順の予定の時刻（サーバーの時刻）
+	yotei: number,
+	-- 出した台詞の数（tojiru で、後の台詞の窓を閉じないため）
+	serifu: number,
+	-- カメラのそばの台（明かりと効果音を置く）
+	soba: BasePart?,
 }
 
 type Letterbox = {
@@ -413,9 +433,9 @@ local function tsugiYomi(scene: EventScenes.EventScene, joken: EventScenes.Joken
 	end
 end
 
-local function nafudaMiseru(actor: Actor, miseru: boolean)
+local function nafudaMiseru(playback: Playback, actor: Actor, miseru: boolean)
 	for _, tag in actor.nafuda do
-		tag.Enabled = miseru
+		tag.Enabled = miseru and not playback.scene.nafudaNashi
 	end
 end
 
@@ -455,6 +475,7 @@ local function createActor(characterId: string): Actor?
 		model = model,
 		root = root,
 		home = root.CFrame,
+		muki = root.CFrame.Rotation,
 		idleId = Motions.locomotionContentOf("Idle", animationIdOf(model, "idle")),
 		walkId = Motions.locomotionContentOf("Walk", animationIdOf(model, "walk")),
 		runId = Motions.locomotionContentOf("Run", animationIdOf(model, "run")),
@@ -516,8 +537,20 @@ local function machiaseru(playback: Playback, name: string)
 	end
 end
 
--- 役者 actor の続いている仕草（目の光・手を取る腕・倒れた姿）を終える
+-- 役者 actor に、芝居の動き mei（Ugoki の SHIBAI）を、手順の予定の時刻から流す
+local function shibai(playback: Playback, actor: Actor, mei: string)
+	local characterId = actor.model:GetAttribute("CharacterId")
+	if type(characterId) ~= "string" or not Ugoki.clipOf(characterId, mei) then
+		warn(`EventSceneController: {tostring(characterId)} に芝居の動き {mei} が無い`)
+		return
+	end
+	actor.model:SetAttribute(Ugoki.MEI, mei)
+	actor.model:SetAttribute(Ugoki.AT, playback.yotei)
+end
+
+-- 役者 actor の続いている仕草（芝居の動き・目の光・手を取る腕・倒れた姿）を終える
 local function shigusaYameru(actor: Actor)
+	Ugoki.kesu(actor.model)
 	for _, yameru in actor.shigusa do
 		yameru()
 	end
@@ -528,9 +561,25 @@ local function shigusaYameru(actor: Actor)
 	end
 end
 
+-- 役者 actor の手の武器（雛形の Buki）を見せるか、消すか
+local function bukiMiseru(actor: Actor, miseru: boolean)
+	local buki = actor.model:FindFirstChild("Buki")
+	for _, part in if buki then buki:GetDescendants() else {} do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if miseru then 0 else 1
+		end
+	end
+	if buki and buki:IsA("BasePart") then
+		buki.LocalTransparencyModifier = if miseru then 0 else 1
+	end
+end
+
 local function appear(playback: Playback, step: EventScenes.Step)
 	local name = step.yakusha or ""
 	local actor = playback.actors[name]
+	if actor then
+		bukiMiseru(actor, not step.sude)
+	end
 	local setting = playback.setting
 	local mark = if setting then setting.yakusha[name] else nil
 	if actor and step.noru then
@@ -542,6 +591,7 @@ local function appear(playback: Playback, step: EventScenes.Step)
 				* CFrame.new(za.x, za.y + liftOf(actor), za.z)
 				* CFrame.Angles(0, math.rad(step.muki or 0), 0)
 			actor.home = actor.root.CFrame
+			actor.muki = fune:GetPivot().Rotation
 			actor.deta = true
 			actor.noru = step.noru
 		end
@@ -554,6 +604,7 @@ local function appear(playback: Playback, step: EventScenes.Step)
 	local basho = CFrame.lookAt(mark.Position, mark.Position + flatten(mark.LookVector))
 		* CFrame.new(step.x or 0, 0, -(step.z or 0))
 	local position = basho.Position
+	actor.muki = basho.Rotation
 	actor.model:PivotTo(basho * CFrame.Angles(0, math.rad(step.muki or 0), 0))
 	Ground.placeCharacter(actor.model, position.X, position.Z, position.Y + GROUND_SEARCH)
 	actor.home = actor.root.CFrame
@@ -581,7 +632,7 @@ local function exit(playback: Playback, step: EventScenes.Step)
 	if actor.tween then
 		actor.tween:Cancel()
 	end
-	nafudaMiseru(actor, false)
+	nafudaMiseru(playback, actor, false)
 	machiaseru(playback, name)
 end
 
@@ -620,7 +671,7 @@ local function mieruMatsu(playback: Playback, actors: { Actor }, jogen: number):
 	return mieru, byoga
 end
 
--- 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる（hashiru なら走らせる）
+-- 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる（hashiru なら走らせ、mei があれば芝居の動きで歩かせる）
 local function move(playback: Playback, step: EventScenes.Step)
 	local actor = playback.actors[step.yakusha or ""]
 	if not actor or not actor.deta then
@@ -632,17 +683,25 @@ local function move(playback: Playback, step: EventScenes.Step)
 	local groundY = Ground.heightAt(target.X, target.Z, target.Y + GROUND_SEARCH) or (from.Y - lift)
 	local destination = Vector3.new(target.X, groundY + lift, target.Z)
 	local facing = flatten(destination - from)
-	actor.root.CFrame = CFrame.lookAt(from, from + facing)
 	if actor.tween then
 		actor.tween:Cancel()
 	end
+	local time = math.max(step.time or 0, 0.01)
+	if step.mei then
+		-- 芝居の動きは予定の時刻から数えるので、手順が遅れて進んだ分だけ先の位置から歩かせる（足が滑らない）
+		local okure = math.clamp(workspace:GetServerTimeNow() - playback.yotei, 0, time - 0.01)
+		from = from:Lerp(destination, okure / time)
+		time -= okure
+		shibai(playback, actor, step.mei)
+	end
+	actor.root.CFrame = CFrame.lookAt(from, from + facing)
 	local tween = TweenService:Create(
 		actor.root,
-		TweenInfo.new(math.max(step.time or 0, 0.01), Enum.EasingStyle.Linear),
+		TweenInfo.new(time, Enum.EasingStyle.Linear),
 		{ CFrame = CFrame.lookAt(destination, destination + facing) }
 	)
 	actor.tween = tween
-	local walk = if step.hashiru then actor.run or actor.walk else actor.walk
+	local walk = if step.mei then nil elseif step.hashiru then actor.run or actor.walk else actor.walk
 	if walk then
 		walk:Play()
 	end
@@ -667,6 +726,13 @@ local function moveCamera(playback: Playback, step: EventScenes.Step)
 		playback.cameraTween = nil
 	end
 	local time = step.time or 0
+	Gakaku.kotei(step.fov)
+	ShiinDogu.cameraOrosu()
+	local noru = if setting and step.noru then ShiinDogu.monoOf(setting.kukaku, step.noru) else nil
+	if noru then
+		ShiinDogu.cameraNoseru(noru, target, time)
+		return
+	end
 	if time > 0 then
 		local tween = TweenService:Create(
 			camera,
@@ -702,24 +768,46 @@ local function say(playback: Playback, step: EventScenes.Step)
 		hyojo,
 		EventScenes.hyojiOf(playback.scene.id, step),
 		false,
-		Serifu.lineTime(text)
+		EventScenes.serifuTimeOf(step)
 	)
+	playback.serifu += 1
+	local ban = playback.serifu
+	if step.tojiru then
+		task.delay(EventScenes.serifuTimeOf(step), function()
+			if current == playback and playback.serifu == ban then
+				Dialogue.close()
+			end
+		end)
+	end
 end
 
--- 出ている役者の仕草の手順（Okiru・MeHikari・Tsukamu・UdeOrosu。#590・#611）
+-- 出ている役者の仕草の手順（Okiru・MeHikari・Tsukamu・UdeOrosu・Shibai・Muku。#590・#611・#687）
 local function shigusa(playback: Playback, step: EventScenes.Step)
 	local actor = playback.actors[step.yakusha or ""]
 	if not actor or not actor.deta then
 		return
 	end
 	local time = step.time or 0
-	if step.kind == "Okiru" then
+	if step.kind == "Shibai" then
+		shibai(playback, actor, step.mei or "")
+	elseif step.kind == "Muku" then
+		if actor.tween then
+			actor.tween:Cancel()
+		end
+		local tween = TweenService:Create(
+			actor.root,
+			TweenInfo.new(math.max(time, 0.01), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			{ CFrame = CFrame.new(actor.root.Position) * actor.muki * CFrame.Angles(0, math.rad(step.muki or 0), 0) }
+		)
+		actor.tween = tween
+		tween:Play()
+	elseif step.kind == "Okiru" then
 		if actor.taore then
 			actor.tween = YakushaShigusa.okiru(actor.model, actor.taore, actor.home, time)
 			actor.taore = nil
 		end
 	elseif step.kind == "MeHikari" then
-		table.insert(actor.shigusa, YakushaShigusa.meHikari(actor.model, playback.folder, time))
+		table.insert(actor.shigusa, YakushaShigusa.meHikari(actor.model, playback.folder, time, step.bai))
 	elseif step.kind == "UdeOrosu" then
 		table.insert(actor.shigusa, YakushaShigusa.udeOrosu(actor.model, time))
 	elseif step.kind == "Tsukamu" then
@@ -735,14 +823,6 @@ end
 -- 場の仕掛け（#660）。落とす物が区画に無ければ、出力に残して先へ進める。戦闘中にもう落ちた物（#666）は、爆発も出さずに先へ進める
 local function shikake(playback: Playback, step: EventScenes.Step)
 	local time = step.time or 0
-	if step.kind == "Yami" then
-		local karada: { BasePart } = {}
-		for _, actor in playback.actors do
-			table.insert(karada, actor.root)
-		end
-		ShiinDogu.yami(step.kosa or 0, time, karada)
-		return
-	end
 	local kukaku = if playback.setting then playback.setting.kukaku else nil
 	if step.kind == "Hakobu" then
 		local mono = ShiinDogu.monoOf(kukaku, step.mono)
@@ -756,7 +836,7 @@ local function shikake(playback: Playback, step: EventScenes.Step)
 				table.insert(noru, actor.root)
 			end
 		end
-		ShiinDogu.hakobu(mono, step.x or 0, step.z or 0, time, noru)
+		ShiinDogu.hakobu(mono, step.x or 0, step.z or 0, time, step.kasoku, noru)
 		return
 	end
 	if kukaku and step.mono and ShiinDogu.ochitaKa(kukaku, step.mono) then
@@ -770,6 +850,14 @@ local function shikake(playback: Playback, step: EventScenes.Step)
 	end
 end
 
+-- 効果音を、カメラのそばの台から鳴らす（シーンを片付けると、台と一緒に止まる）
+local function oto(playback: Playback, step: EventScenes.Step)
+	local soba = playback.soba
+	if soba and step.oto then
+		SoundPlayer.playAt(step.oto, soba, step.onryo)
+	end
+end
+
 local function execute(playback: Playback, step: EventScenes.Step)
 	if step.kind == "Camera" then
 		moveCamera(playback, step)
@@ -779,10 +867,14 @@ local function execute(playback: Playback, step: EventScenes.Step)
 		exit(playback, step)
 	elseif step.kind == "Move" then
 		move(playback, step)
-	elseif step.kind == "Okiru" or step.kind == "MeHikari" or step.kind == "Tsukamu" or step.kind == "UdeOrosu" then
+	elseif SHIGUSA[step.kind] then
 		shigusa(playback, step)
-	elseif step.kind == "Kuzusu" or step.kind == "Hakobu" or step.kind == "Yami" then
+	elseif step.kind == "Kuzusu" or step.kind == "Hakobu" then
 		shikake(playback, step)
+	elseif step.kind == "Oto" then
+		oto(playback, step)
+	elseif step.kind == "Kyoku" then
+		BgmOnryo.sageru(KYOKU, step.bai or 1, step.time or 0, KYOKU_TAMOTSU, 0)
 	elseif step.kind == "Serifu" then
 		say(playback, step)
 	elseif step.kind == "Anten" then
@@ -842,8 +934,11 @@ local function stop(tsuzuku: boolean?)
 	current = nil
 	token += 1
 	narukamiEvent:Fire(nil)
-	ShiinDogu.kesu()
+	ShiinDogu.cameraOrosu()
+	Gakaku.kotei(nil)
+	BgmOnryo.modosu(KYOKU, Config.EventSceneDogu.Kyoku.Modoshi)
 	Dialogue.close()
+	KaoSakiyomi.motsuScene({})
 	if playback.cameraTween then
 		playback.cameraTween:Cancel()
 	end
@@ -922,6 +1017,7 @@ local function run(playback: Playback)
 		if token ~= myToken then
 			return
 		end
+		playback.yotei = startedAt + at
 		-- 同じ時刻の手順の束
 		local last = index
 		local kirikae = items[index].step.kind == "Camera"
@@ -947,6 +1043,13 @@ local function run(playback: Playback)
 					saki[i] = true
 					if dasu(step) then
 						table.insert(oita, actor)
+					end
+				elseif step.kind == "Shibai" then
+					-- 今出した役者の芝居の動きは、見せる前から流しておく（構えから動きへ移る所を見せない）
+					local deta = playback.actors[step.yakusha or ""]
+					if deta and table.find(oita, deta) then
+						saki[i] = true
+						susumeru(step)
 					end
 				end
 			end
@@ -985,7 +1088,7 @@ local function run(playback: Playback)
 		local nafudaMachi: { Actor } = if mieta then {} else table.clone(oita)
 		if mieta then
 			for _, actor in oita do
-				nafudaMiseru(actor, true)
+				nafudaMiseru(playback, actor, true)
 			end
 		end
 		for i = index, last do
@@ -1003,7 +1106,7 @@ local function run(playback: Playback)
 			task.spawn(function()
 				mieruMatsu(playback, { actor }, Config.EventSceneMachi.Jogen)
 				if token == myToken and actor.deta then
-					nafudaMiseru(actor, true)
+					nafudaMiseru(playback, actor, true)
 				end
 			end)
 		end
@@ -1028,11 +1131,14 @@ local function start(sceneId: string, setting: Setting?)
 		return
 	end
 	-- 話者の顔を読み始める（待たない。#527）
-	KaoSakiyomi.yomuWasha(Washa.ofScene(sceneId, if setting then setting.characters else nil))
+	local washa = Washa.ofScene(sceneId, if setting then setting.characters else nil)
+	KaoSakiyomi.yomuWasha(washa)
 	local mae = current
 	-- 前のシーンが暗転の手順（Anten）の黒で終わっていたら、黒のまま次の最初のカットまでつなぐ
 	local kurai = mae ~= nil and getLetterbox().anten.BackgroundTransparency < 1
 	stop(true)
+	-- 終わるまで描き続ける。読んだだけの顔は、台詞の窓の頭の約 0.4 秒が空になる（#687）
+	KaoSakiyomi.motsuScene(washa)
 	token += 1
 	local folder = Instance.new("Folder")
 	folder.Name = "EventSceneYakusha"
@@ -1047,7 +1153,12 @@ local function start(sceneId: string, setting: Setting?)
 		hiddenTags = {},
 		mae = mae,
 		-- 出撃の暗転の幕がまだ残っている（明けるフェードの間も）
-		kuro = scene.steps ~= nil and setting ~= nil and (kurai or AntenClient.dashiteiru()),
+		kuro = scene.steps ~= nil
+			and setting ~= nil
+			and (kurai or AntenClient.dashiteiru() or scene.kuroHajime == true),
+		yotei = 0,
+		serifu = 0,
+		soba = nil,
 	}
 	current = playback
 	ShiinDogu.modosu()
@@ -1065,6 +1176,7 @@ local function start(sceneId: string, setting: Setting?)
 	end
 	if scene.steps and setting then
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+		playback.soba = ShiinDogu.soba(folder, scene.hojo == true)
 		hideCharacters(playback)
 		RunService:BindToRenderStep(HIDE_STEP, Enum.RenderPriority.Camera.Value + 1, function()
 			if current == playback then

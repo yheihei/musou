@@ -1,44 +1,48 @@
 --!strict
--- イベントシーンの場の仕掛け（#660）。橋などの置物を落とす手順（EventScenes.luau の Kuzusu）と、画面を闇に包む・晴らす手順（Yami）を
--- 自分の画面だけで動かす。EventSceneController が呼ぶ。どのシーンにも使える。値は Config.luau の EventSceneDogu 節。
+-- イベントシーンの場の仕掛け（#660）。橋などの置物を落とす手順（EventScenes.luau の Kuzusu）と、船などの置物を動かす手順（Hakobu）と、
+-- カメラのそばの明かり（EventScene の hojo）を、自分の画面だけで動かす。EventSceneController が呼ぶ。どのシーンにも使える。
+-- 値は Config.luau の EventSceneDogu 節。
 --
 -- - 落とす物は、ステージの区画（workspace.Stages.<区画>）の中の、名前 mono の置物（Model か部品）。部品を真ん中から順に落とし、
 --   落ちきったら見えなくする。サーバーの部品は変えないので、当たり判定は残る（シーンの間は操作を止めている）。
 --   落とした部品は、待機中に戻るまで（modosu）落ちたままにする（リザルトの後ろで橋が元に戻って見えない）
 -- - 動かす物（船。手順 Hakobu。#671）は、置物を平らに滑らせる。乗せた役者は、置物との位置を保って一緒に動く。落とした物と同じ時に戻す
--- - 闇は、画面の色の効果 1 つと、出ている役者の明かり（PointLight）。型の間の闇（YamiController）とは別の効果で、混ざらない。
---   動きを減らす設定の端末では、型の間の闇と同じく弱める（Yami.gamenOf）
+--   動かしている間は、波で少し上下に揺らす。置物に据えたカメラ（Camera の noru。#687）は、揺らさずに同じ道を進める（酔わない）
 
-local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Yami = require(ReplicatedStorage.Shared.Yami)
 
 local ShiinDogu = {}
-
-local EFFECT_NAME = "EventSceneYami"
-local AKARI_NAME = "EventSceneYamiAkari"
 
 type Buhin = { part: BasePart, moto: CFrame, okure: number, mawari: Vector3 }
 
 -- 落とした部品（元の位置へ戻すまで覚えておく）と、落としている間の処理
 local otoshita: { Buhin } = {}
 local connection: RBXScriptConnection? = nil
-local effect: ColorCorrectionEffect? = nil
--- 動かした置物と元の位置、動かしている間の処理
+-- 動かした置物と元の位置
 local hakonda: { [PVInstance]: CFrame } = {}
+-- 動かしている置物。kara は動き出した所、hayasa は動き出した後の速さ（道のりを 1 とした割合/秒）
+type Hakobi = {
+	mono: PVInstance,
+	kara: CFrame,
+	saki: Vector3,
+	hajime: number,
+	byo: number,
+	kasoku: number,
+	hayasa: number,
+	-- 揺れを除いた今の位置
+	ima: CFrame,
+}
+local hakobi: Hakobi? = nil
+-- 置物に据えたカメラ。kara・saki は置物から見た位置
+type NoriCamera = { mono: PVInstance, kara: CFrame?, saki: CFrame, hajime: number, byo: number }
+local noriCamera: NoriCamera? = nil
 local hakobuConnection: RBXScriptConnection? = nil
 -- 置物に乗っている役者の体の中心と、置物から見た位置
 local noriZure: { [BasePart]: CFrame } = {}
-local akariList: { PointLight } = {}
-
-local function iroOf(rgb: { number }): Color3
-	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-end
 
 local function tomeru()
 	if connection then
@@ -74,6 +78,8 @@ function ShiinDogu.modosu()
 		hakobuConnection:Disconnect()
 		hakobuConnection = nil
 	end
+	hakobi = nil
+	noriCamera = nil
 	for mono, moto in hakonda do
 		if mono.Parent then
 			mono:PivotTo(moto)
@@ -96,34 +102,75 @@ function ShiinDogu.monoOf(kukaku: string?, mono: string?): PVInstance?
 	return if item and item:IsA("PVInstance") then item else nil
 end
 
--- 置物 mono を、今の所から東へ x・南へ z、byo 秒で動かす（ゆっくり動き出す）。noru は一緒に動かす役者の体の中心
-function ShiinDogu.hakobu(mono: PVInstance, x: number, z: number, byo: number, noru: { BasePart })
-	local moto = mono:GetPivot()
+-- 置物 mono の、揺れを除いた今の位置
+local function michiOf(mono: PVInstance): CFrame
+	local h = hakobi
+	return if h and h.mono == mono then h.ima else mono:GetPivot()
+end
+
+-- 動かしている置物（と乗せた役者）と、据えたカメラを、今の時刻の所へ進める。どちらも無くなったら毎フレームの処理をやめる
+local function susumeru()
+	local now = os.clock()
+	local h = hakobi
+	if h then
+		local t = math.clamp(now - h.hajime, 0, h.byo)
+		-- kasoku 秒で速さ hayasa まで上がり、後は同じ速さ
+		local wari = if t < h.kasoku then h.hayasa * t * t / (2 * h.kasoku) else h.hayasa * (t - h.kasoku / 2)
+		h.ima = h.kara + h.saki * wari
+		local def = Config.EventSceneDogu.Hakobu
+		local nami = (now - h.hajime) * 2 * math.pi / def.Shuki
+		local tsuyosa = if h.byo > 0 then math.min(t / math.max(h.kasoku, 0.01), 1) else 0
+		local yureta = h.ima
+			* CFrame.new(0, math.sin(nami) * def.Joge * tsuyosa, 0)
+			* CFrame.Angles(0, 0, math.rad(math.sin(nami * 0.7 + 1) * def.Katamuki * tsuyosa))
+		h.mono:PivotTo(yureta)
+		for karada, za in noriZure do
+			if karada.Parent then
+				karada.CFrame = yureta * za
+			end
+		end
+	end
+	local c = noriCamera
+	if c and c.mono.Parent then
+		local u = if c.byo > 0 then math.clamp((now - c.hajime) / c.byo, 0, 1) else 1
+		local kara = c.kara
+		local za = if kara then kara:Lerp(c.saki, 0.5 - 0.5 * math.cos(math.pi * u)) else c.saki
+		workspace.CurrentCamera.CFrame = michiOf(c.mono) * za
+	end
+	if h or c then
+		if not hakobuConnection then
+			hakobuConnection = RunService.PreRender:Connect(susumeru)
+		end
+	elseif hakobuConnection then
+		hakobuConnection:Disconnect()
+		hakobuConnection = nil
+	end
+end
+
+-- 置物 mono を、今の所から東へ x・南へ z、byo 秒で動かす（0 ならすぐ移す）。kasoku は動き出しにかける秒（省くと byo。終わりまで速くなる）。
+-- noru は一緒に動かす役者の体の中心
+function ShiinDogu.hakobu(mono: PVInstance, x: number, z: number, byo: number, kasoku: number?, noru: { BasePart })
+	local moto = michiOf(mono)
 	if not hakonda[mono] then
 		hakonda[mono] = moto
 	end
+	local ima = mono:GetPivot()
 	table.clear(noriZure)
 	for _, karada in noru do
-		noriZure[karada] = moto:ToObjectSpace(karada.CFrame)
+		noriZure[karada] = ima:ToObjectSpace(karada.CFrame)
 	end
-	if hakobuConnection then
-		hakobuConnection:Disconnect()
-	end
-	local hajime = os.clock()
-	hakobuConnection = RunService.PreRender:Connect(function()
-		local t = math.clamp((os.clock() - hajime) / math.max(byo, 0.01), 0, 1)
-		local ima = moto + Vector3.new(x, 0, z) * (t * t)
-		mono:PivotTo(ima)
-		for karada, za in noriZure do
-			if karada.Parent then
-				karada.CFrame = ima * za
-			end
-		end
-		if t >= 1 and hakobuConnection then
-			hakobuConnection:Disconnect()
-			hakobuConnection = nil
-		end
-	end)
+	local a = math.clamp(kasoku or byo, 0, byo)
+	hakobi = {
+		mono = mono,
+		kara = if byo > 0 then moto else moto + Vector3.new(x, 0, z),
+		saki = if byo > 0 then Vector3.new(x, 0, z) else Vector3.zero,
+		hajime = os.clock(),
+		byo = byo,
+		kasoku = a,
+		hayasa = if byo > 0 then 1 / (byo - a / 2) else 0,
+		ima = moto,
+	}
+	susumeru()
 end
 
 -- 区画 kukaku の直下の置物 mono を、byo 秒で落とす（下まで探すと、同じ名前のカメラの目印を拾うことがある）。落とす物の真ん中（地面の爆発を出す所）を返す。区画に置物が無ければ nil
@@ -196,52 +243,67 @@ function ShiinDogu.kuzusu(kukaku: string, mono: string, byo: number): Vector3?
 	return naka
 end
 
--- 画面の闇の濃さを、byo 秒で kosa（0 で晴れる、1 でいちばん濃い）へ動かす。karada は明かりを付ける役者の体の中心
-function ShiinDogu.yami(kosa: number, byo: number, karada: { BasePart })
-	local def = Config.EventSceneDogu.Yami
-	local current = effect
-	if not current then
-		local created = Instance.new("ColorCorrectionEffect")
-		created.Name = EFFECT_NAME
-		created.Parent = Lighting
-		effect = created
-		current = created
-	end
-	local info = TweenInfo.new(math.max(byo, 0.01), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-	local w, akarusa, kontorasuto, azayaka = Yami.gamenOf(def, kosa, GuiService.ReducedMotionEnabled)
-	TweenService:Create(current, info, {
-		TintColor = Color3.new(1, 1, 1):Lerp(iroOf(def.Iro), w),
-		Brightness = akarusa,
-		Contrast = kontorasuto,
-		Saturation = azayaka,
-	}):Play()
-	for _, root in karada do
-		if not root:FindFirstChild(AKARI_NAME) then
-			local akari = Instance.new("PointLight")
-			akari.Name = AKARI_NAME
-			akari.Color = iroOf(def.Akari.Iro)
-			akari.Range = def.Akari.Todoku
-			akari.Brightness = 0
-			akari.Shadows = false
-			akari.Parent = root
-			table.insert(akariList, akari)
-		end
-	end
-	for _, akari in akariList do
-		TweenService:Create(akari, info, { Brightness = def.Akari.Hikari * kosa }):Play()
-	end
+-- 置物 mono に据えたカメラを降ろす（切り替えのたびと、シーンを終えた時。何度呼んでもよい）
+function ShiinDogu.cameraOrosu()
+	noriCamera = nil
 end
 
--- 闇をすぐに消す（シーンを終えた時。何度呼んでもよい）
-function ShiinDogu.kesu()
-	for _, akari in akariList do
-		akari:Destroy()
+-- カメラを置物 mono に据えて、一緒に動かす（#687）。mejirushi は置物が元の所にある時のカメラの位置。byo が 0 より大きければ、今の所
+-- から byo 秒で寄せる
+function ShiinDogu.cameraNoseru(mono: PVInstance, mejirushi: CFrame, byo: number)
+	local ima = michiOf(mono)
+	noriCamera = {
+		mono = mono,
+		kara = if byo > 0 then ima:ToObjectSpace(workspace.CurrentCamera.CFrame) else nil,
+		saki = (hakonda[mono] or mono:GetPivot()):ToObjectSpace(mejirushi),
+		hajime = os.clock(),
+		byo = byo,
+	}
+	susumeru()
+end
+
+-- カメラと一緒に動く、見えない台を置いて返す（#687。効果音を置く）。akarui なら弱い明かりを付け、暗い空の下でも役者の顔を読ませる。
+-- folder は片付ける時に一緒に消えるフォルダ
+function ShiinDogu.soba(folder: Instance, akarui: boolean): BasePart
+	local def = Config.EventSceneDogu.Hojo
+	local dai = Instance.new("Part")
+	dai.Name = "Soba"
+	dai.Size = Vector3.one * 0.1
+	dai.Transparency = 1
+	dai.Anchored = true
+	dai.CanCollide = false
+	dai.CanQuery = false
+	dai.CanTouch = false
+	dai.CastShadow = false
+	dai.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(def.Yoko, def.Ue, 0)
+	dai.Parent = folder
+	local iro: ColorCorrectionEffect? = nil
+	if akarui then
+		local akari = Instance.new("PointLight")
+		akari.Color = Color3.fromRGB(def.Iro[1], def.Iro[2], def.Iro[3])
+		akari.Range = def.Todoku
+		akari.Brightness = def.Hikari
+		akari.Shadows = false
+		akari.Parent = dai
+		local created = Instance.new("ColorCorrectionEffect")
+		created.Name = "EventSceneHojo"
+		created.Brightness = def.Akarusa
+		created.Contrast = def.Kontorasuto
+		created.Parent = Lighting
+		iro = created
 	end
-	table.clear(akariList)
-	if effect then
-		effect:Destroy()
-		effect = nil
-	end
+	local tsunagi: RBXScriptConnection
+	tsunagi = RunService.PreRender:Connect(function()
+		if dai:IsDescendantOf(workspace) then
+			dai.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(def.Yoko, def.Ue, 0)
+			return
+		end
+		tsunagi:Disconnect()
+		if iro then
+			iro:Destroy()
+		end
+	end)
+	return dai
 end
 
 return ShiinDogu

@@ -6,7 +6,7 @@
 -- - 読み終えていない画像の顔の枠は、黒い地を見せない（ji）。台詞は待たせない
 -- - 出撃しているステージの将の顔は、読んだ後も 1 ピクセルで描き続ける（motsu）。読んで描くのをやめた画像は、
 --   戦闘中に出し直すと、討ち取りのカットイン（UchitoriEnshutsu）の頭の約 0.3 秒、顔の枠が空になることがある（2026-12-29 の
---   甲賀2 の実測。描き続けた顔は頭から出た）
+--   甲賀2 の実測。描き続けた顔は頭から出た）。イベントシーンの話者の顔も、流している間は描き続ける（motsuScene。#687）
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +32,9 @@ local yosu: { [string]: "Yomichu" | "Yonda" } = {}
 local machi: { [string]: { [ImageLabel]: number } } = {}
 -- 描き続けている画像 → その絵
 local motteru: { [string]: ImageLabel } = {}
+-- 描き続ける画像。将の討ち取りの顔と、流しているイベントシーンの話者の顔
+local shoNoKao: { string } = {}
+local sceneNoKao: { string } = {}
 
 local function owatta(image: string, yonda: boolean)
 	yosu[image] = if yonda then "Yonda" else nil
@@ -70,12 +73,11 @@ local function chiisaiE(image: string): ImageLabel
 	return label
 end
 
--- 将 ids の討ち取りの顔だけを描き続ける。前に描いていたほかの顔はやめる
-local function motsu(ids: { string })
+-- shoNoKao と sceneNoKao の顔だけを描き続ける。前に描いていたほかの顔はやめる
+local function motsu()
 	local iru: { [string]: boolean } = {}
-	for _, id in ids do
-		local image = UchitoriMiseba.kaoOf(id)
-		if image then
+	for _, images in { shoNoKao, sceneNoKao } do
+		for _, image in images do
 			iru[image] = true
 			if not motteru[image] then
 				local label = chiisaiE(image)
@@ -129,15 +131,26 @@ local function yomu(images: { string })
 	end)
 end
 
--- 人物 ids の顔と立ち絵を読み始める（待たない）。登録の無い人物は何もしない
-function KaoSakiyomi.yomuWasha(ids: { string })
+-- 人物 ids の顔と立ち絵の画像
+local function kaoOf(ids: { string }): { string }
 	local images = {}
 	for _, id in ids do
 		for _, image in KaoGraphic.zenbuOf(id) do
 			table.insert(images, image)
 		end
 	end
-	yomu(images)
+	return images
+end
+
+-- 人物 ids の顔と立ち絵を読み始める（待たない）。登録の無い人物は何もしない
+function KaoSakiyomi.yomuWasha(ids: { string })
+	yomu(kaoOf(ids))
+end
+
+-- 流すイベントシーンの話者 ids の顔を、次に呼ぶまで描き続ける。空の表でやめる
+function KaoSakiyomi.motsuScene(ids: { string })
+	sceneNoKao = kaoOf(ids)
+	motsu()
 end
 
 -- 顔の枠 label の地の透け具合を tomei にする。今の画像を読み終えていなければ、読み終えるまで地を透かす（黒い四角を見せない）
@@ -160,7 +173,14 @@ function KaoSakiyomi.start()
 		local shutsugeki = workspace:GetAttribute(Bgm.STAGE_ATTRIBUTE)
 		local ids =
 			Washa.ofStage(if type(shutsugeki) == "string" then shutsugeki elseif state then state.stage else nil)
-		motsu(if type(shutsugeki) == "string" then Washa.shoOf(shutsugeki) else {})
+		shoNoKao = {}
+		for _, id in if type(shutsugeki) == "string" then Washa.shoOf(shutsugeki) else {} do
+			local image = UchitoriMiseba.kaoOf(id)
+			if image then
+				table.insert(shoNoKao, image)
+			end
+		end
+		motsu()
 		for _, member in if state then state.members else {} do
 			if member.character then
 				table.insert(ids, member.character)

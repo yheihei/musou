@@ -1653,14 +1653,17 @@ export type ShubiChuoSection = {
 
 export type EventSceneDoguSection = {
 	Kuzusu: { Okure: number, Omosa: number, Fukasa: number, Mawari: number, Hankei: number },
-	Yami: {
+	Hakobu: { Joge: number, Katamuki: number, Shuki: number },
+	Hojo: {
 		Iro: { number },
+		Hikari: number,
+		Todoku: number,
+		Yoko: number,
+		Ue: number,
 		Akarusa: number,
 		Kontorasuto: number,
-		Azayaka: number,
-		HerasuBai: number,
-		Akari: { Iro: { number }, Hikari: number, Todoku: number },
 	},
+	Kyoku: { Modoshi: number },
 }
 
 -- 戦闘中に橋が落ちる段の効果（#666。HashiOchi.luau・HashiService・HashiOchiController）
@@ -12810,16 +12813,21 @@ local Config: Config = {
 		-- 置物を落とす（手順 Kuzusu）。Okure は端の部品が落ち始めるまでの秒の、手順の秒に対する割合、Omosa は落ちる速さの増え方
 		-- （スタッド/秒²）、Fukasa はこの深さまで落ちたら見えなくするスタッド、Mawari は回る速さの上限（度/秒）、Hankei は爆発の輪の半径
 		Kuzusu = { Okure = 0.5, Omosa = 60, Fukasa = 30, Mawari = 70, Hankei = 26 },
-		-- 画面を包む闇（手順 Yami。漆黒）。型の間の闇（Kata 節の YamiMitame）より暗い。戦わない画なので、つぶれない下限を気にせず、
-		-- 出ている役者だけ明かりで読ませる
-		Yami = {
-			Iro = { 142, 124, 186 },
-			Akarusa = -0.3,
-			Kontorasuto = 0.2,
-			Azayaka = -0.5,
-			HerasuBai = 0.8,
-			Akari = { Iro = { 255, 238, 218 }, Hikari = 0.9, Todoku = 16 },
+		-- 置物を動かす間の波の揺れ（手順 Hakobu。#687）。上下のスタッド、左右の傾き（度）、1 往復の秒
+		Hakobu = { Joge = 0.14, Katamuki = 0.8, Shuki = 3.4 },
+		-- カメラのそばから当てる明かり（EventScene の hojo。#687）。色・明るさ・届く距離、カメラから右・上へずらす距離、画面に足す
+		-- 明るさとコントラスト
+		Hojo = {
+			Iro = { 255, 226, 196 },
+			Hikari = 0.45,
+			Todoku = 24,
+			Yoko = -2.5,
+			Ue = 2,
+			Akarusa = 0.04,
+			Kontorasuto = 0.06,
 		},
+		-- 絞った曲を、シーンの後に戻す秒（手順 Kyoku。#687）
+		Kyoku = { Modoshi = 0.8 },
 	},
 
 	-- 見せ場の間、サーバーの戦場を止める（#680。本人 2026-12-27。SentoTomari）。止める秒は見せ場の側が渡し（橋の爆破は HashiOchi 節の
@@ -21402,6 +21410,12 @@ local Config: Config = {
 			-- 門・橋の爆破・鬨の声・強敵の登場（#673〜#675）。本人が聴く前の仮の値。橋と鬨の声は HashiOchi 節の Miseba.Oto の Onryo で鳴らす
 			MonHiraku = 0.7,
 			KyotekiDeru = 0.7,
+			-- イベントシーンの芝居の音（#687）。曲を絞った静かな場面で鳴る。本人が聴く前の仮の値
+			AshiShizuka1 = 0.3,
+			AshiShizuka2 = 0.3,
+			AshiKakekomi = 0.4,
+			UdeTsukamu = 0.6,
+			KatanaSageru = 0.25,
 			-- ロビーの庭の環境音（#338）。音を聞いて合わせる前の仮の値。BGM の邪魔をしないよう、ロビーの曲（Bgm 節の
 			-- Volume.Lobby）より小さくする。水と鳥は鳴り続けるので特に小さく、鹿威しは時々の一打なので少し前に出す
 			NiwaMizu = 0.1,

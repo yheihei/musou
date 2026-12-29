@@ -9,19 +9,23 @@
 --
 -- | 手順 | 中身 | 次の手順を待たせる秒数 |
 -- |---|---|---|
--- | Camera | 目印のショット（shot）へカメラを動かす。time 秒かけて動かし、省くと切り替える | 0 |
--- | Appear | 役者（yakusha）を目印の立ち位置に出す。x・z（立ち位置から見て右・前のスタッド）でずらし、muki（度。左回り）で回し、taoreta を true にすると仰向けに倒れた姿で出す（#590） | 0 |
+-- | Camera | 目印のショット（shot）へカメラを動かす。time 秒かけて動かし、省くと切り替える。fov（度）で画角を決め（省くといつもの画角）、noru に置物の名前を書くと、その置物（船）に据えて一緒に動かす（#687。目印は置物が元の所にある時の位置で置く） | 0 |
+-- | Appear | 役者（yakusha）を目印の立ち位置に出す。x・z（立ち位置から見て右・前のスタッド）でずらし、muki（度。左回り）で回し、taoreta を true にすると仰向けに倒れた姿で出す（#590）。sude を true にすると手の武器を消す（#687） | 0 |
 -- | Exit | 役者を下げる。kemuri を true にすると、煙に消える（#590） | 0 |
--- | Move | 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる。hashiru を true にすると走る（#590） | 0 |
+-- | Move | 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる。hashiru を true にすると走る（#590）。mei を書くと、歩きのモーションの代わりに芝居の動きを流す（#687。距離と秒は動きの表とそろえる） | 0 |
+-- | Shibai | 役者に芝居の動き mei（Ugoki.luau の SHIBAI）を流す。次の動きか、下がるまで、終わりの姿で残る（#687） | 0 |
+-- | Muku | 役者を、立ち位置の向きから左へ muki 度の向きへ、time 秒でその場で回す（#687） | 0 |
 -- | Okiru | 倒れた姿で出した役者を、time 秒で起き上がらせる（#590） | 0 |
--- | MeHikari | 役者の両目を time 秒だけ赤く光らせる（#590） | 0 |
+-- | MeHikari | 役者の両目を time 秒だけ赤く光らせる（#590）。bai で玉の大きさを変える（顔の寄りでは小さくする。#687） | 0 |
 -- | Tsukamu | 役者が相手（aite）の手を取る。二人の近い側の腕を time 秒で互いの間へ伸ばし、どちらかが下がるまで続ける（#590） | 0 |
 -- | UdeOrosu | 役者が右腕（武器の手）を time 秒で体の横へ下ろし、下がるまで続ける。構えの武器が顔に重なる人物の顔を見せる（#611） | 0 |
--- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text。出す文は hyojiOf が今の言語の表から引く） | 文を送るまで（Serifu.lineTime。どの言語でも台本の文の長さ） |
+-- | Serifu | 会話窓に話者（speaker）・表情（hyojo）・文（text。出す文は hyojiOf が今の言語の表から引く） | 文を送るまで（Serifu.lineTime。どの言語でも台本の文の長さ）。time を書くとその秒数。tojiru を true にすると、済んだ時に会話窓を閉じる（#687） |
 -- | Wait | 待つ。sento を true にすると、戦闘の画面で流す開始の会話（KaishiKaiwa.luau の Sento）でも同じ秒数を空ける | time |
 -- | Narukami | 鷹ナルカミを役者（yakusha）の腕に止める（dousa = Tomaru）か、太陽の方へ飛び立たせる（Tobitatsu）。#184 | 0 |
 -- | Kuzusu | 区画の置物（mono。橋など）を爆発と一緒に time 秒で落とす。待機中に戻るまで落ちたまま（#660） | 0 |
--- | Yami | 画面の闇を time 秒で濃さ kosa（0 で晴れる、1 でいちばん濃い）へ動かす（#660） | 0 |
+-- | Hakobu | 区画の置物（mono。船など）を東へ x・南へ z、time 秒で動かす。kasoku 秒で動き出し、後は同じ速さ（省くと終わりまで速くなり続ける）。time を省くとすぐ移す（#671・#687） | 0 |
+-- | Oto | 効果音 oto（Sounds.luau の名前）を鳴らす。onryo で音量を決める（省くと Config.luau の値）。シーンを終えると止まる（#687） | 0 |
+-- | Kyoku | 曲を time 秒で bai 倍（0〜1）へ絞る。シーンを終えると戻る（#687） | 0 |
 -- | Anten | 画面の全面を time 秒で黒へ（暗転。#415）。シーンを終えるまで黒のまま | time |
 --
 -- - 役者の名前は、NPC はキャラクター ID、出撃したプレイヤーは出撃した順に Player1〜Player4（ADR 0006 の目印の名前）
@@ -56,42 +60,58 @@ export type StepKind =
 	| "UdeOrosu"
 	| "Kuzusu"
 	| "Hakobu"
-	| "Yami"
+	| "Shibai"
+	| "Muku"
+	| "Oto"
+	| "Kyoku"
 
 export type Step = {
 	kind: StepKind,
 	-- Camera のショットの名前（目印の Camera の下のパーツの名前）
 	shot: string?,
-	-- Appear・Exit・Move・Okiru・MeHikari・Tsukamu・UdeOrosu の役者の名前
+	-- Camera の画角（度。縦）
+	fov: number?,
+	-- Appear・Exit・Move・Okiru・MeHikari・Tsukamu・UdeOrosu・Shibai・Muku の役者の名前
 	yakusha: string?,
 	-- Move で歩く先と、Appear でずらす先。役者の立ち位置から見て右へ x、前へ z スタッド。Hakobu では、置物を東へ x、南へ z
 	x: number?,
 	z: number?,
-	-- Appear で立ち位置の向きから左へ回す角度（度）
+	-- Appear・Muku で立ち位置の向きから左へ回す角度（度）
 	muki: number?,
 	-- Appear で、仰向けに倒れた姿で出すか（骨の体だけ。Okiru で起き上がる）
 	taoreta: boolean?,
+	-- Appear で、手の武器を消して出すか
+	sude: boolean?,
 	-- Exit で、煙に消えるか
 	kemuri: boolean?,
 	-- Move で、歩く代わりに走るか
 	hashiru: boolean?,
+	-- Shibai・Move で流す芝居の動きの名前（Ugoki.luau の SHIBAI）
+	mei: string?,
 	-- Tsukamu で手を取る相手の役者の名前
 	aite: string?,
 	-- Camera・Move・Okiru・Tsukamu・UdeOrosu にかける秒数、Wait で待つ秒数、Anten で黒になるまでの秒数、MeHikari で光る秒数、
-	-- Kuzusu で落ちきるまでの秒数、Hakobu で動ききるまでの秒数、Yami で濃さが変わる秒数
+	-- Kuzusu で落ちきるまでの秒数、Hakobu で動ききるまでの秒数、Muku で回る秒数、Serifu を出す秒数、Kyoku で絞る秒数
 	time: number?,
 	-- Serifu の話者（役者の名前）・表情・文
 	speaker: string?,
 	hyojo: RemoteSchema.Hyojo?,
 	text: string?,
+	-- Serifu で、出す秒数が過ぎたら会話窓を閉じるか
+	tojiru: boolean?,
 	-- Kuzusu で落とす・Hakobu で動かす置物の名前（区画のフォルダの中の Model か部品）
 	mono: string?,
 	-- Appear で、立ち位置の代わりに船の上に出す（#671。noru は船の置物の名前、za は立ち位置の番号。Fune.zaOf）。muki は船の
-	-- 舳先からの向き。Hakobu で船を動かすと、乗せた役者も一緒に動く
+	-- 舳先からの向き。Hakobu で船を動かすと、乗せた役者も一緒に動く。Camera の noru は、カメラを据える置物の名前
 	noru: string?,
 	za: number?,
-	-- Yami の濃さ（0〜1）
-	kosa: number?,
+	-- Hakobu で動き出すまでの秒数
+	kasoku: number?,
+	-- Oto の効果音の名前と音量
+	oto: string?,
+	onryo: number?,
+	-- Kyoku で曲に掛ける倍率（0〜1）、MeHikari の玉の大きさの倍率
+	bai: number?,
 	-- Narukami の動作
 	dousa: ("Tomaru" | "Tobitatsu")?,
 	-- 台本の ID（docs/story のシーンの表の行。EventScenes.spec が照合する）
@@ -136,6 +156,12 @@ export type EventScene = {
 	-- 流す間、戦闘の曲を小さく続けるか（決着の演出の中の会話と同じ。Config.luau の Ketchaku 節の KaiwaBgm・KaiwaBgmRate）。
 	-- 省くとイベントシーンの曲
 	sentoBgm: boolean?,
+	-- 役者の名札を出さないか（#687。話者の名前は会話窓に出る）
+	nafudaNashi: boolean?,
+	-- 最初のカットに切り替えるまで、画面を黒で隠すか（#687。省くと、出撃の暗転の後と、前のシーンが黒で終わった時だけ隠す）
+	kuroHajime: boolean?,
+	-- カメラのそばから弱い明かりを当てて、暗い空の下でも顔を読ませるか（#687。Config.luau の EventSceneDogu 節の Hojo）
+	hojo: boolean?,
 }
 
 -- 寄せたショット（yoriOf）の、役者の立ち位置の中心からのカメラの水平の距離と、足元からのカメラの高さ・見る先の高さ・
@@ -175,11 +201,14 @@ EventScenes.stepKinds = {
 	"UdeOrosu",
 	"Kuzusu",
 	"Hakobu",
-	"Yami",
+	"Shibai",
+	"Muku",
+	"Oto",
+	"Kyoku",
 } :: { StepKind }
 
 -- 秒数（time）が要る、出ている役者の動作の手順（#590）
-local SHIGUSA: { [string]: boolean } = { Okiru = true, MeHikari = true, Tsukamu = true, UdeOrosu = true }
+local SHIGUSA: { [string]: boolean } = { Okiru = true, MeHikari = true, Tsukamu = true, UdeOrosu = true, Muku = true }
 
 local definitions: { [string]: EventScene } = {
 	-- 伊賀第1ステージの開始（#184。本人の台本 docs/story/iga-1.md の S 行）。目印と蔵が置かれるまでカメラと役者は拠点のそばに出す
@@ -523,87 +552,178 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Wait", time = 0.5 },
 		},
 	},
-	-- 甲賀2「岩爺の追撃」の勝った後のシーン（#671。文と流れは親 #656 の「勝った後のシーン」のまま）。橋は 4 段で落ちたまま。皆を乗せた
-	-- 船が岸を離れ、岩爺が追手の前に残る。闇の中で咲耶を前に手が止まり、狐白に捕まる。晴れると誰もいない。闇の中のことは、船の者には
-	-- 見えていない（味方に「捕まった」と言わせない）。位置とカメラは配置の目印（Haichi.luau の Koga2 の eventScene）
+	-- 甲賀2「岩爺の追撃」の勝った後のシーン（#671・#687。文と流れは親 #656 の「勝った後のシーン」）。橋は 4 段で落ちたまま。皆を乗せた
+	-- 船が岸を離れ、岩爺が追手の前に残る。操られた咲耶へ手を差し出した所で、後ろから狐白に捕まる。船から見る岸には、もう誰もいない。
+	-- 船の者には、捕まる所は見えていない（味方に「捕まった」と言わせない）。位置とカメラは配置の目印（Haichi.luau の Koga2 の
+	-- eventScene）、体の動きは芝居の表（Ugoki.luau の SHIBAI。キーは hito_shibai.py）
 	Koga2Kachi = {
 		id = "Koga2Kachi",
 		sentoBgm = true,
+		nafudaNashi = true,
+		kuroHajime = true,
+		hojo = true,
 		steps = {
-			{ kind = "Camera", shot = "Funade" },
-			{ kind = "Appear", yakusha = "KariKongaKo", noru = "Fune", za = 1 },
-			{ kind = "Appear", yakusha = "KariOtoKo", noru = "Fune", za = 2, muki = 180 },
-			{ kind = "Appear", yakusha = "KariUkaKo", noru = "Fune", za = 3, muki = 180 },
-			{ kind = "Appear", yakusha = "KariGanziKo", z = 6 },
+			-- 1. 船の上のコンガの肩越しに、岸の岩爺。手を振り下ろして、先へ行かせる
+			{ kind = "Hakobu", mono = "Fune", x = 50, z = 16 },
+			{ kind = "Camera", shot = "Funade", noru = "Fune", fov = 24 },
+			{ kind = "Appear", yakusha = "KariKongaKo", noru = "Fune", za = 1, muki = 134 },
+			{ kind = "Appear", yakusha = "KariOtoKo", noru = "Fune", za = 4, muki = 134 },
+			{ kind = "Appear", yakusha = "KariUkaKo", noru = "Fune", za = 3, muki = 134 },
+			{ kind = "Appear", yakusha = "KariGanziKo", muki = -135 },
+			{ kind = "Shibai", yakusha = "KariKongaKo", mei = "Kogu" },
+			{ kind = "Shibai", yakusha = "KariOtoKo", mei = "Miru" },
+			{ kind = "Shibai", yakusha = "KariUkaKo", mei = "Miru" },
+			{ kind = "Shibai", yakusha = "KariGanziKo", mei = "Okuru" },
+			{ kind = "Oto", oto = "NiwaMizu", onryo = 0.3 },
+			{ kind = "Hakobu", mono = "Fune", x = 14, z = 1, time = 6, kasoku = 1 },
+			{ kind = "Wait", time = 4 },
+			-- 2. うなずく岩爺。後ろに足音がして、追手へ向き直る
+			{ kind = "Camera", shot = "Miokuru", fov = 42 },
+			{ kind = "Shibai", yakusha = "KariGanziKo", mei = "Unazuku" },
 			{ kind = "Appear", yakusha = "KariNeJin1" },
 			{ kind = "Appear", yakusha = "KariNeJin2" },
 			{ kind = "Appear", yakusha = "KariNeJin3" },
-			{ kind = "Wait", time = 0.8 },
-			{ kind = "Hakobu", mono = "Fune", x = 16, z = 46, time = 7 },
-			{ kind = "Wait", time = 3.2 },
-			-- 岩爺の背中と、その先の追手
-			{ kind = "Camera", shot = "Nokoru" },
-			{ kind = "Move", yakusha = "KariNeJin1", x = 0, z = 6, time = 2.4 },
-			{ kind = "Move", yakusha = "KariNeJin2", x = 0, z = 6, time = 2.4 },
-			{ kind = "Move", yakusha = "KariNeJin3", x = 0, z = 6, time = 2.4 },
-			{ kind = "Wait", time = 1.6 },
-			{ kind = "Yami", kosa = 1, time = 1.2 },
-			{ kind = "Wait", time = 1.2 },
-			{ kind = "Exit", yakusha = "KariNeJin1" },
-			{ kind = "Exit", yakusha = "KariNeJin2" },
-			{ kind = "Exit", yakusha = "KariNeJin3" },
-			{ kind = "Exit", yakusha = "KariKongaKo" },
-			{ kind = "Exit", yakusha = "KariOtoKo" },
-			{ kind = "Exit", yakusha = "KariUkaKo" },
-			{ kind = "Camera", shot = "Yami" },
-			{ kind = "Appear", yakusha = "KariGanziKo", z = 14 },
+			{ kind = "Wait", time = 1.5 },
+			{ kind = "Oto", oto = "AshiKakekomi" },
+			{ kind = "Move", yakusha = "KariNeJin1", x = 0, z = 21.5, time = 1.35, hashiru = true },
+			{ kind = "Move", yakusha = "KariNeJin2", x = 0, z = 22, time = 1.5, hashiru = true },
+			{ kind = "Move", yakusha = "KariNeJin3", x = 0, z = 21.5, time = 1.65, hashiru = true },
+			{ kind = "Wait", time = 0.6 },
+			{ kind = "Muku", yakusha = "KariGanziKo", muki = 0, time = 0.9 },
+			{ kind = "Wait", time = 0.75 },
+			{ kind = "Shibai", yakusha = "KariNeJin1", mei = "Tomaru" },
+			{ kind = "Wait", time = 0.15 },
+			{ kind = "Shibai", yakusha = "KariNeJin2", mei = "Tomaru" },
+			{ kind = "Wait", time = 0.15 },
+			{ kind = "Shibai", yakusha = "KariNeJin3", mei = "Tomaru" },
+			-- 咲耶は、岩爺の背に隠れる所へ先に出しておく。画角へ入ったばかりの体は、0.2 秒ほど粗い形で描かれる
+			{ kind = "Appear", yakusha = "KariSakuyaNe", x = 4.4 },
+			{ kind = "Shibai", yakusha = "KariSakuyaNe", mei = "Matsu" },
+			{ kind = "Wait", time = 0.85 },
+			-- 3. 追手が刀を下げて道を開け、奥から咲耶が一人で歩いてくる
+			{ kind = "Camera", shot = "Michi", fov = 32 },
+			{ kind = "Shibai", yakusha = "KariGanziKo", mei = "Mukau" },
 			{ kind = "Appear", yakusha = "KariSakuyaNe" },
-			{ kind = "Move", yakusha = "KariSakuyaNe", x = 0, z = 24, time = 3 },
-			{ kind = "Wait", time = 2 },
+			{ kind = "Move", yakusha = "KariSakuyaNe", x = 0, z = 9.82, time = 5.4, mei = "Aruku" },
+			{ kind = "Camera", shot = "MichiYoru", fov = 32, time = 3.2 },
+			{ kind = "Kyoku", bai = 0.3, time = 1.6 },
+			{ kind = "Wait", time = 0.5 },
+			{ kind = "Shibai", yakusha = "KariNeJin2", mei = "Akeru" },
+			{ kind = "Muku", yakusha = "KariNeJin2", muki = 100, time = 0.8 },
+			{ kind = "Oto", oto = "KatanaSageru" },
+			-- 咲耶の足は 0.6 秒ごとに着く
+			{ kind = "Wait", time = 0.1 },
+			{ kind = "Oto", oto = "AshiShizuka1", onryo = 0.1 },
+			{ kind = "Wait", time = 0.05 },
+			{ kind = "Shibai", yakusha = "KariNeJin1", mei = "Akeru" },
+			{ kind = "Wait", time = 0.15 },
+			{ kind = "Shibai", yakusha = "KariNeJin3", mei = "Akeru" },
+			{ kind = "Wait", time = 0.4 },
+			{ kind = "Oto", oto = "AshiShizuka2", onryo = 0.12 },
+			{ kind = "Wait", time = 0.6 },
+			{ kind = "Oto", oto = "AshiShizuka1", onryo = 0.15 },
+			{ kind = "Wait", time = 0.6 },
+			{ kind = "Oto", oto = "AshiShizuka2", onryo = 0.18 },
+			{ kind = "Wait", time = 0.6 },
+			{ kind = "Oto", oto = "AshiShizuka1", onryo = 0.22 },
+			{ kind = "Wait", time = 0.2 },
+			-- 4. 頭を垂れて歩く咲耶
+			{ kind = "Camera", shot = "Ayumi", fov = 42 },
+			{ kind = "Camera", shot = "AyumiYoru", fov = 42, time = 1.8 },
+			{ kind = "Wait", time = 0.4 },
+			{ kind = "Oto", oto = "AshiShizuka2", onryo = 0.28 },
+			{ kind = "Wait", time = 0.6 },
+			{ kind = "Oto", oto = "AshiShizuka1", onryo = 0.28 },
+			{ kind = "Wait", time = 0.6 },
+			{ kind = "Oto", oto = "AshiShizuka2", onryo = 0.28 },
+			{ kind = "Wait", time = 0.2 },
+			-- 5. 岩爺が気づき、構えを解く
+			{ kind = "Camera", shot = "GanziKao", fov = 40 },
+			{ kind = "Shibai", yakusha = "KariGanziKo", mei = "Kizuku" },
+			{ kind = "Wait", time = 0.4 },
+			{ kind = "Oto", oto = "AshiShizuka1", onryo = 0.22 },
+			{ kind = "Wait", time = 1.5 },
+			-- 6. 手を差し出す
+			{ kind = "Camera", shot = "Te", fov = 38 },
+			{ kind = "Shibai", yakusha = "KariGanziKo", mei = "Sashidasu" },
+			{ kind = "Wait", time = 0.4 },
 			{
 				kind = "Serifu",
 				id = "K01",
 				speaker = "KariGanziKo",
 				hyojo = "Tsujo",
 				text = "咲耶。わしじゃ。帰ろう",
+				time = 3.2,
+				tojiru = true,
 			},
-			{ kind = "Serifu", id = "K02", speaker = "KariSakuyaNe", hyojo = "Tsujo", text = "…" },
-			-- 術を結ぶ手が止まる
-			{ kind = "UdeOrosu", yakusha = "KariGanziKo", time = 0.8 },
-			{ kind = "Wait", time = 1 },
-			{ kind = "Camera", shot = "Ushiro" },
-			{ kind = "Appear", yakusha = "KariKohakuNe" },
-			{ kind = "Wait", time = 0.7 },
+			-- 7. 咲耶の顔だけが上がる
+			{ kind = "Camera", shot = "SakuyaKao", fov = 40 },
+			{ kind = "Shibai", yakusha = "KariSakuyaNe", mei = "Miageru" },
+			{ kind = "Wait", time = 0.8 },
+			{
+				kind = "Serifu",
+				id = "K02",
+				speaker = "KariSakuyaNe",
+				hyojo = "Tsujo",
+				text = "…",
+				time = 1.3,
+				tojiru = true,
+			},
+			-- 8. もう少し伸ばした手が止まる。背の右手を、後ろから狐白がつかんでいる
+			{ kind = "Camera", shot = "Tomaru", fov = 37 },
+			{ kind = "Shibai", yakusha = "KariGanziKo", mei = "Tomaru" },
+			{ kind = "Appear", yakusha = "KariKohakuNe", sude = true },
+			{ kind = "Shibai", yakusha = "KariKohakuNe", mei = "Tsukamu" },
+			{ kind = "Kyoku", bai = 0, time = 0.9 },
+			{ kind = "Wait", time = 1.15 },
+			{ kind = "Oto", oto = "UdeTsukamu" },
+			{ kind = "Wait", time = 1.45 },
+			-- 9. 肩の後ろに狐の面
+			{ kind = "Camera", shot = "Tsukamaru", fov = 42 },
+			{ kind = "Shibai", yakusha = "KariGanziKo", mei = "Ukagau" },
+			{ kind = "Shibai", yakusha = "KariKohakuNe", mei = "Nozoku" },
+			{ kind = "Wait", time = 0.9 },
+			{ kind = "Oto", oto = "KyotekiDeru", onryo = 0.5 },
+			{ kind = "Wait", time = 0.4 },
+			{ kind = "MeHikari", yakusha = "KariKohakuNe", time = 2.4, bai = 0.5 },
 			{
 				kind = "Serifu",
 				id = "K03",
 				speaker = "KariKohakuNe",
 				hyojo = "Tsujo",
 				text = "…つかまえた",
+				time = 1.8,
+				tojiru = true,
 			},
-			{ kind = "Tsukamu", yakusha = "KariKohakuNe", aite = "KariGanziKo", time = 0.3 },
-			{ kind = "Wait", time = 0.9 },
-			-- 闇のまま甲賀の岸からの画へ切り替え、晴れると向こう岸には誰もいない
-			{ kind = "Camera", shot = "Taigan" },
-			{ kind = "Exit", yakusha = "KariGanziKo" },
-			{ kind = "Exit", yakusha = "KariSakuyaNe" },
-			{ kind = "Exit", yakusha = "KariKohakuNe" },
-			{ kind = "Yami", kosa = 0, time = 1.6 },
-			{ kind = "Wait", time = 2.6 },
-			{ kind = "Camera", shot = "Kishi" },
-			{ kind = "Appear", yakusha = "KariKongaKo" },
-			{ kind = "Appear", yakusha = "KariOtoKo" },
-			{ kind = "UdeOrosu", yakusha = "KariOtoKo", time = 0.1 },
-			{ kind = "Appear", yakusha = "KariUkaKo" },
-			{ kind = "Wait", time = 0.6 },
+			{ kind = "Exit", yakusha = "KariGanziKo", kemuri = true },
+			{ kind = "Exit", yakusha = "KariKohakuNe", kemuri = true },
+			{ kind = "Exit", yakusha = "KariSakuyaNe", kemuri = true },
+			{ kind = "Exit", yakusha = "KariNeJin1" },
+			{ kind = "Exit", yakusha = "KariNeJin2" },
+			{ kind = "Exit", yakusha = "KariNeJin3" },
+			{ kind = "Wait", time = 0.55 },
+			-- 10. 始めと同じ船の上。岸には誰もいない
+			{ kind = "Camera", shot = "Funade", noru = "Fune", fov = 24 },
+			{ kind = "Hakobu", mono = "Fune", x = 24, z = 1, time = 14, kasoku = 0 },
+			{ kind = "Shibai", yakusha = "KariKongaKo", mei = "Tomeru" },
+			{ kind = "Wait", time = 2.8 },
+			-- 11. コンガの声が落ちる
+			{ kind = "Camera", shot = "Fune", noru = "Fune", fov = 42 },
+			{ kind = "Shibai", yakusha = "KariKongaKo", mei = "Unadareru" },
+			{ kind = "Wait", time = 0.5 },
 			{
 				kind = "Serifu",
 				id = "K04",
 				speaker = "KariKongaKo",
 				hyojo = "Kumon",
 				text = "誰ひとり欠けるなって、言ったのに…。頭領が、いないよ",
+				time = 3.2,
 			},
-			{ kind = "Wait", time = 0.6 },
+			{ kind = "Shibai", yakusha = "KariOtoKo", mei = "Fuseru" },
+			{ kind = "Wait", time = 0.4 },
+			{ kind = "Shibai", yakusha = "KariUkaKo", mei = "Fuseru" },
+			{ kind = "Wait", time = 1.8 },
+			{ kind = "Anten", time = 1.2 },
 		},
 	},
 	-- 試験用のシーン。試験用ステージ（Test）の区画で、カメラの切り替えと移動、役者の出し入れと移動、
@@ -679,10 +799,15 @@ function EventScenes.playerIndexOf(name: string): number?
 	return if digits then tonumber(digits) else nil
 end
 
+-- 台詞の手順 step を出す秒数。time があればその秒、無ければ台本の文の長さで決める
+function EventScenes.serifuTimeOf(step: Step): number
+	return step.time or Serifu.lineTime(step.text or "")
+end
+
 -- 手順が始まってから、その手順の動きや台詞が終わるまでの秒数
 local function spanOf(step: Step): number
 	if step.kind == "Serifu" then
-		return Serifu.lineTime(step.text or "")
+		return EventScenes.serifuTimeOf(step)
 	elseif
 		step.kind == "Wait"
 		or step.kind == "Camera"
@@ -847,11 +972,17 @@ function EventScenes.check(scene: EventScene): { string }
 			if step.kind == "Move" and (step.x == nil or step.z == nil or (step.time or 0) <= 0) then
 				table.insert(problems, `{where} に歩く先か秒数が無い`)
 			end
+			if step.mei and step.kind ~= "Move" then
+				table.insert(problems, `{where} の mei は、歩かせる手順（Move）にしか書けない`)
+			end
 			if (step.noru ~= nil or step.za ~= nil) and (step.kind ~= "Appear" or not step.noru or not step.za) then
 				table.insert(problems, `{where} の noru と za は、出す手順（Appear）に 2 つとも書く`)
 			end
 			if step.taoreta and step.kind ~= "Appear" then
 				table.insert(problems, `{where} の taoreta は、出す手順（Appear）にしか書けない`)
+			end
+			if step.sude and step.kind ~= "Appear" then
+				table.insert(problems, `{where} の sude は、出す手順（Appear）にしか書けない`)
 			end
 			if step.kemuri and step.kind ~= "Exit" then
 				table.insert(problems, `{where} の kemuri は、下げる手順（Exit）にしか書けない`)
@@ -882,21 +1013,35 @@ function EventScenes.check(scene: EventScene): { string }
 					table.insert(problems, `{where} の相手 {tostring(aite)} は出ていない`)
 				end
 			end
+			if step.kind == "Muku" and not step.muki then
+				table.insert(problems, `{where} に向きが無い`)
+			end
 			-- 腕を下ろす（UdeOrosu）は、秒数を省くとすぐ下ろす
 			if (step.time or 0) <= 0 and step.kind ~= "UdeOrosu" then
 				table.insert(problems, `{where} に秒数が無い`)
 			end
 		elseif step.kind == "Hakobu" then
-			if not step.mono or (step.time or 0) <= 0 then
-				table.insert(problems, `{where} に動かす物か秒数が無い`)
+			if not step.mono then
+				table.insert(problems, `{where} に動かす物が無い`)
 			end
-		elseif step.kind == "Kuzusu" or step.kind == "Yami" then
+		elseif step.kind == "Shibai" then
+			if not step.mei then
+				table.insert(problems, `{where} に動きの名前が無い`)
+			end
+			if not step.yakusha or not appeared[step.yakusha] then
+				table.insert(problems, `{where} の役者 {tostring(step.yakusha)} は出ていない`)
+			end
+		elseif step.kind == "Oto" then
+			if not step.oto then
+				table.insert(problems, `{where} に効果音の名前が無い`)
+			end
+		elseif step.kind == "Kuzusu" or step.kind == "Kyoku" then
 			if step.kind == "Kuzusu" and not step.mono then
 				table.insert(problems, `{where} に落とす物が無い`)
 			end
-			local kosa = step.kosa
-			if step.kind == "Yami" and not (kosa and kosa >= 0 and kosa <= 1) then
-				table.insert(problems, `{where} の濃さは 0〜1 にする`)
+			local bai = step.bai
+			if step.kind == "Kyoku" and not (bai and bai >= 0 and bai <= 1) then
+				table.insert(problems, `{where} の倍率は 0〜1 にする`)
 			end
 			if (step.time or 0) <= 0 then
 				table.insert(problems, `{where} に秒数が無い`)

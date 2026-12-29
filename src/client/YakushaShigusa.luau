@@ -129,8 +129,10 @@ function YakushaShigusa.okiru(model: Model, taore: Taore, home: CFrame, time: nu
 	return tween
 end
 
--- 体 model の両目を time 秒だけ赤く光らせる。光は parent の下に置く。止める関数を返す
-function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number): () -> ()
+-- 体 model の両目を time 秒だけ赤く光らせる。光は parent の下に置く。bai は玉の大きさの倍率（省くと 1。顔の寄りでは小さくする）。
+-- 止める関数を返す
+function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number, bai: number?): () -> ()
+	local size = ME_SIZE * (bai or 1)
 	local atama = boneOf(model, "Head")
 	if not atama then
 		return function() end
@@ -181,7 +183,7 @@ function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number): 
 		local sekai = if men then men.CFrame else atama.TransformedWorldCFrame
 		for index, part in tama do
 			local yoko = if index == 1 then -ME_YOKO else ME_YOKO
-			part.Size = Vector3.one * math.max(ME_SIZE * tsuyosa * myaku, 0.05)
+			part.Size = Vector3.one * math.max(size * tsuyosa * myaku, 0.05)
 			part.CFrame = sekai * CFrame.new(ichi + Vector3.new(yoko, 0, 0))
 			local light = part:FindFirstChildOfClass("PointLight")
 			if light then

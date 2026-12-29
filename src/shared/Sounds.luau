@@ -205,6 +205,13 @@ local definitions: { [string]: Definition } = {
 	TokiNoKoe = jisaku(112856706100797, "toki no koe", 3.56),
 	-- 倒せない強敵が現れる音（#673。低い息から 0.5 秒で狐火が立つ。段の表の強敵の欄 deruOto）
 	KyotekiDeru = jisaku(77508613267051, "kyoteki deru", 1.51),
+	-- イベントシーンの芝居の音（#687。assets/oto/shibai。手順の Oto で鳴らす）。静かな 1 歩（左右で交互に）、3 人が駆け込んで
+	-- 1.35・1.5・1.65 秒に止まる足音、腕をつかむ音、刀を下げる鍔の音
+	AshiShizuka1 = jisaku(110354515354815, "shibai ashi shizuka 1", 0.25),
+	AshiShizuka2 = jisaku(120810354966625, "shibai ashi shizuka 2", 0.26),
+	AshiKakekomi = jisaku(116776236349667, "shibai ashi kakekomi", 2),
+	UdeTsukamu = jisaku(128013068708495, "shibai tsukamu", 0.2),
+	KatanaSageru = jisaku(136715262498482, "shibai katana sageru", 0.22),
 	-- 毒の手裏剣の振り（細い筒のような風切りとシューという音）。敵将カルマの瞳術の閃きに使う（酉花の振りは DokuFuri）
 	DokuSwing = proSoundEffects(9125647857, "Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX)", 0.7),
 	-- 毒の手裏剣の命中（小さい水音）

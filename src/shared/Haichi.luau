@@ -1023,34 +1023,46 @@ local definitions: { [string]: Haichi } = {
 				{ x = -350, z = 560, sizeX = 660, sizeZ = 70 },
 				{ x = 350, z = 560, sizeX = 660, sizeZ = 70 },
 			},
-			-- 勝った後のシーン（#660・#677）。船が出る岸と闇の中は渡し場の陣の南、甲賀の岸の 3 人と、そこから見る向こう岸は橋の跡
+			-- 勝った後のシーン（#660・#677・#687）。岩爺は船着き場の水際（585, 511）に立ち、追手と咲耶は北から来る。狐白は岩爺の真後ろ。
+			-- 船に据えるショット（Funade・Fune）は、船が着いた所（585, 537）にある時の位置で書く（高さは川底から）
 			eventScene = {
 				Koga2Kachi = {
 					camera = {
-						-- 岸を離れる船（右）と、追手の前に残る岩爺（左）を西から（船は東へ舳先を向けている）
-						Funade = { x = 547, y = 8, z = 510, lookX = 598, lookY = 2.5, lookZ = 522 },
-						-- 岩爺の背中と、その先の追手
-						Nokoru = { x = 594, y = 5, z = 521, lookX = 599, lookY = 3, lookZ = 494 },
-						-- 闇の中の岩爺と咲耶を横から
-						Yami = { x = 611, y = 5, z = 504, lookX = 596.5, lookY = 3.2, lookZ = 492.5 },
-						-- 岩爺の前から、肩の後ろに立つ狐白（岩爺の体に隠れない側から）
-						Ushiro = { x = 602.4, y = 4.6, z = 490.5, lookX = 599.4, lookY = 3.2, lookZ = 501.5 },
-						-- 甲賀の岸から見る向こう岸
-						Taigan = { x = 16, y = 11, z = 612, lookX = 0, lookY = 4, lookZ = 500 },
-						-- 甲賀の岸の 3 人
-						Kishi = { x = 4, y = 5, z = 593, lookX = 0, lookY = 3.2, lookZ = 605 },
+						-- 艫のコンガの肩越しに、遠ざかる岸の岩爺
+						Funade = { x = 577.95, y = 10.7, z = 541.5, lookX = 563.65, lookY = 5.1, lookZ = 527.5 },
+						-- 船を見送る岩爺の顔。背中の先に追手が駆け込む
+						Miokuru = { x = 586.8, y = 3.4, z = 516.6, lookX = 585.8, lookY = 3.3, lookZ = 511 },
+						-- 岩爺の背中と追手。開いた道の奥から咲耶が来る
+						Michi = { x = 590, y = 5.4, z = 521, lookX = 586.2, lookY = 2.7, lookZ = 503 },
+						MichiYoru = { x = 589.4, y = 4.8, z = 519.2, lookX = 586, lookY = 2.7, lookZ = 503 },
+						-- うなだれて歩く咲耶を、足元まで。歩みに合わせて寄せる
+						Ayumi = { x = 591.2, y = 2.2, z = 508.6, lookX = 585.2, lookY = 2.4, lookZ = 504 },
+						AyumiYoru = { x = 590.6, y = 2.4, z = 510.2, lookX = 585.2, lookY = 2.5, lookZ = 507 },
+						-- 気づいた岩爺の顔。ここから先は、2 人をいつも東から撮る（岩爺が左、咲耶が右）
+						GanziKao = { x = 586.9, y = 3.7, z = 508, lookX = 585, lookY = 3.55, lookZ = 511 },
+						-- 咲耶へ手を差し出す岩爺
+						Te = { x = 590.8, y = 3.7, z = 506.2, lookX = 585.2, lookY = 2.8, lookZ = 509.2 },
+						-- 顔を上げる咲耶
+						SakuyaKao = { x = 587.2, y = 3.5, z = 510.2, lookX = 585, lookY = 3.7, lookZ = 506.9 },
+						-- 届きかけた手が止まる。左の外から、背の右手をつかむ手が入る
+						Tomaru = { x = 590.9, y = 3.2, z = 509.3, lookX = 585, lookY = 2.95, lookZ = 509.6 },
+						-- 岩爺の正面。肩の後ろに狐の面
+						Tsukamaru = { x = 586.5, y = 3.7, z = 507.7, lookX = 585.35, lookY = 3.65, lookZ = 511.4 },
+						-- 船の上の 3 人
+						Fune = { x = 568.6, y = 8.7, z = 536.6, lookX = 580, lookY = 8.8, lookZ = 538.6 },
 					},
 					yakusha = {
-						KariGanziKo = { x = 598, z = 514, facing = 0 },
-						KariSakuyaNe = { x = 598, z = 464, facing = 180 },
-						KariKohakuNe = { x = 600.8, z = 502.6, facing = 0 },
-						KariKongaKo = { x = 0, z = 605, facing = 0 },
-						KariOtoKo = { x = -5, z = 607, facing = 0 },
-						KariUkaKo = { x = 5, z = 607, facing = 0 },
-						-- 岩爺の前の追手（大軍の陣頭）
-						KariNeJin1 = { x = 610, z = 484, facing = 190 },
-						KariNeJin2 = { x = 597, z = 480, facing = 180 },
-						KariNeJin3 = { x = 584, z = 485, facing = 170 },
+						KariGanziKo = { x = 585, z = 511, facing = 0 },
+						KariSakuyaNe = { x = 585, z = 497.1, facing = 180 },
+						KariKohakuNe = { x = 585.8, z = 513.05, facing = 0 },
+						-- 船の上の 3 人は、台本が船の立ち位置に出す
+						KariKongaKo = { x = 585, z = 516, facing = 180 },
+						KariOtoKo = { x = 582, z = 516, facing = 180 },
+						KariUkaKo = { x = 588, z = 516, facing = 180 },
+						-- 追手（大軍の陣頭）。走ってきて、咲耶の道の両脇で止まる
+						KariNeJin1 = { x = 588.8, z = 480, facing = 180 },
+						KariNeJin2 = { x = 580.8, z = 478, facing = 180 },
+						KariNeJin3 = { x = 591.5, z = 475, facing = 180 },
 					},
 				},
 			},
