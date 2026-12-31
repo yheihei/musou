@@ -1608,6 +1608,38 @@ local definitions: { [string]: Character } = {
 		initial = "疾",
 		yaku = true,
 	},
+	-- 敵軍が伊賀のステージの加勢の上忍（#134 の人数ぶんの加勢。KaseiJonin.luau の clanIds。#694）。KaseiJonin1〜3 は風魔なので、伊賀の
+	-- 旗・体にそろえる。体は伊賀の下忍の型紙（Appearance 節の KariKaradaClan）。Stages.luau の npcs と Haichi.luau には書かない。名前は仮
+	KaseiIga1 = {
+		id = "KaseiIga1",
+		displayName = "一番加勢頭",
+		clan = "Iga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "加",
+		yaku = true,
+	},
+	KaseiIga2 = {
+		id = "KaseiIga2",
+		displayName = "二番加勢頭",
+		clan = "Iga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "加",
+		yaku = true,
+	},
+	KaseiIga3 = {
+		id = "KaseiIga3",
+		displayName = "三番加勢頭",
+		clan = "Iga",
+		playable = false,
+		buki = "Ninjato",
+		kari = true,
+		initial = "加",
+		yaku = true,
+	},
 }
 
 Characters.definitions = definitions

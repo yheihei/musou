@@ -38,6 +38,9 @@ export type Kyoten = {
 	-- （KyotenService.damage）、相手の軍の戦線の部隊は攻めずに手前の拠点で待つ（HoshinService の sensenTojita）。拠点の名札に
 	-- 「閉」の札を出す。省くと開始時から開いている
 	tojiru: { string }?,
+	-- 2 人以上で出撃した時の加勢の上忍（#134。KaseiJonin.luau）を置かない拠点か（#694 の甲賀3 の番所。将なしの少ない守備の
+	-- ままにする）。開始時に敵軍の拠点にだけ書ける。省くと、将の少ない拠点から順に置く
+	kaseiNashi: boolean?,
 }
 
 export type Tsunagari = {
@@ -1086,9 +1089,9 @@ local definitions: { [string]: Haichi } = {
 			{ id = "NishiBayashi", honjin = false, gun = "Tekigun", name = "西の林" },
 			{ id = "MaeJin", honjin = false, gun = "Tekigun", name = "前の陣" },
 			{ id = "HigashiNo", honjin = false, gun = "Tekigun", name = "東の野" },
-			{ id = "NishiBan", honjin = false, gun = "Tekigun", name = "西の番所" },
+			{ id = "NishiBan", honjin = false, gun = "Tekigun", name = "西の番所", kaseiNashi = true },
 			{ id = "Toride1", honjin = false, gun = "Tekigun", name = "一の砦" },
-			{ id = "HigashiBan", honjin = false, gun = "Tekigun", name = "東の番所" },
+			{ id = "HigashiBan", honjin = false, gun = "Tekigun", name = "東の番所", kaseiNashi = true },
 			{ id = "Toride3", honjin = false, gun = "Tekigun", name = "三の砦" },
 			{ id = "NakaToride", honjin = false, gun = "Tekigun", name = "中の砦" },
 			{ id = "Toride4", honjin = false, gun = "Tekigun", name = "四の砦" },
@@ -1172,7 +1175,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "HigashiNo",
 				saikiSaki = { "HigashiNo", "Toride4", "Toride7" },
 			},
-			-- 番所 2 つは将なしの少ない守備だけ。水路から入った 1 人でも落とせる
+			-- 番所 2 つは将なしの少ない守備だけ。水路から入った 1 人でも落とせる（2 人以上の加勢の上忍も置かない。拠点の kaseiNashi）
 			{ id = "TekiNishiBan", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiBan" },
 			{ id = "TekiHigashiBan", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiBan" },
 			{
@@ -3651,6 +3654,12 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 			if not byId[id] or id == kyoten.id then
 				table.insert(problems, `閉じた拠点 {kyoten.id} を開く拠点 {id} が無い`)
 			end
+		end
+		if kyoten.kaseiNashi and kyoten.gun ~= "Tekigun" then
+			table.insert(
+				problems,
+				`加勢の上忍を置かない拠点 {kyoten.id} は、開始時に敵軍の拠点でない`
+			)
 		end
 	end
 

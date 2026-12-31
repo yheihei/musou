@@ -6,9 +6,10 @@
 --   （PartySize.luau）と同じく出撃したときの人数で、1 から表の長さまでに収める。用意した上忍の数（joninIds）を超えない
 -- - 上忍は物語を持たない汎用の上忍（Characters.luau の KaseiJonin1〜3）。配置の上忍・首領・ステージの NPC と同じ ID は使わない
 --   （重なる ID は飛ばす）。部隊 ID は Haichi.KASEI_BUTAI_PREFIX に番号（TekiKasei1〜）。番号は上忍の番号と同じ
+-- - 敵軍のクランの上忍を用意してあれば（下の clanIds。#694 の伊賀）、その上忍を足す。書いていないクランは KaseiJonin1〜3
 -- - 置く拠点は、開始時に敵軍の拠点。通常拠点を先に、開始時にいる将（配置の上忍）の少ない拠点から、同じ数なら配置の表の順に
 --   1人ずつ別々の拠点へ置く。通常拠点が足りなければ敵軍の本陣、それでも足りなければ同じ順でもう一度使う。
---   敵軍の拠点が1つも無ければ足さない
+--   敵軍の拠点が1つも無ければ足さない。加勢を置かない印（配置の拠点の kaseiNashi。#694）のある拠点は候補に入れない
 -- - 同じ拠点に先に将（配置の上忍・本陣の首領・先に置いた加勢の上忍）がいれば、その数を narabi に持ち、体が重ならないよう
 --   拠点の中心からずらして置く（ichiOf。地面と壁の確かめはサーバーが関数で渡す）
 -- - 配置の表（Haichi.luau の定義）は書き換えない。haichiOf は部隊の並びだけを写して足した新しい表を返す
@@ -18,6 +19,7 @@
 --   戦況の台詞の話者・勝敗（首領の撃破）には入れない。倒れた時の退避・最終離脱の台詞だけは、名の無い敵の上忍と同じ組を言う
 --   （TaihiSerifu.luau の KUMI_OF。#219 の PM判断 2026-12-01）
 
+local Characters = require("./Characters")
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
@@ -43,9 +45,25 @@ local KaseiJonin = {}
 -- 用意した汎用の上忍のキャラクター ID（番号の順）
 KaseiJonin.joninIds = { "KaseiJonin1", "KaseiJonin2", "KaseiJonin3" }
 
+-- 敵軍のクラン（Stages.luau の tekigun）ごとの、代わりに使う名の無い上忍（番号の順。#694）。旗・体・名札を敵軍にそろえる。
+-- 書いていないクランは上の joninIds
+KaseiJonin.clanIds = {
+	Iga = { "KaseiIga1", "KaseiIga2", "KaseiIga3" },
+} :: { [Characters.ClanId]: { string } }
+
 local JONIN_BANGO: { [string]: number } = {}
 for index, id in KaseiJonin.joninIds do
 	JONIN_BANGO[id] = index
+end
+for _, ids in KaseiJonin.clanIds do
+	for index, id in ids do
+		JONIN_BANGO[id] = index
+	end
+end
+
+-- ステージ stage の敵軍に足す加勢の上忍の ID（番号の順）
+local function idsOf(stage: Stages.Stage?): { string }
+	return if stage then KaseiJonin.clanIds[stage.tekigun] or KaseiJonin.joninIds else KaseiJonin.joninIds
 end
 
 -- キャラクター ID が加勢の上忍か
@@ -80,7 +98,7 @@ local function motoButaiOf(haichi: Haichi.Haichi): { Haichi.Butai }
 end
 
 -- 配置 haichi で加勢の上忍を置く拠点 ID の順。開始時に敵軍の通常拠点を、開始時にいる配置の上忍の少ない順（同じなら配置の表の順）に
--- 並べ、後ろに敵軍の本陣を続ける。敵軍の拠点が無ければ空
+-- 並べ、後ろに敵軍の本陣を続ける。加勢を置かない拠点（kaseiNashi）は入れない。敵軍の拠点が無ければ空
 function KaseiJonin.kouhoOf(haichi: Haichi.Haichi): { string }
 	local shoOf: { [string]: number } = {}
 	for _, butai in motoButaiOf(haichi) do
@@ -91,7 +109,7 @@ function KaseiJonin.kouhoOf(haichi: Haichi.Haichi): { string }
 	local tsujo: { { id: string, sho: number, jun: number } } = {}
 	local honjin: { string } = {}
 	for index, kyoten in haichi.kyoten do
-		if kyoten.gun ~= "Tekigun" then
+		if kyoten.gun ~= "Tekigun" or kyoten.kaseiNashi then
 			continue
 		end
 		if kyoten.honjin then
@@ -162,7 +180,7 @@ function KaseiJonin.henseiOf(
 		end
 	end
 	local oita = 0
-	for bango, joninId in KaseiJonin.joninIds do
+	for bango, joninId in idsOf(stage) do
 		if #result >= ninzu then
 			break
 		end
