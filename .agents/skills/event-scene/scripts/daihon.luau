@@ -97,6 +97,8 @@ end
 
 -- 役者ごとの、体の動きの手順（Appear・Shibai・Move・Exit）
 local deta: { [string]: boolean } = {}
+-- 役者ごとの、流れている芝居の動きの名前と終わる時刻。Appear では止まらず、Exit で止まる
+local nagareru: { [string]: { mei: string, made: number } } = {}
 for i, x in list do
 	local s = x.step
 	local name = s.yakusha
@@ -142,9 +144,19 @@ for i, x in list do
 	elseif s.kind == "Move" and not s.mei and not s.hashiru then
 		iu("△", string.format("%.2f %s が共通の歩きのクリップで歩く", x.at, name))
 	end
+	local mae = nagareru[name]
+	if s.kind == "Move" and not s.mei and mae and mae.made > x.at + 0.01 then
+		iu("×", string.format("%.2f %s が、流れている %s の姿のまま滑る", x.at, name, mae.mei))
+	end
+	if s.kind == "Exit" then
+		nagareru[name] = nil
+	end
 	local clip = if s.mei then Ugoki.clipOf(EventScenes.hinagataOf(scene, name), s.mei) else nil
 	-- つなぐ動きは、終わりの姿で少しだけ次を待つ（Ugoki.omomiOf）
 	local machi = if clip and clip.tsunagu then Ugoki.TSUNAGI.MACHI else 0
+	if clip and s.mei then
+		nagareru[name] = { mei = s.mei, made = if clip.loop then math.huge else x.at + clip.length + machi }
+	end
 	local made = if tsugi then tsugi.at else nagasa
 	if clip and not clip.loop and made - x.at > clip.length + machi + 0.01 then
 		iu(

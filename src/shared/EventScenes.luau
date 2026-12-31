@@ -1071,7 +1071,6 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Appear", yakusha = "IgaHata2", x = -19.6, z = 30.2, muki = 0, sude = true },
 			{ kind = "Shibai", yakusha = "IgaHata2", mei = "Kakageru" },
 			{ kind = "Appear", yakusha = "Hayate", x = -17.2, z = 41.2, muki = 0, sude = true },
-			{ kind = "Shibai", yakusha = "Hayate", mei = "Tsuku" },
 			{ kind = "Wait", time = 0.35 },
 			-- 2. 門までを埋める灯と旗。先頭のハヤテが駆け込む
 			{ kind = "Camera", shot = "Minami", fov = 44 },
@@ -1251,11 +1250,8 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Oto", oto = "AshiShizuka2", onryo = 0.035 },
 			{ kind = "Wait", time = 0.16 },
 			{ kind = "Appear", yakusha = "KariUkaKo", x = 27.2, z = 15.9, muki = 0, sude = true },
-			{ kind = "Shibai", yakusha = "KariUkaKo", mei = "Kiku" },
 			{ kind = "Appear", yakusha = "KariOtoKo", x = 25.5, z = 16.9, muki = 0, sude = true },
-			{ kind = "Shibai", yakusha = "KariOtoKo", mei = "Kiku" },
 			{ kind = "Appear", yakusha = "KariKongaKo", x = 30.3, z = 19.6, muki = 0 },
-			{ kind = "Shibai", yakusha = "KariKongaKo", mei = "Kiku" },
 			{ kind = "Wait", time = 0.28 },
 			{ kind = "Oto", oto = "AshiShizuka1", onryo = 0.025 },
 			{ kind = "Wait", time = 0.04 },
@@ -1266,6 +1262,8 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Appear", yakusha = "KariOtoKo", x = 33.9, z = 4.1, muki = 90, sude = true },
 			{ kind = "Appear", yakusha = "KariUkaKo", x = 37.6, z = 12.4, muki = 90, sude = true },
 			{ kind = "Appear", yakusha = "KariKongaKo", x = 38.8, z = 6.7, muki = 90 },
+			-- またぐ動きはまだ続いているので、いったん下げて止めてから走らせる
+			{ kind = "Exit", yakusha = "KariGanziKo" },
 			{ kind = "Appear", yakusha = "KariGanziKo", x = 20, z = -3.2, muki = -139, sude = true },
 			{ kind = "Move", yakusha = "KariGanziKo", x = 0, z = 45, time = 3.8, hashiru = true },
 			{ kind = "Move", yakusha = "KariKongaKo", x = 0, z = 16, time = 1.2, hashiru = true },
