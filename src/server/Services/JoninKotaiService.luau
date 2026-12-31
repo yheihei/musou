@@ -3525,8 +3525,9 @@ function JoninKotaiService.tairyokuKataOf(id: string): string?
 	return if gyo then gyo.Kata else nil
 end
 
--- 将の個体が、体力で出す型を今出す番なら、その行。割合を切っていて、まだ出しておらず、Todoku の中にプレイヤーがいる間だけ
--- （いない間は普段どおり戦い、のけぞりもする）。撤退・隙の後ずさり・AI を止めている間は出さない（はめの見張りと同じ）
+-- 将の個体が、体力で出す型を今出す番なら、その行。割合を切っていて、まだ出しておらず、Todoku の中に見通せるプレイヤーがいる間だけ
+-- （いない間は普段どおり戦い、のけぞりもする。壁と岩越しの人には出せないので、番にしない）。撤退・隙の後ずさり・AI を止めている
+-- 間は出さない（はめの見張りと同じ）
 function JoninKotaiService.tairyokuBanOf(kotai: Kotai): Config.TairyokuWazaDef?
 	local id = kotai.id
 	local gyo = JoninKotaiService.tairyokuGyoOf(id)
@@ -3548,9 +3549,14 @@ function JoninKotaiService.tairyokuBanOf(kotai: Kotai): Config.TairyokuWazaDef?
 	end
 	local aite = aiteOf(kotai)
 	local here = kotai.root.Position
+	local mitooshi = mitooshiOf(kotai.gun)
 	for _, target in if aite then aite.list() else {} do
 		local at: Vector3 = target.position
-		if target.ref:IsA("Player") and Vector3.new(at.X - here.X, 0, at.Z - here.Z).Magnitude <= gyo.Todoku then
+		if
+			target.ref:IsA("Player")
+			and Vector3.new(at.X - here.X, 0, at.Z - here.Z).Magnitude <= gyo.Todoku
+			and mitooshi(here.X, here.Z, at.X, at.Z)
+		then
 			return gyo
 		end
 	end
@@ -3587,7 +3593,7 @@ function JoninKotaiService.tairyokuDeDasu(
 			chikai = candidate
 		end
 	end
-	-- 見通せない所にいるなど、狙えるプレイヤーが届く所にいなければ、普段どおり戦う
+	-- 追う境界の外にいるなど、狙えるプレイヤーが届く所にいなければ、普段どおり戦う
 	if not chikai or chikai.distance > gyo.Todoku then
 		return false
 	end
