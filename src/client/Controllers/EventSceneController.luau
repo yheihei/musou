@@ -30,6 +30,8 @@
 --   プレイヤーのキャラクターと名札を自分の画面で隠す。移動とジャンプは、入力を高い優先度で吸い取り、
 --   自分のキャラクターの歩く速さと跳ぶ高さを 0 にして止める（PlayerModule は StarterPlayer の下にあり、
 --   require すると別の実体を作るおそれがあるので触らない）
+-- - 役者の出るシーンの間は、拠点の範囲の板と四辺の線（戦場の目印）も自分の画面で隠す。出撃した時から地面にあり、開始の
+--   シーンの画を横切るため（#701）
 -- - フェーズがイベントシーンでなくなったら（長さが過ぎたか全員がスキップした）、すぐに片付けて元に戻す。
 --   台本を終えてもフェーズが変わらなければ、シーンの長さに END_TIMEOUT 秒を足した時刻で元に戻す
 -- - 途中で人が抜けても、写した役者で最後まで進める
@@ -104,6 +106,8 @@ local FREEZE_INPUTS: { Enum.KeyCode } = {
 }
 -- プレイヤーのキャラクターを毎フレーム隠し直す処理の名前
 local HIDE_STEP = "EventSceneHide"
+-- 拠点の範囲の板と四辺の線を置く workspace のフォルダ（KyotenService）
+local KYOTEN_BAN = "KyotenMarkers"
 -- 出ている役者の仕草の手順
 local SHIGUSA: { [string]: boolean } =
 	{ Okiru = true, MeHikari = true, Tsukamu = true, UdeOrosu = true, Shibai = true, Muku = true }
@@ -163,6 +167,8 @@ type Playback = {
 	cameraTween: Tween?,
 	-- 隠したプレイヤーの名札
 	hiddenTags: { BillboardGui | ParticleEmitter },
+	-- 隠した拠点の範囲の板と四辺の線
+	kyotenBan: { [BasePart]: boolean },
 	-- 最初のカットに切り替えるまで残す、続けて流す前のシーン
 	mae: Playback?,
 	-- 最初のカットに切り替えるまで、自分の黒で隠しているか
@@ -340,6 +346,27 @@ local function showCharacters(playback: Playback)
 		end
 	end
 	table.clear(playback.hiddenTags)
+end
+
+-- 拠点の範囲の板と四辺の線を自分の画面で隠す。後から届いた板も隠せるよう、シーンの間は毎フレーム呼ぶ
+local function hideKyotenBan(playback: Playback)
+	local markers = workspace:FindFirstChild(KYOTEN_BAN)
+	if not markers then
+		return
+	end
+	for _, part in markers:GetDescendants() do
+		if part:IsA("BasePart") and not playback.kyotenBan[part] then
+			playback.kyotenBan[part] = true
+			part.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+local function showKyotenBan(playback: Playback)
+	for part in playback.kyotenBan do
+		part.LocalTransparencyModifier = 0
+	end
+	table.clear(playback.kyotenBan)
 end
 
 -- 雛形の Animate にあるモーションの ID。folderName は Animate の下のフォルダ（idle、walk）。Animate が無ければ（骨の体）nil
@@ -958,6 +985,7 @@ local function stop(tsuzuku: boolean?)
 	end
 	RunService:UnbindFromRenderStep(HIDE_STEP)
 	showCharacters(playback)
+	showKyotenBan(playback)
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Custom
 	local character = Players.LocalPlayer.Character
@@ -1184,6 +1212,7 @@ local function start(sceneId: string, setting: Setting?)
 		folder = folder,
 		cameraTween = nil,
 		hiddenTags = {},
+		kyotenBan = {},
 		mae = mae,
 		-- 出撃の暗転の幕がまだ残っている（明けるフェードの間も）
 		kuro = scene.steps ~= nil
@@ -1213,9 +1242,11 @@ local function start(sceneId: string, setting: Setting?)
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 		playback.soba = ShiinDogu.soba(folder, scene.hojo == true)
 		hideCharacters(playback)
+		hideKyotenBan(playback)
 		RunService:BindToRenderStep(HIDE_STEP, Enum.RenderPriority.Camera.Value + 1, function()
 			if current == playback then
 				hideCharacters(playback)
+				hideKyotenBan(playback)
 			end
 		end)
 	end
