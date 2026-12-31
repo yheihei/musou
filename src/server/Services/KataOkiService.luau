@@ -9,6 +9,9 @@
 -- - Oi（鬼火）: 予備動作の終わりに将の前から火の玉を放つ（それまでに型をやめたら放たない）。火の玉はサーバーの部品で、相手を
 --   ゆっくり追い、止まったらその地面に印を出して Kotei 秒で落ち、当てる。放った後は将の型と関係なく飛ぶ。将が倒れた・
 --   戦闘でなくなった時は消える（当てない）
+-- - Ashimoto（続けて置く当たり。#693）: 置く時刻（startRun が渡す KataOki.okuTimesOf）ごとに、相手の今の足元へ印を出し、Kotei 秒で
+--   落として当てる。印は幾つも同時に出ていてよい。型をやめたら（yameru）残りを置かず、出ている印も消す。型を終えた後に
+--   残っている印は、そのまま落ちる
 -- - 当てる威力は Atari の Power × 将の攻撃。反応・吹き飛ばし・押し戻しは型の判定と同じ渡し方（DamageService.damage）
 -- - 窓口の DumpKataOki で、出している当たり（将 → 種類・様子・当たるまでの秒）と最近の結果を読む
 
@@ -48,8 +51,11 @@ type Oki = {
 	def: KataOki.Def,
 	gun: string,
 	aite: Instance?,
-	-- 様子。Yobi（予備動作の間）・Oi（鬼火が追っている）・Shirushi（印を出して当たる前）・Owari（片付けた。遅れて届いた処理は捨てる）
+	-- 様子。Yobi（予備動作の間）・Oi（鬼火が追っている）・Shirushi（印を出して当たる前）・Oku（続けて置いている。#693）・
+	-- Owari（片付けた。遅れて届いた処理は捨てる）
 	jotai: string,
+	-- 続けて置く当たりの、印を置く時刻（型を出し始めてからの秒。確認用）
+	okuTimes: { number }?,
 	-- 当たる時刻（os.clock。印を出した後）
 	ateruAt: number?,
 	areas: { BasePart },
@@ -139,8 +145,8 @@ local function katazukeru(oki: Oki)
 	end
 end
 
--- 地面（x, gy, z）に当てる。当たったプレイヤーの名前と受け方を記録する
-local function ateru(oki: Oki, x: number, gy: number, z: number)
+-- 地面（x, gy, z）に当てる。当たったプレイヤーの名前と受け方を記録する。ban は続けて置く当たりの何個目か
+local function ateru(oki: Oki, x: number, gy: number, z: number, ban: number?)
 	local jonin = JoninService.get(oki.id)
 	local shape = shapeOf(oki)
 	local origin = { position = Vector3.new(x, gy, z), look = Vector3.new(0, 0, -1) }
@@ -169,7 +175,13 @@ local function ateru(oki: Oki, x: number, gy: number, z: number)
 			end
 		end
 	end
-	nokosu({ sho = oki.id, kata = oki.kataId, kekka = if #ateta > 0 then "Atari" else "Hazure", ateta = ateta })
+	nokosu({
+		sho = oki.id,
+		kata = oki.kataId,
+		kekka = if #ateta > 0 then "Atari" else "Hazure",
+		ateta = ateta,
+		ban = ban,
+	})
 end
 
 -- 猫の目。出し始めた時に置く所を読み、予備動作の間そこへ印を出して、終わりに当てる
@@ -271,8 +283,42 @@ local function hanatsu(oki: Oki)
 	end)
 end
 
--- 将 id が置く当たりの型 kataId を、相手 aite へ出し始めた。予備動作 yobiDosa 秒（攻撃の速さで割った後）
-function KataOkiService.hajimeru(id: string, kataId: string, aite: Instance?, yobiDosa: number)
+-- 続けて置く当たりの ban 個目を、相手の今の足元に置く。最後の 1 つが落ちたら片付ける
+local function ashimotoWoOku(oki: Oki, ban: number, saigo: boolean)
+	local jonin = JoninService.get(oki.id)
+	local aite = aiteRootOf(oki.aite)
+	if not ikiteiru(oki) or not jonin then
+		katazukeru(oki)
+		return
+	end
+	-- 相手がいなければ（倒れた・相手を渡さずに出した）、この 1 つは置かない
+	if not aite then
+		nokosu({ sho = oki.id, kata = oki.kataId, kekka = "Nashi", ban = ban })
+		if saigo then
+			katazukeru(oki)
+		end
+		return
+	end
+	-- 猫の目の置く所を、速さと秒を 0 で引く（今の足元。将から Made まで）
+	local kx, kz = jonin.position.x, jonin.position.z
+	local x, z = KataOki.yomiOf(oki.def, kx, kz, aite.Position.X, aite.Position.Z, 0, 0, 0)
+	local gy = jimenOf(x, aite.Position.Y, z)
+	local kotei = KataOki.koteiOf(oki.def)
+	shirushi(oki, x, gy, z, kotei)
+	oki.ateruAt = os.clock() + kotei
+	task.delay(kotei, function()
+		if ikiteiru(oki) then
+			ateru(oki, x, gy, z, ban)
+		end
+		if saigo then
+			katazukeru(oki)
+		end
+	end)
+end
+
+-- 将 id が置く当たりの型 kataId を、相手 aite へ出し始めた。予備動作 yobiDosa 秒（攻撃の速さで割った後）。okuTimes は続けて置く
+-- 当たり（Ashimoto。#693）の、印を置く時刻の並び（KataOki.okuTimesOf。ほかの種類は読まない）
+function KataOkiService.hajimeru(id: string, kataId: string, aite: Instance?, yobiDosa: number, okuTimes: { number }?)
 	local entry = Kata.get(kataId)
 	local def = if entry then entry.def.Oki else nil
 	local jonin = JoninService.get(id)
@@ -301,6 +347,15 @@ function KataOkiService.hajimeru(id: string, kataId: string, aite: Instance?, yo
 		yomu(oki, yobiDosa)
 		return
 	end
+	if def.Kind == KataOki.ASHIMOTO then
+		local times = okuTimes or { yobiDosa }
+		oki.jotai = "Oku"
+		oki.okuTimes = times
+		for ban, at in times do
+			task.delay(at, ashimotoWoOku, oki, ban, ban == #times)
+		end
+		return
+	end
 	task.delay(yobiDosa, function()
 		if oki.jotai ~= "Yobi" then
 			return
@@ -312,14 +367,15 @@ function KataOkiService.hajimeru(id: string, kataId: string, aite: Instance?, yo
 	end)
 end
 
--- 将 id が置く当たりの型をやめた（のけぞり・倒れた）。放つ前・当てる前の当たりをやめる（放った鬼火はそのまま）
+-- 将 id が置く当たりの型をやめた（のけぞり・倒れた）。放つ前・当てる前の当たりをやめる（放った鬼火はそのまま。続けて置く当たりは、
+-- 残りを置かず、出ている印も消す）
 function KataOkiService.yameru(id: string)
 	local oki = okiOf[id]
 	if not oki then
 		return
 	end
 	local def = oki.def
-	if oki.jotai == "Yobi" or (def.Kind == KataOki.YOMI and oki.jotai == "Shirushi") then
+	if oki.jotai == "Yobi" or oki.jotai == "Oku" or (def.Kind == KataOki.YOMI and oki.jotai == "Shirushi") then
 		nokosu({ sho = id, kata = oki.kataId, kekka = "Yameta" })
 		katazukeru(oki)
 	end
@@ -329,11 +385,14 @@ function KataOkiService.start()
 	DebugCommand.register(
 		"DumpKataOki",
 		"",
-		"置く当たり（#413。型の欄 Oki。久遠の猫の目 Yomi・鬼火 Oi）を JSON で返す。oki は将ごとの、型 kata・種類 kind・"
-			.. "様子 jotai（Yobi 予備動作の間・Oi 鬼火が追っている・Shirushi 印を出して当たる前）・当たるまでの秒 nokori・"
+		"置く当たり（#413。型の欄 Oki。久遠の猫の目 Yomi・鬼火 Oi、続けて置く当たり Ashimoto（#693））を JSON で返す。"
+			.. "oki は将ごとの、型 kata・種類 kind・"
+			.. "様子 jotai（Yobi 予備動作の間・Oi 鬼火が追っている・Shirushi 印を出して当たる前・Oku 続けて置いている）・"
+			.. "当たるまでの秒 nokori（続けて置く当たりは、最後に置いた印）・続けて置く時刻 oku（型を出し始めてからの秒）と、"
+			.. "置いてから落ちるまでの秒 kotei・"
 			.. "鬼火の位置 tama。kiroku は最近の結果（出撃からの秒 t・将 sho・型 kata・kekka は Hanatta（鬼火を放った）・"
 			.. "Atari（当たった。ateta にプレイヤー名と受け方）・Hazure（印の中に誰もいなかった）・Yameta（置く前に型をやめた）・"
-			.. "Kieta（将が倒れたか戦闘の外で消えた）・Nashi（相手がいなかった））",
+			.. "Kieta（将が倒れたか戦闘の外で消えた）・Nashi（相手がいなかった）。続けて置く当たりは何個目か ban も）",
 		function()
 			local now = os.clock()
 			local oki = {}
@@ -344,6 +403,8 @@ function KataOkiService.start()
 					kind = item.def.Kind,
 					jotai = item.jotai,
 					nokori = if item.ateruAt then math.round(math.max(item.ateruAt - now, 0) * 10) / 10 else nil,
+					oku = item.okuTimes,
+					kotei = if item.okuTimes then KataOki.koteiOf(item.def) else nil,
 					tama = if tama
 						then { math.round(tama.Position.X), math.round(tama.Position.Y), math.round(tama.Position.Z) }
 						else nil,

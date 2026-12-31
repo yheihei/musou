@@ -259,6 +259,10 @@ export type HitDef = {
 	-- まともに当たった（ガード・無敵でない）操作キャラへ、罠の呪いの行（Wana 節の Noroi の名前）を掛ける（#414。瀬織の呪いの釘。
 	-- 伊賀4 の段 4 の呪いの釘の罠と同じ行と同じ掛け方。WanaService.kataNoroi）。上忍・首領の型の判定だけが読む
 	Noroi: string?,
+	-- 順に出る予兆（#693）。書いた判定の足元の範囲は、型の始めに一度に描かず、最初に当たる時刻のこの秒前から、最後に当たる時刻まで
+	-- 描く（KataOugi.yochoOf）。避けるための秒なので、攻撃の速さ・型の速さで割らない。型の YochoNokoru で薄くもしない。省くと、
+	-- 今までどおり型の始めから予備動作の終わりまで。上忍・首領の個体の型だけが読む（付いてくる人物の型は、書いても一度に描く）
+	YochoMae: number?,
 }
 
 -- 同心円の衝撃波の見た目。Haba は Mitame の輪を描く幅（波の先がその幅の真ん中に来た時に描く）。判定には関係しない
@@ -1940,8 +1944,12 @@ export type KataDef = {
 	-- 持つのはサーバーの KagebunshinService、描くのはクライアントの BunshinController、決まりは Kagebunshin.luau
 	Kagebunshin: KagebunshinDef?,
 	-- 置く当たり（#413。久遠の猫の目と鬼火）。型は判定（Hits）を持たず、KataOkiService が相手の近くの地面に判定を 1 つ置き、
-	-- 印を見せてから当てる（KataOkiDef。決まりは KataOki.luau）。型をやめたら（のけぞり・倒れた）、置く前なら置かない
+	-- 印を見せてから当てる（KataOkiDef。決まりは KataOki.luau）。型をやめたら（のけぞり・倒れた）、置く前なら置かない。
+	-- 判定（Hits）と同じ型に書いてよい（#693。それぞれの時刻に別々に出る）
 	Oki: KataOkiDef?,
+	-- 代償（#693。甲賀3 の令の奥義）。判定の終わり（Active の終わり。乱舞の無敵が解ける時）に、自分の最大体力のこの割合を失う。
+	-- 1 は残し、代償だけで倒れない（KataOugi.daishoNoAto）。判定の終わりより前に型をやめたら失わない
+	Daisho: number?,
 }
 
 -- 影分身（#411）。予備動作の終わりに、体の右・左・右…の順に Yoko ずつ離した所へ Kazu 体の写し（透明度 Tomei）を並べ、
@@ -1965,10 +1973,19 @@ export type KagebunshinDef = {
 -- - Oi（鬼火）: 予備動作の終わりに、将の前から火の玉（大きさ Tama.Ookisa・色 Tama.Iro）を放つ。火の玉は Hayasa（スタッド/秒）で
 --   相手を追い、相手に Chikaku まで寄るか Oi 秒経つか、将から Made 離れたら止まる。止まった所の足元に印を出し、Kotei 秒後に
 --   落ちて当てる。放った後の秒は飛ぶ物なので攻撃の速さで割らず、将が別の型を出しても飛ぶ（将が倒れたら消える）
+-- - Ashimoto（続けて置く当たり。#693）: 予備動作の終わりから Delay 秒後（省くと 0）に、相手の今の足元（将から Made より遠ければ
+--   Made の所）へ印を出し、Kotei 秒後に落ちて当てる。これを Interval 秒ごとに Repeat 回（省くと 1）くり返す。相手の先は読まない
+--   ので、走り続ける人には当たらず、止まった人に当たる。置く時刻は判定（Hits）の Delay・Repeat・Interval と同じ数え方で、
+--   攻撃の速さと型の速さで縮む（Kotei は避けるための秒なので縮めない）。型をやめたら、残りを置かず、出ている印も消す。
+--   乱舞の無敵・代償・型の終わりは落ち切るのを待たないので、型の Active を Delay + (Repeat - 1) × Interval + Kotei 以上に書く
 export type KataOkiDef = {
-	Kind: "Yomi" | "Oi",
+	Kind: "Yomi" | "Oi" | "Ashimoto",
 	Atari: HitDef,
 	Made: number,
+	-- Ashimoto の、置く時刻と回数
+	Delay: number?,
+	Repeat: number?,
+	Interval: number?,
 	Hayasa: number?,
 	Oi: number?,
 	Chikaku: number?,
@@ -2242,6 +2259,17 @@ export type HamariDef = {
 	Todoku: number,
 }
 
+-- 体力で出す型の行（#693。甲賀3 の令の奥義）。体力が上限の Wariai（0〜1）を切ったら、次の技として型 Kata を、1 回の出撃に 1 度だけ
+-- 出す。のけぞり・倒れの途中でも、はめ抜け（Hamari）と同じ抜け方で立って出す。Todoku は、プレイヤーがこの距離の中にいる時だけ
+-- 出す上限（いない間は普段どおり戦い、入ったら出す）。普段の抽選と敵のガードの反撃では、この将は Kata を選ばない。
+-- Kata は、ほかの乱舞と同じく MusouHatsudo と Taeru を書いた型にする（判定の終わりまで無敵で、止まらない）。
+-- 決め方は KataOugi.luau
+export type TairyokuWazaDef = {
+	Kata: string,
+	Wariai: number,
+	Todoku: number,
+}
+
 -- 鎖鎌の分銅の動き（#108）。Harai は判定の時刻を真ん中に扇を薙ぐ。Mawashi は体の周りで回す。
 -- Hankei は判定の Radius と同じにする（Config.spec.luau。見た目と当たりをそろえる）
 export type KusariDef = {
@@ -2304,6 +2332,8 @@ export type KataSection = {
 	OiKyokai: OiKyokaiSection?,
 	-- はめの見張りを持つキャラクター（#108）。Hamari.luau
 	Hamari: { [string]: HamariDef }?,
+	-- 体力で 1 度だけ出す型を持つキャラクター（#693）。はめの見張り（Hamari）の行が無くても働く。KataOugi.luau
+	TairyokuWaza: { [string]: TairyokuWazaDef }?,
 	-- 逢魔刻の夕闇の色と、噴き上がる衝撃の見た目（#108）
 	OmagatokiMitame: OmagatokiMitameDef,
 	-- 型の間、戦場を闇にする見た目（#299）
@@ -17791,6 +17821,70 @@ local Config: Config = {
 						Hits = {},
 					},
 				},
+				-- 奥義の共通の仕組み（#693）を 1 つの型で確かめる試験用の型。人物でないので役（Yaku）に結び付けず、窓口の
+				-- SetTairyokuWaza で持たせた将だけが出す。順に出る予兆の輪 3 つ（内から外へ）→ 続けて置く当たり 5 つ → 中が安全な輪
+				-- （YochoMae）→ 代償 1 割。人物の見た目と動きは無く、威力は弱い
+				Shiken = {
+					KariOugiShiken = {
+						Tosoku = true,
+						Maai = 20,
+						Weight = 0,
+						YobiDosa = 1.5,
+						Active = 6,
+						Recovery = 2,
+						Taeru = true,
+						MusouHatsudo = true,
+						Daisho = 0.1,
+						Hits = {
+							{
+								Shape = { Kind = "Ring", Inner = 0, Radius = 6, Height = 8 },
+								YochoMae = 1,
+								Power = 0.2,
+								Reaction = "Flinch",
+								Knockback = 4,
+							},
+							{
+								Shape = { Kind = "Ring", Inner = 6, Radius = 12, Height = 8 },
+								Delay = 0.6,
+								YochoMae = 1,
+								Power = 0.2,
+								Reaction = "Flinch",
+								Knockback = 4,
+							},
+							{
+								Shape = { Kind = "Ring", Inner = 12, Radius = 18, Height = 8 },
+								Delay = 1.2,
+								YochoMae = 1,
+								Power = 0.2,
+								Reaction = "Flinch",
+								Knockback = 4,
+							},
+							{
+								Shape = { Kind = "Ring", Inner = 8, Radius = 20, Height = 8 },
+								Delay = 5.7,
+								YochoMae = 1.2,
+								Power = 0.2,
+								Reaction = "Knockback",
+								Knockback = 55,
+								Futtobi = true,
+							},
+						},
+						Oki = {
+							Kind = "Ashimoto",
+							Made = 30,
+							Delay = 2,
+							Repeat = 5,
+							Interval = 0.5,
+							Kotei = 0.8,
+							Atari = {
+								Shape = { Kind = "Ring", Inner = 0, Radius = 4, Height = 10 },
+								Power = 0.2,
+								Reaction = "Flinch",
+								Knockback = 4,
+							},
+						},
+					},
+				},
 			},
 		},
 		-- はめの見張り（#108 の PM判断 2026-11-03 07:30。値は PM の試しの仮説で、本人の実プレイで直す。決まりは Hamari.luau）。
@@ -17832,6 +17926,9 @@ local Config: Config = {
 			-- 甲賀2 のシンラ（#662）。Todoku は締めの円の、体の前の一番遠い所
 			KariShinra = { Kata = "ShinraRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 16.5 },
 		},
+		-- 体力で 1 度だけ出す型（#693。決まりは KataOugi.luau）。キーは出会いのキャラクター ID で、同じ人物の同じ型の表を使う別の
+		-- 出会い（味方で出るステージなど）には効かない。行の無い ID は今までどおり
+		TairyokuWaza = {},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
 			Iro = { 255, 165, 125 },

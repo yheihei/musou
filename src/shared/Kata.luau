@@ -396,6 +396,21 @@ function Kata.musouNashi(entries: { Entry }): { Entry }
 	return list
 end
 
+-- entries から型 kataId を除いた一覧。体力で 1 度だけ出す型（#693。KataOugi.luau）を、普段の抽選と敵のガードの反撃で選ばないのに
+-- 使う。kataId が nil（行の無い将）なら entries をそのまま返す
+function Kata.nozoku(entries: { Entry }, kataId: string?): { Entry }
+	if not kataId then
+		return entries
+	end
+	local list: { Entry } = {}
+	for _, entry in entries do
+		if entry.id ~= kataId then
+			table.insert(list, entry)
+		end
+	end
+	return list
+end
+
 -- entries から狙撃の型（#409。欄 Sogeki）を除いた一覧。同じ将の段の表の狙撃が狙っている（か、狙撃の型の狙う秒の内に狙い
 -- 始める）間の抽選に使う（同じ将の狙撃の帯は同時に 1 本まで。決めるのは TobidoguService.kataSogekiEraberuKa）
 function Kata.sogekiNashi(entries: { Entry }): { Entry }

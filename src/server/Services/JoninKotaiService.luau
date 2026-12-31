@@ -153,6 +153,10 @@
 --   Machi 秒は選ばない（Kata.choose。出した時刻を machi に書く）。続きのある型（Tsugi）は、後隙が明けたら次の判断を待たずに続きを
 --   出す（tsugiWoDasu。のけぞった型は cancelRun で run が消えるので続かない）。足元の範囲は YochoNokoru の型だけ判定の終わりまで残す。
 --   分銅の型は個体の Attribute（Kusari.KATA・AT・BAI）に出している型を書き、描くのはクライアントの KusariController
+-- - 奥義の共通の仕組み（#693。どれも省ける欄で、書かない型と将は今までどおり。計算は KataOugi.luau）。体力で 1 度だけ出す型
+--   （Kata 節の TairyokuWaza。出会いの ID ごとの行）は、割合を切ったら、のけぞりを抜けて、型の間隔を待たずに出す（tairyokuDeDasu）。
+--   代償（型の Daisho）は判定の終わりに体力を失う（daishoWoHarau）。順に出る予兆（判定の YochoMae）は、判定ごとの時刻に範囲を
+--   描く（yochoJunWoHajimeru）。続けて置く当たり（Oki の Ashimoto）は KataOkiService が置く。窓口は SetTairyokuWaza・DumpKataOugi
 -- - 見た目を型の表の欄で決める大技（#293）。飛ぶ物は判定の Mitame（手裏剣か狐火の玉）で選び、続けて投げる型は初発の時刻・数・間隔を
 --   個体の Attribute に書く（kataNageWo。描くのは NageShurikenController）。分身の出る型（Bunshin）は、型 ID と分身の出る間の時刻を
 --   書く（kusariWo。Bunshin.luau の KATA・KARA・MADE。描くのは BunshinController）。どちらも判定・秒・予兆は変えない
@@ -397,6 +401,13 @@ type Run = {
 	-- 戦う相手と、狙う相手（続きの型を出すときに使う。#108）
 	aite: Aite?,
 	aiteRef: Instance?,
+	-- 順に出る予兆（判定の YochoMae。#693）のうち、もう出した物。判定の番号 → 消す時刻（型を出し始めてからの秒）と範囲の部品
+	-- （部品は areas にも入れ、向き直り・消すのは一緒に扱う）
+	jun: { [number]: { made: number, parts: { BasePart } } }?,
+	-- 体力で出した型か（#693。判定の終わりまで飛ばされ直さない）
+	tairyoku: boolean?,
+	-- 途中でやめたか（cancelRun。遅れて届く代償と「出した」の印を捨てる。#693）
+	yameta: boolean?,
 }
 
 -- 最後に出した型の踏み込み（確認用）
@@ -1514,6 +1525,7 @@ local function cancelRun(kotai: Kotai, now: number)
 		return
 	end
 	kotai.run = nil
+	run.yameta = true
 	if run.kosen then
 		-- 上忍どうしの見た目だけの型は、モーションを止めて見た目の間を置くだけ。型の見た目の Attribute（手裏剣・分銅・顔）は
 		-- 出していないので触らず、次に型を選べる時刻も書かない（最中にのけぞりの窓が早めた時刻も残す。#102）
@@ -2118,6 +2130,8 @@ local function kamaerarenaiRiyu(kotai: Kotai, now: number): string?
 		local hamari = kotai.hamari
 		if hamari and hamari.junbi then
 			return "Hamari"
+		elseif JoninKotaiService.tairyokuBanOf(kotai) then
+			return "Tairyoku"
 		elseif JoninService.isMuteki(kotai.id) then
 			return "Muteki"
 		elseif JoninService.isAtozusari(kotai.id) then
@@ -2563,12 +2577,18 @@ end
 
 -- 予備動作の足元の範囲を描く（描いていた範囲は消す）。判定ごとに、向き look で踏み込んだ後の位置（打ち切った距離 allowed まで）へ
 -- ずらし、繰り返す判定は一番先の位置まで箱と直線を伸ばす（移動を含む最終到達範囲。#99）。予備動作が明けるまで残す。
--- YochoNokoru の型は判定の終わりまで残す（#108）。衝撃波の型は、波が外周に着くまで（#451。型の速さで判定が縮んでも、波は縮まない）
+-- YochoNokoru の型は判定の終わりまで残す（#108）。衝撃波の型は、波が外周に着くまで（#451。型の速さで判定が縮んでも、波は縮まない）。
+-- 順に出る予兆（判定の YochoMae。#693）は、ここでは描かず、判定ごとの時刻に出す（yochoJunWoHajimeru。もう出した物だけ描き直す）
 local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
 	for _, area in run.areas do
 		area:Destroy()
 	end
 	table.clear(run.areas)
+	if run.jun then
+		for index, item in table.clone(run.jun) do
+			JoninKotaiService.junWoKaku(kotai, run, index, item.made)
+		end
+	end
 	local namiOwari = Kata.namiOwariOf(run.timeline, run.namiByo or run.timeline.Active)
 	local nokoru = if run.entry.def.YochoNokoru
 		then math.max(run.timeline.Active, if namiOwari then namiOwari - run.timeline.Startup else 0)
@@ -2577,24 +2597,148 @@ local function drawAreas(kotai: Kotai, run: Run, look: Vector3, allowed: number)
 	if lifetime <= 0 then
 		return
 	end
-	local color = YOBIDOSA_COLORS[kotai.gun]
-	local position = kotai.root.Position
 	local times = Kata.hitTimesOf(run.timeline)
 	for index, hit in run.entry.def.Hits do
-		local hani = Fumikomi.haniOf(run.plan, times[index] or {}, allowed)
-		local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
-		if hani.extend > 0 then
-			if shape.kind == "Box" then
-				shape.range += hani.extend
-			elseif shape.kind == "Line" then
-				shape.length += hani.extend
-			end
+		if hit.YochoMae then
+			continue
 		end
-		local origin = HitShape.gentenOf({ position = position + look * hani.offset, look = look }, hit)
-		-- 敵軍の型はプレイヤーが見て避けるので、群れの陰でも読めるように体の手前にも描く（#108）
-		for _, part in Vfx.area(shape, origin, run.groundY, color, lifetime, kotai.gun == "Tekigun") do
+		for _, part in JoninKotaiService.egakuHani(kotai, run, hit, times[index] or {}, look, allowed, lifetime, 0) do
 			table.insert(run.areas, part)
 		end
+	end
+end
+
+-- 判定 hit 1 つの足元の範囲を lifetime 秒描き、描いた部品を返す（drawAreas と順に出る予兆）。times はその判定の当たる時刻、
+-- susunda はもう踏み込んだ距離（型の始めは 0。途中で描く時は、今の位置から残りの踏み込みだけずらす）
+function JoninKotaiService.egakuHani(
+	kotai: Kotai,
+	run: Run,
+	hit: Config.HitDef,
+	times: { number },
+	look: Vector3,
+	allowed: number,
+	lifetime: number,
+	susunda: number
+): { BasePart }
+	local hani = Fumikomi.haniOf(run.plan, times, allowed)
+	local shape = HitShape.fromDef(hit.Shape, Config.Hitbox.Height)
+	if hani.extend > 0 then
+		if shape.kind == "Box" then
+			shape.range += hani.extend
+		elseif shape.kind == "Line" then
+			shape.length += hani.extend
+		end
+	end
+	local position = kotai.root.Position + look * (hani.offset - susunda)
+	local origin = HitShape.gentenOf({ position = position, look = look }, hit)
+	-- 敵軍の型はプレイヤーが見て避けるので、群れの陰でも読めるように体の手前にも描く（#108）
+	return Vfx.area(shape, origin, run.groundY, YOBIDOSA_COLORS[kotai.gun], lifetime, kotai.gun == "Tekigun")
+end
+
+-- 順に出る予兆（#693）を始める。YochoMae のある判定ごとに、出す時刻（KataOugi.yochoOf）を予約する。無い型では何もしない
+function JoninKotaiService.yochoJunWoHajimeru(kotai: Kotai, run: Run)
+	local times: { { number } }? = nil
+	for index, hit in run.entry.def.Hits do
+		if not hit.YochoMae then
+			continue
+		end
+		local list = times or Kata.hitTimesOf(run.timeline)
+		times = list
+		local kara, made = require(ReplicatedStorage.Shared.KataOugi).yochoOf(list[index] or {}, hit.YochoMae)
+		if kara and made then
+			if kara <= 0 then
+				JoninKotaiService.junWoKaku(kotai, run, index, made)
+			else
+				task.delay(kara, JoninKotaiService.junWoKaku, kotai, run, index, made)
+			end
+		end
+	end
+end
+
+-- 順に出る予兆の index 番目の判定を、型を出し始めてから made 秒まで描く。型をやめていたら描かない
+function JoninKotaiService.junWoKaku(kotai: Kotai, run: Run, index: number, made: number)
+	local keika = os.clock() - run.startedAt
+	local hit = run.entry.def.Hits[index]
+	if kotai.run ~= run or kotai.dying or not hit or keika >= made then
+		return
+	end
+	local times = Kata.hitTimesOf(run.timeline)[index] or {}
+	local susunda = if run.dosa then run.dosa.moved else 0
+	local parts = JoninKotaiService.egakuHani(kotai, run, hit, times, run.look, run.allowed, made - keika, susunda)
+	local jun = run.jun or {}
+	run.jun = jun
+	if not jun[index] then
+		JoninKotaiService.ougiWoKiroku(kotai.id, run.id, "Yocho", { ban = index, byo = keika, made = made })
+	end
+	jun[index] = { made = made, parts = parts }
+	table.move(parts, 1, #parts, #run.areas + 1, run.areas)
+end
+
+-- 予備動作の明けに薄くする範囲（YochoNokoru の型）。順に出る予兆は、これから当たる所を知らせるので薄くしない（#693）
+function JoninKotaiService.usukuHani(run: Run): { BasePart }
+	local jun = run.jun
+	if not jun then
+		return run.areas
+	end
+	local nozoku: { [BasePart]: boolean } = {}
+	for _, item in jun do
+		for _, part in item.parts do
+			nozoku[part] = true
+		end
+	end
+	local list: { BasePart } = {}
+	for _, part in run.areas do
+		if not nozoku[part] then
+			table.insert(list, part)
+		end
+	end
+	return list
+end
+
+-- 代償（型の Daisho。#693）を払う。判定の終わり（無双の無敵が解ける時）に startRun の予約から呼ぶ。最大体力の wariai の割合を失い、
+-- 1 は残す。途中でやめた型と、倒れた将は払わない
+function JoninKotaiService.daishoWoHarau(kotai: Kotai, run: Run, wariai: number)
+	local jonin = JoninService.get(kotai.id)
+	if run.yameta or kotai.dying or kotaiOf[kotai.id] ~= kotai or StageService.getPhase() ~= "Battle" then
+		return
+	end
+	if not jonin or Jonin.isDefeated(jonin) then
+		return
+	end
+	-- 無双の理由の無敵は今ちょうど切れる時刻。残っていると体力の減りが捨てられるので、先に外す（続けて別の型を出していれば触らない。
+	-- 倒せない強敵などほかの理由の無敵は残し、その間は減らない）
+	if run.musou and (kotai.run == run or kotai.run == nil) then
+		JoninService.setMuteki(kotai.id, "Musou", nil)
+	end
+	local mae = jonin.health
+	local ato = require(ReplicatedStorage.Shared.KataOugi).daishoNoAto(mae, jonin.stats.MaxHealth, wariai)
+	JoninService.setHealth(kotai.id, ato, nil, "Sonota:Daisho")
+	-- 頭の上の体力バーも、次の判断を待たずに減らす
+	syncHealth(kotai, jonin)
+	JoninKotaiService.ougiWoKiroku(kotai.id, run.id, "Daisho", {
+		byo = os.clock() - run.startedAt,
+		mae = mae,
+		ato = jonin.health,
+		max = jonin.stats.MaxHealth,
+		muteki = JoninService.mutekiRiyuOf(kotai.id),
+	})
+end
+
+-- 奥義の共通の仕組み（#693）の出来事を残す（窓口の DumpKataOugi）。数は 0.01 で丸める
+JoninKotaiService.ougiKiroku = {} :: { { [string]: any } }
+function JoninKotaiService.ougiWoKiroku(id: string, kataId: string, koto: string, atai: { [string]: any }?)
+	local item: { [string]: any } = { t = workspace.DistributedGameTime, id = id, kata = kataId, koto = koto }
+	for kagi, value in atai or {} do
+		item[kagi] = value
+	end
+	for kagi, value in item do
+		if type(value) == "number" then
+			item[kagi] = math.round(value * 100) / 100
+		end
+	end
+	table.insert(JoninKotaiService.ougiKiroku, item)
+	if #JoninKotaiService.ougiKiroku > 60 then
+		table.remove(JoninKotaiService.ougiKiroku, 1)
 	end
 end
 
@@ -2817,6 +2961,11 @@ local function startRun(
 	end
 	-- 見た目やモーションの用意で失敗しても型の最中のまま残らないよう、終わりは先に予約する
 	task.delay(duration, finishRun, kotai, run)
+	-- 代償（#693）は、判定の終わりに払う
+	if entry.def.Daisho then
+		local owari = Kata.hanteiOwariOf(entry.def, timeline, jonin.stats.AttackSpeed)
+		task.delay(owari, JoninKotaiService.daishoWoHarau, kotai, run, entry.def.Daisho)
+	end
 	-- 踏み込みと、予備動作の前半の追従（#99）
 	local tsuibi = entry.def.Tsuibi or 0
 	if #plan > 0 or (tsuibi > 0 and lockAt > 0) then
@@ -2891,15 +3040,19 @@ local function startRun(
 		require(script.Parent.KagebunshinService).dasu(kotai.id, kotai.model, entry.id, yobiDosa)
 	end
 	if entry.def.Oki then
-		require(script.Parent.KataOkiService).hajimeru(kotai.id, entry.id, aiteRef, yobiDosa)
+		-- 続けて置く当たり（Ashimoto。#693）は、置く時刻を判定と同じ写しで縮めて渡す（ほかの種類は空で、読まない）
+		local okuTimes =
+			require(ReplicatedStorage.Shared.KataOki).okuTimesOf(entry.def, jonin.stats.AttackSpeed, utsushi)
+		require(script.Parent.KataOkiService).hajimeru(kotai.id, entry.id, aiteRef, yobiDosa, okuTimes)
 	end
 	-- 予備動作の見た目。判定ごとに足元へ範囲を描き、体を光らせる
 	drawAreas(kotai, run, run.look, run.allowed)
 	run.drawn = true
+	JoninKotaiService.yochoJunWoHajimeru(kotai, run)
 	if entry.def.YochoNokoru then
 		task.delay(yobiDosa, function()
 			if kotai.run == run then
-				Vfx.areaUsuku(run.areas)
+				Vfx.areaUsuku(JoninKotaiService.usukuHani(run))
 			end
 		end)
 	end
@@ -2940,7 +3093,8 @@ local function startRun(
 end
 
 -- 続きを出すのは、次の型を選ぶときと同じ条件を満たすときだけ。部隊が撤退か突破で動いていない、相手が戦う相手の一覧にまだいて
--- （下忍は倒れたら抜ける）、間に壁と岩が無い。AI を止めている間は UseKata で出した型の続きだけが通る（止めると型は消える）
+-- （下忍は倒れたら抜ける）、間に壁と岩が無い。AI を止めている間は UseKata で出した型の続きだけが通る（止めると型は消える）。
+-- 体力で出す型（#693）の番なら、続きを出さずに譲る
 tsugiWoDasu = function(kotai: Kotai, run: Run): boolean
 	local aite, aiteRef = run.aite, run.aiteRef
 	local target = if aiteRef then aiteRootOf(aiteRef) else nil
@@ -2967,6 +3121,7 @@ tsugiWoDasu = function(kotai: Kotai, run: Run): boolean
 		or Hanno.busy(kotai.body, now)
 		or JoninService.isAtozusari(kotai.id)
 		or StageService.getPhase() ~= "Battle"
+		or JoninKotaiService.tairyokuBanOf(kotai) ~= nil
 	then
 		return false
 	end
@@ -3305,14 +3460,18 @@ local function hamariDeOkiru(kotai: Kotai, now: number)
 	end
 end
 
--- はめの用意の間か、用意から出した型の判定の終わりまでか（飛ばされ直さない。onDamaged）
+-- はめの用意の間か、用意から出した型の判定の終わりまでか（飛ばされ直さない。onDamaged）。体力で出す型（#693）も、出す番の間と、
+-- 出した型の判定の終わりまで同じ。ほかの型の最中に番が来たら、その型は今までどおり止まる（止まれば、すぐ立って出す）
 local function hamariYoke(kotai: Kotai, now: number): boolean
 	local jotai = kotai.hamari
 	if jotai and jotai.junbi then
 		return true
 	end
 	local run = kotai.run
-	return run ~= nil and run.musou == true and run.taeruMade ~= nil and now < run.taeruMade
+	if run and (run.musou or run.tairyoku) and run.taeruMade ~= nil and now < run.taeruMade then
+		return true
+	end
+	return not jissenNoKata(kotai) and JoninKotaiService.tairyokuBanOf(kotai) ~= nil
 end
 
 -- 距離 todoku の中に気絶しているプレイヤーがいるか（candidates は狙える相手の候補。明けた後に逃げる時間を残すため、無双を待つ）
@@ -3341,6 +3500,126 @@ local function musouWoEraberu(
 		and chosen ~= nil
 		and chosen:IsA("Player")
 		and not kizetsuNoAite(candidates, aite, params.Todoku)
+end
+
+-- 体力で出す型（#693。決まりは KataOugi.luau、行は Config.luau の Kata 節の TairyokuWaza）。はめの見張り（Hamari）の行が無くても
+-- 働く。出す番か（tairyokuBanOf）は毎回今の体力から決めて、番の印は持たない（一気に倒れた将に様子が残らない）。覚えるのは、
+-- この出撃でもう出した将だけ（tairyokuDashita）で、体が消えて出直しても、再出撃しても残る。出撃の始めに消す。
+-- tairyokuKari は窓口の SetTairyokuWaza で差し替えた行（gyo が nil なら行を外す）
+JoninKotaiService.tairyokuDashita = {} :: { [string]: boolean }
+JoninKotaiService.tairyokuKari = {} :: { [string]: { gyo: Config.TairyokuWazaDef? } }
+
+-- 将 id の、体力で出す型の行。持たなければ nil
+function JoninKotaiService.tairyokuGyoOf(id: string): Config.TairyokuWazaDef?
+	local kari = JoninKotaiService.tairyokuKari[id]
+	if kari then
+		return kari.gyo
+	end
+	local hyo = Config.Kata.TairyokuWaza
+	return if hyo then hyo[id] else nil
+end
+
+-- 普段の抽選と敵のガードの反撃で選ばない型（体力で出す型）の ID。行の無い将は nil
+function JoninKotaiService.tairyokuKataOf(id: string): string?
+	local gyo = JoninKotaiService.tairyokuGyoOf(id)
+	return if gyo then gyo.Kata else nil
+end
+
+-- 将の個体が、体力で出す型を今出す番なら、その行。割合を切っていて、まだ出しておらず、Todoku の中にプレイヤーがいる間だけ
+-- （いない間は普段どおり戦い、のけぞりもする）。撤退・隙の後ずさり・AI を止めている間は出さない（はめの見張りと同じ）
+function JoninKotaiService.tairyokuBanOf(kotai: Kotai): Config.TairyokuWazaDef?
+	local id = kotai.id
+	local gyo = JoninKotaiService.tairyokuGyoOf(id)
+	local jonin = if gyo then JoninService.get(id) else nil
+	if not gyo or not jonin then
+		return nil
+	end
+	local dashita = JoninKotaiService.tairyokuDashita[id] == true
+	if
+		not require(ReplicatedStorage.Shared.KataOugi).dasuKa(gyo, dashita, jonin.health, jonin.stats.MaxHealth)
+		or kotai.dying
+		or (kotai.run ~= nil and kotai.run.tairyoku == true)
+		or not aiEnabled
+		or isTettai(id)
+		or JoninService.isAtozusari(id)
+		or not Kata.get(gyo.Kata)
+	then
+		return nil
+	end
+	local aite = aiteOf(kotai)
+	local here = kotai.root.Position
+	for _, target in if aite then aite.list() else {} do
+		local at: Vector3 = target.position
+		if target.ref:IsA("Player") and Vector3.new(at.X - here.X, 0, at.Z - here.Z).Magnitude <= gyo.Todoku then
+			return gyo
+		end
+	end
+	return nil
+end
+
+-- 体力で出す番なら、のけぞり・倒れ・起き上がりの残りを待たずに今すぐ立つ（hamariDeOkiru と同じ。飛んでいる間は着地を待つ）
+function JoninKotaiService.tairyokuDeOkiru(kotai: Kotai, now: number)
+	local gyo = JoninKotaiService.tairyokuBanOf(kotai)
+	local kara = if gyo then Hanno.okosu(kotai.body, now) else nil
+	if gyo and kara then
+		JoninKotaiService.ougiWoKiroku(kotai.id, gyo.Kata, `Okita{kara}`)
+	end
+end
+
+-- 体力で出す番の個体の判断（fight から。candidates は狙える相手の候補）。型の間隔（nextKataAt）を待たずに、一番近いプレイヤーへ
+-- 出す。Todoku の中に気絶しているプレイヤーがいる間は待つ（hamariWoDasu と同じ）。出すか待つなら true
+function JoninKotaiService.tairyokuDeDasu(
+	kotai: Kotai,
+	jonin: Jonin.Jonin,
+	candidates: { Kata.Candidate<Instance> },
+	positionOf: { [Instance]: Vector3 },
+	aite: Aite,
+	now: number
+): boolean
+	local gyo = JoninKotaiService.tairyokuBanOf(kotai)
+	local entry = if gyo then Kata.get(gyo.Kata) else nil
+	if not gyo or not entry then
+		return false
+	end
+	local chikai: Kata.Candidate<Instance>? = nil
+	for _, candidate in candidates do
+		if candidate.key:IsA("Player") and (not chikai or candidate.distance < chikai.distance) then
+			chikai = candidate
+		end
+	end
+	-- 見通せない所にいるなど、狙えるプレイヤーが届く所にいなければ、普段どおり戦う
+	if not chikai or chikai.distance > gyo.Todoku then
+		return false
+	end
+	if kizetsuNoAite(candidates, aite, gyo.Todoku) then
+		Hanno.stopWalking(kotai.body)
+		return true
+	end
+	-- はめの用意が重なっていたら、続けて無双を出さないよう用意をやめる
+	hamariWoYameru(kotai, now, "Yameta")
+	setTarget(kotai, chikai.key)
+	startRun(kotai, jonin, entry, positionOf[chikai.key], aite, now, chikai.key)
+	local run = kotai.run
+	if not run then
+		return true
+	end
+	run.tairyoku = true
+	run.taeruMade = run.taeruMade
+		or run.startedAt + Kata.hanteiOwariOf(entry.def, run.timeline, jonin.stats.AttackSpeed)
+	JoninKotaiService.ougiWoKiroku(kotai.id, entry.id, "Dashita", {
+		health = jonin.health,
+		max = jonin.stats.MaxHealth,
+		yobi = run.timeline.Startup,
+		owari = run.taeruMade - run.startedAt,
+	})
+	-- 「出した」と覚えるのは予備動作が明けた時。その前に見せ場で戦場が止まった・体が消えたなどでやめたら、もう一度出す
+	task.delay(run.timeline.Startup, function()
+		if not run.yameta then
+			JoninKotaiService.tairyokuDashita[kotai.id] = true
+		end
+		JoninKotaiService.ougiWoKiroku(kotai.id, run.id, if run.yameta then "Yameta" else "Sumi")
+	end)
+	return true
 end
 
 -- はめの用意の間に立って動ける個体の判断（candidates は狙える相手の候補）。一番近いプレイヤーが Todoku の中なら型を出し、Todoku の
@@ -3508,6 +3787,10 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	if kotai.run and hamari and hamari.junbi then
 		cancelRun(kotai, now)
 	end
+	-- 体力で出す型（#693）は、はめの無双より先に出す
+	if JoninKotaiService.tairyokuDeDasu(kotai, jonin, candidates, positionOf, aite, now) then
+		return true
+	end
 	if hamariWoDasu(kotai, jonin, candidates, positionOf, aite, now) then
 		return true
 	end
@@ -3578,7 +3861,13 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 		kazu.saigoTsugiKata = math.round((kotai.nextKataAt - now) * 100) / 100
 		local chargeId = Kata.choose(
 			-- 入れている間は、仮の役の人物のチャージ（咲耶の口寄せ・岩爺の術。#194）も反撃に選ぶ（2026-11-24。前は共通の型だけ）
-			TekiGuard.chargeOf(Config.TekiGuard, Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata)),
+			TekiGuard.chargeOf(
+				Config.TekiGuard,
+				Kata.nozoku(
+					Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata),
+					JoninKotaiService.tairyokuKataOf(kotai.id)
+				)
+			),
 			Kata.distance(here, center),
 			random:NextNumber(),
 			kotai.machi,
@@ -3601,8 +3890,9 @@ local function fight(kotai: Kotai, jonin: Jonin.Jonin, home: Kata.Point, aite: A
 	if now >= kotai.nextKataAt then
 		-- 試験用の型（#194）は、入れている間のこの抽選と、上の敵のガードの反撃に加える（拠点の攻撃・見た目だけの型には加えない）
 		-- 強さの組ごとの重みの倍率（#331。Stats 節の KataOmomi。強敵は横へ抜ける型を多く選ぶ）は、抽選の時だけ掛ける
+		-- 体力で出す型（#693）は、ここでは選ばない
 		local list = require(ReplicatedStorage.Shared.KataOmomi).kakeru(
-			Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata),
+			Kata.nozoku(Kata.listOf(jonin.shuryo, nil, kotai.id, kariKata), JoninKotaiService.tairyokuKataOf(kotai.id)),
 			jonin.tsuyosa
 		)
 		local musouKa = musouWoEraberu(kotai, chosen, candidates, aite)
@@ -3921,6 +4211,7 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 	syncHeitanSetsudan(kotai, jonin)
 	hamariWoSusumeru(kotai, now)
 	hamariDeOkiru(kotai, now)
+	JoninKotaiService.tairyokuDeOkiru(kotai, now)
 	if JoninService.isPoisoned(kotai.id) then
 		showPoisonLook(kotai)
 	else
@@ -3985,11 +4276,12 @@ local function updateKotai(kotai: Kotai, jonin: Jonin.Jonin, now: number)
 		-- 型の最中は動かない（上忍どうしの見た目だけの型は、下で実戦と相手の消えたのを確かめてから止まる。#102）
 		return
 	end
-	-- 敵のガードの反応の猶予と構えの間は、型を選ばず歩かない。はめの用意に入ったら、構えを解いて型へ進む（#108）
+	-- 敵のガードの反応の猶予と構えの間は、型を選ばず歩かない。はめの用意に入ったら、構えを解いて型へ進む（#108）。体力で出す型
+	-- （#693）の番も同じ
 	local tekiGuard = kotai.tekiGuard
 	if tekiGuard and TekiGuard.ugokanai(tekiGuard) then
 		local hamari = kotai.hamari
-		if not (hamari and hamari.junbi) and not kotai.hangeki then
+		if not (hamari and hamari.junbi) and not kotai.hangeki and not JoninKotaiService.tairyokuBanOf(kotai) then
 			return
 		end
 		Kamae.yameru(kotai, now)
@@ -4816,6 +5108,78 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetTairyokuWaza",
+		"<キャラクター ID> <型 ID|off|default> [割合] [距離]",
+		"出ている将に、体力で 1 度だけ出す型（#693。Config.luau の Kata 節の TairyokuWaza）を持たせる。割合（0〜1。省くと 0.3）を"
+			.. "切ると、距離（スタッド。省くと 20）の中のプレイヤーへ、次の技として出す。割合に 1.1 を渡すと、体力が減っていなくても"
+			.. "すぐ出す。off は行を外し、default は Config の行へ戻す。どれも「出した」の印を消すので、もう一度出せる。"
+			.. "その出撃の間だけ効く。4 つの仕組みを 1 つで見る試験用の型は KariOugiShiken（人物の動きは無い）。"
+			.. "結果は DumpKataOugi と DumpKataOki で読む（確認用。返り値は ASCII）",
+		function(id, kataId, wariai, todoku)
+			if type(id) ~= "string" or not JoninService.get(id) then
+				return `NotFound id={tostring(id)}`
+			end
+			local gyo: Config.TairyokuWazaDef? = nil
+			if kataId == "default" then
+				JoninKotaiService.tairyokuKari[id] = nil
+			else
+				if kataId ~= "off" then
+					if type(kataId) ~= "string" or not Kata.get(kataId) then
+						return `NotFound kata={tostring(kataId)}`
+					end
+					gyo = {
+						Kata = kataId,
+						Wariai = if wariai ~= nil then DebugCommand.toNumber(wariai, "割合") else 0.3,
+						Todoku = if todoku ~= nil then DebugCommand.toNumber(todoku, "距離") else 20,
+					}
+				end
+				JoninKotaiService.tairyokuKari[id] = { gyo = gyo }
+			end
+			JoninKotaiService.tairyokuDashita[id] = nil
+			local ima = JoninKotaiService.tairyokuGyoOf(id)
+			return if ima
+				then `id={id} kata={ima.Kata} wariai={ima.Wariai} todoku={ima.Todoku}`
+				else `id={id} kata=nashi`
+		end
+	)
+	DebugCommand.register(
+		"DumpKataOugi",
+		"[reset]",
+		"奥義の共通の仕組み（#693）の今の様子と記録を JSON で返す（値は ASCII だけ）。sho は体力で出す型の行を持つ出ている将ごとの、"
+			.. "型 kata・割合 wariai・距離 todoku・体力 health と上限 max・この出撃で出したか dashita・今出す番か ban・無敵の理由 muteki・"
+			.. "出している型 run。kiroku は最近 60 件の出来事 koto（Okita〜 反応の途中で立った / Dashita 体力で出した（予備動作 yobi・"
+			.. "判定の終わり owari の秒） / Sumi 予備動作が明けて「出した」と覚えた / Yameta 予備動作の間にやめた（もう一度出す） / "
+			.. "Yocho 順に出る予兆を描いた（判定の番号 ban・型の始めからの秒 byo・消す秒 made） / Daisho 代償を払った（前後の体力 "
+			.. "mae・ato と、残っていた無敵の理由 muteki））。続けて置く当たりは DumpKataOki。reset で記録を消す",
+		function(value)
+			if value == "reset" then
+				table.clear(JoninKotaiService.ougiKiroku)
+				return "reset"
+			end
+			local sho = {}
+			for id, kotai in kotaiOf do
+				local gyo = JoninKotaiService.tairyokuGyoOf(id)
+				local jonin = JoninService.get(id)
+				if gyo and jonin then
+					table.insert(sho, {
+						id = id,
+						kata = gyo.Kata,
+						wariai = gyo.Wariai,
+						todoku = gyo.Todoku,
+						health = round(jonin.health),
+						max = round(jonin.stats.MaxHealth),
+						dashita = JoninKotaiService.tairyokuDashita[id] == true,
+						ban = JoninKotaiService.tairyokuBanOf(kotai) ~= nil,
+						muteki = JoninService.mutekiRiyuOf(id),
+						run = if kotai.run then kotai.run.id else nil,
+						dying = if kotai.dying then true else nil,
+					})
+				end
+			end
+			return HttpService:JSONEncode({ sho = sho, kiroku = JoninKotaiService.ougiKiroku })
+		end
+	)
+	DebugCommand.register(
 		"DumpYochoRireki",
 		"[件数|reset]",
 		"将の大技（無双。MusouHatsudo の型）の予兆の記録（#202 の計測用）を JSON で返す（値は ASCII だけ）。直近の件数（省くと全部。"
@@ -5397,6 +5761,10 @@ function JoninKotaiService.start()
 	end)
 	-- 出撃したら、上忍と首領の個体の雛形を先に作っておく（初めて出すときに出し入れを待たせない）
 	StageService.started:Connect(function(info: StageService.StartInfo)
+		-- 体力で出す型（#693）の「出した」の印と、窓口で差し替えた行は、出撃ごとに消す
+		table.clear(JoninKotaiService.tairyokuDashita)
+		table.clear(JoninKotaiService.tairyokuKari)
+		table.clear(JoninKotaiService.ougiKiroku)
 		-- 雛形を作る前に、ステージの本番の体の表を入れ替える（#193。付いてくる人物の体も同じ表を引く）
 		-- （Stages はここで読む。トップレベルのローカルを増やさない）
 		KaradaService.setStageKarada(require(ReplicatedStorage.Shared.Stages).karadaOf(info.stageId))

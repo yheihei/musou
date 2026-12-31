@@ -6,8 +6,11 @@
 --   遠ければ、将から読んだ所へ向けて Made の所（yomiOf）
 -- - Oi（鬼火）: 火の玉は 1 コマごとに相手の方へ Hayasa × 秒だけ進む（追い越さない。oiSusumu）。相手に Chikaku まで寄るか、
 --   放ってから Oi 秒経つか、将から Made 離れたら止まる（oiTomaru）。止まってから Kotei 秒で落ちる
+-- - Ashimoto（続けて置く当たり。#693）: 相手の今の足元（Made まで。速さは読まない）に印を置き、Kotei 秒で落ちる。これを
+--   Repeat 回くり返す。置く時刻は okuTimesOf
 
 local Config = require("./Config")
+local KataHayasa = require("./KataHayasa")
 
 export type Def = Config.KataOkiDef
 
@@ -16,6 +19,7 @@ local KataOki = {}
 -- Kind の名前
 KataOki.YOMI = "Yomi"
 KataOki.OI = "Oi"
+KataOki.ASHIMOTO = "Ashimoto"
 
 local function kyoriOf(ax: number, az: number, bx: number, bz: number): number
 	local dx, dz = bx - ax, bz - az
@@ -70,7 +74,24 @@ function KataOki.oiTomaru(
 		or kyoriOf(bx, bz, kx, kz) >= def.Made
 end
 
--- 鬼火が止まってから落ちるまでの秒（印を出している秒）
+-- 続けて置く当たり（Ashimoto。#693）の、印を置く時刻（型を出し始めてからの秒）の並び。予備動作の終わりから Delay 秒後に 1 つ目、
+-- その後は Interval 秒ごとに Repeat 個。攻撃の速さ attackSpeed（型の Tosoku なら割らない）と型の速さの写し utsushi
+-- （Kata.utsushiOf）で、判定（Hits）と同じに縮む。Ashimoto でない型は空
+function KataOki.okuTimesOf(kata: Config.KataDef, attackSpeed: number, utsushi: KataHayasa.Utsushi?): { number }
+	local list: { number } = {}
+	local def = kata.Oki
+	if not def or def.Kind ~= KataOki.ASHIMOTO then
+		return list
+	end
+	local bai = if kata.Tosoku then 1 else attackSpeed
+	local hajime, aida = kata.YobiDosa + (def.Delay or 0), def.Interval or 0
+	for ban = 1, def.Repeat or 1 do
+		table.insert(list, KataHayasa.jitsuOf(utsushi, (hajime + (ban - 1) * aida) / bai))
+	end
+	return list
+end
+
+-- 鬼火と続けて置く当たりの、印を出してから落ちるまでの秒
 function KataOki.koteiOf(def: Def): number
 	return math.max(def.Kotei or 0, 0)
 end
