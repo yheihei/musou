@@ -187,6 +187,69 @@ def shion(h):
         K(1.25, mawaru(tachi, 360)),
     ], utsu=0.55, fps=60, furi=(0.4, 0.97), memo="紫苑のチャージ（ShionAzami）。野アザミ。両腕を後ろへ伸ばして沈み、脚を前後へ割って高く跳び、両の爪を頭の上から前へ掻き下ろして着地する。跳ね起きながら両腕と右脚を伸ばし切ってひと回りして周りを掻き払い、足を開いて着地して両の爪を広げた姿を残す")
 
+    # ----- 無双乱舞（ShionRanbu。6.4 秒。2.0・2.8・3.6・4.4 で棘の花が咲く。#696）棘の花 -----
+    # 高く跳んで両の爪を地面へ突き立て、低いまま力を送り込む（この間に蕾が外へ這う）。咲く拍ごとに、右・左・右と爪を地面から掻き
+    # 上げてはまた突き立て、最後は両腕を胸の前で深く交差させてから、両の爪を天へ掻き上げて体を開く
+    tsuki = ((0.05, -0.9, 0.42), (0, -0.42, -0.9))
+    r_sasu = M(P(
+        sugu, hy=-0.5, hz=0.06, hpitch=42, cpitch=20, hdpitch=-34,
+        ro=0.24, ru=-0.72, rf=0.62, relb=30, relbz=0.25,
+        lo=0.24, lu=-0.72, lf=0.62, lelb=30, lelbz=0.25,
+        lgo=0.22, rgo=0.24, lgf=0.3, rgf=-0.4, rgp=48, rgy=20, lgy=14,
+    ), r=tsuki, l=tsuki)
+
+    def r_kaku(muki):
+        # muki が 1 なら右の爪を外の上へ掻き上げる（左は突き立てたまま）。-1 で左右を替える
+        ue_te = dict(o=0.7, u=0.66, f=0.18)
+        shita_te = dict(o=0.24, u=-0.76, f=0.56)
+        r_, l_ = (ue_te, shita_te) if muki > 0 else (shita_te, ue_te)
+        te_ue, te_shita = ((0.7, 0.7, 0.05), (0.1, -0.1, 0.99)), tsuki
+        return M(P(
+            sugu, hy=-0.4, hz=0.08, hyaw=-10 * muki, cyaw=-26 * muki, hpitch=26, cpitch=6, croll=-10 * muki, hdyaw=16 * muki, hdpitch=-18,
+            ro=r_["o"], ru=r_["u"], rf=r_["f"], relb=30, relbz=0.25,
+            lo=l_["o"], lu=l_["u"], lf=l_["f"], lelb=30, lelbz=0.25,
+            lgo=0.22, rgo=0.24, lgf=0.3, rgf=-0.4, rgp=48, rgy=20, lgy=14,
+        ), r=te_ue if muki > 0 else te_shita, l=te_shita if muki > 0 else te_ue)
+
+    r_kosa = M(P(
+        k_kosa, hy=-0.5, hyaw=0, cyaw=0, hpitch=30, cpitch=22, hdpitch=-14,
+        lgo=0.22, rgo=0.24, lgf=0.3, rgf=-0.4, rgp=48, rgy=20, lgy=14,
+    ), r=muki_r, l=muki_r)
+    r_hiraku = M(P(
+        sugu, hy=-0.12, hz=0.1, hpitch=-4, cpitch=-20, hdpitch=-12,
+        ro=0.66, ru=0.7, rf=0.06, relb=30, relbz=0.4,
+        lo=0.66, lu=0.7, lf=0.06, lelb=30, lelbz=0.4,
+        lgo=0.22, rgo=0.24, lgf=0.3, rgf=-0.4, rgp=30, rgy=24, lgy=14,
+    ), r=((0.62, 0.78, 0.0), (0, 0, 1)), l=((0.62, 0.78, 0.0), (0, 0, 1)))
+    ranbu = Clip("ShionRanbu", 6.4, [
+        K(0.0, tachi),
+        K(0.26, a_shizumi),
+        K(0.42, a_shizumi, hy=-0.45, hpitch=34, ru=-0.05, lu=-0.05),
+        K(0.64, a_tobu),
+        K(0.76, a_tobu, hy=0.5, cpitch=-20),
+        K(0.92, r_sasu),
+        K(1.04, r_sasu, hy=-0.53, cpitch=23),
+        K(1.5, r_sasu, hy=-0.49, cpitch=17, cyaw=5),
+        K(1.84, r_sasu, hy=-0.54, cpitch=24, cyaw=-4),
+        K(2.0, r_kaku(1)),
+        K(2.2, r_kaku(1), hy=-0.38, ru=0.7),
+        K(2.5, r_sasu, hy=-0.5),
+        K(2.64, r_sasu, hy=-0.53),
+        K(2.8, r_kaku(-1)),
+        K(3.0, r_kaku(-1), hy=-0.38, lu=0.7),
+        K(3.3, r_sasu, hy=-0.5),
+        K(3.44, r_sasu, hy=-0.53),
+        K(3.6, r_kaku(1)),
+        K(3.78, r_kaku(1), hy=-0.38, ru=0.7),
+        K(4.08, r_kosa),
+        K(4.24, r_kosa, hy=-0.54, cpitch=25),
+        K(4.4, r_hiraku),
+        K(4.56, r_hiraku, hy=-0.08, cpitch=-24, ru=0.74, lu=0.74),
+        K(5.2, r_hiraku, hy=-0.14, cpitch=-18, ru=0.68, lu=0.68),
+        K(5.8, tachi, hy=-0.2, hdpitch=14, cpitch=8),
+        K(6.4, tachi),
+    ], utsu=[2.0, 2.8, 3.6, 4.4], fps=60, furi=(0.6, 4.7), memo="紫苑の乱舞（ShionRanbu）。棘の花。脚を割って高く跳び、両の爪を地面へ突き立てて力を送り込む。花の咲く拍ごとに右・左・右と爪を地面から掻き上げ、最後は両腕を胸の前で交差させてから天へ掻き上げて体を開く")
+
     # 単発の攻撃（Kogeki。0.9 秒、0.3 で当たる。型を出さない設定の時だけ）。1 段目と同じ右薙
     kogeki = Clip("Kogeki", 0.9, [
         K(0.0, tachi),
@@ -196,4 +259,4 @@ def shion(h):
         K(0.62, m_nuki, ru=-0.24),
         K(0.9, tachi),
     ], utsu=0.3, fps=30, furi=(0.17, 0.46), memo="紫苑の攻撃。左の爪を突き出して右腕を後ろへ伸ばし、踏み込んで右の爪で水平に薙ぐ")
-    return [kogeki, migi, hidari, kosa, azami, kamae(tachi, "紫苑の構え。足を開いて膝をゆるめ、両の鉤爪を外の前へ低く構え、顔を少し伏せてそらす", length=2.8, iki=0.014, naka=dict(hdyaw=-4, hdpitch=6, ru=-0.52, lu=-0.39))]
+    return [kogeki, migi, hidari, kosa, azami, ranbu, kamae(tachi, "紫苑の構え。足を開いて膝をゆるめ、両の鉤爪を外の前へ低く構え、顔を少し伏せてそらす", length=2.8, iki=0.014, naka=dict(hdyaw=-4, hdpitch=6, ru=-0.52, lu=-0.39))]

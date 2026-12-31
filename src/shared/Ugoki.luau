@@ -365,6 +365,10 @@ Ugoki.KATA = {
 	ShionKaeshi = "ShionKaeshi",
 	ShionKosa = "ShionKosa",
 	ShionAzami = "ShionAzami",
+	-- 無双乱舞（#696。甲賀3 の敵として出る時だけ）
+	YuiRanbu = "YuiRanbu",
+	AnneRanbu = "AnneRanbu",
+	ShionRanbu = "ShionRanbu",
 	-- 伊賀3 の甲賀の敵将 5 人（#294〜#298）。通常の 3 段・チャージ・乱舞。型は Kata 節の Kojin、動きの名前は型 ID と同じ
 	OtoHarai = "OtoHarai",
 	OtoKaeshi = "OtoKaeshi",

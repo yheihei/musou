@@ -1278,7 +1278,11 @@ def yui(h):
         K(1.25, h_hiraku, hy=-0.15, ru=-0.14, lu=-0.22),
         K(1.6, mawaru(tachi, 360)),
     ], utsu=0.8, fps=30, memo="結のチャージ（YuiHanafubuki）。扇子を頭の上へ掲げて面を見せながらつま先でひと回り舞い、正面で面を前へ向けて振り下ろし、両腕を左右へ大きく開く。開いた姿を少し残す")
-    return [kogeki, aogi, kaeshi, hanafubuki, kamae(tachi, "結の構え。足をそろえて背を伸ばし、開いた扇子を胸の前に立てて面を前へ向ける。左手は体の横", iki=0.007, mune=1.0)]
+    # 無双乱舞（YuiRanbu。#696）は、甲賀3 の乱舞の別のファイルに書く
+    import hito_koga3_ranbu
+
+    ranbu = hito_koga3_ranbu.yui_ranbu(h, tachi)
+    return [kogeki, aogi, kaeshi, hanafubuki, ranbu, kamae(tachi, "結の構え。足をそろえて背を伸ばし、開いた扇子を胸の前に立てて面を前へ向ける。左手は体の横", iki=0.007, mune=1.0)]
 
 
 # ===== 餡音（伊賀・団子の串・影縫い・陽気でお調子者）=====
@@ -1419,7 +1423,11 @@ def anne(h):
         K(1.2, g_haneoki, hy=0.06, lgu=0.08, rgu=0.08),
         K(1.3, tachi),
     ], utsu=0.6, fps=30, memo="餡音のチャージ（AnneKagenui）。沈んで高く跳び、両手で串を頭の上へ掲げ、着地と一緒に足もとの影へ突き立てる（影縫い）。跳ね起きて串を掲げる")
-    return [kogeki, tsuki, harai, kagenui, k]
+    # 無双乱舞（AnneRanbu。#696）は、甲賀3 の乱舞の別のファイルに書く
+    import hito_koga3_ranbu
+
+    ranbu = hito_koga3_ranbu.anne_ranbu(h, tachi)
+    return [kogeki, tsuki, harai, kagenui, ranbu, k]
 
 
 HITO = {

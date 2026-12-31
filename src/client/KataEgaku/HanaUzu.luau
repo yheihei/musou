@@ -7,6 +7,7 @@
 --   ここが花の無い地面だと見せる。輪は、当たらない所（体の半径 1.5 を引いた所）の縁に置く
 -- - 予兆の間（判定の YochoMae）は薄くゆっくり回り、当たりの時刻ごとに帯が光って、目の縁から外へ花の輪が走る
 -- - 花は山吹・白・紅（咲耶の桃色の桜と見分ける）。色はこの描き手の値で、型の Enshutsu の Iro は読まない
+-- - 回る向きは、上から見て反時計回り（結の舞う向き。Ugoki の YuiRanbu）
 -- - 粒は、輪の上を回る台（目の外）から後ろへたなびかせる。円いっぱいに湧く筒（ArashiBuhin.uzu）は、目の中にも出るので使わない
 
 local ArashiBuhin = require(script.Parent.Parent.ArashiBuhin)
@@ -132,7 +133,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 							NumberSequenceKeypoint.new(1, 1),
 						}),
 						Lifetime = NumberRange.new(0.5, 0.85),
-						Speed = NumberRange.new(6, 12),
+						Speed = NumberRange.new(9, 17),
 						EmissionDirection = Enum.NormalId.Front,
 						SpreadAngle = Vector2.new(14, 14),
 						Rotation = NumberRange.new(0, 360),
@@ -187,7 +188,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			end
 			usui = if mieru then 1 - (1 - usui) * (1 - hodoke) else 1
 			-- 予兆の間は、外から巻き込むように締まりながら速くなる
-			local kaku = -math.rad(def.hayasa) * (t * (0.35 + 0.65 * tame))
+			local kaku = math.rad(def.hayasa) * (t * (0.35 + 0.65 * tame))
 			local hankei = wa.uchi + haba * def.wari * (1 + 0.12 * (1 - tame)) + haba * 0.1 * hodoke
 			local nami = 0.35 * math.sin(t * 5 + index * 2)
 			KataKazari.waWoOku(
@@ -204,7 +205,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 				local susumi = 1 - (1 - math.clamp(mae / HASHIRU, 0, 1)) ^ 2
 				KataKazari.waWoOku(
 					hashiri,
-					CFrame.new(naka + Vector3.new(0, 1.8, 0)) * CFrame.Angles(0, -t * 7, 0),
+					CFrame.new(naka + Vector3.new(0, 1.8, 0)) * CFrame.Angles(0, t * 7, 0),
 					wa.uchi + haba * (0.06 + 0.92 * susumi)
 				)
 				usui = 0.1 + 0.9 * math.clamp((mae - HASHIRU) / NUKERU, 0, 1)
@@ -212,9 +213,9 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			KataKazari.waWoMiseru(hashiri, usui)
 		end
 		for _, item in daiList do
-			local kaku = item.kaku - item.hayasa * t
+			local kaku = item.kaku + item.hayasa * t
 			local muki = CFrame.new(naka) * CFrame.Angles(0, kaku, 0)
-			-- 台の前（-Z）を、回る向きの後ろへ向ける（花びらが尾を引く）
+			-- 台の前（-Z）を、回る向きの先へ向ける（花びらは台より遅いので、後ろへ尾を引きながら同じ向きに流れる）
 			item.dai.CFrame = muki * CFrame.new(0, 3, -item.hankei) * CFrame.Angles(0, math.pi / 2, 0)
 			local rate = if not mieru or hodoke > 0 then 0 elseif mae then item.rate else item.rate * TAME_RATE * tame
 			for _, tsubu in item.tsubu do
@@ -229,7 +230,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			end
 			local wari = 0.12 + 0.82 * baratsuki(index, 1)
 			local r = wa.uchi + haba * math.min(wari + 0.08 * hodoke, 0.95)
-			local kaku = index / HANA * math.pi * 2 - math.rad(250 - 90 * wari) * t
+			local kaku = index / HANA * math.pi * 2 + math.rad(250 - 90 * wari) * t
 			local takasa = HANA_TAKASA[1] + (HANA_TAKASA[2] - HANA_TAKASA[1]) * baratsuki(index, 2)
 			local ichi = naka
 				+ Vector3.new(math.sin(kaku) * r, takasa + 0.5 * math.sin(t * 4 + index), math.cos(kaku) * r)
