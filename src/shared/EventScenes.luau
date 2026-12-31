@@ -1266,7 +1266,7 @@ local definitions: { [string]: EventScene } = {
 			{ kind = "Appear", yakusha = "KariOtoKo", x = 33.9, z = 4.1, muki = 90, sude = true },
 			{ kind = "Appear", yakusha = "KariUkaKo", x = 37.6, z = 12.4, muki = 90, sude = true },
 			{ kind = "Appear", yakusha = "KariKongaKo", x = 38.8, z = 6.7, muki = 90 },
-			{ kind = "Appear", yakusha = "KariGanziKo", x = 20, z = -3.2, muki = -135, sude = true },
+			{ kind = "Appear", yakusha = "KariGanziKo", x = 20, z = -3.2, muki = -139, sude = true },
 			{ kind = "Move", yakusha = "KariGanziKo", x = 0, z = 45, time = 3.8, hashiru = true },
 			{ kind = "Move", yakusha = "KariKongaKo", x = 0, z = 16, time = 1.2, hashiru = true },
 			{ kind = "Move", yakusha = "KariOtoKo", x = 0, z = 14, time = 1.25, hashiru = true },
