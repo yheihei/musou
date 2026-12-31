@@ -236,7 +236,7 @@ def konga(h):
     tomeru = Clip("Tomeru", 8.0, [
         K(0.0, hiku), K(0.8, osu), K(1.1, aida(osu, nori, 0.3, 0.2, 0.3)), K(1.5, nori), K(2.6, nori, hz=0.17, hdpitch=-10), K(8.0, nori, hz=0.17, hdpitch=-10),
     ], fps=20, tsunagu=True, memo="コンガ。櫓を押す手が止まり、岸へ身を乗り出す")
-    # 台詞: 岸を見たまま話し、「頭領が」で櫓から手が落ちて、「いないよ」で肩と頭が落ちる
+    # 台詞: 岸を見たまま話し、「その頭領が」のあたりで櫓から手が落ちて、肩と頭が落ちる
     otosu = M(P(
         tatsu, hy=-0.13, hz=0.02, hpitch=8, cpitch=20, hdpitch=26, hdroll=-3,
         ro=0.16, ru=-0.94, rf=0.2, relb=40, relbz=0.2, lo=0.16, lu=-0.94, lf=0.2, lelb=40, lelbz=0.2,

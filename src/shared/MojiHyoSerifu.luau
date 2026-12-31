@@ -820,8 +820,13 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga2Kachi.K04",
-		"誰ひとり欠けるなって、言ったのに…。頭領が、いないよ",
-		"He told us not to lose a single one... But the chief's not here.",
+		"頭領！！ 頭領〜〜〜！",
+		"Chief!! Chieeeef!",
+	},
+	{
+		"Serifu.Koga2Kachi.K05",
+		"誰ひとり欠けるなって言ったのは頭領なのに、その頭領がいなくなっちゃ…だめでしょ…",
+		"You're the one who told us not one of us may be lost... So you can't be the one who goes missing... You just can't...",
 	},
 	{ "Serifu.Koga1Kachi.K01", "狐白！ しっかりして！", "Kohaku! Hang in there!" },
 	{ "Serifu.Koga1Kachi.K02", "…かかったわね", "...Got you." },

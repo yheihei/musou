@@ -28,7 +28,7 @@
 | 関のゴコウ・シンラが出る | 2 | 段 `Seki1`・`Seki2` の効果 `Serifu` |
 | 関のゴコウ・シンラを倒す | 2 | `TaihiSerifu.luau` のステージの組 `GokoSaiKoga2`・`ShinraSaiKoga2`（2 度目の出会いだけの文） |
 | 船の前で別れる | 2 | 段 `Seki3` の効果 `Serifu` |
-| 勝った後のシーン | 4 | `EventScenes.luau` の `Koga2Kachi` |
+| 勝った後のシーン | 5 | `EventScenes.luau` の `Koga2Kachi` |
 | 味方の将の退避・離脱と、狐白を倒す | 8 | `TaihiSerifu.luau` のステージの組 `Koga2` |
 | 負け・時間切れ | 3 | `Ketchaku.luau` の `stageShime` の `Koga2` |
 
@@ -88,7 +88,8 @@
 | `Serifu.Koga2Kachi.K01` | 岩爺 | 咲耶。わしじゃ。帰ろう | Sakuya. It is I. Let us go home. |  |
 | `Serifu.Koga2Kachi.K02` | 咲耶 | … | ... |  |
 | `Serifu.Koga2Kachi.K03` | 狐白 | …つかまえた | ...Caught you. |  |
-| `Serifu.Koga2Kachi.K04` | コンガ | 誰ひとり欠けるなって、言ったのに…。頭領が、いないよ | He told us not to lose a single one... But the chief's not here. | 芯の言葉を受ける。岩爺が捕まったとは言わない |
+| `Serifu.Koga2Kachi.K04` | コンガ | 頭領！！ 頭領〜〜〜！ | Chief!! Chieeeef! | 誰もいない岸へ叫ぶ（本人 12/31） |
+| `Serifu.Koga2Kachi.K05` | コンガ | 誰ひとり欠けるなって言ったのは頭領なのに、その頭領がいなくなっちゃ…だめでしょ… | You're the one who told us not one of us may be lost... So you can't be the one who goes missing... You just can't... | 芯の言葉を受ける（本人 12/31）。岩爺が捕まったとは言わない |
 
 ### 救う・囲まれる
 
