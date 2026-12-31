@@ -204,6 +204,7 @@ def rei_ranbu(h, tachi):
     sasage = ((0.1, 0.35, 1), (0, 1, -0.35))  # 捧げる左手（指は前、掌は上）
     mune = ((-1, 0.35, 0), (0, 0, -1))  # 胸に当てた手（指は内、掌は体へ）
     chi_saki = sakate((0.0, -1, 0.12), (-0.1, 0.12, 1))  # 切っ先を地へ
+    mae_ue = sakate((0.1, 0.6, 1), (0, 1, -0.5))  # 両手で振りかぶる時の切っ先（前の上。後ろへ向けると頭を通る）
     hiza = -0.56  # 後ろへ引いて膝をついた右足（つま先を立てる）
     tsuki = dict(rgf=hiza, rgu=0.0, rgp=62, rgy=tachi["rgy"])
     mawari = dict(rgf=(tachi["rgf"] + hiza) / 2, rgu=0.14, rgp=26, rgy=tachi["rgy"])
@@ -234,7 +235,7 @@ def rei_ranbu(h, tachi):
         inoru, hy=-0.36, hz=-0.22, hpitch=-4, cpitch=-14, hdpitch=-10,
         ro=0.02, ru=0.88, rf=0.3, relb=85, relbz=0.2,
         lo=-0.06, lu=0.84, lf=0.32, lelb=85, lelbz=0.2,
-    ), r=sakate((0, -0.3, -1), (0, 1, -0.3)), l=UE_UCHI)
+    ), r=mae_ue, l=UE_UCHI)
 
     # ----- 棘 -----
     # 地へ突き立てる
@@ -294,7 +295,7 @@ def rei_ranbu(h, tachi):
         tachi, hy=0.07, hyaw=0, cyaw=0, hpitch=-6, cpitch=-14, hdpitch=-14,
         ro=0.0, ru=0.92, rf=0.2, relb=85, relbz=0.2,
         lo=-0.04, lu=0.88, lf=0.22, lelb=85, lelbz=0.2, lgp=26, rgp=30,
-    ), r=sakate((0, -0.1, -1), (0, 1, 0)), l=UE_UCHI)
+    ), r=mae_ue, l=UE_UCHI)
     oroshi = M(P(
         tachi, hy=-0.36, hz=0.03, hyaw=0, cyaw=0, hpitch=26, cpitch=18, hdpitch=-4,
         ro=-0.16, ru=-0.46, rf=0.78, relb=50, relbz=0.0,
