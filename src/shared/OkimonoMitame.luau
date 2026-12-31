@@ -985,6 +985,24 @@ local function noroiKugi(k: Kumi, _sugata: string): { [string]: Fushi }
 	return {}
 end
 
+-- 藁と油を足した篝火（#695。城の建物に火をつける所。HiTsuke の行の欄 mitame に書く）。形は kagari に、奥（-z。建物の側）へ
+-- 積んだ藁束、篝から藁束へ敷いた藁、脇で倒れた油壺とこぼれた油を足す。倒せば燃え移ると見て分かるように、篝と藁束の間を空けない
+local function kagariWara(k: Kumi, sugata: string): { [string]: Fushi }
+	local fushi = kagari(k, sugata)
+	for dan, narabi in { { -2.3, 0, 2.3 }, { -1.15, 1.15 } } do
+		local y = 0.95 + (dan - 1) * 1.65
+		for _, x in narabi do
+			maru(k, KARADA, "Wara", x, y, -5.4, 3.4, 1.9, "Z", WARA, "Fabric")
+			maru(k, KARADA, "WaraObi", x, y, -5.4, 0.4, 2.05, "Z", WARA_KOI, "Fabric")
+		end
+	end
+	hako(k, KARADA, "WaraShiki", 0, 0, -2.2, 3.2, 0.3, 3.4, WARA, "Fabric")
+	maru(k, KARADA, "Tsubo", -3.6, 1.05, -2.6, 2.6, 2.1, "X", TSUBO, "Slate")
+	maru(k, KARADA, "TsuboKuchi", -2.1, 1.05, -2.6, 0.5, 1.2, "X", TSUBO_KOI, "Slate")
+	maru(k, KARADA, "Abura", -1.2, 0.2, -3, 0.24, 3.2, "Y", ABURA, "SmoothPlastic")
+	return fushi
+end
+
 -- 要石（#362。伊賀4 の 3 段。攻城兵器の仕組みの見た目替え）。石の台の上に、注連縄を巻いた 3 段の石を積み、頭の上に封印の
 -- 光の玉（節 Tama。守っている間は上下に揺れ、働いた時に 1 度高く上がる）。働いた後は、玉の下に光の柱が立つ。残骸は石と縄
 -- だけ（光る部品は残らない）。上の端は、頭上の帯（地面から 16）より低い
@@ -1070,6 +1088,7 @@ local KUMU: { [string]: (k: Kumi, sugata: string) -> { [string]: Fushi } } = {
 	Rakuseki = rakuseki,
 	AburaTsubo = aburaTsubo,
 	Kagari = kagari,
+	KagariWara = kagariWara,
 	KayakuTaru = kayakuTaru,
 	NoroiKugi = noroiKugi,
 	Kanameishi = kanameishi,
@@ -1250,6 +1269,8 @@ local TEIGI: { [string]: Teigi } = {
 	Rakuseki = { shurui = "Rakuseki", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	AburaTsubo = { shurui = "AburaTsubo", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	Kagari = { shurui = "Kagari", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
+	-- 藁と油を足した篝火（#695。火をつける所の欄 mitame）
+	KagariWara = { shurui = "KagariWara", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	KayakuTaru = { shurui = "KayakuTaru", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	NoroiKugi = { shurui = "NoroiKugi", sugata = WANA_SUGATA, ichido = WANA_ICHIDO },
 	-- 要石（#362）: 狙う先・飛ぶ物・進む動きは無い。働いた変わり目に、玉が上がって足もとに土煙
