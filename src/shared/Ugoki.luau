@@ -69,6 +69,11 @@ local UgokiSakuyaShibai = require("./UgokiSakuyaShibai")
 local UgokiSekishusaiSosa = require("./UgokiSekishusaiSosa")
 local UgokiTorikaSosa = require("./UgokiTorikaSosa")
 local UgokiUkaShibai = require("./UgokiUkaShibai")
+-- 甲賀3 の勝った後（#699）
+local UgokiAtozaShibai = require("./UgokiAtozaShibai")
+local UgokiGeninShibai = require("./UgokiGeninShibai")
+local UgokiHayateShibai = require("./UgokiHayateShibai")
+local UgokiReiShibai = require("./UgokiReiShibai")
 
 local Ugoki = {}
 
@@ -336,6 +341,15 @@ Ugoki.SHIBAI = {
 	KariNeJin1 = UgokiNeShinobiShibai,
 	KariNeJin2 = UgokiNeShinobiShibai,
 	KariNeJin3 = UgokiNeShinobiShibai,
+	-- 甲賀3 の勝った後（#699）
+	KariReiIga = UgokiReiShibai,
+	Atoza = UgokiAtozaShibai,
+	Hayate = UgokiHayateShibai,
+	-- 下忍の体の役者（EventScenes の hei）。型紙の ID（Karada.geninIdOf）で引く。どのクランの体も同じ骨
+	GeninIga = UgokiGeninShibai,
+	GeninKoga = UgokiGeninShibai,
+	GeninFuma = UgokiGeninShibai,
+	GeninSaika = UgokiGeninShibai,
 } :: { [string]: { [string]: Clip } }
 
 -- 型 ID から動きの名前へ。前の 4 つは Config.luau の Kata 節の Kari の型、次は Kojin の 3 人の通常の 3 段・チャージ・乱舞

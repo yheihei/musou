@@ -1526,8 +1526,14 @@ SHIBAI = {
     "OtoShibai": ("Oto", "oto"),
     "UkaShibai": ("Uka", "uka"),
     "NeShinobiShibai": (None, "shinobi"),
+    # 甲賀3 の勝った後（#699）。下忍はどのクランも同じ骨なので、1 つの表を Genin<クラン> が引く
+    "ReiShibai": ("Rei", "rei"),
+    "AtozaShibai": ("Atoza", "atoza"),
+    "HayateShibai": ("Hayate", "hayate"),
+    "GeninShibai": (None, "genin"),
 }
 HEI_RIG["NeShinobiShibai"] = ("genin_nenokuni", "genin_nenokuni.glb")
+HEI_RIG["GeninShibai"] = ("genin_koga", "genin_koga.glb")
 
 
 def _shibai(kansu):
