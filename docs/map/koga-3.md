@@ -178,9 +178,9 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | `TekiToride5` | `KariIgaGo` | `Boei` | `Toride5` | 30 | `Toride5, Toride7` | |
 | `TekiToride6` | `KariIgaRoku` | `Boei` | `Toride6` | 30 | `Toride6, Toride7` | |
 | `TekiHonjin` | ― | `Boei` | `Toride7` | 60 | | |
-| `TekiHi1` | `KariIgaHi1` | `Boei` | `Toride8` | 20 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -40, z = 176 }` → (-140, 76) |
+| `TekiHi1` | `KariIgaHi1` | `Boei` | `Toride8` | 20 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -50, z = 186 }` → (-150, 86) |
 | `TekiHi2` | `KariIgaHi2` | `Boei` | `Toride5` | 20 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -193, z = 296 }` → (37, 196) |
-| `TekiHi3` | `KariIgaHi3` | `Boei` | `Toride5` | 20 | `Toride5, Toride7` | `machi`・`mochiba`・`deruZure = { x = 60, z = 196 }` → (290, 96) |
+| `TekiHi3` | `KariIgaHi3` | `Boei` | `Toride5` | 20 | `Toride5, Toride7` | `machi`・`mochiba`・`deruZure = { x = 62, z = 212 }` → (292, 112) |
 | `TekiHayate1`〜`6` | `KariHayateTai1`〜`6` | `Boei` | 順に `NishiBayashi`・`HigashiNo`・`MaeJin`・`NishiBan`・`HigashiBan`・`Toride1` | 各 30 | 自分の拠点だけ | `machi` |
 
 - 将なしの守備を置くのは番所・八の砦・七の砦だけ。ほかの砦は将の隊が、その砦の補充を受ける（`Haichi.shozokuButaiOf`。同じ拠点で始めの `Boei` で、`machi` でない部隊）
@@ -196,9 +196,9 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 |---|---|---|---|---|
 | `HiNishi` | 西の物見櫓 | -152, 72 | 中心 (-150, 74)、60 × 60 | (-167, 65) |
 | `HiNaka` | 二重櫓 | 37, 184 | 中心 (37, 186)、60 × 60 | (37, 167) |
-| `HiHigashi` | 東の長屋 | 290, 84 | 中心 (290, 86)、60 × 60 | (290, 68) |
+| `HiHigashi` | 東の長屋 | 292, 100 | 中心 (292, 102)、60 × 60 | (290, 68) |
 
-篝火の位置は建物の脇の仮の置き場。城の部品との重なりは #695 で見る。隊はどれも焼ける範囲の中に出る。
+篝火は、城の建物の当たりから 8 以上あける（#695）。長屋は南北に長い（z 48〜90）ので、篝火はその南の端の先に置く。見た目は藁束を積んだ `KagariWara`。隊はどれも焼ける範囲の中に出る。
 
 ## 段（`Dankai.luau`。`shori = "TekigunShuryoGekiha"`）
 
