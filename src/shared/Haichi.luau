@@ -1346,6 +1346,51 @@ local definitions: { [string]: Haichi } = {
 			kukakuSizeZ = 2000,
 			-- 灰箱の区画の中心。甲賀2 の区画の北（甲賀1 は z -14500、甲賀2 は z -17700）
 			kariKukaku = { x = 0, z = -21800 },
+			-- 始まりのシーン（#701）。甲賀の本陣の南。目印の役者は、岩爺を 3 人が囲む時（4〜9 カット目）の位置で、5 人とも北向き。
+			-- 台本の Appear の x は東、z は北へのずれ、muki は北から左回り（東向きは -90）になる。
+			-- 13 カット目まで城を画に入れないので、北・北東・北西を向くショットを置かない（カメラの向きは東〜南〜西の間）
+			eventScene = {
+				Koga3Start = {
+					camera = {
+						-- 西の篝火のそばの 3 人。手前のコンガだけが、南の切り通しを見ている
+						Machi = { x = -31, y = 3.3, z = 826.5, lookX = -43, lookY = 3, lookZ = 829.4 },
+						MachiYoru = { x = -33, y = 3.3, z = 826.9, lookX = -43, lookY = 3.1, lookZ = 829.4 },
+						-- 切り通しから歩いてくる 2 人
+						Michi = { x = -7, y = 3, z = 854, lookX = 0, lookY = 3, lookZ = 882 },
+						-- 着いた 2 人へ、右から 3 人が駆け寄る
+						Kakeyoru = { x = 1, y = 3.8, z = 823.6, lookX = -2.1, lookY = 2.8, lookZ = 836 },
+						-- 咲耶の手を取って、のぞき込む於兎
+						Te = { x = 1.2, y = 2.6, z = 830.3, lookX = -2, lookY = 2.8, lookZ = 836.3 },
+						-- 咲耶を見下ろす岩爺
+						Miorosu = { x = 0.5, y = 2.6, z = 830.4, lookX = 0.9, lookY = 3.2, lookZ = 836.2 },
+						-- 顔を見合わせる 3 人
+						Sannin = { x = 5, y = 3.1, z = 832.2, lookX = -4, lookY = 2.8, lookZ = 833.6 },
+						-- 遠くを見る岩爺の顔
+						Tooku = { x = -2.6, y = 3.8, z = 827.2, lookX = 0.6, lookY = 3.4, lookZ = 836 },
+						-- 前へ出るコンガ。左の端に岩爺の横顔
+						Tomeru = { x = 8, y = 3.4, z = 833.5, lookX = -2, lookY = 3, lookZ = 834.7 },
+						-- 腕を払う岩爺と、止まる 3 人
+						Saegiru = { x = 7.5, y = 3.3, z = 828.5, lookX = -1.2, lookY = 3.1, lookZ = 834 },
+						-- 先を行く岩爺が脇を抜け、残った 3 人
+						KosogoeYoru = { x = -1.6, y = 3.1, z = 824.6, lookX = -4, lookY = 3, lookZ = 832 },
+						Kosogoe = { x = -1.2, y = 3.1, z = 821.5, lookX = -3.2, lookY = 3, lookZ = 832 },
+						-- 左に咲耶、右にコンガ
+						Kimeru = { x = 5.5, y = 3, z = 834.6, lookX = -2, lookY = 2.9, lookZ = 835 },
+						-- 先を行く岩爺の顔。3 人は奥の後ろ
+						Me = { x = 0.8, y = 3.4, z = 804, lookX = 1.6, lookY = 3.3, lookZ = 814 },
+						-- 伊賀の城
+						Shiro = { x = 0, y = 34, z = 800, lookX = 0, lookY = 26, lookZ = 400 },
+						ShiroYoru = { x = 0, y = 28, z = 794, lookX = 0, lookY = 26, lookZ = 400 },
+					},
+					yakusha = {
+						KariGanziKo = { x = 2, z = 836, facing = 0 },
+						KariSakuyaKo = { x = -0.5, z = 836.6, facing = 0 },
+						KariKongaKo = { x = -3, z = 831.6, facing = 0 },
+						KariOtoKo = { x = -3.2, z = 836, facing = 0 },
+						KariUkaKo = { x = -5.6, z = 833.9, facing = 0 },
+					},
+				},
+			},
 			shutsugekiChiten = {
 				{ x = -18, z = 770, facing = 0 },
 				{ x = -6, z = 770, facing = 0 },

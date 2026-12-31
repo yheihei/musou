@@ -100,7 +100,7 @@ def ganzi(h):
         K(0.0, hikareru), K(0.45, hikareru, hdyaw=-4), K(1.3, hikareru, hdyaw=-34, hdpitch=0, cyaw=-34), K(1.7, hikareru, hdyaw=-38, hdpitch=2, cyaw=-34),
         K(4.0, hikareru, hdyaw=-36, hdpitch=6, lu=-0.36, cyaw=-33), K(8.0, hikareru, hdyaw=-36, hdpitch=7, lu=-0.38, cyaw=-33),
     ], fps=20, tsunagu=True, memo="岩爺。右の肩越しに後ろをうかがい、差し出した手が力なく下がる")
-    return [okuru, unazuku, machi, kizuku, sashidasu, tomaru, ukagau]
+    return [okuru, unazuku, machi, kizuku, sashidasu, tomaru, ukagau] + koga3start.ganzi(h)
 
 
 # ===== 咲耶 =====
@@ -184,7 +184,7 @@ def sakuya(h):
         K(0.0, tome), K(0.3, tome), K(1.25, ageta), K(8.0, ageta),
     ], fps=20, tsunagu=True, memo="咲耶。顔だけがゆっくり上がり、首を傾げたまま動かない")
     tatsu = Clip("Tatsu", 2.0, [K(0.0, ageta), K(2.0, ageta)], loop=True, fps=1, tsunagu=True, memo="咲耶。首を傾げたまま動かない")
-    return [matsu, aruku, miageru, tatsu]
+    return [matsu, aruku, miageru, tatsu] + koga3start.sakuya(h)
 
 
 # ===== 狐白 =====
@@ -245,7 +245,7 @@ def konga(h):
         K(0.0, nori, hz=0.17, hdpitch=-10), K(0.8, nori, hdpitch=-6, hz=0.15), K(1.5, nori, hdpitch=0, hdroll=4, hz=0.13), K(2.4, nori, hdpitch=-6, hz=0.15),
         K(3.0, nori, hdpitch=-4, hz=0.13), K(3.6, aida(nori, otosu, 0.5, 0.4, 0.55), hdpitch=6), K(4.3, otosu, hdpitch=20), K(4.7, otosu), K(12.0, otosu, hdpitch=29),
     ], fps=20, lag=dict(head=0.08), tsunagu=True, memo="コンガ。岸を見たまま話し、櫓から手が落ちて、肩と頭が落ちる")
-    return [kogu, tomeru, unadareru]
+    return [kogu, tomeru, unadareru] + koga3start.konga(h)
 
 
 # ===== 於兎 =====
@@ -261,7 +261,7 @@ def oto(h):
     okuru = yurete(miru, 2.6, "Miru", "於兎。左手を胸に当て、岸へ身を乗り出して見る", hy=-0.02, cpitch=2.0, hdroll=3.0)
     fuseta = P(miru, hy=-0.09, hz=0.02, hpitch=6, cpitch=16, hdpitch=30, hdroll=5, lu=-0.36)
     fuseru = Clip("Fuseru", 12.0, [K(0.0, miru), K(0.6, miru, hdpitch=-3), K(1.5, fuseta), K(1.8, fuseta, hdpitch=32), K(12.0, fuseta)], fps=20, tsunagu=True, memo="於兎。胸に手を当てたまま、頭と肩が落ちる")
-    return [okuru, fuseru]
+    return [okuru, fuseru] + koga3start.oto(h)
 
 
 # ===== 宇迦 =====
@@ -277,7 +277,7 @@ def uka(h):
     okuru = yurete(miru, 3.0, "Miru", "宇迦。両手を前で重ね、まっすぐ岸を見る", hy=-0.012, cpitch=1.5)
     fuseta = P(miru, cpitch=7, hdpitch=20, hdyaw=10, hy=-0.04)
     fuseru = Clip("Fuseru", 12.0, [K(0.0, miru), K(0.9, miru), K(1.9, fuseta), K(12.0, fuseta, hdpitch=22)], fps=20, tsunagu=True, memo="宇迦。目を伏せる")
-    return [okuru, fuseru]
+    return [okuru, fuseru] + koga3start.uka(h)
 
 
 # ===== 根の国の忍（下忍の体を大きくした追手の頭） =====
@@ -307,3 +307,7 @@ def shinobi(h):
         K(1.25, aida(kamaeru, tatsu, 0.9, 0.85, 0.85), hdpitch=4, lgu=0.0, lgf=-0.02, rgf=-0.36), K(1.6, tatsu), K(2.0, tatsu, hdpitch=24), K(14.0, tatsu, hdpitch=23),
     ], fps=20, tsunagu=True, memo="根の国の忍。後ろの足音に頭を回し、半身で退いて道を開け、頭を垂れる")
     return [tomaru, akeru]
+
+
+# ステージごとの芝居のキー。このファイルの道具（aruki・yurete など）を使うので、終わりで読む
+import hito_shibai_koga3start as koga3start  # noqa: E402

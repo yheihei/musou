@@ -328,6 +328,7 @@ Ugoki.TAME = {
 Ugoki.SHIBAI = {
 	KariGanziKo = UgokiGanziShibai,
 	KariSakuyaNe = UgokiSakuyaShibai,
+	KariSakuyaKo = UgokiSakuyaShibai,
 	KariKohakuNe = UgokiKohakuShibai,
 	KariKongaKo = UgokiKongaShibai,
 	KariOtoKo = UgokiOtoShibai,

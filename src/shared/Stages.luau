@@ -719,11 +719,13 @@ local definitions: { [string]: Stage } = {
 		},
 		kukaku = "Koga3",
 		eyecatch = "DuskGate",
-		eventScenes = {},
+		eventScenes = { start = "Koga3Start" },
 		shiken = true,
 		shikenSentaku = true,
 		karada = {
 			KariGanziKo = "Ganzi",
+			-- 戦場には出ない。始まりのシーン（Koga3Start）の役者
+			KariSakuyaKo = "Sakuya",
 			KariOtoKo = "KariOto",
 			KariUkaKo = "KariUka",
 			KariKongaKo = "Konga",

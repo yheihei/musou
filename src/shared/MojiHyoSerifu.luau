@@ -899,6 +899,57 @@ local gyo: { { string } } = {
 		"誰ひとり欠けるなって言ったのは頭領なのに、その頭領がいなくなっちゃ…だめでしょ…",
 		"You're the one who told us not one of us may be lost... So you can't be the one who goes missing... You just can't...",
 	},
+	-- 甲賀3 の始まりのシーン（#701。EventScenes.luau の Koga3Start）
+	{
+		"Serifu.Koga3Start.K01",
+		"頭領！ 咲耶も…！ 本当に、連れて帰ってきてくれたんだね",
+		"Chief! And Sakuya too...! You really brought her home!",
+	},
+	{
+		"Serifu.Koga3Start.K02",
+		"咲耶、おかえり！ …咲耶？",
+		"Sakuya, welcome back! ...Sakuya?",
+	},
+	{
+		"Serifu.Koga3Start.K03",
+		"…",
+		"...",
+	},
+	{
+		"Serifu.Koga3Start.K04",
+		"咲耶も、まだこの調子じゃ。狐白ともども、伊賀に操られておる",
+		"Sakuya is still in this state. She and Kohaku are both under Iga's control.",
+	},
+	{
+		"Serifu.Koga3Start.K05",
+		"伊賀が…？ うそ、なんでそんなこと…",
+		"Iga...? No way, why would they do that...?",
+	},
+	{
+		"Serifu.Koga3Start.K06",
+		"放っておけば、次は里の者じゃ。その前に、伊賀の城を落とす",
+		"Leave this be, and our village is next. Before that, we take Iga's castle.",
+	},
+	{
+		"Serifu.Koga3Start.K07",
+		"落とす…！？ いや、そんな過激な…。まずは話を聞こうよ",
+		"Take their castle...!? But that's so extreme... Let's hear them out first.",
+	},
+	{
+		"Serifu.Koga3Start.K08",
+		"生ぬるい。伊賀の忍など、ひとり残らず叩き潰せ",
+		"Too soft. Crush the Iga ninja, every last one of them.",
+	},
+	{
+		"Serifu.Koga3Start.K09",
+		"…ねえ。頭領、いつもと雰囲気が違わない？",
+		"...Hey. Doesn't the chief seem different somehow?",
+	},
+	{
+		"Serifu.Koga3Start.K10",
+		"うん…。でも、咲耶をこのままにはできないよ。行こう",
+		"Yeah... But we can't leave Sakuya like this. Let's go.",
+	},
 	{ "Serifu.Koga1Kachi.K01", "狐白！ しっかりして！", "Kohaku! Hang in there!" },
 	{ "Serifu.Koga1Kachi.K02", "…かかったわね", "...Got you." },
 	{ "Serifu.Koga1Kachi.K03", "咲耶！？ うそ…", "Sakuya!? No way..." },
