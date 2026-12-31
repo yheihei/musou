@@ -1069,7 +1069,7 @@ PM の下書きから変えた所
 | 狐白 | `Nobasu` 低く寄って手を伸ばす・`Hikkomeru` 手を引く・`Tobinoku` 後ろへ跳びのく |
 | アトザ | `Nanoru` 棍棒を突き立てて名乗る・`Tsueru`・`Furiorosu` 頭の上から落とす（0.3 秒で地面）・`Niramu` |
 | ハヤテ | `Tsuku` 片膝と拳をつき、顔を上げる |
-| 岩爺 | `Miorosu`・`Furimuku`・`Kuru` 3 歩・`Mikudasu` 足もとを見下ろす・`Matagu` 高く足を上げて手をまたぐ（4 歩） |
+| 岩爺 | `HizaMiorosu`・`Furimuku`・`Kuru` 3 歩・`Mikudasu` 足もとを見下ろす・`Matagu` 高く足を上げて手をまたぐ（4 歩） |
 | コンガ・於兎・宇迦 | `Kiku`・`Furimuku`・`Odoroku`、コンガ `Hizamazuku` 倒れた兵へ両手を置く、於兎・宇迦 `Kagamu` |
 | 下忍（どのクランも同じ表） | `Suwaru`・`Yorokeru`・`TeNobasu` 倒れたまま伸ばした手が約 3 秒で落ちる・`Taoreta`・`Kakageru` 片手を掲げる |
 
