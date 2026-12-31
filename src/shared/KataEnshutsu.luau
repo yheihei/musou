@@ -71,9 +71,9 @@ function KataEnshutsu.hayasaDe(def: Def, hayasa: number?): Def
 end
 
 -- 型の定義の、見た目の大きさの基準にする半径（最初の判定の形の Radius）。半径の無い形は、前へ届く長さ（箱の Range、
--- 直線の Length。#294〜#298 の甲賀の敵将の帯と直線の型）。どれも無い形なら nil
+-- 直線の Length。#294〜#298 の甲賀の敵将の帯と直線の型）。判定の無い型は、置く当たり（Oki。#696）の形から読む。どれも無い形なら nil
 function KataEnshutsu.hankeiOf(def: Config.KataDef): number?
-	local hit = def.Hits[1]
+	local hit = def.Hits[1] or (if def.Oki then def.Oki.Atari else nil)
 	local shape = if hit then hit.Shape :: any else nil
 	local radius = if shape then shape.Radius or shape.Range or shape.Length else nil
 	return if type(radius) == "number" and radius > 0 then radius else nil

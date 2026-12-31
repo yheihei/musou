@@ -35,6 +35,7 @@ local HibashiraMitame = require(ReplicatedStorage.Shared.HibashiraMitame)
 local HibanaHade = require(ReplicatedStorage.Shared.HibanaHade)
 local HitShape = require(ReplicatedStorage.Shared.HitShape)
 local KemuriDama = require(ReplicatedStorage.Shared.KemuriDama)
+local OchiruMitame = require(ReplicatedStorage.Shared.OchiruMitame)
 local YochoMitame = require(ReplicatedStorage.Shared.YochoMitame)
 local Saegiri = require(script.Parent.Saegiri)
 
@@ -1502,6 +1503,32 @@ function Vfx.hibashira(shape: HitShape.Shape, origin: HitShape.Origin, iro: { nu
 	part.Parent = workspace
 	Debris:AddItem(part, def.Mejirushi)
 	return true
+end
+
+-- 続けて置く当たりの、落ちる物（#696。型の欄 Oki.Ochiru）の目印を、印の中心の地面 ichi に置いて返す。見えない部品にタグと Attribute
+-- を付けるだけで、影と落ちる物は各クライアントの OchiruMono が描く。kotei 秒後に地面に届く。型をやめたら、呼ぶ側が印と一緒に消す
+function Vfx.ochiru(ochiru: Config.KataOchiruDef, ichi: Vector3, hankei: number, kotei: number): BasePart
+	local part = Instance.new("Part")
+	part.Name = "OchiruMono"
+	part.Size = Vector3.one * 0.05
+	part.CFrame = CFrame.new(ichi)
+	part.Transparency = 1
+	mitameBuhin(part)
+	local ima = workspace:GetServerTimeNow()
+	part:SetAttribute(OchiruMitame.KIND, ochiru.Kind)
+	part:SetAttribute(OchiruMitame.HANKEI, hankei)
+	part:SetAttribute(OchiruMitame.OOKISA, ochiru.Ookisa)
+	part:SetAttribute(OchiruMitame.BYO, ochiru.Byo)
+	part:SetAttribute(OchiruMitame.DETA, ima)
+	part:SetAttribute(OchiruMitame.TODOKU, ima + kotei)
+	if ochiru.Oto then
+		part:SetAttribute(OchiruMitame.OTO, ochiru.Oto.Sound)
+		part:SetAttribute(OchiruMitame.ONRYO, ochiru.Oto.Volume)
+	end
+	part:AddTag(OchiruMitame.TAG)
+	part.Parent = workspace
+	Debris:AddItem(part, kotei + 1)
+	return part
 end
 
 -- 噴き上がる板1枚の、根元の位置と外の向きと横と奥の幅と遅れの秒

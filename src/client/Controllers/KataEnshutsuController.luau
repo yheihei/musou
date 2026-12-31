@@ -49,6 +49,7 @@ local Omosa = require(ReplicatedStorage.Shared.Omosa)
 local KameraYureController = require(script.Parent.KameraYureController)
 local ArashiDogu = require(script.Parent.Parent.ArashiDogu)
 local Hibashira = require(script.Parent.Parent.Hibashira)
+local OchiruMono = require(script.Parent.Parent.OchiruMono)
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 local KataHadeKaki = require(script.Parent.Parent.KataHadeKaki)
 local KataKazari = require(script.Parent.Parent.KataKazari)
@@ -1133,6 +1134,8 @@ function KataEnshutsuController.start()
 	KataHadeKaki.start(DOGU)
 	-- 当たりの所に立つ火柱の、サーバーの目印（判定の見た目 Hibashira。#544）
 	Hibashira.start(DOGU)
+	-- 続けて置く当たりの、印の所へ上から落ちる物の、サーバーの目印（型の欄 Oki.Ochiru。#696）
+	OchiruMono.start(DOGU)
 end
 
 return KataEnshutsuController

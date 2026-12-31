@@ -1992,6 +1992,18 @@ export type KataOkiDef = {
 	Chikaku: number?,
 	Kotei: number?,
 	Tama: { Ookisa: number, Iro: { number } }?,
+	-- Ashimoto の、印の所へ上から落ちる物の見た目（#696。省くと今までどおり、当たった所に爆発の見た目を出す）
+	Ochiru: KataOchiruDef?,
+}
+
+-- 続けて置く当たりの、落ちる物の見た目（#696。決まりは OchiruMitame.luau、描くのは client の OchiruMono。当たりは変えない）。Kind は形
+-- （DangoGushi = 三色団子の大串）、Ookisa は物の長さ（スタッド）、Byo は落ち始めてから地面に届くまでの秒（印の Kotei より短く）、
+-- Oto は刺さった時の音
+export type KataOchiruDef = {
+	Kind: "DangoGushi",
+	Ookisa: number,
+	Byo: number,
+	Oto: KataOtoItem?,
 }
 
 -- 分身の見た目（#293）。Kazu は写しの数（右・左・右…の順に並べる）、Yoko は隣との横の間隔（スタッド）、Tomei は写しの透明度
@@ -4933,6 +4945,77 @@ local function shinraRanbuNoTama(yaw: number, okure: number): HitDef
 		Reaction = "Flinch",
 		Tsuranuku = true,
 		Knockback = 4,
+	}
+end
+
+-- 奥義の当たりの並び（#696。親 #690 の「4 人の奥義」の表）。人物によらず、型の表の Hits と Oki に入れて使う（紫苑・結・餡音が
+-- 1 つずつ、令は 3 つを 1 つの型に並べる）。okure は、型の予備動作の終わりから並びの 1 つ目までの秒、iryoku は 1 回の威力。
+-- のけぞりを貫く印（Tsuranuku）は付けない（避け損ねても、次の当たりまでに動ける間を残す）。値はどれも仮
+
+-- 棘の花（TogeBana）: 体の近くから外へ 4 つの波で咲く。1 つ目は足元に 1 輪、後は前・右・後ろ・左の 4 方向に並び、最後の波は
+-- 1 方向に 2 輪ずつ。斜めの 4 方向は最後まで花の咲かない道になる（道の半分の幅は、距離 7 で 5.4、13 で 9.8、19.5 で 10.8 から花の
+-- 半径を引いた残り）。相手へは前の花の列が向くので、立ち止まると当たる。1 輪ごとの予兆は咲く YochoMae 秒前に出る
+local function togeBanaNoNarabi(okure: number, iryoku: number): { HitDef }
+	local MA = 0.8 -- 波から次の波までの秒
+	local YOCHO = 1.2 -- 1 輪の予兆の秒
+	local list: { HitDef } = {}
+	local function saku(nami: number, yaw: number, mae: number, hankei: number)
+		local shime = nami == 3
+		table.insert(list, {
+			Shape = { Kind = "Ring", Inner = 0, Radius = hankei, Height = 8 },
+			Yaw = yaw,
+			Mae = mae,
+			Delay = okure + nami * MA,
+			YochoMae = YOCHO,
+			Power = if shime then iryoku * 1.5 else iryoku,
+			Reaction = if shime then "Knockback" else "Flinch",
+			Knockback = if shime then 55 else 4,
+			Futtobi = if shime then true else nil,
+		})
+	end
+	saku(0, 0, 0, 4.5)
+	for muki = 0, 270, 90 do
+		saku(1, muki, 7, 2.7)
+		saku(2, muki, 13, 3.6)
+		saku(3, muki - 11.5, 19.5, 4)
+		saku(3, muki + 11.5, 19.5, 4)
+	end
+	return list
+end
+
+-- 花の渦（HanaUzu）: 自分のまわりを回る輪を MA 秒ごとに kaisu 回当て、最後は吹き飛ばす。Inner の内側（渦の目）は当たらない。体の
+-- 半径 1.5 を引いて中心から 7.5 までが、人の立てる目。外の半径は、型の間合いの中から見て外へ歩くと 1 つ目に間に合わない広さ
+local function hanaUzuNoWa(okure: number, iryoku: number, kaisu: number): HitDef
+	return {
+		Shape = { Kind = "Ring", Inner = 9, Radius = 30, Height = 8 },
+		Delay = okure,
+		Repeat = kaisu,
+		Interval = 1.2,
+		YochoMae = 1.2,
+		Power = iryoku,
+		Reaction = "Flinch",
+		Knockback = 4,
+		Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
+	}
+end
+
+-- 降る団子の串（KushiNoAme）: 相手の足元に影が出て、Kotei 秒後に串が落ちる。これを 0.8 秒ごとに kaisu 回。動き続ければ当たらない。
+-- 型の Active は okure + (kaisu - 1) × 0.8 + Kotei × 1.2 以上に書く（KataOkiDef の Ashimoto の決まり）
+local function kushiNoAme(okure: number, iryoku: number, kaisu: number): KataOkiDef
+	return {
+		Kind = "Ashimoto",
+		Made = 30,
+		Delay = okure,
+		Repeat = kaisu,
+		Interval = 0.8,
+		Kotei = 0.85,
+		Atari = {
+			Shape = { Kind = "Ring", Inner = 0, Radius = 3, Height = 10 },
+			Power = iryoku,
+			Reaction = "Flinch",
+			Knockback = 4,
+		},
+		Ochiru = { Kind = "DangoGushi", Ookisa = 11, Byo = 0.28, Oto = { Sound = "ZanbatoHit", Volume = 0.4 } },
 	}
 end
 
@@ -17089,12 +17172,14 @@ local Config: Config = {
 		-- （TsuijuService → Tsuiju.kataListOf）も、伊賀3 の部隊の将（JoninKotaiService）も、同じ口（Kata.listOf）からこの表を読む
 		-- （#332 の本人の依頼 2026-12-05「伊賀2と同じモーションにしてね」。表を写さない。前は Tsuiju 節の Kata の Kojin にあり、
 		-- 付いてくる人物だけが読んでいた）。上の Kojin は敵軍の将の型の入れ物（はめ抜けの無双 Hamari・上忍どうしの見た目の型などの
-		-- 決まりが掛かる。Hamari.spec.luau）なので、無双乱舞を持たない味方の人物の型は分けて置く。敵のガードの反撃が選ぶ型の表
-		-- （TekiGuard 節の Charge）にも入れない。型 ID は Jonin・Shuryo・Kojin・Kari と重ねない（MikataKojin.spec.luau）
+		-- 決まりが掛かる。Hamari.spec.luau）なので、味方で出る人物の型は分けて置く。無双乱舞（MusouHatsudo。#696）もここに書くが、
+		-- 味方で出る間は出さない（抽選は Kata.musouNashi を通り、出せるのは Hamari の表に出会いの ID のある敵の将だけ）。敵のガードの
+		-- 反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れない。型 ID は Jonin・Shuryo・Kojin・Kari と重ねない（MikataKojin.spec.luau）
 		MikataKojin = {
 			-- 伊賀2 の味方の 4 人（令・結・餡音・紫苑。#207 の本人の感想 2026-11-29「レイ、ゆい、あんね、しおんがあまり攻撃しない。
 			-- ハヤテぐらい頑張ってほしい。モーションもしょぼい」）。人物ごとに、通常の 2 段（1 段目から Tsugi で続く）と、範囲のある
-			-- チャージ（Charge。出したら Machi 秒は選ばない）を持つ。無双乱舞は持たない。
+			-- チャージ（Charge。出したら Machi 秒は選ばない）を持つ。紫苑・餡音・結は、甲賀3 で敵の将として出す無双乱舞も持つ（#696。
+			-- 名前は …Ranbu。当たりはこのファイルの始めの togeBanaNoNarabi・kushiNoAme・hanaUzuNoWa）。
 			-- 秒は書いたまま（Tosoku）で、モーション（Ugoki.luau の人物ごとの骨の動き）の長さと当たる時刻をこれに合わせる。
 			-- 威力に掛ける攻撃力と当てる相手は、出す側が決める（型の表は同じ）。付いてくる人物（伊賀2。TsuijuService の kataGakari）は
 			-- Tsuiju 節の Kata の KogekiKitei（10。威力 1 で下忍は 3 回）を掛け、敵軍の将へは型の威力を渡さず小さい威力のまま
@@ -17302,6 +17387,36 @@ local Config: Config = {
 						},
 					},
 				},
+				-- 無双乱舞（#696）。扇子を振るい、自分のまわりに花の渦を 3 回回す。渦の目（中心から 9 まで）には花が無い。間合いは目の外で
+				-- 出し始める近さ（12 から外へ歩いても 1 つ目に間に合わず、懐へは 0.2 秒ほどで入れる）
+				YuiRanbu = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "HanaUzu",
+						Iro = { 255, 250, 235 },
+						Iro2 = { 255, 190, 90 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.2,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.3 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 13,
+					Weight = 1.5,
+					Machi = 40,
+					HajimeMachi = 15,
+					YobiDosa = 1.8,
+					Active = 2.6,
+					Recovery = 1.8,
+					Taeru = true,
+					MusouHatsudo = true,
+					Hits = { hanaUzuNoWa(0, 1.2, 3) },
+				},
 			},
 			-- 餡音: 団子の串。突いて払い、チャージは串を足もとへ打ちつける影縫い（周りを払う）
 			KariAnne = {
@@ -17441,6 +17556,34 @@ local Config: Config = {
 							Futtobi = true,
 						},
 					},
+				},
+				-- 無双乱舞（#696）。担いだ串を天へ突き上げ、相手の頭の上から団子の串を 5 本降らせる。当たりは続けて置く当たり（Oki）だけ
+				AnneRanbu = {
+					Tosoku = true,
+					-- 溜めの終わりに串が空へ飛ぶ絵。降る串と影は Oki の Ochiru が描く
+					Enshutsu = {
+						Kind = "KushiAge",
+						Iro = { 255, 226, 160 },
+						Iro2 = { 255, 150, 178 },
+						Kazu = 3,
+						Nobi = 0.12,
+						Nokori = 0.3,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+					},
+					Oto = { Furi = { Sound = "KinkyuKaihi", Volume = 0.25 } },
+					Maai = 20,
+					Weight = 1.5,
+					Machi = 40,
+					HajimeMachi = 15,
+					YobiDosa = 1.5,
+					Active = 4.3,
+					Recovery = 1.8,
+					Taeru = true,
+					MusouHatsudo = true,
+					Hits = {},
+					Oki = kushiNoAme(0, 0.9, 5),
 				},
 			},
 			-- 紫苑: 鉤爪。右薙・左薙・両腕を交差させて左右へ開く薙ぎの 3 段。チャージは回りながら周りを掻き払う（野アザミ）。
@@ -17676,6 +17819,35 @@ local Config: Config = {
 							Futtobi = true,
 						},
 					},
+				},
+				-- 無双乱舞（#696）。両の爪を地面へ突き立て、棘の花を体の近くから外へ順に咲かせる。斜めの 4 方向は花の咲かない道
+				ShionRanbu = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "TogeBana",
+						Iro = { 170, 110, 225 },
+						Iro2 = { 96, 44, 150 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.35,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 40,
+					HajimeMachi = 15,
+					YobiDosa = 2,
+					Active = 2.6,
+					Recovery = 1.8,
+					Taeru = true,
+					MusouHatsudo = true,
+					Hits = togeBanaNoNarabi(0, 1.2),
 				},
 			},
 		},
@@ -17933,6 +18105,11 @@ local Config: Config = {
 			KariGoko = { Kata = "GokoRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 18 },
 			-- 甲賀2 のシンラ（#662）。Todoku は締めの円の、体の前の一番遠い所
 			KariShinra = { Kata = "ShinraRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 16.5 },
+			-- 甲賀3 の敵の紫苑・餡音・結（#696）。出会いの ID だけに書く（味方で出る KariShion・KariAnne・KariYui には書かない。行の無い
+			-- 将は乱舞を抽選しない）
+			KariShionIga = { Kata = "ShionRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 22 },
+			KariAnneIga = { Kata = "AnneRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
+			KariYuiIga = { Kata = "YuiRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
 		},
 		-- 体力で 1 度だけ出す型（#693。決まりは KataOugi.luau）。キーは出会いのキャラクター ID で、同じ人物の同じ型の表を使う別の
 		-- 出会い（味方で出るステージなど）には効かない。行の無い ID は今までどおり

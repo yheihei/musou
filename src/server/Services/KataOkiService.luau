@@ -11,7 +11,7 @@
 --   戦闘でなくなった時は消える（当てない）
 -- - Ashimoto（続けて置く当たり。#693）: 置く時刻（startRun が渡す KataOki.okuTimesOf）ごとに、相手の今の足元へ印を出し、Kotei 秒で
 --   落として当てる。印は幾つも同時に出ていてよい。型をやめたら（yameru）残りを置かず、出ている印も消す。型を終えた後に
---   残っている印は、そのまま落ちる
+--   残っている印は、そのまま落ちる。欄 Ochiru（#696）があれば、印の所へ落ちる物の目印も置く（描くのは client の OchiruMono）
 -- - 当てる威力は Atari の Power × 将の攻撃。反応・吹き飛ばし・押し戻しは型の判定と同じ渡し方（DamageService.damage）
 -- - 窓口の DumpKataOki で、出している当たり（将 → 種類・様子・当たるまでの秒）と最近の結果を読む
 
@@ -151,8 +151,9 @@ local function ateru(oki: Oki, x: number, gy: number, z: number, ban: number?)
 	local shape = shapeOf(oki)
 	local origin = { position = Vector3.new(x, gy, z), look = Vector3.new(0, 0, -1) }
 	-- 見た目は型の判定の欄 Mitame（ほかの判定と同じ口）。無いか出せない形なら仮エフェクト
+	-- 落ちる物の見た目（Oki.Ochiru。#696）がある型は、クライアントが落ちた所を描くので仮エフェクトを出さない
 	local mitame = oki.def.Atari.Mitame
-	if not (mitame and Vfx.mitame(mitame, shape, origin, nil, oki.def.Atari.MitameIro)) then
+	if not oki.def.Ochiru and not (mitame and Vfx.mitame(mitame, shape, origin, nil, oki.def.Atari.MitameIro)) then
 		Vfx.flame(shape, origin)
 	end
 	local ateta = {}
@@ -306,6 +307,13 @@ local function ashimotoWoOku(oki: Oki, ban: number, saigo: boolean)
 	local x, z = KataOki.yomiOf(oki.def, kx, kz, aite.Position.X, aite.Position.Z, 0, 0, 0)
 	local gy = jimenOf(x, aite.Position.Y, z)
 	shirushi(oki, x, gy, z, kotei)
+	-- 印の所へ落ちる物（#696）。目印は印と一緒に片付けるので、型をやめたら落ちない
+	local ochiru = oki.def.Ochiru
+	if ochiru then
+		local shape = shapeOf(oki)
+		local hankei = if shape.kind == "Ring" then shape.outer elseif shape.kind == "Sphere" then shape.radius else 3
+		table.insert(oki.areas, Vfx.ochiru(ochiru, Vector3.new(x, gy, z), hankei, kotei))
+	end
 	oki.ateruAt = os.clock() + kotei
 	task.delay(kotei, function()
 		if ikiteiru(oki) then
