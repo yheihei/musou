@@ -11,6 +11,7 @@
 - 構成と位置は `src/shared/Haichi.luau` の `Koga3`（位置は `shikenMejirushi`。プレースに区画 `Workspace.Stages.Koga3` が無い間は、`kariKukaku` の (0, -21800) を中心に灰箱が立つ。z -22800〜-20800 で、甲賀2 の区画の北）
 - 火をつける所は `src/shared/HiTsuke.luau` の `Koga3`（#702）
 - 段の表は `src/shared/Dankai.luau` の `Koga3`、目標の文は `DankaiKoga3…`（`Serifu.luau` と `MojiHyoHud.luau`）
+- 始まりのシーンは `src/shared/EventScenes.luau` の `Koga3Start`（#701）。場所は甲賀の本陣の南の道（z 815〜890）で、カメラと役者の目印は `Haichi.luau` の `eventScene`。13 カット目まで城を写さない
 - 値は `src/shared/Config.luau` の末尾の甲賀3 のまとまり
 - 味方軍は甲賀（首領は岩爺）、敵軍は伊賀（首領は令）で名を伏せない。操作キャラクターは甲賀の 4 人
 - 区画は 800 × 2000。プレースの区画と景色は #695
@@ -318,7 +319,7 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | 城・地形・空・遠くの大軍・燃える城 | #695 |
 | 紫苑・餡音・結・令の奥義（`Hamari`・`TairyokuWaza` の行も） | #696・#697 |
 | 金鬼の型と奥義 | #703 |
-| 始まりと勝った後のムービー | #701・#699 |
+| 勝った後のムービー | #699 |
 
 ## 台詞と曲（#698）
 

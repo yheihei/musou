@@ -1065,6 +1065,20 @@ PM の下書きから変えた所
 - 咲耶は 1 歩 0.6 秒で 9 歩。最後の録画の実測では、着けている足のずれは 0.01 スタッド、着く時と離れる時を含めても 0.18 以下
 - 二人の体が触れる所（狐白の手と岩爺の腕）は、2 人の骨の位置を同じ時刻で計算して合わせる
 
+甲賀3 の始まり（`Koga3Start`。#701）の動き。キーは `kensho/meshy-rig/tools/ugoki/hito_shibai_koga3start.py`（`hito_shibai.py` が読む）で、表と読む口は上と同じ。
+
+| 人物 | 動き |
+|---|---|
+| 岩爺 | `TeHiku` 咲耶の手を引いて歩く・`TeHikuTomaru` 3 歩で止まる・`Miorosu` 首だけで見下ろす・`TookuMiru` 誰も見ずに遠くを見る・`Saegiru` 腕を払う・`SakiYuku` 一人で先を行く |
+| 咲耶 | `TeHikareru`・`TeHikareruTomaru`・`TeTorareru` 手を取られても動かない・`Utsumuku` |
+| コンガ | `MichiMiru`・`KakeTsuke`・`KaoMiru`・`MiMamoru`・`Nadameru` 両手を出して前へ出る・`IkiNomu`・`SeMiru`・`Kimeru` 拳を握る |
+| 於兎 | `HiSoba`・`KakeTsuke`・`TeToru` 手を取ってのぞき込む・`KikiKaesu`・`MiMamoru`・`IkiNomu` |
+| 宇迦 | `HiSoba`・`KakeTsuke`・`KaoMiru`・`MiMamoru`・`IkiNomu`・`Kosogoe` 口元に手を添えて小声で言う |
+
+- 手を引く歩きは 1 歩 0.48 秒・1 スタッド。計算では、2 人の掌の離れは 0.20 スタッド以下、於兎が取る手は 0.13 以下
+- 於兎の顔の絵は笑っているので、笑えない場面の `MiMamoru`・`IkiNomu` は両手で口元を隠す
+- 咲耶は一度も顔を上げず、岩爺は一度も 3 人の顔を見ない
+
 ## 確認の記録（2026-11-23）
 
 - 近くから: [襲来側 3 人](shots/194/2026-11-23-ugoki-sho-kinsetsu.jpg)・[付いてくる 4 人](shots/194/2026-11-23-ugoki-tsuiju-kinsetsu.jpg)。ロビーに置いた本番の体へ動きの合図だけを書いた（検査用のカメラ）
