@@ -22513,7 +22513,7 @@ local Config: Config = {
 		-- 置く区画（Workspace.Stages の下の名前）。区画の Keshiki.Mori*（木）・Keshiki.Takezaba（竹束）・Jin の Jin* の
 		-- Maku（陣幕）と SakuNuki（木の柵）・Jin の下の建物（Tatemono）を読む。Jin は区画の直下か Keshiki の下。
 		-- 伊賀1 は 2026-12-15 に足した（本人「当たりを置く」。陣を伊賀4 と同じ作りにしたので、建物をすり抜けないように）
-		Kukaku = { "Iga4", "Iga1", "Koga1", "Koga2" },
+		Kukaku = { "Iga4", "Iga1", "Koga1", "Koga2", "Koga3" },
 		-- 陣幕・木の柵で両軍の個体も止めるか。false ならプレイヤーだけを止める（木と竹束は両方とも止める）
 		KabeKotai = true,
 		-- 当たりの高さ（スタッド。部品の下の端から。跳んでも、打ち上げられて飛んでも越えない高さ。打ち上げの体の中心は地面から
@@ -22544,6 +22544,9 @@ local Config: Config = {
 			{ "SakaKui" }, -- 逆茂木
 			{ "TateIta" }, -- 置き盾
 			{ "TabaTake" }, -- 陣の竹束
+			{ "ShiroDai" }, -- 城の建物の礎石と石垣（天守・隅櫓・二重櫓・蔵・屋敷・長屋。甲賀3 の Koga3Shiro.luau が付ける名前。#695）
+			{ "ShiroAshi" }, -- 城の物見櫓（足と貫の囲み）
+			{ "ShiroMiki" }, -- 城の松の幹
 		},
 		TatemonoChikasa = 1.5, -- 同じ建物とみなす、部品の外箱どうしの水平のすき間の上限（スタッド）
 		-- 木のメッシュ（MeshId の数字）ごとの幹の形。高さ H に対する半径 r と、部品の中心から X・Z の軸へのずれ x・z。

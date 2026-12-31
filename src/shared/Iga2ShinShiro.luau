@@ -1503,8 +1503,8 @@ end
 --------------------------------------------------------------------------------------------------------------------
 
 -- 天守（石垣の台と五重。各重に裳階の屋根・千鳥破風・窓、一番上に鯱）。上の二重が燃えていて、一番上の屋根の西の半分が
--- 落ちている。高さ 82。遠くからも見せる（tooku）
-local function tenshu(k: Kumi, tx: number, tz: number)
+-- 落ちている。高さ 82。遠くからも見せる（tooku）。yakenai なら、同じ形の燃える前の姿（甲賀3 の、火を付けられる前の同じ城。#695）
+local function tenshu(k: Kumi, tx: number, tz: number, yakenai: boolean?)
 	local w = wakuOf(k, "Tenshu", tx, tz, 0, true)
 	hako(w, "Ishigaki", 0, 0, 0, 70, 6, 70, ISHI_KOI, "Cobblestone")
 	hako(w, "Ishigaki", 0, 6, 0, 66, 6, 66, ISHI, "Slate")
@@ -1515,7 +1515,7 @@ local function tenshu(k: Kumi, tx: number, tz: number)
 	local y = 18
 	for kai = 1, 5 do
 		local hb, tk = haba[kai], taka[kai]
-		local moeru = kai >= 4
+		local moeru = kai >= 4 and not yakenai
 		yuka[kai] = y
 		hako(
 			w,
@@ -1526,7 +1526,7 @@ local function tenshu(k: Kumi, tx: number, tz: number)
 			hb,
 			tk,
 			hb,
-			if kai == 5 then KOGE elseif kai == 4 then SHIKKUI_SUSU else SHIKKUI,
+			if moeru then (if kai == 5 then KOGE else SHIKKUI_SUSU) else SHIKKUI,
 			"Plaster"
 		)
 		hako(w, `Kai{kai}Koshi`, 0, y, 0, hb + 0.5, 3, hb + 0.5, if moeru then KOGE else KI_KOI, "WoodPlanks")
@@ -1648,11 +1648,14 @@ local function tenshu(k: Kumi, tx: number, tz: number)
 		90,
 		KAWARA,
 		"Slate",
-		{ sori = true, kata = 1, tsuma = SHIKKUI_SUSU }
+		{ sori = true, kata = if yakenai then nil else 1, tsuma = if yakenai then SHIKKUI else SHIKKUI_SUSU }
 	)
 	for _, muki in { -1, 1 } do
 		hako(w, "Shachi", 0, yn + 9.3, muki * (soto / 2 - 0.6), 1.4, 2.8, 2, KIN, "Metal")
 		hako(w, "ShachiO", 0, yn + 11.6, muki * (soto / 2 - 0.2), 1.1, 2, 1.2, KIN, "Metal", { pitch = muki * 28 })
+	end
+	if yakenai then
+		return
 	end
 	for _, v in { -9, -3, 3, 9 } do
 		bo(w, "Taruki", -soto / 2 + 1.4, yn + 0.3, v, -0.6, yn + 8.4, v, 0.6, KOGE, "Wood")
@@ -3206,6 +3209,11 @@ Iga2ShinShiro.dogu = {
 	kura = kura,
 	yashiki = yashiki,
 	nagaya = nagaya,
+	-- 甲賀3 の城（#695。Koga3Shiro.luau）が使う分。燃える前の同じ城を、同じ作り方で組む
+	nijuyagura = nijuyagura,
+	tenshu = tenshu,
+	matsu = matsu,
+	sotoKabe = sotoKabe,
 	IE_SOTO = IE_SOTO,
 	IRO = {
 		ISHI = ISHI,
