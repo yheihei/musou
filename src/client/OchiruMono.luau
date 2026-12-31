@@ -5,6 +5,7 @@
 -- - DangoGushi: 三色団子の大串。印が出たら地面に串の影が落ち（近づくほど濃く締まる）、最後の Byo 秒で頭の上から串が落ちて
 --   刺さり、少し残って消える
 -- - 目印が届く前に消えたら（型をやめた・将が倒れた）、影も串もすぐ消す。届いた後の余韻は、目印が消えても最後まで描く
+-- - 重さ（#317）は、目印に書いた型 ID の記録（workspace.KataOmosa）に数える
 -- - kushi は串 1 本の部品（ほかの描き手も使う）。描くだけで、判定・ダメージ・予兆の印には触らない
 
 local CollectionService = game:GetService("CollectionService")
@@ -15,6 +16,8 @@ local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local KataEgakuDogu = require(script.Parent.KataEgakuDogu)
 
 type Dogu = KataEgakuDogu.Dogu
+-- egaku を、型 kata の見た目として動かす（重さをその型に数える。KataEnshutsuController）
+type KataDe = (kata: string, egaku: () -> ()) -> ()
 
 local OchiruMono = {}
 
@@ -206,7 +209,8 @@ local function dangoGushi(
 	})
 end
 
-local function egaku(dogu: Dogu, shirushi: Instance)
+local function egaku(dogu: Dogu, kataDe: KataDe, shirushi: Instance)
+	local kata = shirushi:GetAttribute(OchiruMitame.KATA)
 	local kind = shirushi:GetAttribute(OchiruMitame.KIND)
 	local hankei = shirushi:GetAttribute(OchiruMitame.HANKEI)
 	local ookisa = shirushi:GetAttribute(OchiruMitame.OOKISA)
@@ -215,6 +219,7 @@ local function egaku(dogu: Dogu, shirushi: Instance)
 	local todoku = shirushi:GetAttribute(OchiruMitame.TODOKU)
 	if
 		not shirushi:IsA("BasePart")
+		or type(kata) ~= "string"
 		or type(hankei) ~= "number"
 		or type(ookisa) ~= "number"
 		or type(byo) ~= "number"
@@ -224,14 +229,16 @@ local function egaku(dogu: Dogu, shirushi: Instance)
 		return
 	end
 	if kind == "DangoGushi" then
-		dangoGushi(dogu, shirushi, hankei, ookisa, byo, deta, todoku)
+		kataDe(kata, function()
+			dangoGushi(dogu, shirushi, hankei, ookisa, byo, deta, todoku)
+		end)
 	end
 end
 
 -- サーバーの目印を見張る
-function OchiruMono.start(dogu: Dogu)
+function OchiruMono.start(dogu: Dogu, kataDe: KataDe)
 	CollectionService:GetInstanceAddedSignal(OchiruMitame.TAG):Connect(function(instance: Instance)
-		egaku(dogu, instance)
+		egaku(dogu, kataDe, instance)
 	end)
 end
 

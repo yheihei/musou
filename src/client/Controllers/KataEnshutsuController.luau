@@ -283,6 +283,17 @@ local function tasu(koka: Koka)
 	table.insert(kokaKata, imaKata or "")
 end
 
+-- 毎フレームの処理の外で作り始める見た目（サーバーの目印から描く物。#696）を、型 kata の重さとして数える。中で tasu に渡した
+-- 続きも、同じ型に数える
+local function kataDe(kata: string, egaku: () -> ())
+	local hajime = os.clock()
+	local mae = imaKata
+	imaKata = kata
+	egaku()
+	imaKata = mae
+	hakaru(kata, hajime)
+end
+
 -- 自分のキャラクターから、位置 chushin までの水平の距離。キャラクターが無ければ nil
 local function jibunKyori(chushin: Vector3): number?
 	local character = Players.LocalPlayer.Character
@@ -1157,7 +1168,7 @@ function KataEnshutsuController.start()
 	-- 当たりの所に立つ火柱の、サーバーの目印（判定の見た目 Hibashira。#544）
 	Hibashira.start(DOGU)
 	-- 続けて置く当たりの、印の所へ上から落ちる物の、サーバーの目印（型の欄 Oki.Ochiru。#696）
-	OchiruMono.start(DOGU)
+	OchiruMono.start(DOGU, kataDe)
 end
 
 return KataEnshutsuController

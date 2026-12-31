@@ -6,8 +6,10 @@
 local OchiruMitame = {}
 
 OchiruMitame.TAG = "OchiruMono"
--- 目印の Attribute の名前。形（KataOchiruDef の Kind）、判定の半径、物の長さ、落ち始めてから届くまでの秒、印が出た時刻と
--- 地面に届く時刻（workspace:GetServerTimeNow()）、刺さった時の音の名前と音量（無ければ書かない）
+-- 目印の Attribute の名前。型 ID（重さの記録 workspace.KataOmosa をこの型に数える）、形（KataOchiruDef の Kind）、判定の半径、
+-- 物の長さ、落ち始めてから届くまでの秒、印が出た時刻と地面に届く時刻（workspace:GetServerTimeNow()）、刺さった時の音の名前と音量
+-- （無ければ書かない）
+OchiruMitame.KATA = "Kata"
 OchiruMitame.KIND = "Kind"
 OchiruMitame.HANKEI = "Hankei"
 OchiruMitame.OOKISA = "Ookisa"

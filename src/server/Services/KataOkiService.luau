@@ -312,7 +312,7 @@ local function ashimotoWoOku(oki: Oki, ban: number, saigo: boolean)
 	if ochiru then
 		local shape = shapeOf(oki)
 		local hankei = if shape.kind == "Ring" then shape.outer elseif shape.kind == "Sphere" then shape.radius else 3
-		table.insert(oki.areas, Vfx.ochiru(ochiru, Vector3.new(x, gy, z), hankei, kotei))
+		table.insert(oki.areas, Vfx.ochiru(oki.kataId, ochiru, Vector3.new(x, gy, z), hankei, kotei))
 	end
 	oki.ateruAt = os.clock() + kotei
 	task.delay(kotei, function()

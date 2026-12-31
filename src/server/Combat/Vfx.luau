@@ -1506,8 +1506,15 @@ function Vfx.hibashira(shape: HitShape.Shape, origin: HitShape.Origin, iro: { nu
 end
 
 -- 続けて置く当たりの、落ちる物（#696。型の欄 Oki.Ochiru）の目印を、印の中心の地面 ichi に置いて返す。見えない部品にタグと Attribute
--- を付けるだけで、影と落ちる物は各クライアントの OchiruMono が描く。kotei 秒後に地面に届く。型をやめたら、呼ぶ側が印と一緒に消す
-function Vfx.ochiru(ochiru: Config.KataOchiruDef, ichi: Vector3, hankei: number, kotei: number): BasePart
+-- を付けるだけで、影と落ちる物は各クライアントの OchiruMono が描く。kataId は置いた型、kotei 秒後に地面に届く。型をやめたら、
+-- 呼ぶ側が印と一緒に消す
+function Vfx.ochiru(
+	kataId: string,
+	ochiru: Config.KataOchiruDef,
+	ichi: Vector3,
+	hankei: number,
+	kotei: number
+): BasePart
 	local part = Instance.new("Part")
 	part.Name = "OchiruMono"
 	part.Size = Vector3.one * 0.05
@@ -1515,6 +1522,7 @@ function Vfx.ochiru(ochiru: Config.KataOchiruDef, ichi: Vector3, hankei: number,
 	part.Transparency = 1
 	mitameBuhin(part)
 	local ima = workspace:GetServerTimeNow()
+	part:SetAttribute(OchiruMitame.KATA, kataId)
 	part:SetAttribute(OchiruMitame.KIND, ochiru.Kind)
 	part:SetAttribute(OchiruMitame.HANKEI, hankei)
 	part:SetAttribute(OchiruMitame.OOKISA, ochiru.Ookisa)
