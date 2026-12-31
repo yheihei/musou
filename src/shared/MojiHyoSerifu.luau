@@ -958,12 +958,12 @@ local gyo: { { string } } = {
 	{
 		"Serifu.Koga3Kachi.K02",
 		"風魔のアトザだ！ 伊賀に加勢する！",
-		"I am Atoza of the Fuma! We stand with the Iga!",
+		"Atoza of the Fuma! We stand with Iga!",
 	},
 	{
 		"Serifu.Koga3Kachi.K03",
 		"風魔まで…！？ 南も北も、灯だらけ…！",
-		"The Fuma, too...?! South, north... there are torches everywhere...!",
+		"The Fuma, too...?! Torches south and north...!",
 	},
 	{
 		"Serifu.Koga3Kachi.K04",
@@ -978,7 +978,7 @@ local gyo: { { string } } = {
 	{
 		"Serifu.Koga3Kachi.K06",
 		"…退く。遅れる者は捨て置け",
-		"...We withdraw. Leave the stragglers behind.",
+		"...We withdraw. Leave the stragglers.",
 	},
 	{
 		"Serifu.Koga3Kachi.K07",
