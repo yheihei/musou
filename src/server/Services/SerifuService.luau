@@ -82,7 +82,8 @@ function SerifuService.play(
 	hyojo: RemoteSchema.Hyojo,
 	serifuId: string,
 	players: { Player }?,
-	byo: number?
+	byo: number?,
+	fuzaiGun: Gun.Gun?
 ): boolean
 	if not RemoteSchema.isId(characterId) then
 		warn(`SerifuService: 話者のキャラクター ID が正しくない（{tostring(characterId)}）`)
@@ -103,7 +104,7 @@ function SerifuService.play(
 		return false
 	end
 	local name = nameFugoOf(characterId)
-	local gun = gunOf(characterId)
+	local gun = gunOf(characterId) or fuzaiGun
 	if players then
 		local phase = StageService.getPhase()
 		StageService.makuakeMatsu(function()
@@ -176,7 +177,7 @@ function SerifuService.okuruNarabi(narabi: SerifuNarabi.Narabi, options: NarabiO
 		if handan == "Tobasu" then
 			shiraseru(gyo, "Tobashita", riyu)
 		else
-			local okutta = SerifuService.play(gyo.speaker, gyo.hyojo, gyo.id, StageService.getMembers())
+			local okutta = SerifuService.play(gyo.speaker, gyo.hyojo, gyo.id, StageService.getMembers(), nil, gyo.gun)
 			shiraseru(gyo, if okutta then "Okutta" else "Shippai", nil)
 		end
 		return true

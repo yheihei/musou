@@ -736,6 +736,8 @@ local definitions: { [string]: Stage } = {
 		koritsuNashi = true,
 		kyotenBan = true,
 		gundan = true,
+		-- 令は、倒れた時に黙って勝った後のシーンへつなぐ（#698。台本の 3 行は Serifu.luau の MUGON_NO_HITOKOTO）
+		mugon = { "KariReiIga" },
 	},
 	-- 試験用ステージ。拠点5つの小さな戦場で、配置と出撃地点は Haichi.luau にある。
 	-- 出撃前の画面の開発確認用の欄（SHIKEN_ENTRY）か、窓口の Shutsugeki で出撃する

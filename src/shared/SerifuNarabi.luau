@@ -8,15 +8,18 @@
 --   - 話せないのは、話者が戦場の将で、撃破中（一時退避・最終離脱。体力 0）か、まだ着いていない（到着待ち）時。話者の様子だけで
 --     決め、人物 ID・ステージ ID では分けない
 --   - 決着の締め（倒れた首領が正気に戻って話す）は taoretemo で撃破中でも話させる（到着待ちは飛ばす）
+-- - 戦場にいない話者（声だけの行）の軍は、行の欄 gun で書ける（話者の名の色。#698）。戦場の将・付いてくる人物・プレイヤーの
+--   キャラクターなら、今の軍が先（欄は使わない）。省くと、戦場にいない話者の名は軍の色にならない
 -- - 起点のフェーズ・出撃のままでなくなったら（決着・ロビー）、残りの行は送らない
 -- - 秒 0 の行は呼び出しの中で送る（強敵が幻として消える前に、本人の行を送れる）
 
+local Gun = require("./Gun")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
 
 local SerifuNarabi = {}
 
-export type Gyo = { speaker: string, hyojo: RemoteSchema.Hyojo, id: string, at: number? }
+export type Gyo = { speaker: string, hyojo: RemoteSchema.Hyojo, id: string, at: number?, gun: Gun.Gun? }
 export type Narabi = { Gyo }
 
 -- 話者の様子。戦場の将でない話者（プレイヤーが使うキャラクター・戦場にいない人物）は nil

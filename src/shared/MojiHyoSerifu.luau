@@ -803,6 +803,77 @@ local gyo: { { string } } = {
 		"日が暮れちゃった…。これ以上は進めないよ",
 		"The sun's gone down... We can't go any further.",
 	},
+	-- 甲賀3 の戦闘中と負け（#698。親 #690 の表。負けは開発の文）
+	{
+		"Serifu.Koga3Kaishi",
+		"咲耶を操ったのは、伊賀じゃ。城を落とすぞ",
+		"It is Iga that controlled Sakuya. We shall take their castle.",
+	},
+	{
+		"Serifu.Koga3SotoJin",
+		"守りが少ない！ このまま行っちゃおう！",
+		"There's hardly anyone guarding this! Let's keep going!",
+	},
+	{
+		"Serifu.Koga3Shinobi",
+		"門を閉じて！ ハヤテたちが戻るまで、ここは私が守るわ",
+		"Close the gates! Until Hayate and the others return, I will hold this castle.",
+	},
+	{
+		"Serifu.Koga3Shion",
+		"こ、来ないでください…！ 令さまのところへは、行かせません…！",
+		"P-please, stay back...! I will not let you reach Lady Rei...!",
+	},
+	{
+		"Serifu.Koga3Yui",
+		"甲賀の人たちが、どうして…！ この先へは行かせないよ！",
+		"Why would the people of Koga do this...!? You're not getting past me!",
+	},
+	{
+		"Serifu.Koga3Anne",
+		"お団子あげるから、帰って！ …だめ？ じゃあ、本気だよ！",
+		"I'll give you dumplings, so go home! ...No? Then I'm getting serious!",
+	},
+	{
+		"Serifu.Koga3NakaToride",
+		"ここはもう、もたない…。母様、巻物をお願い！",
+		"We can't hold this place anymore... Mother, take care of the scroll!",
+	},
+	{
+		"Serifu.Koga3Kakei",
+		"火を放て。この城を、焼き払うんじゃ",
+		"Set the fires. We shall burn this castle to the ground.",
+	},
+	{
+		"Serifu.Koga3Enjo",
+		"城が燃えてる…！ この煙なら、ハヤテたちにも見えるわ。それまで持ちこたえて！",
+		"The castle is burning...! Hayate and the others will see this smoke. Hold on until they come!",
+	},
+	{
+		"Serifu.Koga3KanaOni",
+		"フゥゥゥ…！ …お城に火をつけるなんて、ひどいです！",
+		"Hnnnngh...! ...Setting a castle on fire is just awful!",
+	},
+	{
+		"Serifu.Koga3Taimatsu",
+		"南の山が、灯で真っ赤だ…！ 伊賀の人たちが帰ってくる！",
+		"The southern mountains are glowing red with torches...! The people of Iga are coming back!",
+	},
+	{
+		"Serifu.Koga3Hayate",
+		"令さま、今戻ります！ 奪われた陣を、取り返せ！",
+		"Lady Rei, we are on our way back! Men, retake the camps they stole!",
+	},
+	{
+		"Serifu.Koga3Rei",
+		"ひとりでも、守り抜くわ。里も、この巻物も、渡さない！",
+		"Even alone, I will protect it all. You will have neither our village nor this scroll!",
+	},
+	{
+		"Serifu.Koga3Make",
+		"もう、これ以上は無理だよ…！ みんな、いったん退こう！",
+		"We can't keep this up any longer...! Everyone, let's fall back for now!",
+	},
 	{
 		"Serifu.Koga2Kachi.K01",
 		"咲耶。わしじゃ。帰ろう",

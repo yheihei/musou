@@ -934,6 +934,7 @@ local definitions: { [string]: Teigi } = {
 			{
 				id = "Shinobi",
 				mokuhyo = "DankaiKoga3Shinobi",
+				serifuSaki = true,
 				joken = { shurui = "Seiatsu", kyotenList = { "NishiBan", "Toride1", "HigashiBan" } },
 				koka = { { shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Toride1" } },
 			},
@@ -952,6 +953,7 @@ local definitions: { [string]: Teigi } = {
 			{
 				id = "Kakei",
 				mokuhyo = "DankaiKoga3Kakei",
+				serifuSaki = true,
 				joken = { shurui = "HiTsuke", hiList = { "HiNishi", "HiNaka", "HiHigashi" } },
 				koka = {
 					{ shurui = "MonAkeru", mon = "HachiMon" },
@@ -965,11 +967,19 @@ local definitions: { [string]: Teigi } = {
 			{
 				id = "Ninomaru",
 				mokuhyo = "DankaiKoga3Ninomaru",
+				serifuSaki = true,
 				joken = { shurui = "Seiatsu", kyotenList = { "Toride8", "Toride5" }, kazu = 1 },
 				koka = {
 					{ shurui = "MonAkeru", mon = "NukeMon" },
 					{ shurui = "MonAkeru", mon = "SanMon" },
 					{ shurui = "TaiIdo", butai = { "MikataOto", "MikataUka" }, kyoten = "Toride7" },
+					-- コンガの行（SenkyoSerifu.luau の Koga3Taimatsu）の直後に続ける。ハヤテは戦場にいないので、声だけの行
+					{
+						shurui = "Serifu",
+						narabi = {
+							{ speaker = "Hayate", hyojo = "Ikari", id = "Koga3Hayate", at = 0.1, gun = "Tekigun" },
+						},
+					},
 					{
 						shurui = "Seiatsu",
 						gun = "Tekigun",
@@ -989,6 +999,7 @@ local definitions: { [string]: Teigi } = {
 			{
 				id = "Honmaru",
 				mokuhyo = "DankaiKoga3Honmaru",
+				serifuSaki = true,
 				joken = { shurui = "Totatsu", kyoten = "Toride7" },
 				saishutsugeki = "NakaToride",
 				mamoruKyoten = { "KogaJin" },

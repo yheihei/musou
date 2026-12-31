@@ -194,6 +194,24 @@ local definitions: { [string]: string } = {
 	Koga2Goei = "誰ひとり欠けてはならんと、言うたのに…",
 	Koga2Make = "これ以上は危ないよ…！ みんな、無事でいて…！",
 	Koga2Jikan = "日が暮れちゃった…。これ以上は進めないよ",
+	-- 甲賀3「望まぬ進軍」の台詞（#698。親 #690 の表の文のまま。変えるときは親の表と一緒に直す）。出し方は SenkyoSerifu.luau の
+	-- Koga3 と、段の効果 Serifu（Dankai.luau の Koga3 の 5 段）。金鬼が倒れた時の一言は下の TaihiKanaOni1。岩爺は操られているので、
+	-- やさしい言葉を言わない（#671 の keep）
+	Koga3Kaishi = "咲耶を操ったのは、伊賀じゃ。城を落とすぞ",
+	Koga3SotoJin = "守りが少ない！ このまま行っちゃおう！",
+	Koga3Shinobi = "門を閉じて！ ハヤテたちが戻るまで、ここは私が守るわ",
+	Koga3Shion = "こ、来ないでください…！ 令さまのところへは、行かせません…！",
+	Koga3Yui = "甲賀の人たちが、どうして…！ この先へは行かせないよ！",
+	Koga3Anne = "お団子あげるから、帰って！ …だめ？ じゃあ、本気だよ！",
+	Koga3NakaToride = "ここはもう、もたない…。母様、巻物をお願い！",
+	Koga3Kakei = "火を放て。この城を、焼き払うんじゃ",
+	Koga3Enjo = "城が燃えてる…！ この煙なら、ハヤテたちにも見えるわ。それまで持ちこたえて！",
+	Koga3KanaOni = "フゥゥゥ…！ …お城に火をつけるなんて、ひどいです！",
+	Koga3Taimatsu = "南の山が、灯で真っ赤だ…！ 伊賀の人たちが帰ってくる！",
+	Koga3Hayate = "令さま、今戻ります！ 奪われた陣を、取り返せ！",
+	Koga3Rei = "ひとりでも、守り抜くわ。里も、この巻物も、渡さない！",
+	-- 負けの締めの一言（親の表に無い開発の文。Ketchaku.luau）。どの負け方（時間切れも）でも同じ 1 行
+	Koga3Make = "もう、これ以上は無理だよ…！ みんな、いったん退こう！",
 	-- 伊賀3「甲賀の城 総攻め」の骨組みの段階の目標（#159 の PM判断 2026-12-03 14:20。Dankai.luau の Iga3。開発の仮の文）
 	DankaiIga3Kaisen = "前線の陣を落とせ！",
 	DankaiIga3Kishu = "西の竹林の於兎と東の沢の宇迦を撃破せよ！",
@@ -744,6 +762,20 @@ local monogatariIds: { [string]: true } = {
 	Koga2ShinraSai1 = true,
 	Koga2Saki = true,
 	Koga2Watari2 = true,
+	-- 甲賀3（#698）。決着の後に送る負けの行（Koga3Make）は入れない
+	Koga3Kaishi = true,
+	Koga3SotoJin = true,
+	Koga3Shinobi = true,
+	Koga3Shion = true,
+	Koga3Yui = true,
+	Koga3Anne = true,
+	Koga3NakaToride = true,
+	Koga3Kakei = true,
+	Koga3Enjo = true,
+	Koga3KanaOni = true,
+	Koga3Taimatsu = true,
+	Koga3Hayate = true,
+	Koga3Rei = true,
 }
 
 Serifu.monogatariIds = monogatariIds
@@ -793,6 +825,9 @@ local sakidashiIds: { [string]: true } = {
 	Koga2Seki1 = true,
 	Koga2Saki = true,
 	Koga2Watari2 = true,
+	-- 甲賀3 の、伊賀の主力が戻る知らせの 2 行（#698）。落とした陣が取り返される前に、誰が来るのかを読ませる
+	Koga3Taimatsu = true,
+	Koga3Hayate = true,
 }
 
 Serifu.sakidashiIds = sakidashiIds
@@ -900,13 +935,17 @@ end
 
 -- ステージで黙らせる人物（Stages.luau の mugon）に、台本が書いた一言の台詞 ID（本人の改稿 2026-11-24。開始の狐白
 -- 「滅びの術の巻物...出しなさい...」と、同じ日の本人の依頼の、狐白に初めて近づいたときの「邪魔。どいて。」）。黙らせるのは
--- 倒れたときの台詞で、台本の行はここに書いて出す。今黙らせるのは甲賀1 の狐白の分身だけで（#590）、台本の一言は無い
--- （伊賀2 の新しい配置の咲耶・狐白は #229 で外したので、下の行はどれも置ける）
+-- 倒れたときの台詞で、台本の行はここに書いて出す。今黙らせるのは甲賀1・2 の狐白の分身（台本の一言は無い）と、甲賀3 の令
+-- （#698。倒れた時の言葉は勝った後のシーンに任せる）
 local MUGON_NO_HITOKOTO: { [string]: boolean } = {
 	Iga2ShinKaishi3 = true,
 	Iga2ShinKohakuSoguu = true,
 	-- 無限の追手の出撃の時の一言（#212。本人の依頼 2026-11-29）
 	Iga2ShinOiteMugen = true,
+	-- 甲賀3 の令（#698）
+	Koga3Shinobi = true,
+	Koga3Enjo = true,
+	Koga3Rei = true,
 }
 
 -- 台詞 ID の行を、ステージで黙らせる人物が話者にできるか。無言の字幕か、台本が書いた一言だけ

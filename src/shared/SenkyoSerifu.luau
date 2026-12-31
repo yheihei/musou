@@ -685,6 +685,68 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Koga2Wana1", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Odoroki" },
 		{ id = "Koga2Wana2", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
 	},
+	-- 甲賀3「望まぬ進軍」（#698。文は親 #690 の「台詞」の表のまま。Serifu.luau）
+	-- - 開戦の行は、始まりのムービーを見た人にも飛ばした人にも出すので、kaishiScene を書かない
+	-- - 段の始めの行は、前の段が済んだ時（Dankai）に置く。結の「もたない」は中の砦が落ちた時（倒しても戻ってくるので、撃破では言わせない）
+	-- - コンガの行に続くハヤテの行は、戦場にいない人物なので、段の効果 Serifu（Dankai.luau の 5 段）に置く
+	-- - 金鬼が倒れた時の一言は TaihiSerifu.luau の組 KanaOni。令は倒れた時に黙る（Stages.luau の mugon）
+	Koga3 = {
+		{ id = "Koga3Kaishi", kikkake = "Kaishi", speaker = "KariGanziKo", hyojo = "Ikari" },
+		-- 最初の 1 つを落とした時。門と水路が閉じているので、始めに落とせるのは外の陣だけ
+		{ id = "Koga3SotoJin", kikkake = "Seiatsu", gun = "Mikatagun", speaker = "KariOtoKo", hyojo = "Yorokobi" },
+		{ id = "Koga3Shinobi", dan = "SotoJin", kikkake = "Dankai", speaker = "KariReiIga", hyojo = "Ikari" },
+		{
+			id = "Koga3Shion",
+			toujo = true,
+			jonin = "KariShionIga",
+			kikkake = "Soguu",
+			speaker = "KariShionIga",
+			hyojo = "Kumon",
+		},
+		{
+			id = "Koga3Yui",
+			toujo = true,
+			jonin = "KariYuiIga",
+			kikkake = "Soguu",
+			speaker = "KariYuiIga",
+			hyojo = "Odoroki",
+		},
+		{
+			id = "Koga3Anne",
+			toujo = true,
+			jonin = "KariAnneIga",
+			kikkake = "Soguu",
+			speaker = "KariAnneIga",
+			hyojo = "Yorokobi",
+		},
+		{
+			id = "Koga3NakaToride",
+			kikkake = "Seiatsu",
+			gun = "Mikatagun",
+			kyoten = "NakaToride",
+			speaker = "KariYuiIga",
+			hyojo = "Kumon",
+		},
+		{ id = "Koga3Kakei", dan = "Sannomaru", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
+		{ id = "Koga3Enjo", dan = "Kakei", kikkake = "Dankai", speaker = "KariReiIga", hyojo = "Odoroki" },
+		{
+			id = "Koga3KanaOni",
+			toujo = true,
+			jonin = "KariKanaOniIga",
+			kikkake = "Soguu",
+			speaker = "KariKanaOniIga",
+			hyojo = "Ikari",
+		},
+		{ id = "Koga3Taimatsu", dan = "Ninomaru", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Odoroki" },
+		{
+			id = "Koga3Rei",
+			toujo = true,
+			jonin = "KariReiIga",
+			kikkake = "Soguu",
+			speaker = "KariReiIga",
+			hyojo = "Ikari",
+		},
+	},
 	-- 試験用ステージ。どのきっかけも1本ずつ確かめられるよう、伊賀第1ステージの台本のきっかけを試験用の上忍と首領に置き換えた。
 	-- 味方軍は首領ハヤテと上忍3（西の Mikata1）、敵軍は首領と上忍1（中央の Teki1）・上忍2（東の Teki2）
 	-- 伊賀3「甲賀の城 総攻め」（#252 の PM判断 2026-12-04 13:20。案の表を仮の文として入れた。文は Serifu.luau）。

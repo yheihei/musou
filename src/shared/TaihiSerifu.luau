@@ -436,6 +436,12 @@ local KUMI: { [string]: Kumi } = {
 		saigo = { { id = "SaigoKoga2Konga", hyojo = "Kumon" } },
 		shibori = true,
 	},
+	-- 甲賀3 の味方のコンガ（#698）。甲賀2 の一時退避の「無理はするなって言われてるし」は、操られた岩爺が言わないので、甲賀1 の文にする
+	KongaKoga3 = {
+		taihi = { { id = "TaihiKoga1Konga", hyojo = "Kumon" } },
+		saigo = { { id = "SaigoKoga2Konga", hyojo = "Kumon" } },
+		shibori = true,
+	},
 	GanziKoga2 = {
 		taihi = {},
 		saigo = { { id = "SaigoKoga2Ganzi", hyojo = "Kumon" } },
@@ -508,6 +514,20 @@ local KUMI_OF: { [string]: string } = {
 	KariGoko = "Goko",
 	-- 甲賀3 の金鬼（#703）。人物の ID は操作キャラクターの金鬼
 	KanaOni = "KanaOni",
+	-- 甲賀3 の名の無い伊賀の敵将・ハヤテ隊（6 人とも最初の ID で引く）・加勢の上忍（#698）。どれも名の無い伊賀の上忍の組
+	KariIgaNishi = "Iga",
+	KariIgaMae = "Iga",
+	KariIgaHigashi = "Iga",
+	KariIgaOte = "Iga",
+	KariIgaGo = "Iga",
+	KariIgaRoku = "Iga",
+	KariIgaHi1 = "Iga",
+	KariIgaHi2 = "Iga",
+	KariIgaHi3 = "Iga",
+	KariHayateTai1 = "Iga",
+	KaseiIga1 = "Iga",
+	KaseiIga2 = "Iga",
+	KaseiIga3 = "Iga",
 }
 
 -- ステージ ID から引く、そのステージだけ人物の組を替える表（人物の ID → 組の名前。#252 の do 2。12/03 17:10 の PM判断
@@ -551,6 +571,16 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 		KariGokoSai = "GokoSaiKoga2",
 		KariShinraSai = "ShinraSaiKoga2",
 		KariKohakuNe = "KohakuKoga2",
+	},
+	-- 甲賀3（#698）。敵の結・餡音・紫苑は、伊賀3 の組の文が、令のいる城を守る場面にもそのまま合う（伊賀4 と同じ）。味方の於兎・宇迦は
+	-- 甲賀2 の組。岩爺は人物の組 Ganzi（操られていた時の文）のまま、令は黙らせる（Stages.luau の mugon）
+	Koga3 = {
+		KariYui = "YuiIga3",
+		KariAnne = "AnneIga3",
+		KariShion = "ShionIga3",
+		KariOto = "OtoKoga2",
+		KariUka = "UkaKoga2",
+		KariKogaBan2 = "KongaKoga3",
 	},
 }
 

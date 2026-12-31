@@ -39,7 +39,8 @@ function Washa.ofScene(sceneId: string?, characters: { [string]: string }?): { s
 	return result
 end
 
--- ステージ stageId で話しうる人物の ID。ステージのシーンの話者・戦況の台詞の話者・首領と NPC・付いてくる人物
+-- ステージ stageId で話しうる人物の ID。ステージのシーンの話者・戦況の台詞の話者・首領と NPC・付いてくる人物・
+-- 段の効果の台詞の話者
 function Washa.ofStage(stageId: string?): { string }
 	local result: { string } = {}
 	local stage = if stageId then Stages.get(stageId) else nil
@@ -63,6 +64,14 @@ function Washa.ofStage(stageId: string?): { string }
 	local dankai = Dankai.get(stage.id)
 	for _, hito in if dankai then dankai.tsuiju or {} else {} do
 		tasu(result, hito.id)
+	end
+	-- 段の効果 Serifu の話者（戦場にいない人物の声だけの行。#698）
+	for _, dan in if dankai then dankai.dan else {} do
+		for _, koka in dan.koka or {} do
+			for _, gyo in koka.narabi or {} do
+				tasu(result, gyo.speaker)
+			end
+		end
 	end
 	return result
 end
