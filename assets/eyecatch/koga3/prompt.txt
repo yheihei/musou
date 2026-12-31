@@ -1,0 +1,33 @@
+画像生成で1枚作り、作業用の場所に koga-3.png として保存する（横長 16:9。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Create ONE landscape 16:9 key-art illustration for a stage-select card of a ninja action game. Chapter "Koga", stage 3: "The unwanted march" (kind-hearted ninja are ordered to attack a castle they have no quarrel with; its lady guards the inner gate almost alone while the main army is away).
+
+Attached images, in order:
+- Image 1, Image 2 and Image 3: finished cards of other stages. They are STYLE references only. Match their rendering exactly: big chibi characters with thick black outlines and flat cel colouring in the foreground, a richly painted, detailed Japanese background with ink-like line work, the same level of detail, the same overall darkness and contrast (dark-to-mid tones, not bright daylight). Do NOT copy their characters, their composition or their scene.
+- Image 4: official character art of Rei, a grown woman. Black hair in a big round bun on top of the head with one gold and dark red hair ornament, a dark teal headband with a grey metal plate that has three diamond studs, side locks, black eyes with a touch of red at the outer corners, small red lips, a long grey kimono with olive-gold curved stripes, a white inner collar, a purple sash with a silver-white cord, a dagger with a grey blade.
+- Image 5: official character art of Oto, a rabbit-eared girl. Pink bob hair with straight bangs, two tall pink rabbit ears with white insides, a green headband knotted at the side, dark eyes with a golden star in each, a very pale pink short kimono with a black collar and a small pink rabbit mark on the chest, a mauve sash tied in a bow, dark grey thigh-high socks, a rolled scroll with an olive-green cover in one hand, a sword on her back.
+
+Characters (keep the official designs from Images 4 and 5 faithfully: same faces, hair, ears, costumes, colours, weapons, chibi proportions and thick outlines; do not redesign them and do not add other named characters):
+- Rei: very large, in the right foreground, facing the viewer in a three-quarter view turned toward the left, the dagger held in front of her waist with the blade pointing down, the other hand pressed on a rolled scroll tucked in her sash to protect it. Behind her is a big closed castle gate. Her face is fully visible: calm, stern, determined to protect. Her head with the bun is about 45% of the picture height and her figure spans about 80% of the picture height, partly cropped by the bottom edge. The whole bun and ornament stay inside the frame.
+- Oto: large, in the left foreground, a little lower than Rei as if one stone step below her, seen in a three-quarter view turned toward the right, looking up at Rei. One hand reaches out half-way and has stopped, the other holds the scroll down at her side. Not attacking. Her face is fully visible: hesitating and troubled, eyebrows raised in the middle, mouth closed and pressed, no smile. Both rabbit ears droop a little and stay completely inside the frame.
+
+Scene (background):
+- A broad flight of stone steps leads up from Oto to the massive tiled gatehouse behind Rei, its heavy iron-banded doors shut. High white castle walls with loopholes run off to the left.
+- Over the wall between the two characters, far away: a long mountain ridge under the purple sky, and along the whole ridge a winding line of hundreds of tiny amber torch lights: a great army coming home. This line of lights is the second thing the eye finds after the two faces.
+- Inside the walls at the far left, one watchtower has just started to burn with a small amber flame and a thin column of purple-grey smoke. A few embers drift in the air.
+
+Colour and light (important, so that this card is told apart from the other stages at a glance):
+- The other stages are a blue moonlit night, a crimson and orange inferno, a jade green dawn siege, a slate grey thunderstorm, a rose-pink morning mist, and a burnished gold sunset. This card must be none of these.
+- Dominant colour: deep royal PURPLE nightfall. A rich violet-purple sky (hue of wisteria and aubergine, clearly purple, neither blue nor pink) from dark aubergine at the top to a lighter wisteria glow low on the horizon. Castle walls, roofs, stones and pines are dark plum and black-violet silhouettes with crisp ink lines.
+- Accents, small but bright: warm amber points of fire and torchlight. Fire must stay small: no wall of flames, no burning keep, no orange sky.
+- Both characters get a crisp pale wisteria rim light on the thick black outline, and warm amber light on the side that faces the fire. The brightest part of the sky is right behind their heads, so that Rei's black hair and grey kimono and Oto's pink ears stand out.
+- Overall brightness, saturation and contrast like Images 1, 2 and 3 (average tone dark-to-mid, strong lights and deep shadows): darken the corners and the foreground.
+
+Rules:
+- Landscape 16:9, full bleed, the picture fills the whole frame.
+- Must not appear anywhere: a torii, a shrine gate, any gate that is only two posts and a crossbeam, stone lanterns, shrine buildings, shimenawa ropes, a large moon.
+- No blood, no wounds, no smoking, no alcohol. Nobody is being struck; the blade points down and away from the other girl.
+- No text, no letters, no kanji, no numbers, no logos, no crests on walls or flags, no signature, no watermark, no border, no frame, no UI. The label on the scroll is blank.
+- Correct hands: five fingers at most, each hand attached to its own arm. Exactly two rabbit ears.
+- Keep the background bold and readable when the picture is shrunk to a small card (about 480 pixels wide).
+- One single picture, not a collage or panels.

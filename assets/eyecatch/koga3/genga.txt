@@ -1,0 +1,27 @@
+甲賀3「望まぬ進軍」の選択画面の札の絵（#700）
+
+絵: koga-3-mon.png（1672 x 941。2 回目の codex の出力 1664 x 936 を 1672 x 941 に広げただけ。色は変えていない）
+指示文: prompt.txt（1 回目）、prompt-2.txt（2 回目。1 回目の絵を moto.png として渡し、令の巻物の色と明るさだけ直した）。どちらも codex に渡した文そのまま
+作った日: 2026-12-31
+Roblox の画像 ID: まだ登録していない（2026-12-31、Studio のプレースが閉じていて open_cloud_invoke が「Place is not open」と返した）。登録したら StageEyecatch.luau の IMAGES の DuskGate に足し、ここにも書く
+
+元にした公式原画（NINJAMCP の 2D イラスト。元画像はリポジトリに入れない）
+- #019 令 https://cn-lore-mcp.nubonba.workers.dev/images/019.jpg  右の手前
+- #006 於兎 https://cn-lore-mcp.nubonba.workers.dev/images/006.jpg  左の手前
+
+絵柄の見本（絵柄・明るさをそろえるためだけに添付。人物と場面は写させていない）
+- 伊賀1・伊賀3・甲賀2。2 回目は、令の巻物の色の見本に伊賀2（結が持つ紫の巻物）
+
+呼び方（1 回目。添付の順は 伊賀1・伊賀3・甲賀2・#019・#006）
+codex exec -i style-iga1.jpg -i style-iga3.jpg -i style-koga2.jpg -i 019-rei.jpg -i 006-oto.jpg \
+  -m gpt-6.3-astra -c 'model_reasoning_effort="low"' --skip-git-repo-check -C <作業場所> -s workspace-write \
+  --add-dir ~/.codex/generated_images - < prompt.txt
+2 回目は -i moto.png -i ref-iga2.jpg で prompt-2.txt を渡した
+
+測った値（ImageMagick。灰色にした平均の明るさ・標準偏差、1 画素に縮めた平均の色）
+- 甲賀3: 0.313、0.222、srgb(41%,28%,38%) 紫（ほかの 6 枚は assets/eyecatch/koga1・koga2 の genga.txt）
+
+覚え書き
+- 南の山の松明の列は、最後に帰ってくる大軍。ハヤテ・アトザ・狐白は描いていない（最後に出てくる驚きを残す）
+- 城の火は左奥の櫓だけ。伊賀2（燃える城）と似せないため
+- 見た物: タバコ・酒・薬・血・文字・鳥居は無し。武器は匕首と背の刀だけ

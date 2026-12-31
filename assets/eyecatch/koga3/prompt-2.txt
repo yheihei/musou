@@ -1,0 +1,11 @@
+画像生成（添付の画像の編集）で1枚作り、作業用の場所に koga-3-c.png として保存する（横長 16:9。ほかのファイルは変えない。添付の画像は書き換えない）。指示文は次のとおり。
+
+Edit Image 1 (a stage-select card of a ninja action game). Image 2 is only a reference for ONE object: the rolled scroll with the PURPLE cover that the small red-haired girl holds at the lower right.
+
+Change ONLY these two things in Image 1:
+1. The rolled scroll held against the chest by the woman on the right (Rei, black bun, grey kimono) currently has an olive-green cover, the same as the other girl's scroll. Repaint its cover deep purple with pale silver end caps, like the scroll in Image 2, with a plain blank pale label. Same place, same size, same hand holding it. It must read as a different, precious scroll.
+2. Lift the overall brightness a little (about 15 percent in the midtones): sky, castle wall, stone steps and mountains become slightly easier to read, while the purple hue, the deep shadows and the warm fire accents stay.
+
+Keep everything else exactly as it is in Image 1, in the same place and the same size: both characters (faces, ears, hair, hair ornament, headbands, costumes, dagger, hands, poses, outlines), the rabbit-eared girl's own olive-green scroll, the closed castle gate, the stone steps, the two iron braziers, the burning watchtower at the far left, the long line of torch lights along the mountain ridge, the maple branches, the purple sky.
+
+Rules: landscape 16:9, full bleed. No text, letters, kanji, numbers, logos, crests, signature, watermark, border or UI. No torii. No blood, no smoking, no alcohol. One single picture.

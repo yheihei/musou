@@ -7,7 +7,8 @@ local StageEyecatch = {}
 -- 承認済みの v2。Creator Dashboard の画像 ID（デカール本体ではない）、yhei_hei 所有、Restricted。
 -- Siege は伊賀3「甲賀の城 総攻め」（#327。絵と指示文は assets/eyecatch/iga3）。MountainStorm は伊賀4「雑賀の山の決戦」
 -- （#461。絵と指示文は assets/eyecatch/iga4。孫市のキセルと煙を消した 2 回目）。MistyFort は甲賀1「消えた咲耶」（#617。絵と指示文は assets/eyecatch/koga1）。
--- SunsetBridge は甲賀2「岩爺の追撃」（#663。絵と指示文は assets/eyecatch/koga2）
+-- SunsetBridge は甲賀2「岩爺の追撃」（#663。絵と指示文は assets/eyecatch/koga2）。DuskGate は甲賀3「望まぬ進軍」（#700。絵と
+-- 指示文は assets/eyecatch/koga3。画像はまだ登録していないので、影絵だけが出る）
 local IMAGES: { [string]: string } = {
 	Invasion = "rbxassetid://122422701212895",
 	BurningCastle = "rbxassetid://83658618284250",
@@ -26,6 +27,7 @@ local MIE: { [string]: { [Mie]: Vector2 } } = {
 	MountainStorm = { Hosoi = Vector2.new(0.21, 0.5), Fuda = Vector2.new(0.2, 0.38) },
 	MistyFort = { Hosoi = Vector2.new(0.86, 0.5), Fuda = Vector2.new(0.88, 0.45) },
 	SunsetBridge = { Hosoi = Vector2.new(0.2, 0.5), Fuda = Vector2.new(0.14, 0.4) },
+	DuskGate = { Hosoi = Vector2.new(0.8, 0.5), Fuda = Vector2.new(0.86, 0.4) },
 }
 local MIE_KIHON: { [Mie]: Vector2 } =
 	{ Hiraku = Vector2.new(0.5, 0.3), Hosoi = Vector2.new(0.5, 0.5), Fuda = Vector2.new(0.5, 0.4) }
@@ -89,6 +91,7 @@ local IRO: { [string]: Iro } = {
 	MountainStorm = { dark = color("181a1c"), horizon = color("56504a"), glow = color("d8b56a"), glowX = 0.64 },
 	MistyFort = { dark = color("24121d"), horizon = color("8a4a63"), glow = color("f0a58c"), glowX = 0.43 },
 	SunsetBridge = { dark = color("1d1410"), horizon = color("7d5526"), glow = color("ffcf6a"), glowX = 0.50 },
+	DuskGate = { dark = color("1a1124"), horizon = color("5d3a78"), glow = color("a878c8"), glowX = 0.20 },
 }
 
 -- 段に積んだ山の形。上ほど細い
@@ -341,6 +344,52 @@ local ZENKEI: { [string]: (parent: Frame, iro: Iro) -> () } = {
 		for i = 0, 3 do
 			round(box(parent, 0.225 + i * 0.024, 0.68, 0.02, 0.03, color("a8431f")))
 		end
+	end,
+	-- 望まぬ進軍。南の山に並ぶ松明の列と、閉じた門。右の手前に門を背にした令、左の手前に足の止まった於兎の影。
+	DuskGate = function(parent: Frame, iro: Iro)
+		local ink = color("150e1d")
+		local ishi = iro.horizon:Lerp(ink, 0.55)
+		local hi = color("ffb45a")
+		-- 南の山と、尾根をつたう松明の列
+		yama(parent, 0.22, 0.60, 0.62, 0.36, iro.horizon:Lerp(ink, 0.35))
+		for i = 0, 17 do
+			round(box(parent, 0.10 + i * 0.017, 0.335 - i * 0.004 + (i * 5 % 3) * 0.004, 0.006, 0.013, hi))
+		end
+		-- 城の塀と、閉じた門
+		box(parent, 0, 0.50, 0.46, 0.20, ishi)
+		box(parent, 0, 0.485, 0.47, 0.022, ink)
+		roof(parent, 0.38, 0.14, 0.62, 0.17, ink)
+		box(parent, 0.44, 0.31, 0.50, 0.42, ishi)
+		box(parent, 0.475, 0.36, 0.20, 0.37, color("33222f"))
+		box(parent, 0.572, 0.36, 0.006, 0.37, ink)
+		for i = 0, 2 do
+			box(parent, 0.475, 0.42 + i * 0.11, 0.20, 0.014, ink)
+		end
+		-- 石段
+		for i = 0, 4 do
+			box(parent, 0.36 - i * 0.05, 0.72 + i * 0.056, 0.40 + i * 0.07, 0.05, ishi:Lerp(ink, i * 0.13))
+		end
+		-- 門の脇の篝火
+		box(parent, 0.434, 0.60, 0.006, 0.13, ink)
+		round(box(parent, 0.422, 0.545, 0.030, 0.065, hi))
+		-- 令。大きな髷・額当て・広い袖
+		local kimono = color("6f6d7c")
+		round(box(parent, 0.735, 0.03, 0.13, 0.20, ink))
+		round(box(parent, 0.685, 0.16, 0.23, 0.42, ink))
+		box(parent, 0.70, 0.255, 0.20, 0.05, color("2c5450"))
+		round(box(parent, 0.725, 0.31, 0.15, 0.22, color("d9b29c")))
+		round(box(parent, 0.62, 0.56, 0.36, 0.60, kimono))
+		box(parent, 0.735, 0.72, 0.13, 0.07, color("52307a"))
+		-- 於兎。垂れた長い耳と、桃色の髪
+		local momo = color("c98ab0")
+		for side = -1, 1, 2 do
+			local mimi = box(parent, 0.215 + side * 0.075, 0.36, 0.045, 0.21, momo)
+			round(mimi)
+			mimi.Rotation = side * 38
+		end
+		round(box(parent, 0.155, 0.46, 0.165, 0.27, momo))
+		round(box(parent, 0.195, 0.57, 0.10, 0.14, color("e6cdbf")))
+		round(box(parent, 0.16, 0.71, 0.155, 0.38, color("bfa3b8")))
 	end,
 }
 
