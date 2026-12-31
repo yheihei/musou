@@ -160,6 +160,9 @@ local function oku(teigi: HiTsuke.Teigi, chushin: Vector3, kari: boolean)
 	table.insert(list, hi)
 	model.Parent = folderOf(workspace)
 	config.Parent = folderOf(ReplicatedStorage)
+	local function taoseruKa(): boolean
+		return not hi.tsuita and DankaiService.hiBanKa(teigi.id)
+	end
 	KowasemonoService.register({
 		id = monoIdOf(teigi.id),
 		gun = TEKI,
@@ -167,15 +170,13 @@ local function oku(teigi: HiTsuke.Teigi, chushin: Vector3, kari: boolean)
 			return if hi.model.Parent then hi.hako else nil
 		end,
 		hankei = Config.HiTsuke.Hankei,
-		neraeru = function(): boolean
-			return not hi.tsuita and DankaiService.hiBanKa(teigi.id)
-		end,
+		neraeru = taoseruKa,
 		-- 火をつけるのは操作キャラだけ（部隊は狙わない）
 		semeteKa = function(_butaiId: string): boolean
 			return false
 		end,
 		ukeru = function(_ryo: number, riyu: KowasemonoService.Riyu, semete: string)
-			if riyu == "Kogeki" then
+			if riyu == "Kogeki" and taoseruKa() then
 				local player = Players:FindFirstChild(semete)
 				tsukeru(hi, if player and player:IsA("Player") then player else nil)
 			end
