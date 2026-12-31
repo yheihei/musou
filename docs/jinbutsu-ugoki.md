@@ -1061,6 +1061,21 @@ PM の下書きから変えた所
 | 追手 | `Tomaru` 走って止まり構える・`Akeru` 刀を下げて道を開ける |
 | 船の 3 人 | コンガ `Kogu`・`Tomeru`・`Unadareru`、於兎・宇迦 `Miru`・`Fuseru` |
 
+甲賀3 の勝った後（#699）で足した動き。
+
+| 人物 | 動き |
+|---|---|
+| 令 | `Hizamazuku` 巻物を抱えて膝をつく・`MiruKita` 後ろを振り返る・`KitaWoMita`・`Kakaeru` 巻物を両腕で抱え込む・`Kakaeta`・`Dakishimeru` |
+| 狐白 | `Nobasu` 低く寄って手を伸ばす・`Hikkomeru` 手を引く・`Tobinoku` 後ろへ跳びのく |
+| アトザ | `Nanoru` 棍棒を突き立てて名乗る・`Tsueru`・`Furiorosu` 頭の上から落とす（0.3 秒で地面）・`Niramu` |
+| ハヤテ | `Tsuku` 片膝と拳をつき、顔を上げる |
+| 岩爺 | `Miorosu`・`Furimuku`・`Kuru` 3 歩・`Mikudasu` 足もとを見下ろす・`Matagu` 高く足を上げて手をまたぐ（4 歩） |
+| コンガ・於兎・宇迦 | `Kiku`・`Furimuku`・`Odoroku`、コンガ `Hizamazuku` 倒れた兵へ両手を置く、於兎・宇迦 `Kagamu` |
+| 下忍（どのクランも同じ表） | `Suwaru`・`Yorokeru`・`TeNobasu` 倒れたまま伸ばした手が約 3 秒で落ちる・`Taoreta`・`Kakageru` 片手を掲げる |
+
+- `Hikkomeru` と `Tobinoku` の体は、狐白の立つ所から外れて動く（腰の動き）。続けて別の動きを流す時は、着いた所へ `Appear` し直す
+- 終わりの姿を長く残す所は、短い動きの後に同じ姿のくり返し（`KitaWoMita`・`Kakaeta`・`Tsueru`・`Niramu`・`Taoreta`）へつなぐ。長い動きにすると表が大きくなる
+
 - 歩きは、共通の歩きのクリップでなく歩数・歩幅・秒を決めて作る（`aruki`）。体が進む距離と秒を台本の `Move` とそろえ、着けた足を地面に残す
 - 咲耶は 1 歩 0.6 秒で 9 歩。最後の録画の実測では、着けている足のずれは 0.01 スタッド、着く時と離れる時を含めても 0.18 以下
 - 二人の体が触れる所（狐白の手と岩爺の腕）は、2 人の骨の位置を同じ時刻で計算して合わせる

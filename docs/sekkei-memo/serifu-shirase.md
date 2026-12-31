@@ -6,6 +6,8 @@
 - 芝居のあるシーンの手順（#687。どのシーンでも使える。初めて使ったのは甲賀2 の勝った後）。どれもシーンの終わりとスキップで元へ戻る
   - 体の動きは `Shibai`（その場）と `Move` の `mei`（歩き）。動きの表は `Ugoki.luau` の `SHIBAI`、キーの書き方は `docs/jinbutsu-ugoki.md` の「シーンの芝居の動き」。向きだけ変えるのは `Muku`、手の武器を消すのは `Appear` の `sude`
   - カメラは `fov`（画角。寄りは 32〜46）と `noru`（動く船に据える）。曲は `Kyoku` で絞り、効果音は `Oto` で鳴らす
+  - 下忍は、シーンの `hei` に役者の名前とクランを書くと役者として出せる（#699）。体は戦場の下忍と同じ型紙で、動きは `Ugoki.SHIBAI` の `Genin<クラン>`。`Appear` の `hata` にクランを書くと背に紋の幟、`motsu` に `Buki.boneHidari` の物を書くと左手に持つ（`src/client/YakushaKazari.luau`。寸法は `Config.EventSceneDogu.Hata`、布の色は大軍の旗と同じ `Taigun.Hata.IroKumi`）。どれも省くと出ない
+  - シーンの間に出す遠くの大軍は、`Taigun.luau` の列の `scene`（`stage-kyoten.md` の「遠くに見える敵の大軍」）
   - シーンの欄は、`hojo`（夕闇の中で役者を照らす弱い灯と明るさ）・`nafudaNashi`（名札を出さない）・`kuroHajime`（役者がそろうまで黒で待つ）
   - 画角へ入ったばかりの体は、約 0.2 秒、粗い形で描かれて透けて見える。カットの頭に写る役者は、前のカットの終わりに、画角の中の別の役者の陰へ先に出しておく
   - 話者の顔は、シーンの間、見えない 1 ピクセルで描き続ける（`KaoSakiyomi.motsuScene`）。読んだだけの顔は、台詞の窓の頭の約 0.4 秒が空になる
