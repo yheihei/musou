@@ -42,6 +42,11 @@ def yui_ranbu(h, tachi):
             lgo=0.16, rgo=0.2, lgf=0.18, rgf=-0.2, lgy=6, rgy=26, rgp=26, lgp=8,
         ), r=((0.7, 0.35, 0.62), (-0.55, -0.2, 0.8)), l=((0.9, 0.05, -0.4), (0, -1, 0)))
 
+    # 回っている間は足を体の軸の近くへそろえる（開いたまま回ると、足が地面を大きく滑る）
+    soroe = dict(lgo=0.03, rgo=0.03, lgf=0.06, rgf=-0.06)
+    # 振った直後は後ろの右足から寄せる（両足を一度に寄せると、2 つとも地面から浮く）
+    yoseru = dict(rgo=0.03, rgf=-0.06)
+
     def mau(spin, takasa=0.05):
         # つま先で伸び上がって回る姿。扇子は頭の上、左腕は肩の高さで外へ
         return M(P(
@@ -57,7 +62,7 @@ def yui_ranbu(h, tachi):
             tachi, hy=-0.22, hyaw=-14, cyaw=-34, hpitch=10, cpitch=6, hdyaw=16, hdpitch=-4, spin=spin,
             ro=0.82, ru=-0.1, rf=-0.2, relb=40, relbz=0.4,
             lo=0.4, lu=0.0, lf=0.76, lelb=40, lelbz=0.2,
-            lgo=0.12, rgo=0.16, lgf=0.14, rgf=-0.16, lgp=10, rgp=24, rgy=24,
+            **soroe, lgp=10, rgp=24, rgy=10,
         ), r=((0.9, 0.2, -0.2), (0.2, -0.2, 0.95)), l=MAE_SHITA)
 
     kime = M(P(
@@ -74,15 +79,15 @@ def yui_ranbu(h, tachi):
         K(1.36, makikomu),
         K(1.58, makikomu, hy=-0.33, cyaw=-48),
         K(1.8, furu(40)),
-        K(2.02, furu(130, -0.12), ru=0.2),
+        K(2.02, furu(130, -0.12), ru=0.2, **yoseru),
         K(2.4, mau(240)),
         K(2.8, shizumu(345)),
         K(3.0, furu(420)),
-        K(3.22, furu(510, -0.12), ru=0.2),
+        K(3.22, furu(510, -0.12), ru=0.2, **yoseru),
         K(3.6, mau(620)),
         K(4.0, shizumu(725)),
         K(4.2, furu(800, -0.3)),
-        K(4.42, furu(930, -0.16), ru=0.24),
+        K(4.42, furu(930, -0.16), ru=0.24, **yoseru),
         K(4.72, kime, hy=-0.24),
         K(5.36, kime, hy=-0.18, ru=0.42, lu=-0.28),
         K(6.2, mawaru(tachi, 1080)),
