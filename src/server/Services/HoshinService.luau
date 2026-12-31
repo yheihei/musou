@@ -53,8 +53,9 @@
 -- - 持ち場で待つ部隊（配置の mochiba。#367）は、段の効果 Ugokidasu（ugokidasu。DankaiService）で動き出すまで、判断に持ち場の
 --   場所（配置の拠点の中心 + deruZure）を渡す。判断は、配置の方針・兵器・戦線より先に、持ち場にとどまって近づいた相手だけ
 --   迎え撃つ（Hoshin.mochibaOf）。部隊を失った上忍の単騎の判断にも渡す。待つ間は壊しに行く兵器を持たない（heikiOf が nil）。
---   動き出した後は渡さず、配置の方針のとおり。待つ部隊（machi）と両方書いた部隊は、出た所を持ち場にし、将が再起したら効果を
---   待たずに動き出す（saikiUgokidasu。GundanService の再起。#694）。窓口の DumpHoshin の mochiba と、確認用の Ugokidasu <部隊 ID>
+--   動き出した後は渡さず、配置の方針のとおり。待つ部隊（machi）と両方書いた部隊は、出た所を持ち場にし、再起した将とその後に
+--   作る隊だけが、効果を待たずに動き出す（saikiUgokidasu。GundanService の再起。その時に残っていた隊は、効果まで持ち場で待つ。
+--   #694）。窓口の DumpHoshin の mochiba と、確認用の Ugokidasu <部隊 ID>
 -- - 窓口の SetHoshinAI で判断を止められる（確認用）。止めると方針で動く部隊はその場で止まる。
 --   方針で動く部隊を窓口で動かすときは OverrideMokutekichi を使う（MoveButai は次の判断で目的地が戻る）
 -- - 判断の理由（Hoshin.luau の Riyu）を ButaiService.setRiyu で部隊の Attribute の Riyu に渡す（#102・#119）。
@@ -190,8 +191,11 @@ type Mochiba = {
 	ugoitaAt: number?,
 	-- 待つ間、拠点 kyoten の範囲に入った相手も迎え撃つか（配置の mochibaKyoten。本人 2026-12-16）
 	hani: boolean?,
-	-- 将が再起したら動き出すか（配置の machi と mochiba を両方書いた部隊。#694）
+	-- 将が再起したら、将が先に動き出すか（配置の machi と mochiba を両方書いた部隊。#694）
 	saikiUgoku: boolean?,
+	-- 将が先に動き出した時に残っていた隊の部隊 ID。段の効果で動き出すまで、この隊だけが持ち場で待つ。nil なら、将はまだ
+	-- 動き出していない（#694。saikiUgokidasu）
+	nokori: { [string]: boolean }?,
 }
 
 -- 方針で動かす部隊の、配置で決めた方針と担当の拠点
@@ -374,11 +378,22 @@ function HoshinService.setWanaProvider(provider: ((butai: Butai.Butai, saki: But
 	wanaProvider = provider
 end
 
+-- 方針 entry の部隊 butaiId（省くと率いる上忍）が、持ち場で待っているか（配置の mochiba。#367）。将が先に動き出した後（nokori。
+-- #694）は、その時に残っていた隊だけが待つ
+local function matsuKa(entry: Entry?, butaiId: string?): boolean
+	local mochiba = if entry then entry.mochiba else nil
+	if not mochiba or mochiba.ugoita then
+		return false
+	end
+	local nokori = mochiba.nokori
+	return nokori == nil or (butaiId ~= nil and nokori[butaiId] == true)
+end
+
 -- 部隊 butaiId が壊しに行く攻城兵器の ID（配置の heiki。再編で作り直した部隊も引き継ぐ）。無ければ nil。持ち場で待つ部隊
 -- （配置の mochiba。#367）は、動き出すまで nil（待つ間は兵器を狙わず、近くにいても兵器の耐久を減らさない）
 function HoshinService.heikiOf(butaiId: string): string?
 	local entry = entries[butaiId]
-	if not entry or (entry.mochiba and not entry.mochiba.ugoita) then
+	if not entry or matsuKa(entry, butaiId) then
 		return nil
 	end
 	return entry.heiki
@@ -479,6 +494,11 @@ function HoshinService.inheritHoshin(butaiId: string, fromId: string): boolean
 	end
 	-- 同じ表を使わせる（後から mukawaseru で方針を替えた時に、作り直した部隊にも一度に効く。#657）
 	entries[butaiId] = entry
+	-- 残っていた隊が尽きた後に同じ部隊 ID で作り直した隊は、先に動き出した将の隊（#694）
+	local nokori = if entry.mochiba then entry.mochiba.nokori else nil
+	if nokori then
+		nokori[butaiId] = nil
+	end
 	return true
 end
 
@@ -489,11 +509,11 @@ local function tantoInputOf(entry: Entry): string
 	return ikisaki or entry.tanto
 end
 
--- 判断に渡す持ち場の場所（#367。持ち場で待つ部隊が動き出すまでの間だけ。動き出した後と、配置に書いていない部隊、拠点の
--- 目印が読めない間は nil）
-local function mochibaInputOf(entry: Entry?): Butai.Point?
+-- 部隊 butaiId（省くと率いる上忍）の判断に渡す持ち場の場所（#367。持ち場で待つ部隊が動き出すまでの間だけ。動き出した後と、
+-- 配置に書いていない部隊、拠点の目印が読めない間は nil）
+local function mochibaInputOf(entry: Entry?, butaiId: string?): Butai.Point?
 	local mochiba = if entry then entry.mochiba else nil
-	if not mochiba or mochiba.ugoita then
+	if not mochiba or not matsuKa(entry, butaiId) then
 		return nil
 	end
 	local center = ButaiService.kyotenPosition(mochiba.kyoten)
@@ -504,10 +524,11 @@ local function mochibaInputOf(entry: Entry?): Butai.Point?
 	return { x = center.x + (if zure then zure.x else 0), z = center.z + (if zure then zure.z else 0) }
 end
 
--- 判断に渡す、範囲に入った相手も迎え撃つ拠点（配置の mochibaKyoten。本人 2026-12-16。持ち場で待つ間だけ。ほかは nil）
-local function mochibaKyotenInputOf(entry: Entry?): string?
+-- 部隊 butaiId（省くと率いる上忍）の判断に渡す、範囲に入った相手も迎え撃つ拠点（配置の mochibaKyoten。本人 2026-12-16。
+-- 持ち場で待つ間だけ。ほかは nil）
+local function mochibaKyotenInputOf(entry: Entry?, butaiId: string?): string?
 	local mochiba = if entry then entry.mochiba else nil
-	if not mochiba or mochiba.ugoita or not mochiba.hani then
+	if not mochiba or not mochiba.hani or not matsuKa(entry, butaiId) then
 		return nil
 	end
 	return mochiba.kyoten
@@ -529,14 +550,23 @@ function HoshinService.ugokidasu(butaiId: string): boolean
 	return true
 end
 
--- 部隊 butaiId（配置の部隊 ID）の将が再起した（GundanService）。待つ部隊（machi）で持ち場も書いた部隊だけ、持ち場へ戻らせずに
--- 動き出させる（#694。段の途中で出た所は、閉じた門の向こうになっていることがある）。ほかの部隊は何もしない
+-- 部隊 butaiId（配置の部隊 ID）の将が再起した（GundanService）。待つ部隊（machi）で持ち場も書いた部隊の将を、持ち場へ戻らせずに
+-- 先に動き出させる（#694。段の途中で出た所は、閉じた門の向こうになっていることがある）。この後に作る隊（合流・再編）も将と動く。
+-- 今残っている隊は、段の効果 Ugokidasu まで持ち場で待つ（門の向こうの拠点へ引き始めない）。2 度目の再起からと、ほかの部隊は
+-- 何もしない
 function HoshinService.saikiUgokidasu(butaiId: string)
 	local entry = entries[butaiId]
 	local mochiba = if entry then entry.mochiba else nil
-	if mochiba and mochiba.saikiUgoku then
-		HoshinService.ugokidasu(butaiId)
+	if not mochiba or not mochiba.saikiUgoku or mochiba.ugoita or mochiba.nokori then
+		return
 	end
+	local nokori: { [string]: boolean } = {}
+	for id, other in entries do
+		if other == entry and ButaiService.get(id) then
+			nokori[id] = true
+		end
+	end
+	mochiba.nokori = nokori
 end
 
 -- 部隊 butaiId（配置の部隊 ID）の隊を、拠点 kyotenId へ向かわせる（段の効果 TaiIdo。#657）。次の判断から、途中の拠点の持ち主に
@@ -754,11 +784,11 @@ end
 -- 拠点も同じく添える
 local function tekiInputs(): { Hoshin.Teki }
 	local mamoruKyoten: { [string]: boolean } = {}
-	for _, entry in entries do
+	for id, entry in entries do
 		if entry.hoshin == "Boei" then
 			mamoruKyoten[tantoInputOf(entry)] = true
 		end
-		local mochibaKyoten = mochibaKyotenInputOf(entry)
+		local mochibaKyoten = mochibaKyotenInputOf(entry, id)
 		if mochibaKyoten then
 			mamoruKyoten[mochibaKyoten] = true
 		end
@@ -1632,8 +1662,8 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, bo
 		tokko = if entry.yusen then entry.yusen.tokko else nil,
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
-		mochiba = mochibaInputOf(entry),
-		mochibaKyoten = mochibaKyotenInputOf(entry),
+		mochiba = mochibaInputOf(entry, butai.id),
+		mochibaKyoten = mochibaKyotenInputOf(entry, butai.id),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
 		heikiMachi = if entry.sensen and heikiMachiProvider then heikiMachiProvider(butai.gun) else nil,
 		shoMokuhyo = if entry.sensen then shoMokuhyoOf(butai.gun) else nil,
@@ -2555,7 +2585,7 @@ local function describe(): { [string]: any }
 			heikiNerau = if input then input.heiki ~= nil and input.mochiba == nil else nil,
 			-- 持ち場で待つ部隊（#367。配置の mochiba）: 待っているか（Machi）・動き出したか（Ugoita）と、待つ間の持ち場の場所・
 			-- 部隊から持ち場までの距離。持ち場で待つ部隊でなければ無い
-			mochiba = if entry and entry.mochiba then (if entry.mochiba.ugoita then "Ugoita" else "Machi") else nil,
+			mochiba = if entry and entry.mochiba then (if matsuKa(entry, butai.id) then "Machi" else "Ugoita") else nil,
 			mochibaIchi = if input and input.mochiba
 				then { x = round(input.mochiba.x), z = round(input.mochiba.z) }
 				else nil,
@@ -2680,7 +2710,7 @@ local function describe(): { [string]: any }
 		})
 	end
 	-- 持ち場で待つ部隊（#367。配置の mochiba）の一覧（配置の部隊 ID の順。部隊が戦場に残っていなくても出す）: 待っているか
-	-- 動き出したか・持ち場の場所（目印が読めなければ無い）・動き出してからの秒
+	-- 動き出したか・持ち場の場所（目印が読めなければ無い）・動き出してからの秒・将が先に動き出したか（#694）
 	local mochibaList = {}
 	-- 配置の、上忍の率いる部隊だけを見る（作り直した部隊は配置の部隊と同じ表を引くので、行を重ねない）
 	for _, id in haichiButaiOf do
@@ -2695,6 +2725,7 @@ local function describe(): { [string]: any }
 				x = if center then round(center.x + (if zure then zure.x else 0)) else nil,
 				z = if center then round(center.z + (if zure then zure.z else 0)) else nil,
 				ugoitaByo = if mochiba.ugoitaAt then round(now - mochiba.ugoitaAt) else nil,
+				shoSaki = if mochiba.nokori and not mochiba.ugoita then true else nil,
 			})
 		end
 	end
@@ -2764,7 +2795,7 @@ local function registerDebugCommands()
 			.. "たどれない間に待つ拠点 sensenIma.machi（並びの無い部隊には無い。#243）・"
 			.. "持ち場で待つ部隊（#367）の様子 mochiba（Machi 待っている・Ugoita 動き出した）と、待つ間の持ち場 mochibaIchi・"
 			.. "持ち場までの距離 mochibaKyori、配置の持ち場で待つ部隊の一覧 mochiba（部隊 butai・jotai・持ち場 x, z・"
-			.. "動き出してからの秒 ugoitaByo。部隊が残っていなくても出す）・"
+			.. "動き出してからの秒 ugoitaByo・再起した将だけが先に動き出し、残った隊は待っているか shoSaki。部隊が残っていなくても出す）・"
 			.. "今いる拠点・向かっている拠点・最後の判断（撤退の続きなら後方を失った攻め先 semesaki）・"
 			.. "差し替えた目的地・位置と、撤退の続きを始めてからの秒数（tettaiByo）・離れた相手（tettaiAite）・行き先へ動いているか"
 			.. "（tettaiIdo。個体がプレイヤーを狙わずに部隊について歩く間）・今いる道（michi）と道のりを測り始める拠点までの道のり"
