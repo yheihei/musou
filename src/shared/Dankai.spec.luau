@@ -89,6 +89,42 @@ test(
 	end
 )
 
+test("段の効果 Seiatsu の遅れ（okure）は、0 以上の数だけを受け付ける", function()
+	local function mondaiOf(okure: number?): number
+		Dankai.definitions.TameshiOkure = {
+			dan = {
+				{
+					id = "Hitotsu",
+					mokuhyo = "X",
+					joken = { shurui = "Totatsu", kyoten = "A" },
+					koka = { { shurui = "Seiatsu", kyoten = "A", gun = "Tekigun", okure = okure } },
+				},
+			},
+			shori = "Dasshutsu",
+		}
+		local function aru(): boolean
+			return true
+		end
+		local function kara()
+			return {}
+		end
+		local kazu = 0
+		for _, problem in
+			Dankai.check(kara, function(): { [string]: boolean }?
+				return { A = true }
+			end, aru, aru, kara, kara, aru)
+		do
+			kazu += if string.find(problem, "TameshiOkure", 1, true) then 1 else 0
+		end
+		Dankai.definitions.TameshiOkure = nil :: any
+		return kazu
+	end
+	expect(mondaiOf(nil)).toBe(0)
+	expect(mondaiOf(0)).toBe(0)
+	expect(mondaiOf(-1)).toBe(1)
+	expect(mondaiOf(0 / 0)).toBe(1)
+end)
+
 test("守る将を省いた耐える段は、秒が過ぎれば済み、失敗しない", function()
 	local dan: Dankai.Dan = {
 		id = "Machi",

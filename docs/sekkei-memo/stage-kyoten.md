@@ -63,6 +63,7 @@
   - 隊を向かわせる: 効果 `{ shurui = "TaiIdo", butai, kyoten, okure? }`（`HoshinService.mukawaseru`）。配置の方針を「`kyoten` へ突っ込んでとどまる」（`yusen`・`tokko`・`todomaru`）に書き替えるので、途中の拠点の持ち主によらず進み、範囲に入るまで交戦を待つ。後の `TaiIdo` で行き先を替えられ、遅れ（`okure` 秒）の間に別の行き先を渡された隊は、遅れた方の指示を捨てる。部隊を失った将が自分の軍の拠点へ退く間は、個体も敵を狙わずに歩き、データの上の戦いにも加わらない（`JoninService.shirizokuKa`）。相手の軍の拠点へ攻め込む間は戦いながら進む。欄 `sensen`（攻める先の並び。#669）を書くと、着いた時に放し、その並びを新しい戦線にして自力で攻めさせる（`tsuitaraHanasu`。元の戦線には戻さない）。欄 `hashiru = true`（#682）を書くと、行き先の範囲に入るまで、隊と出ている下忍の個体を、率いる将の歩く速さで進める（`HoshinService` の `hashiruAteru`・`ButaiService.setSpeed` の `kotai`）。着いた・行き先が替わった・囲まれて足を止めている間はふだんの速さに戻す。足の上限は将の歩く速さで、倍率では速くしない（将の体より部隊が速いと、将が走って止まってを繰り返す。`Kogun.luau`）
   - 首領を移す: 効果 `{ shurui = "ShuryoIdo", gun, kyoten }`（ShuryoIdoService）。首領のとどまる範囲の中心を、つながりの経由点に沿って歩く速さで進める。体が `Config.Tsuiju.ShuryoOkure` より遅れたら、追いつくまで中心を止める。欄 `chokko = true`（#682）を書くと、体が行き先の拠点の範囲に入るまで、途中で戦わずに歩く（`ShuryoIdoService.tochuKa`。プレイヤーに斬られた時だけ向き直り、攻める軍にも数えない）
   - 将の隊を残す制圧: 効果 `Seiatsu` の欄 `joninNokosu = true`。範囲の中にいる元の軍の部隊のうち、将の率いる隊と、将へ走る増援は敗走させない
+  - 拠点を順に取り返させる: 効果 `Seiatsu` の省ける欄 `okure`（秒。#691）。段が済んでからその秒の後に取らせるので、並べた拠点を違う秒で書くと、書いた秒の順に戻る。待つ間に戦闘が終われば起こさない。もうその軍の拠点かは、取る時に見る。窓口の `OkosuSeiatsu <拠点 ID> <Mikatagun|Tekigun> [秒]` で、段を進めずに同じ効果を起こせる（記録は `DumpDankai` の `KokaSeiatsu`）
   - 窮地の相手は、操作キャラに選ばれて代わりの上忍になった将も読み替える（`Kyuchi.new(stageId, kawari)`）。囲まれている間に増援の合流や再編で部隊が替わったら、替わった部隊にも足止めを掛け直す
   - 去らない強敵: 強敵の行の `byoDeSaru = false`（`taoseruDan` なし）は、最後まで倒せず、秒でも去らない。出撃の評価の敵将の数に入れない（`Kyoteki.zuttoTaosenaiKa`）
   - 始めから倒せる強敵: 強敵の行の `hajimekaraTaoseru = true`（#656）は、無敵を掛けず、オーラと段ごとの追い方（`ou`）だけを使う。撃破と評価の数はふつうの将と同じ。`taoseruDan` とは一緒に書かない
@@ -90,6 +91,10 @@
   - 門の幟と垂れ幕は、陣の道具の設定の `monKyoten = true` で、先の拠点（`kyotenB`）の所属の色と紋に替わる布になる（#677。省くと `monKuran` のクランの布）
   - 伊賀2・伊賀3 の城の道具は東西に抜ける門を組めない（`Iga2ShinShiro.tateTomeru` が止める）。組めるのは陣の道具（`Iga4Jin`。甲賀1・甲賀2 も使う）
   - 窓口は `DumpMon`（`tate`・`kabeHani` も出る）と `SetMon <門 ID> <true|false>`
+- 拠点を落とすと開く門（#691。配置の門 `mon` の省ける欄 `akuKyoten = 拠点 ID`）: その拠点が味方軍の物になった時に、段の番を待たずにその門だけが開く（`MonService` が `KyotenService.seiatsu` を受ける。戦って落とした時も、段の効果 `Seiatsu` で取らせた時も）
+  - 開くのは出撃ごとに 1 回。敵に取り返されても閉じない。段の効果 `MonAkeru` と両方書いてもよく、先に起きた方で開く。後から `MonShimeru` で閉じた門は、同じ拠点を取り直しても開かない
+  - 開始時から味方軍の拠点は書けない（`Haichi.validate`）
+  - 窓口は `SetMonKyoten <門 ID> <拠点 ID>`（この出撃の間だけ仮に付ける）と、`DumpMon` の `akuKyoten`・`kyotenSumi`（もう落としたか）
 - 渡れない川（#658。配置の目印の欄 `kawa` の四角。計算は `src/shared/Kawa.luau`、世界の位置に直すのは `KukakuService.kawaOf`）: 橋の所は四角を分けて空ける。体は ShogaiService が四角いっぱいに置く見えない壁で止まり、個体は橋へ回り込む。下忍は川の中に出さず、将の体を出す所が川の中なら岸か橋へ寄せる。拠点の外から歩く将は、まっすぐの道が川に掛かる時だけ、橋を通る道の途中からたどる
 - 戦闘中に落ちる橋（#666。どのステージでも使える。計算は `src/shared/HashiOchi.luau`、進めるのは HashiService、見た目は `HashiOchiController`、値は `Config.luau` の HashiOchi 節）
   - 効果 `{ shurui = "HashiOchi", okure?, kyoten? }`。`okure` 秒の後に爆ぜ、火花はその `Yokoku` 秒前から散る。橋は区画の直下の Model `Hashi` で、落ち方と爆発は勝った後のシーンの `Kuzusu` と同じ。Model が無い区画（灰箱）は見た目だけ飛ばす。待つ間に戦闘が終わったら落とさない

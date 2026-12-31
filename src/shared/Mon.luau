@@ -53,6 +53,7 @@ export type Ichi = {
 	kabeHani: KabeHani?, -- 壁の範囲。省くと区画の端から端まで
 	mitame: string?,
 	zai: string?, -- 門扉の縦材。省くと従来の扉板（Config.Mon.Monpi.Zai）
+	akuKyoten: string?, -- この拠点が味方軍の物になったら開く（#691。akuKyotenKa）。省くと段の効果と窓口だけ
 }
 -- 区画の大きさ（配置の shikenMejirushi と、城・陣の道具の構成がこの欄を持つ）
 export type Kukaku = { kukakuSizeX: number, kukakuSizeZ: number }
@@ -74,6 +75,28 @@ function Mon.kukakuOf(mon: { tate: boolean? }, sou: number, nuke: number): (numb
 		return nuke, sou
 	end
 	return sou, nuke
+end
+
+-- 拠点 kyotenId を軍 gun が取った時に、門 mon を開けるか（欄 akuKyoten。#691）。欄の無い門は、いつも false
+function Mon.akuKyotenKa(mon: { akuKyoten: string? }, kyotenId: string, gun: string): boolean
+	return mon.akuKyoten ~= nil and mon.akuKyoten == kyotenId and gun == "Mikatagun"
+end
+
+-- 門の欄 akuKyoten の誤りを日本語の文で返す（無ければ nil）。kyoten は配置の拠点の並び。書けるのは、開始時に味方軍の物でない
+-- 拠点だけ（始めから味方軍の物だと、取る時が来ないので門が開かない）
+function Mon.akuKyotenProblem(mon: { id: string, akuKyoten: string? }, kyoten: { { id: string, gun: string } }): string?
+	local id = mon.akuKyoten
+	if id == nil then
+		return nil
+	end
+	for _, item in kyoten do
+		if item.id == id then
+			return if item.gun == "Mikatagun"
+				then `門 {mon.id} を開ける拠点 {id} が、開始時から味方軍の物`
+				else nil
+		end
+	end
+	return `門 {mon.id} を開ける拠点 {tostring(id)} が構成に無い`
 end
 
 -- 部品を組む枠の yaw（度）。枠の局所の u（+x）は壁に沿い、v（+z）は口を抜ける向き（tate の門は東）

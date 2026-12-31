@@ -603,11 +603,14 @@ local function okosuKoka(koka: Dankai.Koka, stageId: string, danId: string)
 		end)
 	elseif koka.shurui == "Seiatsu" then
 		-- 拠点を決まった軍に取らせる（#525。伊賀4 の最後の祈りの始めの祭壇。範囲の中の相手の部隊は敗走して消える）。
-		-- もうその軍の拠点なら何もしない
+		-- もうその軍の拠点なら何もしない。遅れ（okure。#691）のある効果は、その秒の後もこの出撃の戦闘中なら取らせる（取る時の
+		-- 持ち主で見る）
 		local kyotenId, gun = koka.kyoten, koka.gun
 		if kyotenId and gun then
-			local ok = KyotenService.seiatsuBy(kyotenId, gun, koka.joninNokosu)
-			nokosu(if ok then "KokaSeiatsu" else "KokaSeiatsuSumi", kyotenId)
+			okurete(koka.okure, function()
+				local ok = KyotenService.seiatsuBy(kyotenId, gun, koka.joninNokosu)
+				nokosu(if ok then "KokaSeiatsu" else "KokaSeiatsuSumi", kyotenId)
+			end)
 		end
 	elseif koka.shurui == "TaiIdo" then
 		-- 隊を拠点へ向かわせる（#657）。遅れ（okure）のある隊は、その秒の後もこの出撃の戦闘中で、その間に別の行き先を
@@ -1256,6 +1259,33 @@ function DankaiService.start()
 			-- 目標の行の残りの秒も合わせ直す（#473）
 			seigenKaku()
 			return `{dan.id}:{math.round((Dankai.nokoriByoOf(current, now) or 0) * 10) / 10}`
+		end
+	)
+	DebugCommand.register(
+		"OkosuSeiatsu",
+		"<拠点 ID> <Mikatagun|Tekigun> [秒]",
+		"段の効果 Seiatsu（拠点を軍に取らせる。#525）を、秒（効果の欄 okure。#691。省くとすぐ）を付けて、段を進めずに今起こす。続けて"
+			.. "呼ぶと、それぞれの秒で順に取られる。記録は DumpDankai の KokaSeiatsu（もうその軍の拠点だった時は KokaSeiatsuSumi。"
+			.. "待つ間に戦闘が終わった時は残らない）",
+		function(kyotenId: unknown, gun: unknown, byo: unknown)
+			local current = state
+			if not current or StageService.getPhase() ~= "Battle" then
+				return "NoDankai"
+			end
+			if type(kyotenId) ~= "string" or not KyotenService.get(kyotenId) then
+				return "NoKyoten"
+			end
+			if gun ~= "Mikatagun" and gun ~= "Tekigun" then
+				return "NoGun"
+			end
+			local okure = if byo == nil or byo == "" then 0 else DebugCommand.toNumber(byo, "秒")
+			local dan = Dankai.imaOf(current)
+			okosuKoka(
+				{ shurui = "Seiatsu", kyoten = kyotenId, gun = gun, okure = okure },
+				current.stageId,
+				if dan then dan.id else ""
+			)
+			return `{kyotenId}:{gun}:{okure}`
 		end
 	)
 	publish()

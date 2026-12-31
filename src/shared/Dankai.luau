@@ -88,7 +88,8 @@
 --   | Hojuu | 上忍が率いる部隊 butai（配置の部隊 ID = 軍団 ID）を、予備兵を使わず定員まで満員に戻す（#507。伊賀4 の最後の |
 --   |       | 祈りの始めの祭壇の守り）。部隊 ID が変わった・全滅した・将が倒れた隊も帳簿から引いて戻す（Gundan.manin） |
 --   | Seiatsu | 拠点 kyoten を軍 gun に取らせる（#525）。範囲の中の相手の軍の部隊は敗走して消える。joninNokosu が true なら、上忍の |
---   |         | 率いる隊は消さない（#657。敵に拠点を取り返された時に、味方の将の隊を残す） |
+--   |         | 率いる隊は消さない（#657。敵に拠点を取り返された時に、味方の将の隊を残す）。okure を書くと、その秒だけ待って |
+--   |         | 取らせる（#691。並べた拠点が順に取り返される。もう gun の拠点かは、取る時に見る） |
 --   | TaiIdo | 隊 butai を拠点 kyoten へ向かわせ、着いたらとどまらせる（#657。HoshinService.mukawaseru。どちらの軍の隊にも使える）。 |
 --   |        | 道の途中では交戦せずに通り抜ける。okure を書くと、その秒だけ待って出発する。後の TaiIdo で行き先を替えられる。 |
 --   |        | hashiru が true なら、着くまで隊と兵を、率いる将の歩く速さで進める（#682。省くと部隊の速さ） |
@@ -265,6 +266,7 @@ export type Koka = {
 	joninNokosu: boolean?,
 	-- TaiIdo: 効果が起きてからこの秒（0 以上）だけ待って向かわせる（#657。隊ごとに出発をずらす）。省くとすぐ
 	-- Shutsugen: この秒だけ待って出す（#656。爆破の後に将を出す）。待つ間に戦闘が終われば出さない。省くとすぐ
+	-- Seiatsu: この秒だけ待って取らせる（#691。並べた拠点を順に敵へ戻す）。待つ間に戦闘が終われば起こさない。省くとすぐ
 	okure: number?,
 	-- HashiOchi: true なら、橋が爆ぜる所を見せ場にする（#674。カメラを橋へ向け、操作と HUD を止め、その間は戦場も止める（#680）。
 	-- 秒は Config.HashiOchi の Miseba）。省くと今までどおり戦いを止めずに落とす
@@ -3786,6 +3788,12 @@ function Dankai.check(
 						table.insert(
 							problems,
 							`{stageId} の段 {dan.id} の取らせる拠点 {tostring(koka.kyoten)} が配置に無い`
+						)
+					end
+					if koka.okure ~= nil and not (koka.okure >= 0) then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の取らせる遅れ（okure）は 0 以上にする`
 						)
 					end
 				elseif koka.shurui == "TaiIdo" then

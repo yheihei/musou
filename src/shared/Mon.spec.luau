@@ -127,3 +127,17 @@ test(
 		end
 	end
 )
+
+test(
+	"拠点を落とすと開く門の欄は、構成に無い拠点と、始めから味方軍の拠点を受け付けない",
+	function()
+		local kyoten = { { id = "A", gun = "Tekigun" }, { id = "B", gun = "Mikatagun" } }
+		local function mondaiKa(akuKyoten: string?): boolean
+			return Mon.akuKyotenProblem({ id = "M", akuKyoten = akuKyoten }, kyoten) ~= nil
+		end
+		expect(mondaiKa(nil)).toBe(false)
+		expect(mondaiKa("A")).toBe(false)
+		expect(mondaiKa("B")).toBe(true)
+		expect(mondaiKa("C")).toBe(true)
+	end
+)

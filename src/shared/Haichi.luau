@@ -247,7 +247,10 @@ export type ShutsugekiIchi = { x: number, z: number, facing: number }
 -- 同じ z に門を並べると、1 枚の壁に口が並ぶ（#159 の伊賀3 の搦手門・大手門・水門。壁の分け方は Mon.hashiOf）。
 -- tojiTomeru は、閉じている間この門のつながり kyotenA-kyotenB を通さない軍（#159 の伊賀3）。書いた軍の部隊と上忍は、門が
 -- 閉じている間（開始時から閉じている門も）そのつながりを経路に選ばず、兵站線も延ばさない（MonService が止め、開けたら戻す）。
--- 省くと今までどおり（開始時から閉じている門は誰も止めず、後から閉じた門は敵軍だけ止める。MonService の先頭）
+-- 省くと今までどおり（開始時から閉じている門は誰も止めず、後から閉じた門は敵軍だけ止める。MonService の先頭）。
+-- akuKyoten は、味方軍の物になったらこの門が開く拠点（#691）。段の番を待たずに、その拠点を落とした時にその門だけが開く。
+-- 開くのは出撃ごとに 1 回で、敵に取り返されても閉じない。段の効果 MonAkeru と両方書いてもよい（先に起きた方で開き、後は何も
+-- しない）。省くと、段の効果と窓口だけで開け閉めする
 export type MonIchi = {
 	id: string,
 	x: number,
@@ -262,6 +265,7 @@ export type MonIchi = {
 	-- 見た目の種類（#371。Mon.MITAME）。省くと門扉（Config.luau の Mon 節の Monpi の Kitei）。門扉にしない門は "Ita"
 	mitame: string?,
 	zai: string?, -- 門扉の縦材。省くと従来の扉板（Config.Mon.Monpi.Zai）
+	akuKyoten: string?, -- 味方軍の物になったら、この門が開く拠点（#691）。省くと拠点では開かない
 }
 -- 飛び道具の射線を遮る物（竹束・土塁。#402。Tobidogu.luau の Hako）。位置 (x, z) に、facing（北から時計回りの度）を
 -- 奥行きの向きにして、幅 sizeX・奥行き sizeZ の箱を置く（facing 0 なら東西に幅、南北に奥行き）
@@ -2974,6 +2978,11 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 		end
 		if mon.zai and not Config.Mon.Monpi.Zai[mon.zai] then
 			table.insert(problems, `門 {mon.id} の縦材 {mon.zai} は無い`)
+		end
+		-- 拠点を落とすと開く門（#691）
+		local akuProblem = Mon.akuKyotenProblem(mon, haichi.kyoten)
+		if akuProblem then
+			table.insert(problems, akuProblem)
 		end
 		for _, gun in mon.tojiTomeru or {} do
 			if not table.find(Gun.list, gun) then

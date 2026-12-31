@@ -37,13 +37,18 @@
 --   ように。HeitansenService.block は方針の道のりにも効く。RakusekiService.tsukoFukaOf）。開けたら戻し、閉じ直したらまた
 --   止める。HeitansenService は拠点ができた時につながりを作り直すので、求め直しの知らせ（changed）のたびに止め直す
 --   （出撃の時の順に頼らない）。書いていない門は今までどおり
+-- - 配置の門に akuKyoten（拠点 ID）を書くと、その拠点が味方軍の物になった時（KyotenService.seiatsu。戦って落とした時も、段の
+--   効果 Seiatsu で取らせた時も）に、段の番を待たずにその門だけを開ける（#691）。開けるのは出撃ごとに 1 回で、敵に取り返されても
+--   閉じない。段の効果 MonAkeru で先に開いていれば何もしない（音も changed も出ない）。後から段の効果で閉じた門は、同じ拠点を
+--   取り直しても開かない。書いていない門は今までどおり
 -- - tojitaOf で、閉じている門のワールドの位置・口の幅・両側の拠点・扉の上の高さを返す（読むだけ。#467 の行き来する将が
 --   閉じた自軍の門を跳び越える IkikiService が使う。扉の当たりはそのままで、プレイヤーと味方は通れない）
 --
 -- 窓口
 -- - SetMon <門 ID> <true|false> で開け閉め（true で開ける）
+-- - SetMonKyoten <門 ID> <拠点 ID> で、この出撃の間だけ、落とすと開く拠点（akuKyoten）を仮に付ける（#691 の確認）
 -- - DumpMon で、門ごとの aki・位置・後から閉じたか・兵站線を止めているか（tometa。配置の tojiTomeru で止めている軍は
---   tojiTometa）・移した記録を JSON で返す
+--   tojiTometa）・落とすと開く拠点（akuKyoten）とその拠点をもう落としたか（kyotenSumi）・移した記録を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -61,6 +66,7 @@ local Push = require(script.Parent.Parent.Combat.Push)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HeitansenService = require(script.Parent.HeitansenService)
 local KukakuService = require(script.Parent.KukakuService)
+local KyotenService = require(script.Parent.KyotenService)
 local StageService = require(script.Parent.StageService)
 
 local MonService = {}
@@ -84,6 +90,8 @@ type Jotai = {
 	tometa: boolean,
 	-- 配置の tojiTomeru で、閉じている間のつながりを止めている軍
 	tojiTometa: { [Gun.Gun]: boolean },
+	-- 配置の akuKyoten の拠点を、この出撃で 1 度落としたか（#691）
+	kyotenSumi: boolean,
 	tobira: Part,
 	-- 門扉（見た目の種類が Monpi の門だけ。#371）
 	monpi: MonpiKumi?,
@@ -398,6 +406,7 @@ local function build(stageId: string)
 			atoKara = false,
 			tometa = false,
 			tojiTometa = {},
+			kyotenSumi = false,
 			tobira = tobira,
 			monpi = if kumu then kumu(ichi, muki, placed) else nil,
 		}
@@ -512,6 +521,20 @@ function MonService.shimeru(id: string): boolean
 	return true
 end
 
+-- 拠点 kyotenId を軍 gun が取った。その拠点を落とすと開く門（配置の akuKyoten）を、出撃ごとに 1 回だけ開ける（#691）
+local function kyotenToretara(kyotenId: string, gun: Gun.Gun)
+	local placed = current
+	if not placed then
+		return
+	end
+	for _, jotai in placed.narabi do
+		if not jotai.kyotenSumi and Mon.akuKyotenKa(jotai.ichi, kyotenId, gun) then
+			jotai.kyotenSumi = true
+			MonService.akeru(jotai.ichi.id)
+		end
+	end
+end
+
 -- 門 id が開いているか。出撃しているステージにその門が無ければ nil
 function MonService.isAki(id: string): boolean?
 	local placed = current
@@ -604,6 +627,9 @@ local function describe(): { [string]: any }
 			tometa = jotai.tometa,
 			-- 配置の tojiTomeru で止めている軍（ID の順）
 			tojiTometa = tojiTometaOf(jotai),
+			-- 落とすと開く拠点（#691。無ければ出ない）と、この出撃でもう落としたか
+			akuKyoten = ichi.akuKyoten,
+			kyotenSumi = if ichi.akuKyoten then jotai.kyotenSumi else nil,
 			x = round(placed.chushinX + ichi.x),
 			z = round(placed.chushinZ + ichi.z),
 			haba = ichi.haba,
@@ -679,9 +705,32 @@ local function registerDebugCommands()
 		end
 	)
 	DebugCommand.register(
+		"SetMonKyoten",
+		"<門 ID> <拠点 ID>",
+		"門（#159）に、落とすと開く拠点（配置の欄 akuKyoten。#691）を、この出撃の間だけ仮に付ける（どのステージの門でも試せる）。"
+			.. "その後に拠点を味方軍が取ると、その門だけが 1 回開く。今の開閉は変えない",
+		function(id: unknown, kyotenId: unknown)
+			local placed = current
+			local jotai = if placed and type(id) == "string" then placed.mon[id] else nil
+			if not jotai then
+				return `門 {tostring(id)} が出撃したステージに無い`
+			end
+			if type(kyotenId) ~= "string" or not KyotenService.get(kyotenId) then
+				return `拠点 {tostring(kyotenId)} が出撃したステージに無い`
+			end
+			-- 配置の表は書き換えない（写しに付ける）
+			local ichi = table.clone(jotai.ichi)
+			ichi.akuKyoten = kyotenId
+			jotai.ichi = ichi
+			jotai.kyotenSumi = false
+			return `{ichi.id}:{kyotenId}:{if jotai.aki then "Aki" else "Shimari"}`
+		end
+	)
+	DebugCommand.register(
 		"DumpMon",
 		"",
-		"門（#159）ごとの開閉（aki）・位置・後から閉じたか（atoKara）・敵軍の兵站線を止めているか（tometa）・各メンバーの側と、"
+		"門（#159）ごとの開閉（aki）・位置・後から閉じたか（atoKara）・敵軍の兵站線を止めているか（tometa）・落とすと開く拠点"
+			.. "（akuKyoten。#691）とこの出撃でもう落としたか（kyotenSumi）・各メンバーの側と、"
 			.. "外から中へ移した記録を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())
@@ -702,6 +751,7 @@ function MonService.start()
 	end)
 	-- つながりが作り直されたら（拠点ができた時）、閉じている門の止める軍を掛け直す
 	HeitansenService.changed:Connect(tojiTomeru)
+	KyotenService.seiatsu:Connect(kyotenToretara)
 	task.spawn(function()
 		while true do
 			task.wait(Config.Mon.Kankaku)
