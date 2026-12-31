@@ -390,11 +390,12 @@ function Koga3Chikei.zairyo(x: number, z: number, h: number, katamuki: number, _
 		end
 		return if math.noise(x / 13, z / 13, 72.7) > 0.05 then "Rock" else "Mud"
 	end
-	if not U.naka(x, z) then
-		return U.sotoZairyo(x, z, h, katamuki)
-	end
-	if shiroKa(z) then
+	if U.naka(x, z) and shiroKa(z) then
 		return shiroZairyo(x, z)
+	end
+	-- 区画の外と、城の裏の山と、野の縁（外の山と境目が見えないように、縁をむらにして外の材質へ替える）
+	if not U.naka(x, z) or z < 0 or math.abs(x) + 26 * math.noise(x / 21, z / 21, 70.3) > 366 then
+		return U.sotoZairyo(x, z, h, katamuki)
 	end
 	local iwa = U.iwaOf(x, z, katamuki)
 	if iwa then
