@@ -207,7 +207,7 @@ jotai = M.tool("get_studio_state")
 if "Current Studio Mode: Edit" not in jotai:
     sys.exit("Edit ではないので、何もせずに止まる: " + jotai[:80].replace("\n", " "))
 totta, kiroku, tomeru = [], {}, True
-signal.alarm(int(75 + A_.dan + A_.matsu + A_.byo))
+signal.alarm(int(90 + A_.dan + A_.matsu + A_.byo))
 try:
     M.tool("start_stop_play", is_start=True)
     time.sleep(7)
@@ -224,8 +224,16 @@ try:
     mado("SetCharacter", na, A_.chara)
     if A_.honban:
         W("出撃", mado("Shutsugeki", na, A_.stage, wait=10))
-        time.sleep(0.8)
-        mado("SkipEventScene", na)
+        # 開始のシーンがあるステージ（甲賀3）は、流れ始めてから飛ばす。戦闘に入るまで待つ
+        t = time.time()
+        while '"phase":"Battle"' not in mado("DumpStage").replace(" ", ""):
+            assert time.time() - t < 25, "戦闘が始まらない"
+            if luau("Client", NAGASHITE).startswith("true"):
+                mado("SkipEventScene", na)
+            time.sleep(0.5)
+        while luau("Client", NAGASHITE).startswith("true"):
+            assert time.time() - t < 30, "開始のシーンが片付かない"
+            time.sleep(0.2)
         luau("Server", '_G.qaHeal = true task.spawn(function() while _G.qaHeal do pcall(function() game.ServerStorage.DebugCommand:Invoke("SetHealth", "%s", "max") end) task.wait(0.5) end end) return 1' % na)
         time.sleep(0.6)
         for _ in range(A_.dan):

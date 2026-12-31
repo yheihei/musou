@@ -1352,9 +1352,9 @@ local definitions: { [string]: Haichi } = {
 			eventScene = {
 				Koga3Start = {
 					camera = {
-						-- 西の篝火のそばの 3 人。手前のコンガだけが、南の切り通しを見ている
-						Machi = { x = -31, y = 3.3, z = 826.5, lookX = -43, lookY = 3, lookZ = 829.4 },
-						MachiYoru = { x = -33, y = 3.3, z = 826.9, lookX = -43, lookY = 3.1, lookZ = 829.4 },
+						-- 西の篝火のそばの 3 人。手前のコンガだけが、南の切り通しを見ている。白い服は火の明かりで飛ぶので、篝火から約 24 離して立たせる
+						Machi = { x = -10, y = 3.3, z = 826.5, lookX = -22, lookY = 3, lookZ = 829.4 },
+						MachiYoru = { x = -12, y = 3.3, z = 826.9, lookX = -22, lookY = 3.1, lookZ = 829.4 },
 						-- 切り通しから歩いてくる 2 人
 						Michi = { x = -7, y = 3, z = 854, lookX = 0, lookY = 3, lookZ = 882 },
 						-- 着いた 2 人へ、右から 3 人が駆け寄る

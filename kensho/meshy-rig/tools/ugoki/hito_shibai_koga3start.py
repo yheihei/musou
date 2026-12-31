@@ -14,7 +14,7 @@ PPO, HOHABA = 0.48, 1.0
 # 脚の長さ（スタッド）で割って、1 歩の長さを脚の長さの比にする
 HOBA_GANZI, HOBA_SAKUYA = HOHABA / 1.432, HOHABA / 1.783
 YUKU_PPO, YUKU_HOHABA = 0.46, 1.15  # 一人で先を行く岩爺
-KUBI = dict(hdpitch=29, hdroll=8)
+KUBI = dict(hdpitch=46, hdroll=8)  # カメラが顔より低いので、深めに垂らさないと目が合って見える
 
 NIGIRI = ((0, -0.8, 0.5), (-1, 0, 0))  # 軽く握って下げた手
 HIRAKU = ((0.1, 0.25, 1), (0, 1, -0.2))  # 掌を上へ開いた手

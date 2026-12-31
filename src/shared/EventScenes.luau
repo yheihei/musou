@@ -758,11 +758,11 @@ local definitions: { [string]: EventScene } = {
 		kuroHajime = true,
 		hojo = true,
 		steps = {
-			-- 1. 夕暮れの甲賀の陣。道の先を見続けるコンガと、篝火のそばでうつむく於兎と宇迦
+			-- 1. 夕暮れの甲賀の陣。道の先を見続けるコンガと、篝火の前でうつむく於兎と宇迦
 			{ kind = "Camera", shot = "Machi", fov = 40 },
-			{ kind = "Appear", yakusha = "KariKongaKo", x = -37.5, z = 4.4, muki = -136, sude = true },
-			{ kind = "Appear", yakusha = "KariOtoKo", x = -43, z = 2, muki = -75, sude = true },
-			{ kind = "Appear", yakusha = "KariUkaKo", x = -41.7, z = 2.3, muki = -110, sude = true },
+			{ kind = "Appear", yakusha = "KariKongaKo", x = -16.5, z = 6, muki = -136, sude = true },
+			{ kind = "Appear", yakusha = "KariOtoKo", x = -22, z = 2, muki = -75, sude = true },
+			{ kind = "Appear", yakusha = "KariUkaKo", x = -20.7, z = 2.3, muki = -110, sude = true },
 			{ kind = "Appear", yakusha = "KariGanziKo", x = -1, z = -50, sude = true },
 			{ kind = "Appear", yakusha = "KariSakuyaKo", x = -0.1, z = -51.75, sude = true },
 			-- 岩爺と咲耶は、切り通しの奥で手をつないだ姿にしておく（次のカットの頭で構えから移る所を見せない）
