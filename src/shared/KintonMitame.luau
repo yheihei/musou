@@ -11,7 +11,8 @@
 -- - 刃の面はカメラへ見せる（jikuOf）。切っ先を上へ立て、面を輪の内側の向きからカメラの向きへ寄せる。刃の向きは全部同じ回りにそろえる
 -- - 上下の動きだけで抜き沈めし（ageOf）、打ち上げも真上へ（tobiOf）にして、動く間も切っ先が判定の半径の外へ出ない
 -- - 大きな牛刀（okinaOf）は払う傾きで切っ先の水平の距離が締めの判定の半径になる全長にする（okinaNagasaOf）。回り切るのは締めの判定の時刻
--- - 秒は攻撃の速さ 1 のときの値で、タイムラインと同じ倍率で伸び縮みさせる（yoteiOf の bai）
+-- - 秒は攻撃の速さ 1 のときの値で、タイムラインと同じ倍率で伸び縮みさせる（yoteiOf の bai）。将の型（予備動作と後隙の長さが
+--   操作の奥義と違う。#703）は、最初の輪から締めまでの間の長さから出した倍率（kataBaiOf）を渡す
 
 local ActionState = require("./ActionState")
 local Config = require("./Config")
@@ -100,16 +101,30 @@ function KintonMitame.okinaNagasaOf(radius: number): number
 	return (radius - def.Hankei) / math.cos(math.rad(def.Katamuki))
 end
 
+-- 最初の判定から最後の判定までの秒
+local function aidaOf(timeline: ActionState.Timeline): number
+	local hits = ActionState.hits(timeline)
+	return if #hits > 0 then hits[#hits].at - hits[1].at else 0
+end
+
+-- 将の型のタイムライン timeline の、見た目の秒に掛ける倍率。操作の奥義の、最初の輪から締めまでの秒との比（予備動作と後隙の長さは
+-- 見ない）
+function KintonMitame.kataBaiOf(timeline: ActionState.Timeline): number
+	local base = aidaOf(Config.Ougi.Timelines[KintonMitame.OUGI])
+	local aida = aidaOf(timeline)
+	return if base > 0 and aida > 0 then aida / base else 1
+end
+
 -- タイムライン timeline（攻撃の速さで伸び縮みさせたもの）の見た目の予定。判定の輪が順に並び、一番遅い判定が締めの輪。
--- 輪の形でなければ nil
-function KintonMitame.yoteiOf(timeline: ActionState.Timeline): Yotei?
+-- 輪の形でなければ nil。kimari は秒に掛ける倍率（省くと、操作の奥義の全体の長さとの比）
+function KintonMitame.yoteiOf(timeline: ActionState.Timeline, kimari: number?): Yotei?
 	local hits = ActionState.hits(timeline)
 	local last = hits[#hits]
 	if not last or last.hit.Shape.Kind ~= "Ring" then
 		return nil
 	end
 	local base = ActionState.duration(Config.Ougi.Timelines[KintonMitame.OUGI])
-	local bai = if base > 0 then ActionState.duration(timeline) / base else 1
+	local bai = kimari or if base > 0 then ActionState.duration(timeline) / base else 1
 	local wa: { WaYotei } = {}
 	for index = 1, #hits - 1 do
 		local scheduled = hits[index]

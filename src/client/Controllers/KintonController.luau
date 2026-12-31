@@ -17,6 +17,7 @@
 -- - サーバーは判定の時刻までに行動が変わっていたら判定を出さない。ここも、締めの判定の前に行動が変わったか、体が無くなったか倒れたら、
 --   次の輪と大きな牛刀を出さず、立っている包丁を沈める
 -- - 部品は固定し、当たり判定・接触・空間クエリ（カメラの寄りを含む）・影から外す。同時に出す部品は BuhinJogen までで、超える包丁は出さない
+-- - 将の型の金遁（#703）は、型の描き手（KataEgaku/KanaOni）が hajimeru で始め、止める時に tomeru を呼ぶ。描く仕組みは同じ
 -- - 確かめる用に、workspace の Folder の KintonMitame（自分の画面にだけある）に輪の包丁を Hocho、大きな牛刀を Okina の名前で置き、
 --   包丁の Attribute に、輪（Wa）・根元と切っ先の水平の距離（Moto・Saki）・全長（Nagasa）を、大きな牛刀の Attribute に、締めの判定の半径
 --   （Saki）・全長（Nagasa）・今の切っ先の水平の距離（Ima）を、Folder の Attribute に、始めた奥義の数（Kaisu）・
@@ -27,6 +28,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local ActionState = require(ReplicatedStorage.Shared.ActionState)
 local Characters = require(ReplicatedStorage.Shared.Characters)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
@@ -951,6 +953,34 @@ local function characterIdOf(character: Model, player: Player): string
 	return Characters.DEFAULT_ID
 end
 
+-- 体 character が時刻 hajime（サーバーの時間軸）に始めた、予定 yotei の金遁を描き始める
+local function kaiWoHajimeru(character: Model, hajime: number, yotei: KintonMitame.Yotei): Kai
+	count("Kaisu")
+	-- 溜めの間に、この奥義で出す写しを作っておく
+	local wareKazu = 1
+	for _, wa in yotei.wa do
+		junbiSuru(KataMesh.HOCHO, wa.nagasa, wa.kazu)
+		wareKazu += wa.kazu
+	end
+	junbiSuru(KataMesh.GYUTO, yotei.okina.nagasa, 1)
+	wareJunbiSuru(math.min(wareKazu, WARE_JOGEN))
+	local kai: Kai = {
+		character = character,
+		hajime = hajime,
+		yotei = yotei,
+		tsugi = 1,
+		yameta = false,
+		uchiageta = false,
+		netsu = nil,
+		okina = nil,
+		okinaDeta = false,
+		kirari = 0,
+		hibanaDeta = false,
+	}
+	table.insert(kaiList, kai)
+	return kai
+end
+
 local function shiru(character: Model, player: Player, hajime: number)
 	if character:GetAttribute("Action") ~= "Ougi" then
 		return
@@ -966,28 +996,7 @@ local function shiru(character: Model, player: Player, hajime: number)
 	if not yotei then
 		return
 	end
-	count("Kaisu")
-	-- 溜めの間に、この奥義で出す写しを作っておく
-	local wareKazu = 1
-	for _, wa in yotei.wa do
-		junbiSuru(KataMesh.HOCHO, wa.nagasa, wa.kazu)
-		wareKazu += wa.kazu
-	end
-	junbiSuru(KataMesh.GYUTO, yotei.okina.nagasa, 1)
-	wareJunbiSuru(math.min(wareKazu, WARE_JOGEN))
-	table.insert(kaiList, {
-		character = character,
-		hajime = hajime,
-		yotei = yotei,
-		tsugi = 1,
-		yameta = false,
-		uchiageta = false,
-		netsu = nil,
-		okina = nil,
-		okinaDeta = false,
-		kirari = 0,
-		hibanaDeta = false,
-	})
+	kaiWoHajimeru(character, hajime, yotei)
 end
 
 -- プレイヤーのキャラクターの ActionStartedAt の変化を見る
@@ -1119,6 +1128,20 @@ local function update()
 		wareList = nokori
 	end
 	machiWoSusumeru()
+end
+
+-- 将の体 character が時刻 hajime（サーバーの時間軸）に始めた型 timeline の金遁を描き始める。描けない型なら nil
+function KintonController.hajimeru(character: Model, hajime: number, timeline: ActionState.Timeline): Kai?
+	local yotei = KintonMitame.yoteiOf(timeline, KintonMitame.kataBaiOf(timeline))
+	return if yotei then kaiWoHajimeru(character, hajime, yotei) else nil
+end
+
+-- 将の型が終わった・止まった。締めの判定の前なら、次の輪と大きな牛刀を出さず、立っている包丁を沈める（締めの後なら、そのまま最後まで描く）
+function KintonController.tomeru(kai: Kai)
+	local now = workspace:GetServerTimeNow()
+	if now < kai.hajime + kai.yotei.okina.shime then
+		yameru(kai, now)
+	end
 end
 
 -- 確かめる用に、1 フレームに掛かった秒の最大（ms）を Folder の Attribute の SaidaiMs に書く（重さ。Config.Omosa の Ms と比べる）
