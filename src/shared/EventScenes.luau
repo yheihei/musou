@@ -26,7 +26,7 @@
 -- | Hakobu | 区画の置物（mono。船など）を東へ x・南へ z、time 秒で動かす。kasoku 秒で動き出し、後は同じ速さ（省くと終わりまで速くなり続ける）。time を省くとすぐ移す（#671・#687） | 0 |
 -- | Oto | 効果音 oto（Sounds.luau の名前）を鳴らす。onryo で音量を決める（省くと Config.luau の値）。シーンを終えると止まる（#687） | 0 |
 -- | Kyoku | 曲を time 秒で bai 倍（0〜1）へ絞る。シーンを終えると戻る（#687） | 0 |
--- | Anten | 画面の全面を time 秒で黒へ（暗転。#415）。シーンを終えるまで黒のまま | time |
+-- | Anten | 画面の全面を time 秒で黒へ（暗転。#415）。シーンを終えるまで黒のまま。ake を true にすると、黒から time 秒で明ける（#701） | time |
 --
 -- - 役者の名前は、NPC はキャラクター ID、出撃したプレイヤーは出撃した順に Player1〜Player4（ADR 0006 の目印の名前）
 -- - 位置とカメラの向きは、区画の目印（<区画>.Mejirushi.EventScene.<シーン ID> の Camera と Yakusha）から引く
@@ -110,6 +110,8 @@ export type Step = {
 	-- Oto の効果音の名前と音量
 	oto: string?,
 	onryo: number?,
+	-- Anten で、黒くする代わりに黒から明けるか
+	ake: boolean?,
 	-- Kyoku で曲に掛ける倍率（0〜1）、MeHikari の玉の大きさの倍率
 	bai: number?,
 	-- Narukami の動作
@@ -964,6 +966,9 @@ function EventScenes.check(scene: EventScene): { string }
 				problems,
 				`{where} の話者は、戦闘画面のまま流す会話ではキャラクター ID で書く`
 			)
+		end
+		if step.ake and step.kind ~= "Anten" then
+			table.insert(problems, `{where} の ake は、暗転の手順（Anten）にしか書けない`)
 		end
 		if not table.find(EventScenes.stepKinds, step.kind) then
 			table.insert(problems, `{where} は手順の種類に無い`)

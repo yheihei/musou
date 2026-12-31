@@ -38,7 +38,8 @@
 -- - 芝居の動き（Shibai・Move の mei。#687）は、体の Attribute に動きの名前と手順の時刻を書き、UgokiController が骨へ書く。
 --   始まりは手順の予定の時刻なので、遅れて進めても歩く距離とずれない
 -- - 画角（Camera の fov）・曲の絞り（Kyoku）・効果音（Oto）・カメラのそばの明かり（hojo）は、途中でスキップされても stop で元へ戻す
--- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す
+-- - 暗転の手順（Anten。#415）は、黒帯と同じ画面の全面の黒を time 秒で濃くし、シーンを片付けるまで黒のまま残す。ake を書いた
+--   Anten は、その黒を time 秒で明ける（#701）
 
 local ContentProvider = game:GetService("ContentProvider")
 local ContextActionService = game:GetService("ContextActionService")
@@ -878,11 +879,11 @@ local function execute(playback: Playback, step: EventScenes.Step)
 	elseif step.kind == "Serifu" then
 		say(playback, step)
 	elseif step.kind == "Anten" then
-		-- 全面を time 秒で黒へ（片付けるまで黒のまま。stop で透明へ戻す）
+		-- 全面を time 秒で黒へ（片付けるまで黒のまま。stop で透明へ戻す）。ake なら黒から明ける
 		local view = getLetterbox()
 		view.screen.Enabled = true
 		local info = TweenInfo.new(math.max(step.time or 0, 0), Enum.EasingStyle.Sine, Enum.EasingDirection.In)
-		local tween = TweenService:Create(view.anten, info, { BackgroundTransparency = 0 })
+		local tween = TweenService:Create(view.anten, info, { BackgroundTransparency = if step.ake then 1 else 0 })
 		antenTween = tween
 		tween:Play()
 	elseif step.kind == "Narukami" then
