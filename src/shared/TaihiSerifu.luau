@@ -92,6 +92,8 @@ export type Kumi = {
 	-- 再出撃できる一時退避（Taihi）では、一時退避の行（taihi）を言う（#652）。再出撃しない将の組なら taihi は空でよく、その時は
 	-- 倒れた時にいつでも最終離脱の行を言う
 	ichido: boolean?,
+	-- その上忍が出撃の中で始めて一時退避する時だけ言う文（#703 の金鬼）。省くと、始めから候補（taihi）の中から選ぶ
+	hajime: Line?,
 }
 
 export type Kikkake = "Taihi" | "Saigo"
@@ -365,6 +367,13 @@ local KUMI: { [string]: Kumi } = {
 		shibori = true,
 		ichido = true,
 	},
+	-- 甲賀3 の金鬼（#703）。八の砦から何度でも戻る。面が外れた始めの 1 回だけ親 #690 の表の文で、次からは同じ人柄の短い 1 本
+	KanaOni = {
+		taihi = { { id = "TaihiKanaOni2", hyojo = "Odoroki" } },
+		saigo = { { id = "SaigoKanaOni1", hyojo = "Kumon" } },
+		hajime = { id = "TaihiKanaOni1", hyojo = "Odoroki" },
+		shibori = true,
+	},
 	-- 甲賀1 の味方の将（#590。ステージの組 STAGE_KUMI_OF で引く）。伊賀3 の敵将の組（Oto・Uka・Konga）は不本意に戦う文なので替える。
 	-- 1 行ずつなので絞った組。再出撃する将だが、戻れるとは限らない時（予備兵なし）にも選ぶ文なので、戻るとは約束しない
 	OtoKoga1 = {
@@ -497,6 +506,8 @@ local KUMI_OF: { [string]: string } = {
 	KariKuon = "Kuon",
 	-- 甲賀1 のゴコウ（#590）。狐白（KariKohakuKo）は人物で引く。分身（KariKohakuBun）はステージで黙らせる（Stages.luau の mugon）
 	KariGoko = "Goko",
+	-- 甲賀3 の金鬼（#703）。人物の ID は操作キャラクターの金鬼
+	KanaOni = "KanaOni",
 }
 
 -- ステージ ID から引く、そのステージだけ人物の組を替える表（人物の ID → 組の名前。#252 の do 2。12/03 17:10 の PM判断
@@ -552,6 +563,9 @@ local SAIGO_IDS: { [string]: boolean } = {}
 for _, kumi in KUMI do
 	for _, line in kumi.taihi do
 		TAIHI_IDS[line.id] = true
+	end
+	if kumi.hajime then
+		TAIHI_IDS[kumi.hajime.id] = true
 	end
 	for _, line in kumi.saigo do
 		SAIGO_IDS[line.id] = true
@@ -669,7 +683,12 @@ function TaihiSerifu.erabu(
 			end
 		end
 	end
-	local line = pick(lines, state.hanashiMae[characterId], state.kumiMae[kumiName], rand)
+	local hajime = kumi.hajime
+	local line = if hajime
+			and state.hanashiMae[characterId] == nil
+			and not (ima == "Fuka" and hajime.modoru)
+		then hajime
+		else pick(lines, state.hanashiMae[characterId], state.kumiMae[kumiName], rand)
 	state.hanashiMae[characterId] = line.id
 	state.kumiMae[kumiName] = line.id
 	return line
@@ -918,7 +937,7 @@ function TaihiSerifu.check(): { string }
 		if fukaKazu < fukaMin then
 			table.insert(problems, `組 {name} の予備兵なしで選べる文が{fukaMin}本より少ない`)
 		end
-		for _, list in { kumi.taihi, kumi.saigo } do
+		for _, list in { kumi.taihi, kumi.saigo, { kumi.hajime } } do
 			for _, line in list do
 				if not Serifu.textOf(line.id) then
 					table.insert(problems, `組 {name} の {line.id} の文が Serifu.luau に無い`)

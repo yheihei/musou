@@ -1126,6 +1126,22 @@ local gyo: { { string } } = {
 		"ぐぬぬ…今日のところは、勘弁してやるのじゃ…",
 		"Grr... I shall let you off for today, I suppose...",
 	},
+	-- 甲賀3 の金鬼（#703）
+	{
+		"Serifu.TaihiKanaOni1",
+		"お、お面が…！ み、見ないでください…！",
+		"M-my mask...! P-please, don't look...!",
+	},
+	{
+		"Serifu.TaihiKanaOni2",
+		"ま、また外れて…！ もう、顔から火が出そうです…！",
+		"I-it came off again...! My face is about to catch fire...!",
+	},
+	{
+		"Serifu.SaigoKanaOni1",
+		"フゥゥ…。私の刃、まだまだでした…。一から、打ち直します…",
+		"Hnnngh... My blade still wasn't good enough... I'll forge it anew, from scratch...",
+	},
 	-- 甲賀1 のゴコウと、味方の於兎・宇迦・コンガ（#590）
 	{
 		"Serifu.TaihiGoko1",
