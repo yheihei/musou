@@ -31,6 +31,8 @@ local MEN = "Men"
 local ME_ICHI_MEN = Vector3.new(0, -0.11, -0.04)
 local ME_ICHI = Vector3.new(0, 0.5, -0.62)
 local ME_YOKO = 0.31
+-- 人物（キャラクター ID）ごとの目の位置（Config.luau の EventSceneDogu 節の MeIchi）。書いた目だけを光らせる。書いていない人物は上の両目
+local ME_HITO = Config.EventSceneDogu.MeIchi
 -- 目の光が周りを照らす距離（スタッド）と明るさ。そばの人まで染めない
 local ME_HANI = 1.6
 local ME_AKARUSA = 1
@@ -129,8 +131,23 @@ function YakushaShigusa.okiru(model: Model, taore: Taore, home: CFrame, time: nu
 	return tween
 end
 
--- 体 model の両目を time 秒だけ赤く光らせる。光は parent の下に置く。bai は玉の大きさの倍率（省くと 1。顔の寄りでは小さくする）。
--- 止める関数を返す
+-- 体 model の光らせる目の位置。面を着けた体は面から、着けていない体は頭の骨から見る
+local function meIchiOf(model: Model, men: BasePart?): { Vector3 }
+	local characterId = model:GetAttribute("CharacterId")
+	local hito = if not men and type(characterId) == "string" then ME_HITO[characterId] else nil
+	if hito then
+		local list = {}
+		for _, me in hito do
+			table.insert(list, Vector3.new(me[1], me[2], me[3]))
+		end
+		return list
+	end
+	local ichi = if men then ME_ICHI_MEN else ME_ICHI
+	return { ichi - Vector3.new(ME_YOKO, 0, 0), ichi + Vector3.new(ME_YOKO, 0, 0) }
+end
+
+-- 体 model の両目（人物ごとの位置があれば、その目）を time 秒だけ赤く光らせる。光は parent の下に置く。
+-- bai は玉の大きさの倍率（省くと 1。顔の寄りでは小さくする）。止める関数を返す
 function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number, bai: number?): () -> ()
 	local size = ME_SIZE * (bai or 1)
 	local atama = boneOf(model, "Head")
@@ -139,9 +156,9 @@ function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number, b
 	end
 	local buhin = model:FindFirstChild(MEN, true)
 	local men = if buhin and buhin:IsA("BasePart") then buhin else nil
-	local ichi = if men then ME_ICHI_MEN else ME_ICHI
+	local ichi = meIchiOf(model, men)
 	local tama: { Part } = {}
-	for _ = 1, 2 do
+	for _ = 1, #ichi do
 		local part = Instance.new("Part")
 		part.Name = "MeHikari"
 		part.Shape = Enum.PartType.Ball
@@ -182,9 +199,8 @@ function YakushaShigusa.meHikari(model: Model, parent: Instance, time: number, b
 		local myaku = 1 + 0.25 * math.sin(2 * math.pi * ME_MYAKU * t) ^ 2
 		local sekai = if men then men.CFrame else atama.TransformedWorldCFrame
 		for index, part in tama do
-			local yoko = if index == 1 then -ME_YOKO else ME_YOKO
 			part.Size = Vector3.one * math.max(size * tsuyosa * myaku, 0.05)
-			part.CFrame = sekai * CFrame.new(ichi + Vector3.new(yoko, 0, 0))
+			part.CFrame = sekai * CFrame.new(ichi[index])
 			local light = part:FindFirstChildOfClass("PointLight")
 			if light then
 				light.Brightness = ME_AKARUSA * tsuyosa * myaku

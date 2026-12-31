@@ -1672,6 +1672,7 @@ export type EventSceneDoguSection = {
 		Kontorasuto: number,
 	},
 	Kyoku: { Modoshi: number },
+	MeIchi: { [string]: { { number } } },
 }
 
 -- 戦闘中に橋が落ちる段の効果（#666。HashiOchi.luau・HashiService・HashiOchiController）
@@ -13001,6 +13002,12 @@ local Config: Config = {
 		},
 		-- 絞った曲を、シーンの後に戻す秒（手順 Kyoku。#687）
 		Kyoku = { Modoshi = 0.8 },
+		-- 目の光（手順 MeHikari）の、人物（キャラクター ID）ごとの目の位置（#701）。頭の骨から見て右・上・後ろへのスタッド（前は負）で、
+		-- 光らせる目だけを書く。書いていない人物は、両目を YakushaShigusa.luau の決まった位置で光らせる。
+		-- 岩爺の体の左の目は眼帯なので、右の目だけ。位置は体のモデルと貼り絵の瞳から計算した
+		MeIchi = {
+			KariGanziKo = { { 0.29, 0.67, -0.67 } },
+		},
 	},
 
 	-- 見せ場の間、サーバーの戦場を止める（#680。本人 2026-12-27。SentoTomari）。止める秒は見せ場の側が渡し（橋の爆破は HashiOchi 節の
