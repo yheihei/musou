@@ -7,6 +7,7 @@
 --   一気に倒れた将に、出す途中の様子が残らない
 -- - 代償（型の欄 Daisho）: 判定の終わり（乱舞の無敵が解ける時）に、最大体力の Daisho の割合を失う。1 は残す（daishoNoAto）
 -- - 順に出る予兆（判定の欄 YochoMae）: 判定ごとに、最初に当たる時刻の YochoMae 秒前から、最後に当たる時刻まで描く（yochoOf）
+-- - 1 人に 1 回の当たり（判定の欄 HitoriIchido。#703）: 書いた判定どうしは、1 回の型で同じ相手に 1 回だけ当てる（hajimeteKa）
 -- - 続けて置く当たり（型の欄 Oki の Kind が Ashimoto）の決まりは KataOki.luau
 
 local Config = require("./Config")
@@ -38,6 +39,16 @@ function KataOugi.yochoOf(times: { number }, mae: number): (number?, number?)
 		owari = math.max(owari, at)
 	end
 	return math.max(hajime - mae, 0), owari
+end
+
+-- 1 人に 1 回の当たりが相手 aite の形に入った時、当ててよいか。sumi は 1 回の型ごとの、もう決めた相手の表で、初めてなら覚えて
+-- true を返す
+function KataOugi.hajimeteKa<K>(sumi: { [K]: boolean }, aite: K): boolean
+	if sumi[aite] then
+		return false
+	end
+	sumi[aite] = true
+	return true
 end
 
 return KataOugi

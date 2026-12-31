@@ -48,3 +48,14 @@ test(
 		expect(KataOugi.yochoOf({}, 1)).toBe(nil)
 	end
 )
+
+test(
+	"1 人に 1 回の当たりは、同じ型の 2 つ目を当てず、別の相手と次の型には当てる",
+	function()
+		local sumi: { [string]: boolean } = {}
+		expect(KataOugi.hajimeteKa(sumi, "A")).toBe(true)
+		expect(KataOugi.hajimeteKa(sumi, "A")).toBe(false)
+		expect(KataOugi.hajimeteKa(sumi, "B")).toBe(true)
+		expect(KataOugi.hajimeteKa({}, "A")).toBe(true)
+	end
+)

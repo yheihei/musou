@@ -263,6 +263,10 @@ export type HitDef = {
 	-- 描く（KataOugi.yochoOf）。避けるための秒なので、攻撃の速さ・型の速さで割らない。型の YochoNokoru で薄くもしない。省くと、
 	-- 今までどおり型の始めから予備動作の終わりまで。上忍・首領の個体の型だけが読む（付いてくる人物の型は、書いても一度に描く）
 	YochoMae: number?,
+	-- true を書いた判定どうしは、1 回の型で同じ相手に 1 回だけ当てる（#703。隣り合う輪の境目に立つ人へ、体の幅で 2 つ当たるのを
+	-- 防ぐ）。形に入った時に決め、ガード・無敵で効かなくても 2 つ目は当てない（衝撃波 Nami と同じ）。省くと判定ごとに当てる。
+	-- 上忍・首領の個体の型だけが読む（KataOugi.hajimeteKa）
+	HitoriIchido: boolean?,
 }
 
 -- 同心円の衝撃波の見た目。Haba は Mitame の輪を描く幅（波の先がその幅の真ん中に来た時に描く）。判定には関係しない
@@ -4946,6 +4950,7 @@ local function kintonNoWa(uchi: number, soto: number, okure: number): HitDef
 		Tsuranuku = true,
 		Knockback = 4,
 		YochoMae = 0.8,
+		HitoriIchido = true,
 	}
 end
 
@@ -16517,8 +16522,8 @@ local Config: Config = {
 				-- 金遁。操作の金鬼の奥義（Ougi 節の Kinton）と同じ輪の広がりと締めのなぎ払いで、見た目も同じ描き手（KintonController）が
 				-- 描く。敵将だけ、溜めの前に構えを 1.4 秒足して予備動作を 2 秒にする。外の円（26）は予備動作の始めから、内の輪は 1 つずつ
 				-- 当たる 0.8 秒前から予兆を出す。兵站切断で遅くても、反応に 0.5 秒かけて真ん中から外へ歩いて出られる秒（#703 の計算は
-				-- docs/sekkei-memo/sho.md）。判定の終わりまで無敵。後隙 2 秒が反撃の機会。輪は 1 人に 1 つしか当たらないので、締めと
-				-- 合わせた威力をアウンの巨人の一撃とそろえる
+				-- docs/sekkei-memo/sho.md）。判定の終わりまで無敵。後隙 2 秒が反撃の機会。輪は 1 人に 1 つしか当てない
+				-- （HitoriIchido。境目に立っても同じ）ので、締めと合わせた威力をアウンの巨人の一撃とそろえる
 				KanaOniKinton = {
 					Tosoku = true,
 					Enshutsu = {

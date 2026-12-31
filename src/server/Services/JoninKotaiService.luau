@@ -404,6 +404,8 @@ type Run = {
 	-- 順に出る予兆（判定の YochoMae。#693）のうち、もう出した物。判定の番号 → 消す時刻（型を出し始めてからの秒）と範囲の部品
 	-- （部品は areas にも入れ、向き直り・消すのは一緒に扱う）
 	jun: { [number]: { made: number, parts: { BasePart } } }?,
+	-- 1 人に 1 回の当たり（判定の HitoriIchido。#703）を、この型でもう決めた相手。その欄のある判定が当たるまで nil
+	ichidoSumi: { [Instance]: boolean }?,
 	-- 体力で出した型か（#693。判定の終わりまで飛ばされ直さない）
 	tairyoku: boolean?,
 	-- 途中でやめたか（cancelRun。遅れて届く代償と「出した」の印を捨てる。#693）
@@ -2538,6 +2540,13 @@ local function fireHit(kotai: Kotai, run: Run, hit: Config.HitDef, aite: Aite)
 		mitooshiOf(kotai.gun)
 	)
 	for _, target in Hitbox.query(shape, origin, koho) do
+		if hit.HitoriIchido then
+			local sumi = run.ichidoSumi or {}
+			run.ichidoSumi = sumi
+			if not require(ReplicatedStorage.Shared.KataOugi).hajimeteKa(sumi, target.ref) then
+				continue
+			end
+		end
 		if target.delay > 0 then
 			-- 届くまでに体が使い回されたら（下忍の個体を部隊へ戻し、同じ体を別の場所に出し直していたら）当てない
 			local use = EnemyService.useOf(target.ref)
