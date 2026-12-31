@@ -22,7 +22,7 @@ local HIRAKI = 4
 local HIKARI = Color3.fromRGB(255, 226, 160)
 
 local function hajime(dogu: Dogu, bamen: Bamen)
-	local list: { { kushi: OchiruMono.Kushi, at: number, yoko: number, hikatta: boolean } } = {}
+	local list: { { kushi: OchiruMono.Kushi, at: number, yoko: number, hikatta: boolean, kieta: boolean } } = {}
 	-- 1 本目の影までの秒（Oki の Delay）は表の秒なので、型の速さで縮んだ分を Active の比で合わせる（bamen.kata の注意）
 	local oki = bamen.kata.Oki
 	local okure = if oki then oki.Delay or 0 else 0
@@ -38,17 +38,20 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 					at = at,
 					yoko = (ban - (KAZU + 1) / 2) * HIRAKI,
 					hikatta = false,
+					kieta = false,
 				}
 			end
 		end
 		for _, item in list do
 			local u = (t - item.at) / BYO
-			if u < 0 or u > 1.2 then
+			if u < 0 or item.kieta then
 				continue
 			end
+			-- 上がりきった後も 1 度は描いて、透明にしてから止める（コマが飛んでも空に残さない）
+			item.kieta = u >= 1
 			local agari = 1 - (1 - math.clamp(u, 0, 1)) ^ 2
 			local moto = CFrame.new(root.Position.X, ashimoto + HAJIME, root.Position.Z) * root.CFrame.Rotation
-			if not item.hikatta then
+			if not item.hikatta and not item.kieta then
 				item.hikatta = true
 				dogu.chirasu(moto.Position, dogu.KIRAMEKI, HIKARI, 6, 0.9, 12)
 			end

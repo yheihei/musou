@@ -60,6 +60,7 @@ type Hana = {
 	tsuru: KataKazari.Obi?,
 	toumei: number,
 	saita: boolean,
+	kieta: boolean,
 }
 
 -- 受け持つ判定（中の空いていない輪）の花の並び。咲く順
@@ -86,6 +87,7 @@ local function hanaOf(bamen: Bamen): { Hana }
 			tsuru = nil,
 			toumei = 1,
 			saita = false,
+			kieta = false,
 		})
 	end
 	table.sort(list, function(a: Hana, b: Hana)
@@ -223,10 +225,11 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 		end
 		for _, hana in list do
 			local dai = hana.dai
-			local owari = hana.at + SAITA + SHIBOMU
-			if not dai or t < hana.deru or t > owari + 0.1 then
+			if not dai or t < hana.deru or hana.kieta then
 				continue
 			end
+			-- しぼみきった後も 1 度は描いて、透明にしてから止める（コマが飛んでも地面に残さない）
+			hana.kieta = t >= hana.at + SAITA + SHIBOMU
 			local ichi = hana.ichi
 			if not ichi then
 				local koko = ichiOf(hana)
@@ -267,7 +270,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 				kaku(hana, 0.1 * hikari, (1 - (1 - sodachi) ^ 2) * furue, math.max(toumei, temae), 0.2 + 0.6 * hikari)
 				continue
 			end
-			if not hana.saita then
+			if not hana.saita and not hana.kieta then
 				hana.saita = true
 				chiru.deru(ichi + Vector3.new(0, 0.8, 0), hana.hankei / 3.6)
 			end
