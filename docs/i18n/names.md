@@ -468,3 +468,39 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariYui.Initial` | ミニマップの頭文字 | 結 | Y | なし | `src/shared/Characters.luau:454` | 訳案 | 上と同じ、Yui の頭の1字 |
 | `Character.KariAnne.Initial` | ミニマップの頭文字 | 餡 | A | なし | `src/shared/Characters.luau:465` | 訳案 | 上と同じ、Anne の頭の1字 |
 | `Character.KariShion.Initial` | ミニマップの頭文字 | 紫 | S | なし | `src/shared/Characters.luau:477` | 訳案 | 上と同じ、Shion の頭の1字 |
+
+## 甲賀3（開発確認用）
+
+甲賀3「望まぬ進軍」（`Koga3`。#694）のステージ・拠点・名の無い将の名前。英語の正は `src/shared/MojiHyoNames.luau`。
+敵の令・結・餡音・紫苑・金鬼と、味方の岩爺・於兎・宇迦・コンガの英語は、ほかのステージと同じ。件数の表には数えていない。
+
+| キー | 場所 | 日本語 | 英訳案 | 差し込み | 出典 | 状態 | 備考 |
+|---|---|---|---|---|---|---|---|
+| `Stage.Koga3.Name` | ステージの名前 | 望まぬ進軍 | Unwilling March | なし | `src/shared/Stages.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.KogaJin.Name` | 拠点の名前 | 甲賀の本陣 | Koga Main Camp | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.NishiBayashi.Name` | 拠点の名前 | 西の林 | West Woods | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.MaeJin.Name` | 拠点の名前 | 前の陣 | Forward Camp | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.HigashiNo.Name` | 拠点の名前 | 東の野 | East Field | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.NishiBan.Name` | 拠点の名前 | 西の番所 | West Guardhouse | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.Toride1.Name` | 拠点の名前 | 一の砦 | Fort 1 | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.HigashiBan.Name` | 拠点の名前 | 東の番所 | East Guardhouse | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.Toride3.Name` | 拠点の名前 | 三の砦 | Fort 3 | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.NakaToride.Name` | 拠点の名前 | 中の砦 | Center Fort | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.Toride4.Name` | 拠点の名前 | 四の砦 | Fort 4 | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.Toride8.Name` | 拠点の名前 | 八の砦 | Fort 8 | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.Toride5.Name` | 拠点の名前 | 五の砦 | Fort 5 | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.Toride6.Name` | 拠点の名前 | 六の砦 | Fort 6 | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Kyoten.Koga3.Toride7.Name` | 拠点の名前 | 七の砦 | Fort 7 | なし | `src/shared/Haichi.luau` の `Koga3` | 訳案 |  |
+| `Character.KariIgaNishi.Name` | キャラクターの名前 | 西林頭 | West Woods Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariIgaMae.Name` | キャラクターの名前 | 前陣頭 | Forward Camp Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariIgaHigashi.Name` | キャラクターの名前 | 東野頭 | East Field Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariIgaOte.Name` | キャラクターの名前 | 大手頭 | Fort 1 Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariIgaGo.Name` | キャラクターの名前 | 五砦頭 | Fort 5 Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariIgaRoku.Name` | キャラクターの名前 | 六砦頭 | Fort 6 Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariIgaHi1.Name` | キャラクターの名前 | 櫓番頭 | Watchtower Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariIgaHi2.Name` | キャラクターの名前 | 二重番頭 | Turret Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariIgaHi3.Name` | キャラクターの名前 | 長屋番頭 | Longhouse Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
+| `Character.KariHayateTai1.Name`〜`KariHayateTai6.Name` | キャラクターの名前 | ハヤテ隊 | Hayate's Vanguard | なし | `src/shared/Characters.luau` | 訳案 | 6 人とも同じ名 |
+| `Character.KaseiIga1.Name` | キャラクターの名前 | 一番加勢頭 | Reinforcing Leader 1 | なし | `src/shared/Characters.luau` | 訳案 | 2 人以上の出撃の加勢 |
+| `Character.KaseiIga2.Name` | キャラクターの名前 | 二番加勢頭 | Reinforcing Leader 2 | なし | `src/shared/Characters.luau` | 訳案 | 2 人以上の出撃の加勢 |
+| `Character.KaseiIga3.Name` | キャラクターの名前 | 三番加勢頭 | Reinforcing Leader 3 | なし | `src/shared/Characters.luau` | 訳案 | 2 人以上の出撃の加勢 |

@@ -1037,6 +1037,21 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | `Dankai.Iga4Inori.SakuSeiko` | 最後の祈りの成功 | 雨で鉄砲が止まる | Rain stops their guns | 訳案 |
 | `Dankai.Iga4Inori.SakuShippai` | 最後の祈りの失敗 | 雨は来ず、鉄砲が三段撃ちに | No rain: three-rank volleys | 訳案 |
 
+### 段階の目標（甲賀3）
+
+甲賀3「望まぬ進軍」（`Dankai.luau` の `Koga3`）の段階の目標 7 行（#694）。キーと出し方は上の「段階の目標（伊賀2）」と同じ。日本語は親 Issue #690 の段の表の文。
+英語の表示は Studio の画面ではまだ確かめていない。
+
+| ID | 出る時 | 日本語 | 英訳案 | 状態 | 備考 |
+|---|---|---|---|---|---|
+| `Serifu.DankaiKoga3SotoJin` | 目標の行と知らせの並びの今の段の目標（出撃の直後） | 城の外の陣を落とせ！ | Take the camps outside! | 訳案 |  |
+| `Serifu.DankaiKoga3Shinobi` | 目標の行と知らせの並びの今の段の目標（外の陣を 3 つ落とした後） | 忍び込んで、三つの門を開けろ！ | Sneak in and open three gates! | 訳案 |  |
+| `Serifu.DankaiKoga3Sannomaru` | 目標の行と知らせの並びの今の段の目標（番所 2 つと一の砦を落とした後） | 三つの砦を落とせ！ | Take the three forts! | 訳案 |  |
+| `Serifu.DankaiKoga3Kakei` | 目標の行と知らせの並びの今の段の目標（三つの砦を落とした後） | 城に火をかけろ！ | Set the castle on fire! | 訳案 |  |
+| `Serifu.DankaiKoga3Ninomaru` | 目標の行と知らせの並びの今の段の目標（3 か所に火がついた後） | 奥の門を開け！ | Open the inner gate! | 訳案 |  |
+| `Serifu.DankaiKoga3Honmaru` | 目標の行と知らせの並びの今の段の目標（八の砦か五の砦を落とした後） | 本丸へ攻め込め！ | Storm the inner keep! | 訳案 |  |
+| `Serifu.DankaiKoga3Rei` | 目標の行と知らせの並びの今の段の目標（七の砦に着いた後） | 令を倒せ！ | Defeat Rei! | 訳案 |  |
+
 ### 窮地の知らせと目標（伊賀3）
 
 #339（本人の依頼 2026-12-05「罠が発動 -> 味方将を救え -> 救えないと士気が下がる」）から、味方の将が伏兵に囲まれる罠（窮地。`Dankai.luau` の段の表の `kyuchi`。伊賀3 の 2 段の令と紫苑）の知らせと目標を出す。

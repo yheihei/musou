@@ -985,17 +985,17 @@ local definitions: { [string]: Teigi } = {
 						gun = "Tekigun",
 						kyoten = "NishiBayashi",
 						joninNokosu = true,
-						okure = 12,
+						okure = 22,
 					},
-					{ shurui = "Shutsugen", butai = { "TekiHayate1" }, okure = 12 },
-					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "HigashiNo", joninNokosu = true, okure = 20 },
-					{ shurui = "Shutsugen", butai = { "TekiHayate2" }, okure = 20 },
-					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "MaeJin", joninNokosu = true, okure = 28 },
-					{ shurui = "Shutsugen", butai = { "TekiHayate3" }, okure = 28 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate1" }, okure = 22 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "HigashiNo", joninNokosu = true, okure = 30 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate2" }, okure = 30 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "MaeJin", joninNokosu = true, okure = 38 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate3" }, okure = 38 },
 				},
 			},
-			-- 6a 本丸: 誰かが七の砦に着く → 番所 2 つと一の砦が伊賀へ戻る。遅れは、5 段の最後の 28 秒より後になる秒（5 段が済んでから七の砦
-			-- まで 5 秒はかかる）。ここから再出撃は中の砦で、本陣は落ちない
+			-- 6a 本丸: 誰かが七の砦に着く → 番所 2 つと一の砦が伊賀へ戻る。遅れは、5 段の最後の 38 秒より後になる秒（5 段が済んでから七の砦
+			-- まで 3.7 秒はかかる）。ここから再出撃は中の砦で、本陣は落ちない
 			{
 				id = "Honmaru",
 				mokuhyo = "DankaiKoga3Honmaru",
@@ -1006,12 +1006,12 @@ local definitions: { [string]: Teigi } = {
 				koka = {
 					-- 火をつける所で生き残った隊が、八・五の砦へ引く
 					{ shurui = "Ugokidasu", butai = { "TekiHi1", "TekiHi2", "TekiHi3" } },
-					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "NishiBan", joninNokosu = true, okure = 26 },
-					{ shurui = "Shutsugen", butai = { "TekiHayate4" }, okure = 26 },
-					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "HigashiBan", joninNokosu = true, okure = 34 },
-					{ shurui = "Shutsugen", butai = { "TekiHayate5" }, okure = 34 },
-					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "Toride1", joninNokosu = true, okure = 42 },
-					{ shurui = "Shutsugen", butai = { "TekiHayate6" }, okure = 42 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "NishiBan", joninNokosu = true, okure = 36 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate4" }, okure = 36 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "HigashiBan", joninNokosu = true, okure = 44 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate5" }, okure = 44 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "Toride1", joninNokosu = true, okure = 52 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate6" }, okure = 52 },
 				},
 			},
 			-- 6b 令: 令を倒せば勝ち
