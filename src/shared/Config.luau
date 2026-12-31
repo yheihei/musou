@@ -4327,6 +4327,7 @@ export type TaigunShurui = {
 	Taimatsu: number,
 	Tsuchikemuri: boolean,
 	Futosa: number,
+	TaimatsuBai: number?,
 }
 
 export type TaigunSection = {
@@ -4347,6 +4348,7 @@ export type TaigunSection = {
 		NunoTakasa: number,
 		NunoHaba: number,
 		Iro: { { number } },
+		IroKumi: { [string]: { { number } } },
 		Yure: number,
 		YureByo: number,
 	},
@@ -22459,7 +22461,8 @@ local Config: Config = {
 	-- 遠くに見える敵の大軍（#675。列の表と計算は Taigun.luau、描くのは TaigunController）。見た目だけで、当たりも影も無い
 	Taigun = {
 		-- 体が列の正面へこの距離より近い間と、列の裏へ回った間は出さない（スタッド。本当の隊と見間違えない遠さ）。Yoyu は、
-		-- 出し直すまでに余分に離れる距離。Tooi より遠い列も出さない
+		-- 出し直すまでに余分に離れる距離。Tooi より遠い列も出さない（列の欄 tooi で列ごとに変える）。イベントシーンの間は、体の
+		-- 代わりにカメラから測る（#692）
 		Chikai = 90,
 		Yoyu = 12,
 		Tooi = 800,
@@ -22470,23 +22473,31 @@ local Config: Config = {
 		FadeByo = 2.5,
 		Koma = 10,
 		-- 列の種類。Mure は群れの帯の数、Yari は 1 人あたりの槍の数、Hata は旗、Taimatsu は松明の数、Futosa は兵と旗の布の
-		-- 大きさの倍率。Oku は谷の奥の遠い列、Jin は陣、One は尾根の上（空を背にする。帯は無い）
+		-- 大きさの倍率、TaimatsuBai は松明の大きさの倍率（省くと 1）。Oku は谷の奥の遠い列、Jin は陣、One は尾根の上（空を背に
+		-- する。帯は無い）、Yama は夜の山に並ぶ灯（#692。約 1000〜1300 先から見る。縦 1080 の画で 1 スタッドが約 0.6 画素なので、
+		-- 灯を 5 倍にして約 3 × 5 画素で写す。灯どうしがつながらないよう、列の幅は 300 以上にする）
 		Shurui = {
 			Oku = { Mure = 2, Yari = 0, Hata = 4, Taimatsu = 1, Tsuchikemuri = true, Futosa = 1.5 },
 			Jin = { Mure = 3, Yari = 0.5, Hata = 5, Taimatsu = 2, Tsuchikemuri = true, Futosa = 1 },
 			One = { Mure = 0, Yari = 0.5, Hata = 3, Taimatsu = 0, Tsuchikemuri = false, Futosa = 1 },
+			Yama = { Mure = 0, Yari = 0, Hata = 2, Taimatsu = 30, Tsuchikemuri = false, Futosa = 1.5, TaimatsuBai = 5 },
 		},
 		-- 逆光で黒く沈む色。高さは地面から（スタッド）
 		Mure = { Takasa = 3.7, Oku = 5, Iro = { 30, 21, 21 } },
 		Hei = { Takasa = 5.2, Haba = 2.1, Iro = { 38, 26, 24 } },
 		Yari = { Takasa = 9.5, Haba = 0.28, Iro = { 28, 21, 20 } },
-		-- Yure は布の振れ（度）、YureByo は 1 往復の秒
+		-- Yure は布の振れ（度）、YureByo は 1 往復の秒。IroKumi は軍ごとの布の色の組（列の欄 iro で選ぶ。省いた列は Iro。#692）。
+		-- 伊賀の紺と風魔の紫は、夜に離れて見ても見分けが付くよう、クランの色（Colors.Clan）より明るく離した仮の値
 		Hata = {
 			Takasa = 12,
 			Sao = 0.32,
 			NunoTakasa = 5.4,
 			NunoHaba = 2.2,
 			Iro = { { 84, 24, 28 }, { 72, 20, 26 } },
+			IroKumi = {
+				Iga = { { 54, 74, 136 }, { 46, 63, 118 } },
+				Fuma = { { 132, 54, 146 }, { 114, 46, 128 } },
+			},
 			Yure = 16,
 			YureByo = 2.6,
 		},

@@ -3,10 +3,14 @@
 -- TaigunController（この画面にだけ）、形と色と数の上限は Config.luau の Taigun 節。
 --
 -- - 列の表は hyo にステージ ID ごとに書く。段が進むたびに列を足し、大軍が寄せて来るように見せる
--- - 行 1 つが列 1 つ。x・z は区画の床の真ん中から（配置の拠点と同じ向き）、高さは描く時に地形へ下ろした線で決める
+-- - 行 1 つが列 1 つ。x・z は区画の床の真ん中から（配置の拠点と同じ向き）、高さは描く時に地形へ下ろした線で決める（欄 jimen が
+--   あればその高さ）
 -- - dan はその列が出る段、owari は消える段（省くと、最後まで）。段の並び（Dankai.luau）に無い dan の列は出さず、検査でも
 --   落とさない（段より先に書ける）
--- - 近寄ると本当の隊でないと分かるので、体が列の正面へ Config.Taigun.Chikai より近い間は出さない（みえるか）
+-- - 近寄ると本当の隊でないと分かるので、体が列の正面へ Config.Taigun.Chikai より近い間は出さない（mieruKa）
+-- - scene を書いた列は、その ID のイベントシーンの間も出す（#692）。シーンの間は段を見ず（決着の後は段の Attribute が空）、
+--   距離と向きはカメラから測る。dan を省いて scene だけを書くと、そのシーンの間だけ出る（勝った後だけの列）
+-- - いつ・どこから見て選ぶか（bamenOf・dasuOf）と、旗の色（nunoIroOf）もここで決める。TaigunController は描くだけ
 
 local Config = require("./Config")
 local Dankai = require("./Dankai")
@@ -15,8 +19,11 @@ local Taigun = {}
 
 export type Retsu = {
 	id: string,
-	dan: string,
+	-- 出る段と消える段。dan を省いた列は、戦いの間は出ない
+	dan: string?,
 	owari: string?,
+	-- この ID のイベントシーンの間も出す（#692）。省くと、シーンの間は消える
+	scene: string?,
 	x: number,
 	z: number,
 	-- 列の横の幅（スタッド）
@@ -27,6 +34,26 @@ export type Retsu = {
 	shurui: string,
 	-- 列の正面の向き（度。0 が南 +z、90 が東 +x）。省くと 0
 	muki: number?,
+	-- 旗の色の組（Config.Taigun.Hata.IroKumi の名前。#692）。省くと Config.Taigun.Hata.Iro
+	iro: string?,
+	-- 見える遠さ（スタッド。#692）。省くと Config.Taigun.Tooi
+	tooi: number?,
+	-- 地面の高さ（スタッド。区画の床の上の面から。#692）。列の yoko の負の端（muki が 0 なら西の端、180 なら東の端）から正の端
+	-- まで等間隔に並べ、間はまっすぐつなぐ。書いた列は地形へ線を下ろさない。体から 1024 より遠い地形は、端末に読み込まれて
+	-- いるとは限らないので、それより遠くから見せる列に書く。省くと、地形へ線を下ろして決める
+	jimen: { number }?,
+}
+
+-- 列を選ぶ場面（#692）。Sento は戦闘と決着（段で選び、体から見る）、Shiin は列のあるイベントシーン（シーンの ID で選び、
+-- カメラから見る）
+export type Bamen = "Sento" | "Shiin"
+
+-- 見る所。x・z は区画の床の真ん中から。カメラから見る時は、向き（LookVector の x・z）と、画の左右の端の傾き yokoTan
+-- （横の画角の半分の tan）を添える
+export type Me = {
+	x: number,
+	z: number,
+	kamera: { mukiX: number, mukiZ: number, yokoTan: number }?,
 }
 
 -- 列の中の部品 1 つ。yoko は列の横（正面から見て左右）、mae は正面の側へのずれ、shita・ue は地面からの下の端と上の端、
@@ -132,6 +159,24 @@ function Taigun.danBangoOf(stageId: string): { [string]: number }
 	return bango
 end
 
+-- 今の段 ima（workspace の Attribute の値）の番号。読めない間と、段が全部済んだ後・決着の後（空）は、前の番号 mae のまま
+function Taigun.bangoOf(bango: { [string]: number }, ima: unknown, mae: number): number
+	return (if type(ima) == "string" then bango[ima] else nil) or mae
+end
+
+-- 並びの始めから、部品の合計が jogen を超えない列だけを残す
+local function jogenMade(retsuList: { Retsu }, jogen: number): { Retsu }
+	local result, gokei = {}, 0
+	for _, retsu in retsuList do
+		local kazu = Taigun.buhinOf(retsu)
+		if gokei + kazu <= jogen then
+			gokei += kazu
+			table.insert(result, retsu)
+		end
+	end
+	return result
+end
+
 -- 段の番号 ima のときに出す列。後の段の列を先に、部品の合計が jogen を超えない分だけ並べる。bango は Taigun.danBangoOf、
 -- mieru はその列を今出してよいか（近すぎないか）
 function Taigun.erabu(
@@ -143,7 +188,7 @@ function Taigun.erabu(
 ): { Retsu }
 	local deru = {}
 	for index, retsu in retsuList do
-		local hajime = bango[retsu.dan]
+		local hajime = if retsu.dan then bango[retsu.dan] else nil
 		local owari = if retsu.owari then bango[retsu.owari] else nil
 		if hajime and ima >= hajime and not (owari and ima >= owari) and mieru(retsu) then
 			table.insert(deru, { retsu = retsu, hajime = hajime, index = index })
@@ -155,15 +200,11 @@ function Taigun.erabu(
 		end
 		return a.index < b.index
 	end)
-	local result, gokei = {}, 0
+	local narabi = {}
 	for _, item in deru do
-		local kazu = Taigun.buhinOf(item.retsu)
-		if gokei + kazu <= jogen then
-			gokei += kazu
-			table.insert(result, item.retsu)
-		end
+		table.insert(narabi, item.retsu)
 	end
-	return result
+	return jogenMade(narabi, jogen)
 end
 
 -- 列の中の、横 yoko・正面の側 mae の所の、区画の床の真ん中からの x と z
@@ -173,14 +214,104 @@ function Taigun.ichiOf(retsu: Retsu, yoko: number, mae: number): (number, number
 	return retsu.x + yoko * c + mae * s, retsu.z - yoko * s + mae * c
 end
 
--- 体の場所 x・z（区画の床の真ん中から）から見て、列を出してよいか。列の正面の側へ Chikai 以上離れ、Tooi 以内のとき。
+-- 見る所 x・z（区画の床の真ん中から。戦いの間は体、シーンの間はカメラ）から、列を出してよいか。列の正面の側へ Chikai 以上
+-- 離れ、Tooi（列の tooi があればそちら）以内のとき。
 -- 境で点いたり消えたりしないよう、出ていない列（deteiru が false）は Yoyu だけ余分に離れてから出す
 function Taigun.mieruKa(retsu: Retsu, x: number, z: number, deteiru: boolean): boolean
 	local muki = math.rad(retsu.muki or 0)
 	local dx, dz = x - retsu.x, z - retsu.z
 	local mae = dx * math.sin(muki) + dz * math.cos(muki)
 	local c = Config.Taigun
-	return mae >= c.Chikai + (if deteiru then 0 else c.Yoyu) and dx * dx + dz * dz <= c.Tooi * c.Tooi
+	local tooi = retsu.tooi or c.Tooi
+	return mae >= c.Chikai + (if deteiru then 0 else c.Yoyu) and dx * dx + dz * dz <= tooi * tooi
+end
+
+-- 今の場面。流しているシーン scene（無ければ nil）に列があれば Shiin、無ければ戦闘と決着のフェーズの間だけ Sento。
+-- どちらでもなければ nil（何も出さない）
+function Taigun.bamenOf(retsuList: { Retsu }?, phase: string?, scene: string?): Bamen?
+	if scene then
+		for _, retsu in retsuList or {} do
+			if retsu.scene == scene then
+				return "Shiin"
+			end
+		end
+	end
+	return if phase == "Battle" or phase == "Ketchaku" then "Sento" else nil
+end
+
+-- 列がカメラの画の左右の内に入るか（高さは見ない）。カメラが傾いた分だけ、画の端は横へ広がる
+local function utsuruKa(retsu: Retsu, me: Me): boolean
+	local kamera = me.kamera
+	local nagasa = if kamera then math.sqrt(kamera.mukiX * kamera.mukiX + kamera.mukiZ * kamera.mukiZ) else 0
+	-- 真上か真下を向いて左右が決まらない時は、入るとみなす
+	if not kamera or nagasa < 1e-3 then
+		return true
+	end
+	local fx, fz, katamuki = kamera.mukiX / nagasa, kamera.mukiZ / nagasa, kamera.yokoTan / nagasa
+	local function hashiOf(yoko: number): (number, number)
+		local x, z = Taigun.ichiOf(retsu, yoko, 0)
+		local dx, dz = x - me.x, z - me.z
+		return (dx * fx + dz * fz) * katamuki, dx * fz - dz * fx
+	end
+	local maeA, yokoA = hashiOf(-retsu.haba / 2)
+	local maeB, yokoB = hashiOf(retsu.haba / 2)
+	-- 列の端から端までの線を、画の左右の端の内側だけに切る。残る所があれば入る
+	local kara, made = 0, 1
+	for _, gawa in { 1, -1 } do
+		local a, b = maeA - gawa * yokoA, maeB - gawa * yokoB
+		if a < 0 and b < 0 then
+			return false
+		elseif a < 0 then
+			kara = math.max(kara, a / (a - b))
+		elseif b < 0 then
+			made = math.min(made, a / (a - b))
+		end
+	end
+	return kara <= made
+end
+
+-- 今の場面 bamen に、me から見て出す列（部品の合計は Config.Taigun.GokeiJogen まで）。Sento は段の番号 ima で、Shiin は
+-- シーンの ID scene で選ぶ。Shiin は画に入る列を先に取り、画の外の列は残りの分だけ足す（合計が上限に収まれば、カットが
+-- 替わっても組み直さない）。deteiru は、その ID の列が今出ているか
+function Taigun.dasuOf(
+	retsuList: { Retsu },
+	bamen: Bamen,
+	joken: { bango: { [string]: number }, ima: number, scene: string?, me: Me },
+	deteiru: (string) -> boolean
+): { Retsu }
+	local me, jogen = joken.me, Config.Taigun.GokeiJogen
+	local function mieru(retsu: Retsu): boolean
+		return Taigun.mieruKa(retsu, me.x, me.z, deteiru(retsu.id))
+	end
+	if bamen == "Sento" then
+		return Taigun.erabu(retsuList, joken.bango, joken.ima, jogen, mieru)
+	end
+	local naka: { Retsu }, soto: { Retsu } = {}, {}
+	for _, retsu in retsuList do
+		if retsu.scene ~= nil and retsu.scene == joken.scene and mieru(retsu) then
+			table.insert(if utsuruKa(retsu, me) then naka else soto, retsu)
+		end
+	end
+	return jogenMade(table.move(soto, 1, #soto, #naka + 1, naka), jogen)
+end
+
+-- 旗の布の色。zure は部品の色の選び（Katachi の zure）
+function Taigun.nunoIroOf(retsu: Retsu, zure: number): { number }
+	local hata = Config.Taigun.Hata
+	local kumi = if retsu.iro then hata.IroKumi[retsu.iro] else hata.Iro
+	return kumi[1 + math.floor(zure * #kumi) % #kumi]
+end
+
+-- 列の横 yoko の所の、欄 jimen の地面の高さ（区画の床の上の面から）。欄が無ければ nil（地形へ線を下ろす）
+function Taigun.jimenOf(retsu: Retsu, yoko: number): number?
+	local jimen = retsu.jimen
+	if not jimen then
+		return nil
+	end
+	local basho = 1 + math.clamp(yoko / retsu.haba + 0.5, 0, 1) * (#jimen - 1)
+	local mae = math.floor(basho)
+	local kono = jimen[mae]
+	return kono + ((jimen[mae + 1] or kono) - kono) * (basho - mae)
 end
 
 -- 列の部品の並び。同じ列はいつも同じ形になる（散らしは列の ID から決める）
@@ -235,16 +366,18 @@ function Taigun.katachiOf(retsu: Retsu): { Katachi }
 		tasu("Sao", yoko, mae, 0, ue, c.Hata.Sao, c.Hata.Sao)
 		tasu("Nuno", yoko, mae, ue - c.Hata.NunoTakasa * futosa, ue, c.Hata.NunoHaba * futosa, 0.15)
 	end
+	-- 大きくした灯は、下の端の高さを変えずに上へ伸ばす
+	local bai = shurui.TaimatsuBai or 1
 	for index = 1, shurui.Taimatsu do
-		local ue = c.Taimatsu.Takasa
+		local ue = c.Taimatsu.Takasa + c.Taimatsu.Nagasa * (bai - 1)
 		tasu(
 			"Taimatsu",
 			yokoOf(index, shurui.Taimatsu, 0.7),
 			3,
-			ue - c.Taimatsu.Nagasa,
+			ue - c.Taimatsu.Nagasa * bai,
 			ue,
-			c.Taimatsu.Haba,
-			c.Taimatsu.Haba
+			c.Taimatsu.Haba * bai,
+			c.Taimatsu.Haba * bai
 		)
 	end
 	if shurui.Tsuchikemuri then
@@ -253,7 +386,59 @@ function Taigun.katachiOf(retsu: Retsu): { Katachi }
 	return list
 end
 
--- 表の書き間違い。無ければ空。段の並びに無い dan は、段が後から足されることがあるので数えない
+-- 列 1 つの書き間違い。無ければ nil
+local function machigaiOf(retsu: Retsu): string?
+	local c = Config.Taigun
+	if not c.Shurui[retsu.shurui] then
+		return `種類 {retsu.shurui} が Config.Taigun.Shurui に無い`
+	elseif retsu.haba <= 0 or retsu.ninzu < 1 or retsu.ninzu % 1 ~= 0 then
+		return "幅は 0 より大きく、人数は 1 以上の整数にする"
+	elseif Taigun.buhinOf(retsu) > c.RetsuJogen then
+		return `部品 {Taigun.buhinOf(retsu)} が上限 {c.RetsuJogen} を超える`
+	elseif not retsu.dan and not retsu.scene then
+		return "dan か scene のどちらかを書く（どちらも無いと、いつも出ない）"
+	elseif retsu.iro and not c.Hata.IroKumi[retsu.iro] then
+		return `旗の色の組 {retsu.iro} が Config.Taigun.Hata.IroKumi に無い`
+	elseif retsu.tooi and retsu.tooi <= c.Chikai + c.Yoyu then
+		return `tooi は {c.Chikai + c.Yoyu} より大きくする（出る所が無い）`
+	elseif retsu.jimen and #retsu.jimen == 0 then
+		return "jimen は 1 つ以上書く"
+	end
+	return nil
+end
+
+-- 確認用に列を足す workspace の Attribute（読むのは Studio だけ。中身は Retsu の並びの JSON。ID が同じ列は置き換える）
+Taigun.TAMESHI_ATTRIBUTE = "TaigunTameshi"
+
+-- 表の列 retsuList に、確認用の列 deta（JSON を読んだ物）を足した並び。書き間違えた列は足さず、2 つ目に文で返す
+function Taigun.tameshiTasu(retsuList: { Retsu }?, deta: unknown): ({ Retsu }, { string })
+	local result: { Retsu }, problems: { string } = {}, {}
+	local kaeru: { [string]: boolean } = {}
+	for index, item: any in if type(deta) == "table" then deta :: { any } else {} do
+		local ok, machigai = pcall(function(): string?
+			assert(
+				type(item.id) == "string" and type(item.x) == "number" and type(item.z) == "number",
+				"id・x・z が要る"
+			)
+			return machigaiOf(item)
+		end)
+		if ok and not machigai then
+			kaeru[item.id] = true
+			table.insert(result, item)
+		else
+			table.insert(problems, `{index} 番目の列: {machigai}`)
+		end
+	end
+	for _, retsu in retsuList or {} do
+		if not kaeru[retsu.id] then
+			table.insert(result, retsu)
+		end
+	end
+	return result, problems
+end
+
+-- 表の書き間違い。無ければ空。段の並びに無い dan は、段が後から足されることがあるので数えない（scene のシーンも
+-- 同じ）。シーンの間の合計は、画に入る列から先に取るので数えない
 function Taigun.check(): { string }
 	local problems = {}
 	local c = Config.Taigun
@@ -266,15 +451,12 @@ function Taigun.check(): { string }
 				table.insert(problems, `{na} の ID が重なっている`)
 			end
 			mita[retsu.id] = true
-			if not c.Shurui[retsu.shurui] then
-				table.insert(problems, `{na} の種類 {retsu.shurui} が Config.Taigun.Shurui に無い`)
-				continue
+			local machigai = machigaiOf(retsu)
+			if machigai then
+				table.insert(problems, `{na}: {machigai}`)
 			end
-			table.insert(tsukaeru, retsu)
-			if retsu.haba <= 0 or retsu.ninzu < 1 or retsu.ninzu % 1 ~= 0 then
-				table.insert(problems, `{na} の幅は 0 より大きく、人数は 1 以上の整数にする`)
-			elseif Taigun.buhinOf(retsu) > c.RetsuJogen then
-				table.insert(problems, `{na} の部品 {Taigun.buhinOf(retsu)} が上限 {c.RetsuJogen} を超える`)
+			if c.Shurui[retsu.shurui] then
+				table.insert(tsukaeru, retsu)
 			end
 		end
 		local function itsumo(): boolean

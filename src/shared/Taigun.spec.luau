@@ -23,6 +23,18 @@ local function eranda(list: { Taigun.Retsu }, ima: number, jogen: number): { str
 	return ids
 end
 
+local function dashita(list: { Taigun.Retsu }, me: Taigun.Me): { string }
+	local ids = {}
+	for _, item in
+		Taigun.dasuOf(list, "Shiin", { bango = BANGO, ima = 3, scene = "Kachi", me = me }, function(): boolean
+			return false
+		end)
+	do
+		table.insert(ids, item.id)
+	end
+	return ids
+end
+
 test("出る段から消える段の手前まで出す。段の並びに無い段の列は出さない", function()
 	local list = { retsu("a", "A", "C"), retsu("b", "B"), retsu("mada", "Mada") }
 	expect(eranda(list, 0, 1000)).toEqual({})
@@ -51,6 +63,46 @@ test("列の正面の側へ離れた所からだけ見える。正面の向き�
 	item.muki = 90
 	expect(Taigun.mieruKa(item, 200, 0, false)).toBe(true)
 	expect(Taigun.mieruKa(item, 0, 200, true)).toBe(false)
+end)
+
+test("tooi を書いた列は、その遠さまで見える", function()
+	local item = retsu("a", "A")
+	item.tooi = 1400
+	expect(Taigun.mieruKa(item, 0, 1400, true)).toBe(true)
+	expect(Taigun.mieruKa(item, 0, 1401, true)).toBe(false)
+end)
+
+test(
+	"シーンの間は、そのシーンの列だけを段によらず出す。シーンの列が無ければ何も出さない",
+	function()
+		local dake = retsu("dake", "A")
+		dake.dan, dake.scene = nil, "Kachi"
+		local mo = retsu("mo", "C")
+		mo.scene = "Kachi"
+		local list = { retsu("a", "A"), dake, mo }
+		expect(Taigun.bamenOf(list, "EventScene", "Kachi")).toBe("Shiin")
+		expect(Taigun.bamenOf(list, "EventScene", "Hoka")).toBe(nil)
+		expect(Taigun.bamenOf(list, "Ketchaku", nil)).toBe("Sento")
+		expect(eranda(list, 3, 1000)).toEqual({ "mo", "a" })
+		-- 列の正面 300 から、列の方（北）を見る
+		local me = { x = 0, z = 300, kamera = { mukiX = 0, mukiZ = -1, yokoTan = 1 } }
+		expect(dashita(list, me)).toEqual({ "dake", "mo" })
+		me.z = -300
+		expect(dashita(list, me)).toEqual({})
+	end
+)
+
+test("シーンの間に上限を超えるときは、カメラの画に入る列を先に取る", function()
+	local list = {}
+	for index, x in { -900, -600, 600, 0, 290 } do
+		local item = retsu(`{index}`, "A")
+		item.scene, item.shurui, item.x, item.tooi = "Kachi", "Yama", x, 2000
+		table.insert(list, item)
+	end
+	-- 横の画角 90 度で 300 先を見ると、画に入るのは x -300〜300。290 の列は端だけが入る
+	local me = { x = 0, z = 300, kamera = { mukiX = 0, mukiZ = -1, yokoTan = 1 } }
+	expect(Taigun.buhinOf(list[1]) * 4 > Config.Taigun.GokeiJogen).toBe(true)
+	expect(dashita(list, me)).toEqual({ "4", "5", "1" })
 end)
 
 test("表に書き間違いが無い", function()

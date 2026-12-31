@@ -5,16 +5,23 @@
 -- - 出撃したステージ（workspace の Attribute の Bgm.STAGE_ATTRIBUTE）に表があり、体が出撃した区画の中にいて、戦闘か決着の
 --   フェーズの間、今の段（Dankai.IMA_ATTRIBUTE）で出ている列を、workspace の Folder（Taigun。この画面で作る）に置く。イベント
 --   シーンに入ったら全部消す
+-- - 流しているシーンに出す列（列の欄 scene。#692）がある時は、シーンの間、その列だけを出す。カメラから見て選び、カットの
+--   切り替えに遅れないよう、毎コマ選び直して、浮かび上がらせずにすぐ出してすぐ消す。シーンが終わるか飛ばされたら、次の
+--   コマで全部消す
+-- - どの列をいつ・どこから見て・どの色で出すかは Taigun.luau（bamenOf・dasuOf・nunoIroOf）が決め、ここは描くだけ
 -- - 決着の後（段の Attribute が空）は、前の段のまま
 -- - 体が列の正面の近く（Config.Taigun.Chikai）まで来た間と、裏へ回った間は、その列を消す（Taigun.mieruKa）
 -- - 地面の高さは、部品ごとに地形へ下へ線を下ろして決める（木や建物に乗せない）。地形がまだ届いていない列は置かず、次に
---   確かめる時にまた試す
+--   確かめる時にまた試す。列の欄 jimen があれば、線を下ろさずその高さに置く（地形が届くとは限らない遠くの列。#692）
 -- - 1 つのフレームに組むのは 1 列まで。列は透明から浮かび上がり、消える時も薄れてから消す
 -- - 動かすのは旗の布だけ（Config.Taigun.Koma 回/秒。workspace:BulkMoveTo で 1 回に書く）
 -- - ステージ ID・段 ID では分けない
 -- - 確認用に、Folder の Attribute に今の段の番号 Bango、出ている列の ID の並び Retsu、部品の数 Buhin、地形を待っている列の数
---   Machi を書く
+--   Machi、場面 Bamen（戦いは Sento、シーンは Shiin）を書く
+-- - Studio では、テストプレイの間に workspace の Attribute の Taigun.TAMESHI_ATTRIBUTE へ列の並びの JSON を書くと、表の列に
+--   足して出す（#692。ID が同じ列は置き換える。書き替えると組み直し、消すと表の列だけに戻る）
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,6 +33,7 @@ local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local Taigun = require(ReplicatedStorage.Shared.Taigun)
 local PartyClient = require(script.Parent.Parent.PartyClient)
+local EventSceneController = require(script.Parent.EventSceneController)
 
 local TaigunController = {}
 
@@ -54,11 +62,17 @@ type Ima = {
 	danBango: { [string]: number },
 	-- 今の段の番号（読めない間は前のまま）
 	bango: number,
+	bamen: Taigun.Bamen,
 	folder: Folder,
 	oita: { [string]: Oita },
 }
 
 local ima: Ima? = nil
+-- 流しているイベントシーンの ID（EventSceneController）
+local scene: string? = nil
+-- 確認用に足す列（Studio だけ）の、読んだ文と中身
+local tameshiText: unknown = nil
+local tameshi: unknown = nil
 local machi = 0
 local koma = 0
 -- 描くのに失敗したら、警告を 1 回出して止める（見た目だけの物で、毎回の失敗を繰り返さない）
@@ -76,7 +90,36 @@ local function zenbuKesu()
 	end
 end
 
-local function hajimeru(stage: string, retsuList: { Taigun.Retsu }): Ima
+-- ステージ stage の列の表。Studio では確認用の列を足す
+local function retsuListOf(stage: unknown): { Taigun.Retsu }?
+	local list = Taigun.of(stage)
+	if not RunService:IsStudio() then
+		return list
+	end
+	local text = workspace:GetAttribute(Taigun.TAMESHI_ATTRIBUTE)
+	local kawatta = text ~= tameshiText
+	if kawatta then
+		tameshiText = text
+		zenbuKesu()
+		local ok, deta = pcall(HttpService.JSONDecode, HttpService, text)
+		tameshi = if ok then deta else nil
+		if text ~= nil and not ok then
+			warn(`TaigunController: {Taigun.TAMESHI_ATTRIBUTE} を JSON として読めなかった`)
+		end
+	end
+	if type(tameshi) ~= "table" then
+		return list
+	end
+	local zenbu, problems = Taigun.tameshiTasu(list, tameshi)
+	if kawatta then
+		for _, problem in problems do
+			warn(`TaigunController: {Taigun.TAMESHI_ATTRIBUTE} の{problem}`)
+		end
+	end
+	return zenbu
+end
+
+local function hajimeru(stage: string, retsuList: { Taigun.Retsu }, bamen: Taigun.Bamen): Ima
 	local folder = Instance.new("Folder")
 	folder.Name = FOLDER
 	folder.Parent = workspace
@@ -85,6 +128,7 @@ local function hajimeru(stage: string, retsuList: { Taigun.Retsu }): Ima
 		retsuList = retsuList,
 		danBango = Taigun.danBangoOf(stage),
 		bango = 0,
+		bamen = bamen,
 		folder = folder,
 		oita = {},
 	}
@@ -119,6 +163,24 @@ local function hannaiKa(karada: Vector3): boolean
 	return Keshiki.hannaiOf(karada.X, karada.Z, center.X, center.Y, size.X, size.Y)
 end
 
+-- カメラの場所と向き（区画の床の真ん中 genten から）
+local function kameraOf(genten: Vector3): Taigun.Me?
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local basho, muki, gamen = camera.CFrame.Position - genten, camera.CFrame.LookVector, camera.ViewportSize
+	return {
+		x = basho.X,
+		z = basho.Z,
+		kamera = {
+			mukiX = muki.X,
+			mukiZ = muki.Z,
+			yokoTan = math.tan(math.rad(camera.FieldOfView / 2)) * gamen.X / math.max(gamen.Y, 1),
+		},
+	}
+end
+
 local function kemuriOf(part: BasePart): ParticleEmitter
 	local c = Config.Taigun.Tsuchikemuri
 	local emitter = Instance.new("ParticleEmitter")
@@ -142,8 +204,8 @@ local function kemuriOf(part: BasePart): ParticleEmitter
 	return emitter
 end
 
--- 列を組む。地面が 1 か所でも読めなければ、何も作らず nil
-local function kumu(retsu: Taigun.Retsu, genten: Vector3): Oita?
+-- 列を組む。始めの見え方は koisa。地面が 1 か所でも読めなければ、何も作らず nil
+local function kumu(retsu: Taigun.Retsu, genten: Vector3, koisa: number): Oita?
 	local c = Config.Taigun
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -151,6 +213,10 @@ local function kumu(retsu: Taigun.Retsu, genten: Vector3): Oita?
 	params.IgnoreWater = true
 	local function jimenOf(yoko: number, mae: number): Vector3?
 		local x, z = Taigun.ichiOf(retsu, yoko, mae)
+		local takasa = Taigun.jimenOf(retsu, yoko)
+		if takasa then
+			return genten + Vector3.new(x, takasa, z)
+		end
 		local hit = workspace:Raycast(genten + Vector3.new(x, SEN_UE, z), Vector3.new(0, -SEN_NAGASA, 0), params)
 		return if hit then hit.Position else nil
 	end
@@ -177,7 +243,7 @@ local function kumu(retsu: Taigun.Retsu, genten: Vector3): Oita?
 
 	local folder = Instance.new("Folder")
 	folder.Name = retsu.id
-	local oita: Oita = { folder = folder, parts = {}, emitter = nil, nuno = {}, koisa = 0, kesu = false }
+	local oita: Oita = { folder = folder, parts = {}, emitter = nil, nuno = {}, koisa = koisa, kesu = false }
 	for index, katachi in katachiList do
 		local kata = katachi.kata
 		local part = Instance.new("Part")
@@ -190,7 +256,8 @@ local function kumu(retsu: Taigun.Retsu, genten: Vector3): Oita?
 		part.Material = Enum.Material.SmoothPlastic
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.Transparency = 1
+		-- 土煙の台はいつも見えない
+		part.Transparency = if kata == "Tsuchikemuri" then 1 else 1 - koisa
 		part.Size = Vector3.new(katachi.haba, katachi.ue - katachi.shita, katachi.oku)
 		local basho = okuBasho[index] * CFrame.new(0, (katachi.ue + katachi.shita) / 2, 0)
 		if kata == "Hei" or kata == "Taimatsu" then
@@ -205,7 +272,7 @@ local function kumu(retsu: Taigun.Retsu, genten: Vector3): Oita?
 		elseif kata == "Yari" or kata == "Sao" then
 			part.Color = iroOf(c.Yari.Iro)
 		elseif kata == "Nuno" then
-			part.Color = iroOf(c.Hata.Iro[1 + math.floor(katachi.zure * #c.Hata.Iro) % #c.Hata.Iro])
+			part.Color = iroOf(Taigun.nunoIroOf(retsu, katachi.zure))
 			-- 竿の横に垂らす。揺れは竿を軸に回す
 			table.insert(oita.nuno, { part = part, moto = basho, haba = katachi.haba, zure = katachi.zure })
 			basho *= CFrame.new(katachi.haba / 2, 0, 0)
@@ -224,48 +291,60 @@ local function kumu(retsu: Taigun.Retsu, genten: Vector3): Oita?
 	return oita
 end
 
--- 今のステージ・段・体の場所に合わせて、列を 1 つまで組み、いらない列を消し始める。まだ組む列が残っていれば true
+-- 列 oita を、浮かび上がる途中でもすぐ出しきる
+local function dashikiru(oita: Oita)
+	if oita.koisa < 1 then
+		oita.koisa = 1
+		for _, part in oita.parts do
+			part.Transparency = 0
+		end
+	end
+end
+
+-- 今の場面（戦いならステージ・段・体の場所、シーンならシーンの ID とカメラ）に合わせて、列を 1 つまで組み、いらない列を消し
+-- 始める。まだ組む列が残っているか、シーンの間なら true（次のコマも確かめる）
 local function koshin(): boolean
 	local state = PartyClient.get()
 	local phase = if state then state.phase else nil
 	local stage = workspace:GetAttribute(Bgm.STAGE_ATTRIBUTE)
-	local retsuList = Taigun.of(stage)
+	local retsuList = retsuListOf(stage)
 	local kukaku = workspace:GetAttribute(Keshiki.KUKAKU_ATTRIBUTE)
-	if
-		not retsuList
-		or type(stage) ~= "string"
-		or type(kukaku) ~= "string"
-		or (phase ~= "Battle" and phase ~= "Ketchaku")
-	then
+	local bamen = Taigun.bamenOf(retsuList, phase, scene)
+	if not retsuList or type(stage) ~= "string" or type(kukaku) ~= "string" or not bamen then
 		zenbuKesu()
 		return false
 	end
-	local karada = karadaOf()
+	local shiin = bamen == "Shiin"
+	local karada = if shiin then nil else karadaOf()
 	if karada and not hannaiKa(karada) then
 		zenbuKesu()
 		return false
 	end
 	local genten = gentenOf(kukaku)
+	local me: Taigun.Me? = if not genten
+		then nil
+		elseif shiin then kameraOf(genten)
+		elseif karada then { x = karada.X - genten.X, z = karada.Z - genten.Z }
+		else nil
 	-- 体が無い間は、出ている列をそのままにする
-	if not karada or not genten then
-		return false
+	if not me or not genten then
+		return shiin
 	end
-	if ima and ima.stage ~= stage then
+	-- シーンの列は、戦いへ持ち越さない（戦いから入る時は、シーンにも出す列を組み直さずに続ける）
+	if ima and (ima.stage ~= stage or (ima.bamen == "Shiin" and not shiin)) then
 		zenbuKesu()
 	end
-	local current = ima or hajimeru(stage, retsuList)
-	local dan = workspace:GetAttribute(Dankai.IMA_ATTRIBUTE)
-	current.bango = (if type(dan) == "string" then current.danBango[dan] else nil) or current.bango
+	local current = ima or hajimeru(stage, retsuList, bamen)
+	current.bamen = bamen
+	current.bango = Taigun.bangoOf(current.danBango, workspace:GetAttribute(Dankai.IMA_ATTRIBUTE), current.bango)
 
-	local x, z = karada.X - genten.X, karada.Z - genten.Z
-	local erabareta = Taigun.erabu(
+	local erabareta = Taigun.dasuOf(
 		current.retsuList,
-		current.danBango,
-		current.bango,
-		Config.Taigun.GokeiJogen,
-		function(retsu)
-			local oita = current.oita[retsu.id]
-			return Taigun.mieruKa(retsu, x, z, oita ~= nil and not oita.kesu)
+		bamen,
+		{ bango = current.danBango, ima = current.bango, scene = scene, me = me },
+		function(id)
+			local oita = current.oita[id]
+			return oita ~= nil and not oita.kesu
 		end
 	)
 	local iru: { [string]: boolean } = {}
@@ -276,6 +355,15 @@ local function koshin(): boolean
 	local buhin = 0
 	for id, oita in current.oita do
 		oita.kesu = not iru[id]
+		if shiin then
+			-- カットが替わった後に、薄れていく列や浮かび上がる列を見せない
+			if oita.kesu then
+				current.oita[id] = nil
+				oita.folder:Destroy()
+				continue
+			end
+			dashikiru(oita)
+		end
 		buhin += #oita.folder:GetChildren()
 	end
 	local kunda, nokori, machiKazu = false, false, 0
@@ -290,7 +378,7 @@ local function koshin(): boolean
 		if buhin + Taigun.buhinOf(retsu) > Config.Taigun.GokeiJogen then
 			break
 		end
-		local oita = kumu(retsu, genten)
+		local oita = kumu(retsu, genten, if shiin then 1 else 0)
 		if oita then
 			oita.folder.Parent = current.folder
 			current.oita[retsu.id] = oita
@@ -309,7 +397,8 @@ local function koshin(): boolean
 	current.folder:SetAttribute("Retsu", table.concat(narabi, ","))
 	current.folder:SetAttribute("Buhin", buhin)
 	current.folder:SetAttribute("Machi", machiKazu)
-	return nokori
+	current.folder:SetAttribute("Bamen", bamen)
+	return nokori or shiin
 end
 
 -- 列の浮かび上がりと消えるところ、旗の布の揺れを、dt 秒ぶん進める
@@ -346,6 +435,16 @@ local function ugokasu(current: Ima, dt: number)
 end
 
 function TaigunController.start()
+	EventSceneController.started:Connect(function(sceneId: string)
+		scene = sceneId
+		-- このシーンに出す列があれば、確かめる間隔を待たずに出す
+		if Taigun.bamenOf(retsuListOf(workspace:GetAttribute(Bgm.STAGE_ATTRIBUTE)), nil, sceneId) then
+			machi = 0
+		end
+	end)
+	EventSceneController.stopped:Connect(function()
+		scene = nil
+	end)
 	RunService.Heartbeat:Connect(function(dt: number)
 		if yameta then
 			return
