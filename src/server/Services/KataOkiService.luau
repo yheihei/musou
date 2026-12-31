@@ -291,11 +291,13 @@ local function ashimotoWoOku(oki: Oki, ban: number, saigo: boolean)
 		katazukeru(oki)
 		return
 	end
-	-- 相手がいなければ（倒れた・相手を渡さずに出した）、この 1 つは置かない
+	local kotei = KataOki.koteiOf(oki.def)
+	-- 相手がいなければ（倒れた・相手を渡さずに出した）、この 1 つは置かない。先に置いた印は、ほかの人の上でまだ落ちる前のことが
+	-- あるので、最後の番でも落ち切る Kotei 秒後に片付ける
 	if not aite then
 		nokosu({ sho = oki.id, kata = oki.kataId, kekka = "Nashi", ban = ban })
 		if saigo then
-			katazukeru(oki)
+			task.delay(kotei, katazukeru, oki)
 		end
 		return
 	end
@@ -303,7 +305,6 @@ local function ashimotoWoOku(oki: Oki, ban: number, saigo: boolean)
 	local kx, kz = jonin.position.x, jonin.position.z
 	local x, z = KataOki.yomiOf(oki.def, kx, kz, aite.Position.X, aite.Position.Z, 0, 0, 0)
 	local gy = jimenOf(x, aite.Position.Y, z)
-	local kotei = KataOki.koteiOf(oki.def)
 	shirushi(oki, x, gy, z, kotei)
 	oki.ateruAt = os.clock() + kotei
 	task.delay(kotei, function()
