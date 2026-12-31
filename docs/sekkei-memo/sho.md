@@ -75,6 +75,7 @@
   - 当たりは人物によらない部品。`Config.luau` の `togeBanaNoNarabi`（17 輪の円が 0.8 秒おきに内から外へ 4 回）・`hanaUzuNoWa`（中の空いた輪）・`kushiNoAme`（相手の足元へ続けて置く円）が、型に書く表を返す。1 つの型に並べて書ける
   - 見た目も型の欄だけで付く。`Enshutsu` の種類 `TogeBana` は中の空いていない `Ring` だけ、`HanaUzu` は `Inner` のある `Ring` だけを描くので、`Kind` と `Kasane` に 1 つずつ書いて重ねられる。色は描き手の値で、型の `Iro` は読まない
   - 置く当たりの欄 `Oki.Ochiru`（省ける。`Kind`・`Ookisa`・`Byo`・`Oto`）は、印の上に影を出し、落ちる時刻に物が刺さる見た目を付ける。サーバーは見えない目印を 1 つ置くだけで、落ちる絵は各画面の `OchiruMono.luau` が描く。型をやめると印と一緒に消える
+  - 振りの音（型の `Oto`）は判定の時刻ごとに鳴る。`AnneRanbu` のように判定（`Hits`）の無い型は、`Oto` を書いた時だけ、予備動作の終わりに 1 回鳴る（`KataOto.furiTimesOf`）
 - 令の奥義「人身御供」（#697。型 `ReiRanbu`）。3 人の当たりを 1 つの型に並べたもの。棘 → 串 → 渦の順に、`Hits` は `Config.luau` の `tsunageru`（当たりの並びをつなぐ）で棘と渦を、`Oki` は `kushiNoAme` で串を書く
   - 出すのは `TairyokuWaza` の行 `KariReiIga` だけ（体力 3 割で 1 度）。型に `MusouHatsudo` があり `Hamari` に行が無いので、普段の抽選でも味方の令でも出ない
   - 終わりに `Daisho` 0.1 で自分の体力を失う。時刻は判定の終わりで、膝が落ちる動きと、帯がほどける絵（`Inori`）もそこに合わせる

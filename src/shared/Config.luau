@@ -1813,7 +1813,7 @@ export type KataOtoItem = {
 	Volume: number,
 }
 
--- 敵将の型の振りと当たりの音。Saigo は最後の判定の時刻の振りの音
+-- 敵将の型の振りと当たりの音。Saigo は最後の判定の時刻の振りの音。判定の無い型（Hits が空）は、予備動作の終わりに 1 回だけ振りの音を鳴らす
 export type KataOtoDef = {
 	Furi: KataOtoItem,
 	Atari: KataOtoItem?,

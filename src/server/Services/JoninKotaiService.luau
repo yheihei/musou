@@ -3077,7 +3077,7 @@ local function startRun(
 		timeline.Startup,
 		if entry.def.Tosoku then nil else jonin.stats.AttackSpeed
 	)
-	local furiTimes = KogekiYotei.timesOf(timeline)
+	local furiTimes = KataOto.furiTimesOf(entry.def, KogekiYotei.timesOf(timeline), timeline.Startup)
 	for index, at in furiTimes do
 		task.delay(at, swing, kotai, run, index == #furiTimes)
 	end
