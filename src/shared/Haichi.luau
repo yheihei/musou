@@ -1548,6 +1548,44 @@ local definitions: { [string]: Haichi } = {
 					zoenMae = true,
 				},
 			},
+			-- 勝った後のシーン（#699）。場面の中心は砦の南東寄りの (-110, -345)。南（伊賀が戻る道）を画の左、北（風魔の塀）を右に置く。
+			-- 遠くの大軍（Taigun.luau の scene）は、塀の上の列がカメラの z -368 より南、門の列が z -314 より北、西の列が x -98 より東で出る
+			eventScene = {
+				Koga3Kachi = {
+					camera = {
+						-- 膝をつく令（右）と、岩爺・3 人・兵（左）。奥に燃える天守
+						Hiza = { x = -99, y = 2.6, z = -337.5, lookX = -111, lookY = 2.1, lookZ = -342.2 },
+						-- 地面の近くから見上げる、戻ってきたハヤテと、門までを埋める灯
+						Minami = { x = -109, y = 1.1, z = -326.5, lookX = -110, lookY = 3.3, lookZ = -317 },
+						-- アトザと風魔の旗。陣幕の真ん中の伊賀の紋は、アトザの体に隠れる
+						Kita = { x = -108.25, y = 1.6, z = -351.5, lookX = -110, lookY = 3.4, lookZ = -362 },
+						-- 灯の輪: 左に伊賀、右に風魔、真ん中に 3 人と令
+						Wa = { x = -97.9, y = 2.8, z = -345.5, lookX = -110, lookY = 2.6, lookZ = -343.6 },
+						-- 令の巻物へ伸びる狐白の手
+						Te = { x = -105.2, y = 2, z = -344.4, lookX = -110, lookY = 1.7, lookZ = -345 },
+						-- 手と巻物の間へ落ちる棍棒
+						Konbo = { x = -103.4, y = 2.4, z = -344.4, lookX = -111, lookY = 2.5, lookZ = -345 },
+						-- 跳びのいた狐白
+						Nigeru = { x = -103.8, y = 2.2, z = -343, lookX = -110, lookY = 2.1, lookZ = -341.8 },
+						-- 令の腕の中の巻物
+						Makimono = { x = -106, y = 2.3, z = -345.6, lookX = -110, lookY = 2, lookZ = -347.2 },
+						-- 伸ばした手と、またぐ岩爺
+						Matagu = { x = -98.6, y = 1.4, z = -335.4, lookX = -98.4, lookY = 2, lookZ = -345 },
+						-- 手前に兵、奥へ逃げる岩爺の背、こちらへ走る 3 人
+						Modoru = { x = -103.6, y = 1.4, z = -346, lookX = -92, lookY = 2, lookZ = -345 },
+					},
+					yakusha = {
+						KariReiIga = { x = -110, z = -347.2, facing = 180 },
+						KariGanziKo = { x = -112, z = -340.2, facing = 0 },
+						KariOtoKo = { x = -107.6, z = -338.6, facing = 0 },
+						KariUkaKo = { x = -114.6, z = -336.8, facing = 0 },
+						KariKongaKo = { x = -110.6, z = -334.6, facing = 0 },
+						KariKohakuNe = { x = -110, z = -342.4, facing = 0 },
+						Hayate = { x = -110, z = -301, facing = 0 },
+						Atoza = { x = -110, z = -362, facing = 180 },
+					},
+				},
+			},
 		},
 	},
 	-- 試験用ステージ。南に味方軍の本陣、北に敵軍の本陣を置き、中央・東・西に通常拠点を置く。

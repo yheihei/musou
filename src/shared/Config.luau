@@ -23126,6 +23126,8 @@ local Config: Config = {
 			Jin = { Mure = 3, Yari = 0.5, Hata = 5, Taimatsu = 2, Tsuchikemuri = true, Futosa = 1 },
 			One = { Mure = 0, Yari = 0.5, Hata = 3, Taimatsu = 0, Tsuchikemuri = false, Futosa = 1 },
 			Yama = { Mure = 0, Yari = 0, Hata = 2, Taimatsu = 30, Tsuchikemuri = false, Futosa = 1.5, TaimatsuBai = 5 },
+			-- Kakomi はシーンで人を囲む列（#699。約 110〜130 先から見る）。灯を多くして、1 列で画の半分の端から端まで埋める
+			Kakomi = { Mure = 2, Yari = 0, Hata = 5, Taimatsu = 12, Tsuchikemuri = false, Futosa = 1 },
 		},
 		-- 逆光で黒く沈む色。高さは地面から（スタッド）
 		Mure = { Takasa = 3.7, Oku = 5, Iro = { 30, 21, 21 } },

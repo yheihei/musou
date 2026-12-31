@@ -719,7 +719,7 @@ local definitions: { [string]: Stage } = {
 		},
 		kukaku = "Koga3",
 		eyecatch = "DuskGate",
-		eventScenes = { start = "Koga3Start" },
+		eventScenes = { start = "Koga3Start", victory = "Koga3Kachi" },
 		shiken = true,
 		shikenSentaku = true,
 		karada = {

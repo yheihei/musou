@@ -950,6 +950,41 @@ local gyo: { { string } } = {
 		"うん…。でも、咲耶をこのままにはできないよ。行こう",
 		"Yeah... But we can't leave Sakuya like this. Let's go.",
 	},
+	{
+		"Serifu.Koga3Kachi.K01",
+		"令さま！ 今、戻りました！",
+		"Lady Rei! I'm back!",
+	},
+	{
+		"Serifu.Koga3Kachi.K02",
+		"風魔のアトザだ！ 伊賀に加勢する！",
+		"I am Atoza of the Fuma! We stand with the Iga!",
+	},
+	{
+		"Serifu.Koga3Kachi.K03",
+		"風魔まで…！？ 南も北も、灯だらけ…！",
+		"The Fuma, too...?! South, north... there are torches everywhere...!",
+	},
+	{
+		"Serifu.Koga3Kachi.K04",
+		"狐白！ 勝手な真似をするな！ 伊賀と争えなどと、命じた覚えはない！",
+		"Kohaku! How dare you act on your own! I never ordered you to fight the Iga!",
+	},
+	{
+		"Serifu.Koga3Kachi.K05",
+		"…巻物は、必ずもらう。",
+		"...I will have that scroll.",
+	},
+	{
+		"Serifu.Koga3Kachi.K06",
+		"…退く。遅れる者は捨て置け",
+		"...We withdraw. Leave the stragglers behind.",
+	},
+	{
+		"Serifu.Koga3Kachi.K07",
+		"誰ひとり欠けるなって、言ったのに…",
+		"You told us not one of us may be lost...",
+	},
 	{ "Serifu.Koga1Kachi.K01", "狐白！ しっかりして！", "Kohaku! Hang in there!" },
 	{ "Serifu.Koga1Kachi.K02", "…かかったわね", "...Got you." },
 	{ "Serifu.Koga1Kachi.K03", "咲耶！？ うそ…", "Sakuya!? No way..." },
