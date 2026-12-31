@@ -4935,6 +4935,20 @@ local function eShuyakuTsujo(iro: { number }): KataHadeDanDef
 	}
 end
 
+-- 敵将の金鬼の金遁（#703）の、内から外へ広がる輪 1 つの判定。uchi・soto は輪の内と外の半径、okure は 1 つ目からの秒。
+-- 当たると吹き飛ばさず、締めのなぎ払いまで続けて受ける（ほかの将の乱舞の途中の当たりと同じ）
+local function kintonNoWa(uchi: number, soto: number, okure: number): HitDef
+	return {
+		Shape = { Kind = "Ring", Inner = uchi, Radius = soto, Height = 10 },
+		Delay = okure,
+		Power = 1.2,
+		Reaction = "Flinch",
+		Tsuranuku = true,
+		Knockback = 4,
+		YochoMae = 0.8,
+	}
+end
+
 -- シンラの乱舞（#662）で、鬼兜が体当たりする体の前の弧の 1 か所の判定。yaw は弧の上の向き（度。右が正）、okure は 1 つ目からの秒
 local function shinraRanbuNoTama(yaw: number, okure: number): HitDef
 	return {
@@ -5180,6 +5194,8 @@ local Config: Config = {
 			KariGoko = { Dan = "Hayai" }, -- ゴコウ
 			-- シンラ（#662）。余裕を見せる発明家なので、型の秒は表のまま（予兆を読めるように縮めない）
 			KariShinra = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
+			-- 金鬼（#703）。大きな包丁を担いで歩くので遅い段。型の秒は表のまま（重い振りの予兆を縮めない）
+			KariKanaOniIga = { Dan = "Osoi", AttackSpeed = 1, KataHayasa = 1 },
 			-- 甲賀編の代わりの上忍（操作する人物の代わりに立つ。KawariJonin.luau）。歩く速さだけを宇迦と同じ段にする（#682。上忍の
 			-- 14 のままだと、甲賀2 の退き道で 1 人だけ置いていかれる）。仮の値
 			KawariKoga1 = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
@@ -11820,6 +11836,14 @@ local Config: Config = {
 				DanBetsu = { Tsujo = eShuyakuTsujo({ 255, 150, 70 }), Charge = eShuyaku({ 255, 150, 70 }) },
 				RanbuNashi = true,
 			},
+			-- 敵将の金鬼の、炉の橙（#703）。操作の金鬼（KanaOni）の見た目には効かない。通常とチャージは筆を主役にし、体の光・輪を出さない。
+			-- 金遁は包丁の輪が主役なので、乱舞の光も足さない
+			KariKanaOniIga = {
+				Iro = { { 255, 158, 84 }, { 255, 214, 140 } },
+				Tsuyosa = 1,
+				DanBetsu = { Tsujo = eShuyakuTsujo({ 255, 170, 90 }), Charge = eShuyaku({ 255, 160, 80 }) },
+				RanbuNashi = true,
+			},
 			-- イチヤの七色
 			KariIchiya = {
 				Iro = {
@@ -16272,6 +16296,272 @@ local Config: Config = {
 					},
 				},
 			},
+			-- 金鬼（#703。甲賀3 の八の砦の敵将。鬼の面をかぶった鍛冶師で、武器は大きな包丁 Gyuto。操作キャラクターの金鬼と同じ人物）。
+			-- 通常は刀づくりの手順の 3 段（槌打ち → 焼き入れ → 研ぎ上げ）、チャージは鍛え直し、大技は操作の金鬼と同じ金遁。人物の動き
+			-- （Ugoki。UgokiKanaOni.luau）は敵将だけの物で、操作の動き（UgokiKanaOniSosa.luau）とは別。包丁の担ぎ方は同じにする。
+			-- 重い武器なので予兆は長めで、後隙に乙女の仕草（面に手をやる・顔を背ける）が入る。秒は動きに合わせて攻撃の速さで割らない
+			-- （Tosoku）。見た目（Enshutsu）は操作の金鬼と同じ色と太さの筆（KataEgaku/FudeSo）で、弧の角度は骨の動きの切っ先の通り道に
+			-- 合わせる。鍛冶の火の粉は重ねる描き手（KataEgaku/KanaOni）。当たりの形・威力・秒は仮の値
+			KariKanaOniIga = {
+				-- 1 段目（槌打ち）。右の肩の上から、包丁の腹を金床の槌のように、前の地面へ短く打ち下ろす。前の箱 8×5 と細いので、横へ
+				-- 外れて避ける
+				KanaOniTsuchiuchi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "FudeSo",
+						Kasane = "KanaOniHinoko",
+						Iro = { 255, 158, 84 },
+						Iro2 = { 205, 70, 35 },
+						Kazu = 8,
+						Nobi = 0.1,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.1,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Tate",
+								Kara = 97,
+								Made = -10,
+								Katamuki = 2,
+								Takasa = 1.7,
+								Hankei = 8.1,
+								Haba = 2.6,
+								Hayame = 0.075,
+								Nobi = 0.08,
+								Nokori = 0.18,
+							},
+						},
+					},
+					Oto = { Furi = { Sound = "ZanbatoSwing", Volume = 0.4 } },
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.65,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1.2,
+					Tsuibi = 20,
+					Tsugi = "KanaOniYakiire",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 5 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（焼き入れ）。刃を水桶へ沈めて引くように、左の下から右へ深い弧で薙ぐ。前の扇（半径 9・110 度）なので、
+				-- 背後へ回るか下がって避ける。続きだけで出す
+				KanaOniYakiire = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "FudeSo",
+						Kasane = "KanaOniHinoko",
+						Iro = { 255, 158, 84 },
+						Iro2 = { 205, 70, 35 },
+						Kazu = 6,
+						Nobi = 0.13,
+						Nokori = 0.18,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = -80,
+								Made = 112,
+								Katamuki = 8,
+								Takasa = 1.4,
+								Hankei = 7.4,
+								Haba = 2.6,
+								Hayame = 0.07,
+								Nobi = 0.18,
+								Nokori = 0.18,
+							},
+						},
+					},
+					Oto = { Furi = { Sound = "ZanbatoSwing", Volume = 0.4 } },
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.55,
+					Active = 0.1,
+					Recovery = 0.35,
+					Fumikomi = 1.4,
+					Tsuibi = 20,
+					Tsugi = "KanaOniTogiage",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 9, Angle = 110 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 6,
+						},
+					},
+				},
+				-- 3 段目（研ぎ上げ）。砥石に刃を滑らせるように、右の下から前を通して左の上へ大きく薙ぎ上げて吹き飛ばす。前の扇（半径 10・
+				-- 140 度）。予兆の 0.75 秒で背後へ回るか下がる。後隙 1.2 秒が反撃の機会（かざした刃の出来を見て、見られていると気づいて
+				-- 面を押さえる）
+				KanaOniTogiage = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "FudeSo",
+						Kasane = "KanaOniHinoko",
+						Iro = { 255, 158, 84 },
+						Iro2 = { 205, 70, 35 },
+						Kazu = 12,
+						Nobi = 0.15,
+						Nokori = 0.24,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.15,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = 100,
+								Made = -100,
+								Katamuki = 17,
+								Takasa = 3.4,
+								Hankei = 7.7,
+								Haba = 3,
+								Senko = 5,
+								Hayame = 0.075,
+								Nobi = 0.185,
+								Nokori = 0.24,
+							},
+						},
+					},
+					Oto = { Furi = { Sound = "ZanbatoSwing", Volume = 0.55 } },
+					Maai = 11,
+					Weight = 0,
+					YobiDosa = 0.75,
+					Active = 0.1,
+					Recovery = 1.2,
+					Fumikomi = 1.6,
+					Tsuibi = 20,
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 10, Angle = 140 },
+							Power = 1.3,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（鍛え直し）。右足に深く乗って両手で高く振りかぶり、左足を踏み鳴らして、前の地面へ体の重さごと打ち込む。
+				-- 前 5 の円（半径 9）が 1.4 秒出るので、円から出て避ける。耐える。後隙 1.4 秒が反撃の機会（ずれた面を慌てて直す）。
+				-- 12 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				KanaOniKitaenaoshi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "FudeSo",
+						Kasane = "KanaOniHinoko",
+						Iro = { 255, 158, 84 },
+						Iro2 = { 205, 70, 35 },
+						Kazu = 26,
+						Nobi = 0.13,
+						Nokori = 0.28,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.35,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Tate",
+								Kara = 78,
+								Made = -11,
+								Katamuki = 1,
+								Takasa = 1.4,
+								Hankei = 8.5,
+								Haba = 3.3,
+								Senko = 7,
+								Hayame = 0.085,
+								Nobi = 0.08,
+								Nokori = 0.28,
+							},
+						},
+					},
+					Oto = { Furi = { Sound = "ZanbatoHit", Volume = 0.6 } },
+					Charge = true,
+					Maai = 13,
+					Weight = 3,
+					Machi = 12,
+					HajimeMachi = 6,
+					YobiDosa = 1.4,
+					Active = 0.1,
+					Recovery = 1.4,
+					Fumikomi = 2,
+					Tsuibi = 25,
+					Taeru = true,
+					YochoNokoru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 9, Height = 8 },
+							Mae = 5,
+							Power = 1.6,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 金遁。操作の金鬼の奥義（Ougi 節の Kinton）と同じ輪の広がりと締めのなぎ払いで、見た目も同じ描き手（KintonController）が
+				-- 描く。敵将だけ、溜めの前に構えを 1.4 秒足して予備動作を 2 秒にする。外の円（26）は予備動作の始めから、内の輪は 1 つずつ
+				-- 当たる 0.8 秒前から予兆を出す。兵站切断で遅くても、反応に 0.5 秒かけて真ん中から外へ歩いて出られる秒（#703 の計算は
+				-- docs/sekkei-memo/sho.md）。判定の終わりまで無敵。後隙 2 秒が反撃の機会。輪は 1 人に 1 つしか当たらないので、締めと
+				-- 合わせた威力をアウンの巨人の一撃とそろえる
+				KanaOniKinton = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "Kinton",
+						Iro = { 255, 158, 84 },
+						Iro2 = { 205, 70, 35 },
+						Kazu = 0,
+						Nobi = 0.15,
+						Nokori = 0.4,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.45,
+					},
+					Oto = {
+						Furi = { Sound = "ZanbatoHit", Volume = 0.35 },
+						Saigo = { Sound = "ZanbatoChargeKogeki", Volume = 0.6 },
+					},
+					Maai = 18,
+					Weight = 1.5,
+					Machi = 45,
+					HajimeMachi = 30,
+					YobiDosa = 2,
+					Active = 0.9,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						kintonNoWa(0, 6, 0),
+						kintonNoWa(6, 12, 0.15),
+						kintonNoWa(12, 18, 0.3),
+						kintonNoWa(18, 24, 0.45),
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 26, Height = 30 },
+							Delay = 0.8,
+							Power = 1.8,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+			},
 			-- 孫市（#409。伊賀4 の総大将、敵軍の首領。雑賀の首領で銃の名手。忍術は一発必中、武器は回転式の拳銃 2 丁。NINJAMCP #034）。
 			-- 通常は 銃床打ち → 二丁撃ち → 乱れ撃ち の 3 段。離れた相手へは一発必中の狙撃（MagoichiSogeki。伊賀4 の最後の祈りの
 			-- 狙撃と同じ Tobidogu 節の Sogeki の Ippatsu の行を読む）と、溜めて太い 1 発の込め撃ち（チャージ）を混ぜ、大技は全方位の
@@ -18154,6 +18444,8 @@ local Config: Config = {
 			KariShionIga = { Kata = "ShionRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 22 },
 			KariAnneIga = { Kata = "AnneRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
 			KariYuiIga = { Kata = "YuiRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
+			-- 甲賀3 の金鬼（#703）。Todoku は金遁の締めの円の半径
+			KariKanaOniIga = { Kata = "KanaOniKinton", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
 		},
 		-- 体力で 1 度だけ出す型（#693。決まりは KataOugi.luau）。キーは出会いのキャラクター ID で、同じ人物の同じ型の表を使う別の
 		-- 出会い（味方で出るステージなど）には効かない。行の無い ID は今までどおり
@@ -23264,6 +23556,7 @@ do
 			"KariKuon",
 			"KariGoko",
 			"KariShinra",
+			"KariKanaOniIga",
 		}
 	do
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）

@@ -215,7 +215,7 @@ def main():
 
     for name in sys.argv[1:] or [*hito_clips.TEZUKURI, "Aun", "Atoza"]:
         _, clips, baked = hito_clips.solve(name)
-        for c in [c for c in clips if hasattr(c, "yaku")]:
+        for c in [c for c in clips if hasattr(c, "yaku") and not c.loop]:
             n, u = len(baked[c.name]["pos"]), round(c.utsu * FPS)
             sage = [c.sageru(min(c.length, i / FPS)) / c.stud if c.fumi else 0.0 for i in range(n)]
             nobi = max(c.nobi(c.channels_at(min(c.length, i / FPS))) for i in range(n))

@@ -36,6 +36,7 @@ local UgokiHayate = require("./UgokiHayate")
 local UgokiIchiya = require("./UgokiIchiya")
 local UgokiIzuna = require("./UgokiIzuna")
 local UgokiJinTame = require("./UgokiJinTame")
+local UgokiKanaOni = require("./UgokiKanaOni")
 local UgokiKanaOniSosa = require("./UgokiKanaOniSosa")
 local UgokiKohaku = require("./UgokiKohaku")
 local UgokiKonga = require("./UgokiKonga")
@@ -163,6 +164,8 @@ Ugoki.KAGE_WA = {
 -- うちこの骨だけは、歩いている・走っている間も UgokiController が書く（串を肩に担いだまま走る。足と左腕は走りのまま）
 Ugoki.KATSUGU = {
 	Anne = { RightShoulder = true, RightArm = true, RightForeArm = true, RightHand = true },
+	-- 敵将の金鬼の牛刀（#703。刃の長さ 7.5。担ぐ姿は操作の金鬼と同じ）
+	KanaOni = { RightShoulder = true, RightArm = true, RightForeArm = true, RightHand = true },
 } :: { [string]: { [string]: boolean } }
 
 -- 動きの表。fps は 1 秒のコマ数、length は秒、loop はくり返すか、utsu は当たる時刻（無い動きは nil）。
@@ -208,6 +211,8 @@ Ugoki.HYO = {
 	Seori = UgokiSeori,
 	Goko = UgokiGoko,
 	Shinra = UgokiShinra,
+	-- 甲賀3 の敵将の金鬼（#703）。操作キャラクターの金鬼（SOSA の KanaOni）とは別の動き
+	KanaOni = UgokiKanaOni,
 	-- 操作キャラクターのネム（#600）。構えだけ
 	Nemu = UgokiNemu,
 	-- 操作キャラクターのシャオラン（#601）。構えだけ
@@ -282,6 +287,8 @@ Ugoki.HITO = {
 	-- 甲賀2 の関で待つ、2 度目のゴコウとシンラ（同じ人物の別の出会い。#678）
 	KariGokoSai = "Goko",
 	KariShinraSai = "Shinra",
+	-- 甲賀3 の金鬼（#703）。操作キャラクターの ID の KanaOni は、ここに入れない（構えは武器種の公開モーションのまま）
+	KariKanaOniIga = "KanaOni",
 	-- 伊賀1 の将（#572。伊賀3・4 の味方も同じ ID）
 	Aun = "Aun",
 	Atoza = "Atoza",
@@ -446,6 +453,12 @@ Ugoki.KATA = {
 	ShinraOtoshi = "ShinraOtoshi",
 	ShinraKayaku = "ShinraKayaku",
 	ShinraRanbu = "ShinraRanbu",
+	-- 甲賀3 の金鬼（#703）
+	KanaOniTsuchiuchi = "KanaOniTsuchiuchi",
+	KanaOniYakiire = "KanaOniYakiire",
+	KanaOniTogiage = "KanaOniTogiage",
+	KanaOniKitaenaoshi = "KanaOniKitaenaoshi",
+	KanaOniKinton = "KanaOniKinton",
 	-- 伊賀1 の将の通常の 3 段（#689。棍棒の振りは金鬼のクリップの写しで、足だけ組み直した）とチャージ（#572）
 	AunHarai = "AunHarai",
 	AunKaeshi = "AunKaeshi",
