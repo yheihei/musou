@@ -135,6 +135,7 @@ local HeitanSetsudan = require(ReplicatedStorage.Shared.HeitanSetsudan)
 local HashiOchi = require(ReplicatedStorage.Shared.HashiOchi)
 local Hoshin = require(ReplicatedStorage.Shared.Hoshin)
 local Moji = require(ReplicatedStorage.Shared.Moji)
+local Mon = require(ReplicatedStorage.Shared.Mon)
 local Jonin = require(ReplicatedStorage.Shared.Jonin)
 local Kawa = require(ReplicatedStorage.Shared.Kawa)
 local Sokogeki = require(ReplicatedStorage.Shared.Sokogeki)
@@ -143,6 +144,7 @@ local Kyoten = require(ReplicatedStorage.Shared.Kyoten)
 local Rakuseki = require(ReplicatedStorage.Shared.Rakuseki)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Stages = require(ReplicatedStorage.Shared.Stages)
+local Zoen = require(ReplicatedStorage.Shared.Zoen)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local SentoTomari = require(script.Parent.Parent.SentoTomari)
 local ButaiService = require(script.Parent.ButaiService)
@@ -743,8 +745,9 @@ end
 -- #114 の PM判断 2026-10-24。見えている岩は両軍の移動を止めるので、岩を横切る道をどちらの軍の経路にも選ばない）。
 -- 兵站線で通れない軍（HeitansenService.blockedOf）も heitansen に渡し、孤立・撤退の判断はそれで測る（#114 の PM判断
 -- 2026-10-24 15:45「道を通れない」と「兵站が切れた」を分ける。自軍の落石だけでは孤立・撤退にしない）。橋が落ちた後の川（#666）も
--- 同じ形で両軍の道だけを塞ぐ。hashiNashi が true なら、川を塞がない（増援の道筋。zoenMichiOf）
-local function tsunagariInputs(hashiNashi: boolean?): { Hoshin.Tsunagari }
+-- 同じ形で両軍の道だけを塞ぐ。hashiNashi が true なら、川を塞がない（増援の道筋。zoenMichiOf）。akeru に入れたつながり
+-- （Haichi.pairKey）は、どちらの軍も塞がない（閉じた門の手前までの増援の道筋。monmaeMichiOf）
+local function tsunagariInputs(hashiNashi: boolean?, akeru: { [string]: boolean }?): { Hoshin.Tsunagari }
 	local result = {}
 	local loaded = KyotenService.getHaichi()
 	if not loaded then
@@ -770,7 +773,9 @@ local function tsunagariInputs(hashiNashi: boolean?): { Hoshin.Tsunagari }
 			kyotenA = tsunagari.kyotenA,
 			kyotenB = tsunagari.kyotenB,
 			length = length,
-			blocked = RakusekiService.tsukoFukaOf(tsunagari.kyotenA, tsunagari.kyotenB, hashiNashi),
+			blocked = if akeru and akeru[Haichi.pairKey(tsunagari.kyotenA, tsunagari.kyotenB)]
+				then {}
+				else RakusekiService.tsukoFukaOf(tsunagari.kyotenA, tsunagari.kyotenB, hashiNashi),
 			heitansen = HeitansenService.blockedOf(tsunagari.kyotenA, tsunagari.kyotenB),
 			keiyuten = keiyuten,
 		})
@@ -2136,12 +2141,32 @@ local function shoWalkerOf(joninId: string, butaiId: string?, hashiNashi: boolea
 	}
 end
 
+-- 閉じた門の手前までの増援の道筋（#694）。門が開いているものとして道筋を求め、門の壁の線の手前で切る（兵は将と同じ側に出る）。
+-- 使うのは配置に zoenMae を書いた門だけで、そういう閉じた門が無いか、道筋が無ければ nil
+local function monmaeMichiOf(walker: Hoshin.Butai, kyori: number): Hoshin.ZoenMichi?
+	local akeru: { [string]: boolean } = {}
+	local kabe: { Mon.Kabe } = {}
+	for _, mon in MonService.zoenMaeOf(walker.gun) do
+		akeru[Haichi.pairKey(mon.kyotenA, mon.kyotenB)] = true
+		table.insert(kabe, mon.kabe)
+	end
+	if #kabe == 0 then
+		return nil
+	end
+	local michi = Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(nil, akeru), kyori, true)
+	if not michi then
+		return nil
+	end
+	return { kyoten = michi.kyoten, points = Mon.michiTemae(kabe, michi.points, Config.Zoen.MonYohaku) }
+end
+
 -- 増援の道筋（#181 の PM判断 2026-10-23 00:38。Hoshin.zoenMichi）。将の側の入力（shoWalkerOf。率いる部隊があれば部隊、無ければ上忍）
 -- から、相手の拠点を通らずに本陣へ戻る道筋を求める。将の今いる道に、将の軍を止める落石の岩があれば、岩を越えずに向かえる側から
 -- 測る（#99 の PM判断 2026-10-23 17:45。増援を岩の向こうに出さない）。kyori は増援を出す道のりの目安。koritsuMinai を渡すと、
 -- 孤立として扱わないステージでは本陣へたどれなくても道筋を返す（#536。増援を出す時だけ渡す）。孤立（本陣へたどれない）か、
 -- 上忍も部隊もいないか、戦闘のフェーズでなければ nil。橋が落ちた後（#666）は、橋を渡って戻る道筋を川の手前で切る（兵站は
--- つながっているので増援は止めず、将と同じ岸に出す）
+-- つながっているので増援は止めず、将と同じ岸に出す）。koritsuMinai を渡した時に、閉じた門と相手の拠点に囲まれて増援を出す所が
+-- 無ければ、配置に zoenMae を書いた門の手前までの道筋を返す（#694。monmaeMichiOf）
 function HoshinService.zoenMichiOf(
 	joninId: string,
 	butaiId: string?,
@@ -2157,6 +2182,9 @@ function HoshinService.zoenMichiOf(
 		return nil
 	end
 	local michi = Hoshin.zoenMichi(walker, kyotenInputs(), tsunagariInputs(ochita), kyori, koritsuMinai)
+	if koritsuMinai and not (michi and Zoen.shutsugenOf(michi.points)) then
+		michi = monmaeMichiOf(walker, kyori) or michi
+	end
 	if not ochita or not michi then
 		return michi
 	end

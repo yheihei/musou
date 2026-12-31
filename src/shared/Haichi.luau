@@ -259,7 +259,10 @@ export type ShutsugekiIchi = { x: number, z: number, facing: number }
 -- しない）。省くと、段の効果と窓口だけで開け閉めする。
 -- playerDake = true の門は、開いてもプレイヤーだけが通れる（#694 の水路の口）。両軍の個体の体は、開いた後も見えない板で止まる
 -- （MonService）。隊と兵站線はつながりをたどるので、kyotenA と kyotenB は結ばず、壁の表（A）と裏（B）を決めるためだけに書く。
--- tojiTomeru・akuKyoten は書けない（Mon.playerDakeProblems）
+-- tojiTomeru・akuKyoten は書けない（Mon.playerDakeProblems）。
+-- zoenMae = true の門は、閉じている間も、手前にいる将への増援を門の手前に出す（#694 の甲賀3 の抜け道の門・三の門）。たどれる
+-- 自軍の拠点の側に出す所が無い時だけ使う（HoshinService.zoenMichiOf）。省くと、閉じた門と相手の拠点に囲まれた将には増援を
+-- 出さない。tojiTomeru と一緒に書く
 export type MonIchi = {
 	id: string,
 	x: number,
@@ -276,6 +279,7 @@ export type MonIchi = {
 	zai: string?, -- 門扉の縦材。省くと従来の扉板（Config.Mon.Monpi.Zai）
 	akuKyoten: string?, -- 味方軍の物になったら、この門が開く拠点（#691）。省くと拠点では開かない
 	playerDake: boolean?, -- 開いてもプレイヤーだけが通れる門か（#694）。省くと両軍の個体も通れる
+	zoenMae: boolean?, -- 閉じている間も、囲まれた将への増援を門の手前に出すか（#694）。省くと出さない
 }
 -- 飛び道具の射線を遮る物（竹束・土塁。#402。Tobidogu.luau の Hako）。位置 (x, z) に、facing（北から時計回りの度）を
 -- 奥行きの向きにして、幅 sizeX・奥行き sizeZ の箱を置く（facing 0 なら東西に幅、南北に奥行き）
@@ -1475,7 +1479,7 @@ local definitions: { [string]: Haichi } = {
 					aki = false,
 					tojiTomeru = { "Mikatagun", "Tekigun" },
 				},
-				-- 抜け道の門・三の門（5 段が済むと 2 つとも開く）
+				-- 抜け道の門・三の門（5 段が済むと 2 つとも開く）。閉じている間は、八・五の砦で戻った将の増援がこの門の手前に出る
 				{
 					id = "NukeMon",
 					x = -110,
@@ -1485,6 +1489,7 @@ local definitions: { [string]: Haichi } = {
 					kyotenB = "Toride7",
 					aki = false,
 					tojiTomeru = { "Mikatagun", "Tekigun" },
+					zoenMae = true,
 				},
 				{
 					id = "SanMon",
@@ -1495,6 +1500,7 @@ local definitions: { [string]: Haichi } = {
 					kyotenB = "Toride6",
 					aki = false,
 					tojiTomeru = { "Mikatagun", "Tekigun" },
+					zoenMae = true,
 				},
 			},
 		},
@@ -3422,6 +3428,12 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 		local akuProblem = Mon.akuKyotenProblem(mon, haichi.kyoten)
 		if akuProblem then
 			table.insert(problems, akuProblem)
+		end
+		if mon.zoenMae and not mon.tojiTomeru then
+			table.insert(
+				problems,
+				`門 {mon.id} の zoenMae は、閉じている間に止める軍（tojiTomeru）と一緒に書く`
+			)
 		end
 		for _, gun in mon.tojiTomeru or {} do
 			if not table.find(Gun.list, gun) then

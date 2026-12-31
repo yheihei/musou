@@ -2594,6 +2594,7 @@ export type ZoenSection = {
 	AshiatoKyori: number,
 	KotaiGouryuKyori: number,
 	KotaiMachi: number,
+	MonYohaku: number,
 }
 
 -- 本陣の守備と首領を離す比較（#134 の B 案）。既定で離すか、離す距離、範囲の縁から空ける距離、足場が無いときに縮める幅と、
@@ -19346,6 +19347,9 @@ local Config: Config = {
 		-- 速さの差で 20 スタッドほど詰める秒数から決めた（Speed 16 の差 2〜4 スタッド/秒で約 5〜10 秒）。Speed 24 では差が 10〜12
 		-- スタッド/秒で約 2 秒になるが、PM判断 2026-10-23 15:45 は速さだけを替えるので、この秒は変えない
 		KotaiMachi = 6,
+		-- 閉じた門の手前に増援を出す時（配置の門の zoenMae。#694）の、道筋を切る所の門の壁の線からの距離（兵が出る輪が扉へ
+		-- 掛からない。HashiOchi 節の KishiYohaku と同じ）
+		MonYohaku = 12,
 	},
 
 	-- 敵将の戦闘の補充兵を兵站の側から出す（#181 の PM判断 2026-11-01 17:04。本人の「敵の兵站側から補充されてほしい」。可逆の試験で、

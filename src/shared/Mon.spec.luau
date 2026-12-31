@@ -100,11 +100,18 @@ test(
 	end
 )
 
-test("門の手前: 今いる側の、口の前。負なら反対の側", function()
-	expect({ Mon.temaeOf(TATE, 60, 300, 12) }).toEqual({ 88, 50 })
-	expect({ Mon.temaeOf(TATE, 60, 300, -12) }).toEqual({ 112, 50 })
-	expect({ Mon.temaeOf(FUTSU, 60, 300, 12) }).toEqual({ 10, 32 })
-end)
+test(
+	"門の手前: 今いる側の、口の前。負なら反対の側。道筋は壁の線の手前で切る",
+	function()
+		expect({ Mon.temaeOf(TATE, 60, 300, 12) }).toEqual({ 88, 50 })
+		expect({ Mon.temaeOf(TATE, 60, 300, -12) }).toEqual({ 112, 50 })
+		expect({ Mon.temaeOf(FUTSU, 60, 300, 12) }).toEqual({ 10, 32 })
+		local michi = { { x = 60, z = 300 }, { x = 10, z = 60 }, { x = 10, z = -68 } }
+		expect(Mon.michiTemae({ TATE, FUTSU }, michi, 8)).toEqual({ michi[1], michi[2], { x = 10, z = 28 } })
+		expect(Mon.michiTemae({ FUTSU }, michi, 60)).toEqual({ michi[1], michi[2] })
+		expect(Mon.michiTemae({ HANI }, michi, 12)).toEqual(michi)
+	end
+)
 
 test(
 	"門扉: 開くと B の側へ回り、口の端の内側に収まる（向きと muki のどちらでも）",

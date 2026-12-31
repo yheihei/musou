@@ -567,6 +567,24 @@ function MonService.kotaiFusagaruKa(id: string): boolean
 	return jotai ~= nil and (not jotai.aki or jotai.ichi.playerDake == true)
 end
 
+-- 閉じている間、gun の軍の増援を手前に出す門（配置の zoenMae。#694。HoshinService.zoenMichiOf が読む）の、くぐるつながりの両端と
+-- ワールドの壁の線。門の無いステージとロビーでは空
+function MonService.zoenMaeOf(gun: Gun.Gun): { { kyotenA: string, kyotenB: string, kabe: Mon.Kabe } }
+	local placed = current
+	local list: { { kyotenA: string, kyotenB: string, kabe: Mon.Kabe } } = {}
+	for _, jotai in if placed then placed.narabi else {} do
+		local ichi = jotai.ichi
+		if placed and not jotai.aki and ichi.zoenMae and table.find(ichi.tojiTomeru or {}, gun) then
+			table.insert(list, {
+				kyotenA = ichi.kyotenA,
+				kyotenB = ichi.kyotenB,
+				kabe = Mon.sekaiOf(ichi, placed.chushinX, placed.chushinZ),
+			})
+		end
+	end
+	return list
+end
+
 -- 閉じている門（ワールドの座標と扉の上の高さ Y。#467 の行き来する将の跳び越えが読む。読むだけで門は変えない）。
 -- 門の無いステージとロビーでは空。プレイヤーだけが通れる門（playerDake）は入れない
 function MonService.tojitaOf(): { IkikiTobi.Mon }

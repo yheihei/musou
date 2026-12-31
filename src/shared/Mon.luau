@@ -211,6 +211,36 @@ function Mon.temaeOf(mon: Kabe, x: number, z: number, kyori: number): (number, n
 	return Mon.kukakuOf(mon, sou, sen + (if Mon.senKaraOf(mon, x, z) > 0 then kyori else -kyori))
 end
 
+-- 点の並び points（最初が今いる所）を、門の並び mon の壁の線を初めて横切る所の手前 yohaku で切った並び。横切らなければそのままの写し
+-- （閉じた門の手前に増援を出す道筋。#694）
+function Mon.michiTemae(
+	mon: { Kabe },
+	points: { { x: number, z: number } },
+	yohaku: number
+): { { x: number, z: number } }
+	local result: { { x: number, z: number } } = {}
+	for _, point in points do
+		local mae = result[#result]
+		local nagasa = if mae then math.sqrt((point.x - mae.x) ^ 2 + (point.z - mae.z) ^ 2) else 0
+		local kiri: number? = nil
+		for _, kabe in if mae then mon else {} do
+			if Mon.hedateru(kabe, mae.x, mae.z, point.x, point.z) then
+				local a, b = Mon.senKaraOf(kabe, mae.x, mae.z), Mon.senKaraOf(kabe, point.x, point.z)
+				local t = math.max(a / (a - b) - yohaku / nagasa, 0)
+				kiri = if kiri then math.min(kiri, t) else t
+			end
+		end
+		if kiri then
+			if kiri > 0 then
+				table.insert(result, { x = mae.x + (point.x - mae.x) * kiri, z = mae.z + (point.z - mae.z) * kiri })
+			end
+			return result
+		end
+		table.insert(result, { x = point.x, z = point.z })
+	end
+	return result
+end
+
 -- 区画の中心 (chushinX, chushinZ) を足した、ワールドの壁の線
 function Mon.sekaiOf(mon: Kabe, chushinX: number, chushinZ: number): Kabe
 	local hani = mon.kabeHani
