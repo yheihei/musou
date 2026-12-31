@@ -17769,7 +17769,8 @@ local Config: Config = {
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
 					},
 					Maai = 13,
-					Weight = 1.5,
+					-- 3 人とも 6。1.5 では 1 回の抽選で約 16% しか選ばれず、45 秒戦っても約 3 割の人が見ないまま砦を落とす（#696）
+					Weight = 6,
 					Machi = 40,
 					HajimeMachi = 15,
 					YobiDosa = 1.8,
@@ -17936,7 +17937,8 @@ local Config: Config = {
 					},
 					Oto = { Furi = { Sound = "KinkyuKaihi", Volume = 0.25 } },
 					Maai = 20,
-					Weight = 1.5,
+					-- 結の YuiRanbu と同じ理由（#696）
+					Weight = 6,
 					Machi = 40,
 					HajimeMachi = 15,
 					YobiDosa = 1.5,
@@ -18201,7 +18203,8 @@ local Config: Config = {
 						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
 					},
 					Maai = 18,
-					Weight = 1.5,
+					-- 結の YuiRanbu と同じ理由（#696）
+					Weight = 6,
 					Machi = 40,
 					HajimeMachi = 15,
 					YobiDosa = 2,
