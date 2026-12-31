@@ -9,6 +9,7 @@
 --      （Dankai.IMA_ATTRIBUTE）で出ている行の炎・煙・照り返し・炎の形の光る部品・空を飛ぶ火矢を、workspace の Folder
 --      （ShiroEnjo。この画面で作る）に置く。段が進んだら足りない行を足し、消える行を消す。区画を出たら全部消す
 --    - 火をつける所で出る行（欄 hiTsuke。#702）は、その所に火がついたら足す（HiTsukeKanri.tsuita）
+--    - 行に koge があれば、燃えている建物の部品を、数秒かけて焦げた色にする（#695。この画面だけ。火が消えたら元の色へ戻す）
 --    - 段が全部済んだ後・決着の後（Attribute が空）は、最後の段のまま燃え続ける。新しい戦闘の最初の段で消える（ShiroEnjo.bangoOf）
 --    - 場所は、区画の床（Workspace.Stages.<区画>.Floor）の真ん中の上の面から測る（置いてある城の組み立てと同じ原点）
 --    - 炎の色と照り返しは、区画の景色の炎の基準（Keshiki.honooOf。#341）。無い区画は今までの炎の色
@@ -92,6 +93,9 @@ end
 -- 段で燃え広がる城の炎（#348）
 --------------------------------------------------------------------------------------------------------------------
 
+-- 焦げた建物 1 つ。hajime は焦げ始めた時刻、buhin は部品ごとの元の色 moto と、今の塗った色 ima と、その濃さ kosa
+type Koge = { hajime: number, buhin: { [BasePart]: { moto: Color3, ima: Color3, kosa: number } } }
+
 type Enjo = {
 	kukaku: string,
 	teigi: ShiroEnjo.Teigi,
@@ -100,6 +104,8 @@ type Enjo = {
 	folder: Folder,
 	-- 行の ID から引く、置いた物
 	mono: { [string]: Instance },
+	-- 行の ID から引く、焦げた建物（行の欄 koge）
+	koge: { [string]: Koge },
 }
 
 local enjo: Enjo? = nil
@@ -107,10 +113,22 @@ local enjoMachi = 0
 -- 描くのに失敗したら、警告を 1 回出して止める（見た目だけの物で、毎回の失敗を繰り返さない）
 local enjoYameta = false
 
+-- 焦げた建物を、元の色へ戻す
+local function kogeModosu(koge: Koge)
+	for part, iro in koge.buhin do
+		if part.Color == iro.ima then
+			part.Color = iro.moto
+		end
+	end
+end
+
 local function enjoKesu()
 	local current = enjo
 	if current then
 		enjo = nil
+		for _, koge in current.koge do
+			kogeModosu(koge)
+		end
 		-- 舌は、親が外れた次のフレームに揺らす並びから外れる（yurasu）
 		current.folder:Destroy()
 	end
@@ -222,6 +240,40 @@ local function hannaiKa(): boolean?
 	return Keshiki.hannaiOf(root.Position.X, root.Position.Z, center.X, center.Y, size.X, size.Y)
 end
 
+-- 行 row の建物を焦がす。塗った色でない部品（後から届いた・届き直した・まだ塗っていない部品）は、今の色を元の色として塗る
+local function kogasu(current: Enjo, row: ShiroEnjo.Hi, genten: Vector3)
+	local kara = row.koge
+	local stages = workspace:FindFirstChild("Stages")
+	local kukaku = if stages then stages:FindFirstChild(current.kukaku) else nil
+	if not kara or not kukaku then
+		return
+	end
+	local koge = current.koge[row.id]
+	if not koge then
+		koge = { hajime = os.clock(), buhin = {} }
+		current.koge[row.id] = koge
+	end
+	local iro = ShiroHonoo.KOGE_IRO
+	local saki = Color3.fromRGB(iro[1], iro[2], iro[3])
+	local kosa = ShiroHonoo.KOGE_KOSA * math.min((os.clock() - koge.hajime) / ShiroHonoo.KOGE_BYO, 1)
+	for _, oya in kukaku:GetChildren() do
+		local tatemono = oya:FindFirstChild(row.tatemono)
+		for _, part in if tatemono then tatemono:GetChildren() else {} do
+			if not part:IsA("BasePart") or part.Material == Enum.Material.Neon or part.Position.Y < genten.Y + kara then
+				continue
+			end
+			local mae = koge.buhin[part]
+			local nutta = mae ~= nil and part.Color == mae.ima
+			if nutta and mae.kosa == kosa then
+				continue
+			end
+			local moto = if nutta then mae.moto else part.Color
+			part.Color = moto:Lerp(saki, kosa)
+			koge.buhin[part] = { moto = moto, ima = part.Color, kosa = kosa }
+		end
+	end
+end
+
 -- 今の区画と段に合わせて、足りない行を置き、消える行を消す
 local function enjoKoshin()
 	local kukaku = workspace:GetAttribute(Keshiki.KUKAKU_ATTRIBUTE)
@@ -247,7 +299,7 @@ local function enjoKoshin()
 		local folder = Instance.new("Folder")
 		folder.Name = ENJO_FOLDER
 		folder.Parent = workspace
-		current = { kukaku = kukaku, teigi = teigi, bango = 0, folder = folder, mono = {} }
+		current = { kukaku = kukaku, teigi = teigi, bango = 0, folder = folder, mono = {}, koge = {} }
 		enjo = current
 	end
 	current.bango = ShiroEnjo.bangoOf(teigi, workspace:GetAttribute(Dankai.IMA_ATTRIBUTE), current.bango)
@@ -258,6 +310,9 @@ local function enjoKoshin()
 		iru[row.id] = true
 		if not current.mono[row.id] then
 			current.mono[row.id] = hiOku(current.folder, row, genten, kijun)
+		end
+		if row.koge then
+			kogasu(current, row, genten)
 		end
 	end
 	for _, row in ShiroEnjo.yaOf(teigi, current.bango) do
@@ -270,6 +325,12 @@ local function enjoKoshin()
 		if not iru[id] then
 			current.mono[id] = nil
 			instance:Destroy()
+		end
+	end
+	for id, koge in current.koge do
+		if not iru[id] then
+			current.koge[id] = nil
+			kogeModosu(koge)
 		end
 	end
 	local kazu = ShiroEnjo.kazuOf(teigi, current.bango, tsuita)

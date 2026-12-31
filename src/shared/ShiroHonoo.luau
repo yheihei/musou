@@ -76,6 +76,11 @@ ShiroHonoo.AKARI_BRIGHTNESS = 2
 -- PointLight の Range の上限（Roblox の上限）
 ShiroHonoo.RANGE_MAX = 60
 
+-- 焦げ（#695。燃える城の行の欄 koge）。燃えた木の色（伊賀2 の焼けた部品と同じ）と、そこへ寄せる割合、焦げきるまでの秒
+ShiroHonoo.KOGE_IRO = { 38, 30, 26 }
+ShiroHonoo.KOGE_KOSA = 0.6
+ShiroHonoo.KOGE_BYO = 5
+
 -- 炎の形の光る部品（#273 の PM判断 2026-12-04 17:10）。Neon の細長い舌を 4 つ。並びは { 横のずれ, 奥のずれ, 高さの割合, 傾き }
 -- （ずれは太さの倍数、傾きは度）。部品の名前の頭は KATA_NAME（ShiroHonooController が名前で見つけて揺らす）
 ShiroHonoo.KATA_NAME = "HonooKata"

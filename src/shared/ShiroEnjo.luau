@@ -59,6 +59,9 @@ export type Hi = {
 	kemuri: { shurui: string, okisa: number }?,
 	-- 炎の形の光る部品（Neon の舌 4 つ）の高さと太さ（省くと無し）
 	kata: { takasa: number, futosa: number }?,
+	-- 床の上の面からのこの高さより上にある、建物 tatemono の部品（真ん中の高さで見る。光る窓は除く）を、火が出ている間、焦げた色に
+	-- する（#695。燃える前の姿で置いた城に使う。省くと色を変えない）
+	koge: number?,
 }
 
 -- 空を飛ぶ火矢の行（当たりなしの遠景）。(x, y, z) から、水平の向き muki（度。0 が北、90 が東）・仰角 gyokaku（度）へ撃つ
