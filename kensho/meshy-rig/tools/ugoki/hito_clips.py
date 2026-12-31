@@ -1153,7 +1153,10 @@ def rei(h):
         K(1.14, m_zanshin, hy=-0.22, ru=-0.44),
         K(1.3, mawaru(tachi, 360)),
     ], utsu=0.6, fps=30, furi=(0.4, 0.98), memo="令のチャージ（ReiMawari）。右へ体をねじって深く沈み、匕首を持つ腕を外へ伸ばして、伸び上がりながらひと回りして周りを斬り払い、頭上まで上がった匕首を左下へ斬り下ろして残す")
-    return [kogeki, nagi, kaeshi, mawari, kamae(tachi, "令の構え。膝を落として足を開き、逆手の匕首を胸の前に横たえ、左腕を後ろへ広げて背の者をかばう", iki=0.01)]
+    import hito_koga3_ranbu
+
+    ranbu = hito_koga3_ranbu.rei_ranbu(h, tachi)
+    return [kogeki, nagi, kaeshi, mawari, ranbu, kamae(tachi, "令の構え。膝を落として足を開き、逆手の匕首を胸の前に横たえ、左腕を後ろへ広げて背の者をかばう", iki=0.01)]
 
 
 # ===== 結（伊賀・扇子・花吹雪・後方支援）=====

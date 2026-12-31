@@ -365,7 +365,8 @@ Ugoki.KATA = {
 	ShionKaeshi = "ShionKaeshi",
 	ShionKosa = "ShionKosa",
 	ShionAzami = "ShionAzami",
-	-- 無双乱舞（#696。甲賀3 の敵として出る時だけ）
+	-- 無双乱舞（#696・#697。甲賀3 の敵として出る時だけ）
+	ReiRanbu = "ReiRanbu",
 	YuiRanbu = "YuiRanbu",
 	AnneRanbu = "AnneRanbu",
 	ShionRanbu = "ShionRanbu",
