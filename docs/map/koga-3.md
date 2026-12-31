@@ -178,7 +178,7 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | `TekiToride5` | `KariIgaGo` | `Boei` | `Toride5` | 30 | `Toride5, Toride7` | |
 | `TekiToride6` | `KariIgaRoku` | `Boei` | `Toride6` | 30 | `Toride6, Toride7` | |
 | `TekiHonjin` | ― | `Boei` | `Toride7` | 60 | | |
-| `TekiHi1` | `KariIgaHi1` | `Boei` | `Toride8` | 20 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -50, z = 186 }` → (-150, 86) |
+| `TekiHi1` | `KariIgaHi1` | `Boei` | `Toride8` | 20 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -56, z = 186 }` → (-156, 86) |
 | `TekiHi2` | `KariIgaHi2` | `Boei` | `Toride5` | 20 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -193, z = 296 }` → (37, 196) |
 | `TekiHi3` | `KariIgaHi3` | `Boei` | `Toride5` | 20 | `Toride5, Toride7` | `machi`・`mochiba`・`deruZure = { x = 62, z = 212 }` → (292, 112) |
 | `TekiHayate1`〜`6` | `KariHayateTai1`〜`6` | `Boei` | 順に `NishiBayashi`・`HigashiNo`・`MaeJin`・`NishiBan`・`HigashiBan`・`Toride1` | 各 30 | 自分の拠点だけ | `machi` |
@@ -194,11 +194,11 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 | `id` | `name` | 篝火 (x, z) | 焼ける範囲 `yake` | 建物（#690） |
 |---|---|---|---|---|
-| `HiNishi` | 西の物見櫓 | -152, 72 | 中心 (-150, 74)、60 × 60 | (-167, 65) |
+| `HiNishi` | 西の物見櫓 | -164, 79 | 中心 (-162, 81)、60 × 60 | (-167, 65) |
 | `HiNaka` | 二重櫓 | 37, 184 | 中心 (37, 186)、60 × 60 | (37, 167) |
 | `HiHigashi` | 東の長屋 | 292, 100 | 中心 (292, 102)、60 × 60 | (290, 68) |
 
-篝火は、城の建物の当たりから 8 以上あける（#695）。長屋は南北に長い（z 48〜90）ので、篝火はその南の端の先に置く。見た目は藁束を積んだ `KagariWara`。隊はどれも焼ける範囲の中に出る。
+篝火は、城の建物の当たりから 8 以上あける（#695）。長屋は南北に長い（z 48〜90）ので、篝火はその南の端の先に置く。見た目は藁束を積んだ `KagariWara`。藁束は北へ伸びるので、篝火は 3 つとも燃える建物の南に置き、藁の先を建物の軒に寄せる（西の篝火を物見櫓と蔵の間に置くと、燃えない蔵のほうが藁に近くなる）。隊はどれも焼ける範囲の中に出る。
 
 ## 段（`Dankai.luau`。`shori = "TekigunShuryoGekiha"`）
 

@@ -53,9 +53,9 @@ local definitions: { [string]: { Teigi } } = {
 		{
 			id = "HiNishi",
 			name = "西の物見櫓",
-			x = -152,
-			z = 72,
-			yake = { x = -150, z = 74, sizeX = 60, sizeZ = 60 },
+			x = -164,
+			z = 79,
+			yake = { x = -162, z = 81, sizeX = 60, sizeZ = 60 },
 			mitame = "KagariWara",
 		},
 		{

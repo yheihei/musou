@@ -1246,7 +1246,7 @@ local definitions: { [string]: Haichi } = {
 			{ id = "TekiHonjin", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "Toride7" },
 			-- 火をつける所 3 つの隊（3 段の効果 Shutsugen で出す）。篝火のそばにとどまる（mochiba）。生き残りは 6a 段で八・五の砦へ引く
 			-- （Ugokidasu。拠点の外からはまっすぐ引くので、門の壁に体が掛からないよう、出撃メンバーが離れて個体が消えた後にする）。deruZure は
-			-- 担当の砦の中心からのずれで、篝火のそばの (-150, 86)・(37, 196)・(292, 112) に出る。二重櫓の隊の担当が五の砦なのは、八の砦へまっすぐ
+			-- 担当の砦の中心からのずれで、篝火のそばの (-156, 86)・(37, 196)・(292, 112) に出る。二重櫓の隊の担当が五の砦なのは、八の砦へまっすぐ
 			-- 引くと、岩爺のいる中の砦を通るから
 			{
 				id = "TekiHi1",
@@ -1256,7 +1256,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "Toride8",
 				machi = true,
 				mochiba = true,
-				deruZure = { x = -50, z = 186 },
+				deruZure = { x = -56, z = 186 },
 				saikiSaki = { "Toride8", "Toride7" },
 			},
 			{
