@@ -2119,7 +2119,7 @@ local function jissenNoKata(kotai: Kotai): boolean
 	return KosenFuri.jissenNoKata(run ~= nil, if run then run.kosen else nil)
 end
 
--- 個体が今、敵のガードで構えられない理由。構えられるなら nil（型・反応・はめの用意・無双の予兆・無敵・隙の後ずさり・撤退・飛んでいる間をキャンセルしない）。
+-- 個体が今、敵のガードで構えられない理由。構えられるなら nil（型・反応・はめの用意・体力で出す型の番（#693）・無双の予兆・無敵・隙の後ずさり・撤退・飛んでいる間をキャンセルしない）。
 -- 型・反応・飛んでいる間は将の体の共通の決まり（Kamae.riyuOf）で、個体ごとの理由をここで足す
 local function kamaerarenaiRiyu(kotai: Kotai, now: number): string?
 	if kotai.dying then

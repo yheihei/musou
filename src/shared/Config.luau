@@ -1978,6 +1978,7 @@ export type KagebunshinDef = {
 --   ので、走り続ける人には当たらず、止まった人に当たる。置く時刻は判定（Hits）の Delay・Repeat・Interval と同じ数え方で、
 --   攻撃の速さと型の速さで縮む（Kotei は避けるための秒なので縮めない）。型をやめたら、残りを置かず、出ている印も消す。
 --   乱舞の無敵・代償・型の終わりは落ち切るのを待たないので、型の Active を Delay + (Repeat - 1) × Interval + Kotei 以上に書く
+--   （型の速さが上がっても Kotei は縮まないので、余りを持たせる。1.2 倍で Kotei の 2 割）
 export type KataOkiDef = {
 	Kind: "Yomi" | "Oi" | "Ashimoto",
 	Atari: HitDef,

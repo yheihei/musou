@@ -2906,7 +2906,7 @@ local function registerDebugCommands()
 			.. "受けていれば名札ごとの moto（kazu 回数・ryo 減った体力の合計）・区分ごとの合計 kubun・止めを刺した当たり todome"
 			.. "（名札 moto・区分 kubun・秒 byo・量 ryo）・直近 20 件の saikin（[秒, 名札, 量, 残りの体力]）。名札は Player:<プレイヤー名>・"
 			.. "Hito:<付いてくる人物の ID>・Jonin:<将の個体の ID>・Hei:<下忍の個体の部隊 ID>・Keisan:<データの計算の相手。"
-			.. "Jonin:<ID> と Butai:<部隊 ID> を + でつなぐ。kazu は間隔の数>・Sonota:<Daikakei・Bakuhawana・Doku・Madoguchi・Kesu・->。"
+			.. "Jonin:<ID> と Butai:<部隊 ID> を + でつなぐ。kazu は間隔の数>・Sonota:<Daikakei・Bakuhawana・Doku・Madoguchi・Kesu・Daisho・->。"
 			.. "ガードと無敵で減らなかった当たりは数えない。reset を付けると、返した後に消して秒を 0 に戻す",
 		function(mode)
 			local now = os.clock()
