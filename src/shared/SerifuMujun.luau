@@ -16,6 +16,7 @@
 -- - 最終離脱が前提の行。倒れた本人の最終離脱の文（TaihiSerifu の saigo）、きっかけが Saigo・Gekiha の行のその将、
 --   発火の表の taijo の将（サーバーは最終離脱を Attribute に書いてから最終離脱の行を送るので、話者だけで捨てると本人の
 --   最終離脱の文が消える）
+-- - 発火の表の ridatsuDemo の行の話者（#698）。離脱した後も声だけで話す。ほかの前提の将（jonin など）は今までどおり見る
 -- - 討ち取りの台詞（倒した瞬間の成果表示。入れる位置も変えない）、開始の会話のシーンの行、発火の表に無い行
 -- - 目標の指示。対象の最終離脱は、順番が来たときに MokuhyoKanri.teiji が Mokuhyo.dasuKa で見送る（確認用の回数もそこで
 --   数える）ので、ここでは捨てない。決着は、戦闘のフェーズを離れたときに順番待ちごと捨てる（Serifu.leftBattle）
@@ -91,7 +92,9 @@ local function izonOfEntry(entry: SenkyoSerifu.Entry): Izon
 		end
 	end
 	tasu(entry.zaisen)
-	tasu(entry.speaker)
+	if not entry.ridatsuDemo then
+		tasu(entry.speaker)
+	end
 	tasu(entry.butaiJonin)
 	tasu(entry.jonin)
 	local zaisen = {}

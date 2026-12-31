@@ -145,6 +145,9 @@ export type Entry = {
 	kari: boolean?,
 	-- true なら、討ち取りの台詞が出る直接の最終撃破でも省かない行（Gekiha。#590。dasu）
 	habukanai: boolean?,
+	-- true なら、話者が最終離脱した後でも声だけで出す行（#698。省くと、話者の最終離脱で捨てる。SerifuMujun.luau の izonOf）。
+	-- 出ないと次の出来事のわけが分からなくなる物語の行にだけ付ける
+	ridatsuDemo: boolean?,
 	-- true なら、敵将 jonin の登場の台詞（#560。きっかけは Shutsugen か Soguu）。順番待ちの先頭寄りへ入り（TaihiSerifu.ichi）、
 	-- 出る前にその将が倒れたら（一時退避も）捨てる（SerifuMujun の Taoreta）
 	-- true なら、開始の会話の途中（開始の行を送り終える前）に発火したとき、開始の行を送り終えた後へ回す行（人物紹介・
@@ -737,7 +740,15 @@ local definitions: { [string]: { Entry } } = {
 			speaker = "KariKanaOniIga",
 			hyojo = "Ikari",
 		},
-		{ id = "Koga3Taimatsu", dan = "Ninomaru", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Odoroki" },
+		-- 誰が取り返しに来るかを先に伝える行なので、コンガが離脱していても出す（コンガは 1 度倒れると戻らない）
+		{
+			id = "Koga3Taimatsu",
+			dan = "Ninomaru",
+			kikkake = "Dankai",
+			speaker = "KariKongaKo",
+			hyojo = "Odoroki",
+			ridatsuDemo = true,
+		},
 		{
 			id = "Koga3Rei",
 			toujo = true,
@@ -1465,6 +1476,15 @@ local function checkEntries(label: string, stage: Stages.Stage, entries: { Entry
 		end
 		if entry.habukanai and entry.kikkake ~= "Gekiha" then
 			table.insert(problems, `{where} の habukanai は、撃破（Gekiha）の行にしか書けない`)
+		end
+		if
+			entry.ridatsuDemo
+			and (entry.speaker == entry.jonin or entry.speaker == entry.butaiJonin or entry.speaker == entry.zaisen)
+		then
+			table.insert(
+				problems,
+				`{where} の ridatsuDemo は、話者が戦場にいることが条件（jonin・butaiJonin・zaisen）の行には書けない`
+			)
 		end
 		if entry.hito ~= nil and not tsuiju[entry.hito] then
 			table.insert(

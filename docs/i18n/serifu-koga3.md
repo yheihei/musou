@@ -21,7 +21,7 @@
 | 中の砦を落とす | 1 | きっかけ `Seiatsu`（`NakaToride`） |
 | 三つの砦を落とす | 1 | きっかけ `Dankai`（3 段 `Sannomaru`） |
 | 城に火がつく | 1 | きっかけ `Dankai`（4 段 `Kakei`） |
-| 南の山に松明が並ぶ | 2 | コンガはきっかけ `Dankai`（5 段 `Ninomaru`）、ハヤテは同じ段の効果 `Serifu`（`Dankai.luau`） |
+| 南の山に松明が並ぶ | 2 | コンガはきっかけ `Dankai`（5 段 `Ninomaru`。離脱した後でも声だけで出す `ridatsuDemo`）、ハヤテは同じ段の効果 `Serifu`（`Dankai.luau`） |
 | 将の退避・離脱 | 0 | 今ある文だけ。結・餡音・紫苑は伊賀3 の組、名の無い伊賀の将・ハヤテ隊・加勢は組 `Iga`、於兎・宇迦は甲賀2 の組、コンガは `KongaKoga3`、金鬼は組 `KanaOni`（#703） |
 | 負け・時間切れ | 1 | `Ketchaku.luau` の `stageShime` の `Koga3`。どの理由でも同じ文 |
 
