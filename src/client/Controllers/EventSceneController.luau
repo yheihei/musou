@@ -23,6 +23,9 @@
 -- - 役者の名札は、体が見える状態になるまで消しておく。待ちの様子はカットごとに出力の [SceneKeisoku] の 1 行に残す
 -- - 出撃の暗転（AntenClient）の幕が残っている間に始まったシーンは、最初のカットに切り替えるまで自分の黒で隠し、切り替えて
 --   から明ける。続けて流すシーンでは、最初のカットに切り替えるまで前のシーンの役者を残す（役者のいない画を見せない）
+-- - 開始のシーンは、幕が明けたと知らせてからサーバーが送る。届くまでの間に戦場と HUD が見えないよう、幕が明け始めた時に
+--   フェーズがまだイベントシーンなら、先に自分の黒を出して待つ（#701）。黒はシーンが引き継ぐか、フェーズが変わるか、
+--   Config.luau の EventSceneMachi 節の Hajimari 秒で外す。開始のシーンの無い出撃は、もう戦闘のフェーズなので何も出さない
 -- - 再生中は、操作（移動・ジャンプ・攻撃・秘計）を止め、HUD を隠し、上下に黒帯を出し、
 --   プレイヤーのキャラクターと名札を自分の画面で隠す。移動とジャンプは、入力を高い優先度で吸い取り、
 --   自分のキャラクターの歩く速さと跳ぶ高さを 0 にして止める（PlayerModule は StarterPlayer の下にあり、
@@ -192,6 +195,8 @@ local token = 0
 local letterbox: Letterbox? = nil
 -- 暗転の手順（Anten）で全面を黒へ濃くしている Tween
 local antenTween: Tween? = nil
+-- 開始のシーンが届くのを、先に出した黒で待っているか（#701）
+local sakiKuro = false
 local frozen: Frozen? = nil
 
 local startedEvent = Instance.new("BindableEvent")
@@ -1124,6 +1129,32 @@ local function run(playback: Playback)
 	end
 end
 
+-- 先に出した黒を外す。シーンを流している間は何もしない（黒はシーンの側が明ける）
+local function sakiKuroHazusu()
+	if not sakiKuro then
+		return
+	end
+	sakiKuro = false
+	if not current then
+		local view = getLetterbox()
+		view.anten.BackgroundTransparency = 1
+		view.screen.Enabled = false
+	end
+end
+
+-- 出撃の幕が明け始めた。開始のシーンがこれから届くなら、届くまで黒で待つ
+local function sakiKuroDasu()
+	local party = PartyClient.get()
+	if current or sakiKuro or not party or party.phase ~= "EventScene" then
+		return
+	end
+	sakiKuro = true
+	local view = getLetterbox()
+	view.anten.BackgroundTransparency = 0
+	view.screen.Enabled = true
+	task.delay(Config.EventSceneMachi.Hajimari, sakiKuroHazusu)
+end
+
 local function start(sceneId: string, setting: Setting?)
 	local scene = EventScenes.get(sceneId)
 	if not scene then
@@ -1135,8 +1166,9 @@ local function start(sceneId: string, setting: Setting?)
 	local washa = Washa.ofScene(sceneId, if setting then setting.characters else nil)
 	KaoSakiyomi.yomuWasha(washa)
 	local mae = current
-	-- 前のシーンが暗転の手順（Anten）の黒で終わっていたら、黒のまま次の最初のカットまでつなぐ
-	local kurai = mae ~= nil and getLetterbox().anten.BackgroundTransparency < 1
+	-- 前のシーンが暗転の手順（Anten）の黒で終わっていたか、先に黒を出していたら、黒のまま次の最初のカットまでつなぐ
+	local kurai = sakiKuro or (mae ~= nil and getLetterbox().anten.BackgroundTransparency < 1)
+	sakiKuro = false
 	stop(true)
 	-- 終わるまで描き続ける。読んだだけの顔は、台詞の窓の頭の約 0.4 秒が空になる（#687）
 	KaoSakiyomi.motsuScene(washa)
@@ -1174,6 +1206,8 @@ local function start(sceneId: string, setting: Setting?)
 				saishoKirikaeta(playback)
 			end
 		end)
+	elseif kurai then
+		getLetterbox().anten.BackgroundTransparency = 1
 	end
 	if scene.steps and setting then
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
@@ -1214,7 +1248,11 @@ function EventSceneController.start()
 		end
 		start(sceneId, toSetting(setting))
 	end)
+	AntenClient.mieta:Connect(sakiKuroDasu)
 	PartyClient.changed:Connect(function(state: RemoteSchema.PartyState)
+		if state.phase ~= "EventScene" then
+			sakiKuroHazusu()
+		end
 		if current and state.phase ~= "EventScene" then
 			stop()
 		end

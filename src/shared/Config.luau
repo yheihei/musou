@@ -1776,6 +1776,7 @@ export type EventSceneMachiSection = {
 	Koma: number,
 	Ireru: number,
 	Takasa: number,
+	Hajimari: number,
 }
 
 export type EventSceneYoriSection = {
@@ -12980,6 +12981,7 @@ local Config: Config = {
 		Koma = 3, -- 体の素材を読み終えてから切り替えるまでに描くコマ数
 		Ireru = 0.5, -- 役者を workspace に入れてから、骨の体が描かれるまでに待つ秒（録画で、0.3 秒では空のコマが残り、0.5 秒では無い）
 		Takasa = 600, -- 出番の前の役者を待たせる、立ち位置からの高さ（スタッド。カメラに写らない上空）
+		Hajimari = 3, -- 出撃の幕開けの後、開始のシーンが届くまで黒で待つ上限の秒。届かなければ黒を外す（#701）
 	},
 
 	-- イベントシーンの場の仕掛け（#660。ShiinDogu）
