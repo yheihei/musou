@@ -68,9 +68,7 @@ test("側: 門の線から B の側へ、扉の厚みの半分と余裕より先
 	expect(Mon.gawaOf(TATE, -1, 100 + sakai, 50)).toBe("B")
 	expect(Mon.gawaOf(TATE, -1, 100 + sakai - 0.1, 400)).toBe("A")
 	expect(Mon.gawaOf(TATE, 1, 100 - sakai, 50)).toBe("B")
-end)
-
-test("外に残った人: kabeHani のある門は、壁の範囲の前にいる人だけを移す", function()
+	-- 外に残った人: kabeHani のある門は、壁の範囲の前にいる人だけを移す
 	expect(Mon.nokoruKa(HANI, -1, 60, 80)).toBe(true)
 	expect(Mon.nokoruKa(HANI, -1, 60, 91)).toBe(false)
 	expect(Mon.nokoruKa(HANI, -1, 140, 80)).toBe(false)
