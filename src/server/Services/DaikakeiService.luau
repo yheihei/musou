@@ -3,6 +3,8 @@
 -- 地域の中の相手の上忍・首領・プレイヤー・下忍にダメージを与え、相手の部隊の兵数を減らす。
 -- 威力と割合は Config.luau の Daikakei 節、兵数の減らし方は ReplicatedStorage.Shared.Daikakei にある。
 -- 発動の入口と使用記録は HikeiService にある。効果は一度きりで、時間の残る効果は持たない。
+-- 範囲を焼く所（yaku。範囲・使った軍・撃破を数えるプレイヤーを渡す）は、秘計を使わずに呼べる。段の火をつける所（#702。
+-- HiTsukeService）も同じ関数で焼く。
 --
 -- - 近くに大火計地域が無ければ発動できず（NoTarget）、枚は未使用のまま残る。地域の中に相手がいなくても発動する。
 --   道の障壁の通れる範囲と重ならない地域（誰も入れない地域）は選ばない（HaichiService.nearestDaikakeiChiiki。#124 の暫定 C）
@@ -50,6 +52,10 @@ local StageService = require(script.Parent.StageService)
 
 local DaikakeiService = {}
 
+-- 焼く範囲（水平の四角。真ん中と向きは cframe、大きさは size の X・Z）。大火計地域（HaichiService.LoadedDaikakei）もこの形。
+-- id は炎の Model の名前
+export type Hani = { id: string, cframe: CFrame, size: Vector3 }
+
 local HIKEI_ID = "Daikakei"
 
 -- 炎の数を決める、炎1つあたりの地域の広さ（平方スタッド）と、炎の数の下限と上限
@@ -65,7 +71,7 @@ local FLAME_COLORS = {
 }
 
 -- 地域の中か（水平だけを見る）
-local function insideOf(chiiki: HaichiService.LoadedDaikakei, x: number, z: number): boolean
+local function insideOf(chiiki: Hani, x: number, z: number): boolean
 	local offset = chiiki.cframe:PointToObjectSpace(Vector3.new(x, chiiki.cframe.Position.Y, z))
 	return Mejirushi.insideBounds(offset.X, offset.Z, chiiki.size.X, chiiki.size.Z)
 end
@@ -97,7 +103,7 @@ local function flamePart(position: Vector3, size: number, parent: Instance)
 end
 
 -- 地域の中に炎を散らし、地面を赤く塗る。FireTime 秒で消す
-local function showFire(chiiki: HaichiService.LoadedDaikakei)
+local function showFire(chiiki: Hani)
 	local model = Instance.new("Model")
 	model.Name = chiiki.id
 	local center = chiiki.cframe.Position
@@ -137,14 +143,11 @@ local function chiikiWoErabu(context: HikeiService.Context): HaichiService.Loade
 	return HaichiService.nearestDaikakeiChiiki(context.position)
 end
 
-local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
-	local chiiki = chiikiWoErabu(context)
-	if not chiiki then
-		return false, "NoTarget"
-	end
-	local opponent = Gun.opponentOf(context.gun)
+-- 範囲 chiiki の中の、軍 gun の相手を 1 度だけ焼き、炎を出す（枚・知らせ・予兆は見ない）。player を渡すと、倒した数をその
+-- プレイヤーの撃破に数える。eikyo は、効果を受けたプレイヤーの記録（秘計の知らせ。省くと残さない）
+function DaikakeiService.yaku(chiiki: Hani, gun: Gun.Gun, player: Player?, eikyo: HikeiService.Eikyo?)
+	local opponent = Gun.opponentOf(gun)
 	local power = Config.Daikakei.Power
-	local player = context.player
 	local kills = 0
 	local kyuenKills = 0
 
@@ -174,7 +177,6 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 	end
 
 	-- 効果を直接受けたプレイヤーを知らせる（秘計の知らせの分類の元データ。#144）
-	local eikyo = context.eikyo
 	if eikyo then
 		eikyo.hokoku = true
 	end
@@ -213,6 +215,14 @@ local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailu
 		PlayerService.addKyuensu(player, kyuenKills)
 	end
 	showFire(chiiki)
+end
+
+local function activate(context: HikeiService.Context): (boolean, Hikei.UseFailure?)
+	local chiiki = chiikiWoErabu(context)
+	if not chiiki then
+		return false, "NoTarget"
+	end
+	DaikakeiService.yaku(chiiki, context.gun, context.player, context.eikyo)
 	return true, nil
 end
 

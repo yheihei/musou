@@ -8,6 +8,7 @@
 --    - 出撃した区画（workspace の Attribute の Keshiki.KUKAKU_ATTRIBUTE）に表があり、体が区画の範囲の中にある間、今の段
 --      （Dankai.IMA_ATTRIBUTE）で出ている行の炎・煙・照り返し・炎の形の光る部品・空を飛ぶ火矢を、workspace の Folder
 --      （ShiroEnjo。この画面で作る）に置く。段が進んだら足りない行を足し、消える行を消す。区画を出たら全部消す
+--    - 火をつける所で出る行（欄 hiTsuke。#702）は、その所に火がついたら足す（HiTsukeKanri.tsuita）
 --    - 段が全部済んだ後・決着の後（Attribute が空）は、最後の段のまま燃え続ける。新しい戦闘の最初の段で消える（ShiroEnjo.bangoOf）
 --    - 場所は、区画の床（Workspace.Stages.<区画>.Floor）の真ん中の上の面から測る（置いてある城の組み立てと同じ原点）
 --    - 炎の色と照り返しは、区画の景色の炎の基準（Keshiki.honooOf。#341）。無い区画は今までの炎の色
@@ -25,6 +26,7 @@ local Keshiki = require(ReplicatedStorage.Shared.Keshiki)
 local Minimap = require(ReplicatedStorage.Shared.Minimap)
 local ShiroEnjo = require(ReplicatedStorage.Shared.ShiroEnjo)
 local ShiroHonoo = require(ReplicatedStorage.Shared.ShiroHonoo)
+local HiTsukeKanri = require(script.Parent.Parent.HiTsukeKanri)
 
 local ShiroHonooController = {}
 
@@ -250,8 +252,9 @@ local function enjoKoshin()
 	end
 	current.bango = ShiroEnjo.bangoOf(teigi, workspace:GetAttribute(Dankai.IMA_ATTRIBUTE), current.bango)
 	local kijun = Keshiki.honooOf(kukaku)
+	local tsuita = HiTsukeKanri.tsuita()
 	local iru: { [string]: boolean } = {}
-	for _, row in ShiroEnjo.hiOf(teigi, current.bango) do
+	for _, row in ShiroEnjo.hiOf(teigi, current.bango, tsuita) do
 		iru[row.id] = true
 		if not current.mono[row.id] then
 			current.mono[row.id] = hiOku(current.folder, row, genten, kijun)
@@ -269,7 +272,7 @@ local function enjoKoshin()
 			instance:Destroy()
 		end
 	end
-	local kazu = ShiroEnjo.kazuOf(teigi, current.bango)
+	local kazu = ShiroEnjo.kazuOf(teigi, current.bango, tsuita)
 	local folder = current.folder
 	folder:SetAttribute("Bango", current.bango)
 	folder:SetAttribute("Hi", kazu.hi)

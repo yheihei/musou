@@ -20,6 +20,8 @@
 --   | HeikiZenin | 攻城兵器 heikiList の全部が働いた（#244。Heiki.luau。順は問わない。兵器は、この段の番の間だけ出るので、 |
 --   |            | 番の前には済まない。壊されて出し直した兵器も、働けば済む）。数の欄 kazu を書くと、heikiList のうち kazu 個が |
 --   |            | 働いたら済む（#547。制圧の kazu と同じ。省くと全部）。済んだ時に働いていない兵器は片付く（Heiki の Owari） |
+--   | HiTsuke | 火をつける所 hiList の全部に火がついた（#702。HiTsuke.luau。順は問わない）。操作キャラが、この段の番の間だけ |
+--   |         | 篝火を攻撃して倒せるので、番の前には済まない。数の欄 kazu を書くと、hiList のうち kazu か所で済む（省くと全部） |
 --   | Taeru | 番が来てから byo 秒のあいだ、将 jonin（配置の部隊の上忍。味方でも敵でも）が倒れなかった（#405。伊賀4 の |
 --   |       | 最後の祈り）。番の間に倒れたら、その時に失敗で次の段へ進む（下の「策の成功と失敗」）。番が来た時に将が |
 --   |       | もう倒れている（倒れたまま戻っていない）時も、その時に失敗で進む（#405 の PM判断 2026-12-08 09:10。秒は |
@@ -161,6 +163,7 @@
 
 local Config = require("./Config")
 local Heiki = require("./Heiki")
+local HiTsuke = require("./HiTsuke")
 local Hikei = require("./Hikei")
 local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
@@ -174,6 +177,7 @@ export type Joken = {
 		| "JoninDareka"
 		| "Seiatsu"
 		| "HeikiZenin"
+		| "HiTsuke"
 		| "Taeru"
 		| "TaiTochaku",
 	-- JoninGekiha: 撃破する上忍のキャラクター ID
@@ -205,11 +209,13 @@ export type Joken = {
 	nokoriList: { string }?,
 	-- Seiatsu: 全部を制圧する拠点 ID（1つ以上）
 	kyotenList: { string }?,
-	-- Seiatsu・HeikiZenin: kyotenList・heikiList のうち、この数だけ制圧する・働けば済む（1 以上、並びの数以下の整数。#246・#547）。
-	-- 省くと全部
+	-- Seiatsu・HeikiZenin・HiTsuke: kyotenList・heikiList・hiList のうち、この数だけ制圧する・働く・火がつけば済む（1 以上、並びの
+	-- 数以下の整数。#246・#547・#702）。省くと全部
 	kazu: number?,
 	-- HeikiZenin: 全部（kazu を書けばその数）が働けば済む攻城兵器の ID（1つ以上。Heiki.luau のそのステージの表。兵器の段 dan はこの段）
 	heikiList: { string }?,
+	-- HiTsuke: 全部（kazu を書けばその数）に火がつけば済む、火をつける所の ID（1つ以上。#702。HiTsuke.luau のそのステージの表）
+	hiList: { string }?,
 	-- Taeru: 番の間だけ、守る将 jonin を持ち場（拠点 kyoten の中心）から半径 hankei（スタッド。0 より大きい数）の中に留める
 	-- （#447。冒頭の「番の間だけ守る将を留める」。書くなら kyoten も書く）。省くと留めない（今までどおり）
 	tomeru: { hankei: number }?,
@@ -670,6 +676,8 @@ export type State = {
 	dashita: { [string]: boolean },
 	-- 働いた攻城兵器（#244）
 	heiki: { [string]: boolean },
+	-- 火がついた所（#702）
+	hi: { [string]: boolean },
 	-- 今の段の番が来た時刻（susumu に渡した now。#399 の制限時間）。まだ時刻を渡されていない間は nil
 	banAt: number?,
 	-- 失敗で進んだ段の ID（#399 の時間切れ。#405 の耐える段の将が倒れた時も）
@@ -2174,7 +2182,7 @@ function Dankai.kachiTomeru(stageId: string?): boolean
 end
 
 -- 段の対象の名前（目標の指示の ID かの判断と、確認用の Attribute に使う。表の先頭の 1 つ）。上忍の撃破は上忍のキャラクター ID、
--- 到達と制圧は拠点 ID。丸い強調を出す対象は、出撃の進みで決まる taishoListOf（複数）
+-- 到達と制圧は拠点 ID、火をつける段（#702）は火をつける所の ID。丸い強調を出す対象は、出撃の進みで決まる taishoListOf（複数）
 function Dankai.taishoOf(dan: Dan): string
 	local joken = dan.joken
 	-- 耐える段（#405）は、倒す相手でなく守る将なので、将でなく拠点（省いていれば段の ID）を対象にする（目標の指示を、
@@ -2190,6 +2198,7 @@ function Dankai.taishoOf(dan: Dan): string
 		or joken.kyoten
 		or (if joken.joninList then joken.joninList[1] else nil)
 		or (if joken.kyotenList then joken.kyotenList[1] else nil)
+		or (if joken.hiList then joken.hiList[1] else nil)
 		or dan.id
 end
 
@@ -2602,6 +2611,7 @@ function Dankai.new(stageId: string): State?
 		seiatsu = {},
 		dashita = {},
 		heiki = {},
+		hi = {},
 		shippai = {},
 		taoreta = {},
 		tsuita = {},
@@ -2641,6 +2651,22 @@ function Dankai.hataraita(state: State, heiki: string)
 	state.heiki[heiki] = true
 end
 
+-- 火をつける所 hi（#702）の篝火を、今倒せるか。今の番がその所を条件に書いた段で、まだ火がついていない間だけ
+function Dankai.hiBanKa(state: State, hi: string): boolean
+	local dan = Dankai.imaOf(state)
+	return dan ~= nil
+		and dan.joken.shurui == "HiTsuke"
+		and table.find(dan.joken.hiList or {}, hi) ~= nil
+		and state.hi[hi] ~= true
+end
+
+-- 火をつける所 hi に火がついたことを覚える（#702。HiTsukeService が知らせる）。初めてついたなら true
+function Dankai.hiTsuita(state: State, hi: string): boolean
+	local hajimete = state.hi[hi] ~= true
+	state.hi[hi] = true
+	return hajimete
+end
+
 -- ステージ stageId の段 danId が済んだときの効果 ShikiAgeru で、軍全体の士気に足す量（Config.luau の Dankai 節の ShikiAge。
 -- ステージ ID → 段 ID → 量）。表に無ければ nil。表はステージ ID が先なので、別のステージの同じ段 ID の量は引かない。
 -- hyo を渡すとその表から引く（検査用）
@@ -2667,12 +2693,14 @@ function Dankai.danOf(stageId: string, id: string): Dan?
 	return nil
 end
 
--- 数の欄 kazu を書ける条件 joken（制圧 Seiatsu・攻城兵器 HeikiZenin）の、対象の並び。ほかの条件は nil
+-- 数の欄 kazu を書ける条件 joken（制圧 Seiatsu・攻城兵器 HeikiZenin・火をつける HiTsuke）の、対象の並び。ほかの条件は nil
 local function kazoeruListOf(joken: Joken): { string }?
 	if joken.shurui == "Seiatsu" then
 		return joken.kyotenList or {}
 	elseif joken.shurui == "HeikiZenin" then
 		return joken.heikiList or {}
+	elseif joken.shurui == "HiTsuke" then
+		return joken.hiList or {}
 	end
 	return nil
 end
@@ -2688,9 +2716,12 @@ function Dankai.kazuOf(joken: Joken): number
 	return zenbu
 end
 
--- 数の欄を書ける条件 joken の対象のうち、この出撃で済んだ印（1 度でも味方軍に制圧された拠点・働いた兵器）。制圧は取り返されても
--- 減らず、落とし直しても増えない
+-- 数の欄を書ける条件 joken の対象のうち、この出撃で済んだ印（1 度でも味方軍に制圧された拠点・働いた兵器・火がついた所）。制圧は
+-- 取り返されても減らず、落とし直しても増えない
 local function sumiOf(state: State, joken: Joken): { [string]: boolean }
+	if joken.shurui == "HiTsuke" then
+		return state.hi
+	end
 	return if joken.shurui == "HeikiZenin" then state.heiki else state.seiatsu
 end
 
@@ -2706,9 +2737,9 @@ local function atoKazu(state: State, joken: Joken): number
 	return if ato > 0 then ato else 0
 end
 
--- 今の番が条件 shurui（制圧 Seiatsu か攻城兵器 HeikiZenin）の段のとき、段が済むまでに、あといくつ制圧する・働くか（窓口の
--- 確認用。数の欄のある段は、残りの対象の数 nokoriOf より少ないことがある）。ほかの段と全部済んだ後は nil
-function Dankai.atoOf(state: State, shurui: "Seiatsu" | "HeikiZenin"): number?
+-- 今の番が条件 shurui（制圧 Seiatsu・攻城兵器 HeikiZenin・火をつける HiTsuke）の段のとき、段が済むまでに、あといくつ制圧する・
+-- 働く・火がつくか（窓口の確認用。数の欄のある段は、残りの対象の数 nokoriOf より少ないことがある）。ほかの段と全部済んだ後は nil
+function Dankai.atoOf(state: State, shurui: "Seiatsu" | "HeikiZenin" | "HiTsuke"): number?
 	local dan = Dankai.imaOf(state)
 	if not dan or dan.joken.shurui ~= shurui then
 		return nil
@@ -2810,7 +2841,7 @@ end
 
 -- 今の番の段の条件のうち、まだ済んでいない対象（上忍か拠点の ID。隊の到着の段は、まだ着いていない軍団 ID。表の順）。到達の段と
 -- 全部済んだ後は空。
--- 数の欄のある制圧と攻城兵器の段は、数が足りるまではまだ済んでいない対象の全部、足りたら空（落とさなかった拠点を残さない）。
+-- 数の欄のある制圧・攻城兵器・火をつける段は、数が足りるまではまだ済んでいない対象の全部、足りたら空（落とさなかった拠点を残さない）。
 -- 撃破する将もいる制圧の段（#682）は、まだ倒していない将も入る（先頭）
 function Dankai.nokoriOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
@@ -2862,6 +2893,7 @@ end
 -- いない対象（nokoriOf）、到達の段はたどり着く拠点。攻城兵器の段は、まだ働いていない兵器の手前の拠点（#244。画面は
 -- 上忍と拠点の ID しか場所を引けないので、兵器を置く戦線の拠点で示す。同じ拠点は 1 回）。耐える段（#405）は、条件の欄
 -- kyoten の拠点（将のいる場所。省いていれば空）。隊の到着の段（#657）は、条件の欄 shimesu の拠点（省いていれば着く拠点）。
+-- 火をつける段（#702）は、まだ火のついていない所の全部（画面は HiTsuke.FOLDER の表から場所を引く）。
 -- 全部済んだ後は空
 function Dankai.taishoListOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
@@ -3350,6 +3382,8 @@ function Dankai.check(
 		local tobidoguIds = if tobidoguOf then tobidoguOf(stageId) else nil
 		-- 失敗しうる段（#405。効果の条件 moshi が指せる段。前の段と同じ段だけ指せるので、表の順に足す）
 		local shippaiDan: { [string]: boolean } = {}
+		-- 段の条件に書いた火をつける所（#702）
+		local hiTsukau: { [string]: boolean } = {}
 		for _, dan in teigi.dan do
 			if ids[dan.id] then
 				table.insert(problems, `{stageId} の段 {dan.id} が2つある`)
@@ -3372,7 +3406,7 @@ function Dankai.check(
 			if kazu ~= nil and not kazoeru then
 				table.insert(
 					problems,
-					`{stageId} の段 {dan.id} の数の欄は、制圧と攻城兵器の条件にだけ書く`
+					`{stageId} の段 {dan.id} の数の欄は、制圧と攻城兵器と火をつける条件にだけ書く`
 				)
 			elseif
 				kazu ~= nil
@@ -3394,6 +3428,12 @@ function Dankai.check(
 				table.insert(
 					problems,
 					`{stageId} の段 {dan.id} の兵器の欄は、攻城兵器の条件にだけ書く`
+				)
+			end
+			if joken.hiList ~= nil and joken.shurui ~= "HiTsuke" then
+				table.insert(
+					problems,
+					`{stageId} の段 {dan.id} の火をつける所の欄は、火をつける条件にだけ書く`
 				)
 			end
 			if joken.shurui == "JoninGekiha" then
@@ -3473,6 +3513,21 @@ function Dankai.check(
 						)
 					end
 					heikiIds[id] = true
+				end
+			elseif joken.shurui == "HiTsuke" then
+				local hiList = joken.hiList or {}
+				if #hiList == 0 then
+					table.insert(problems, `{stageId} の段 {dan.id} の火をつける所の並びが空`)
+				end
+				local hiIds: { [string]: boolean } = {}
+				for _, id in hiList do
+					if hiIds[id] then
+						table.insert(problems, `{stageId} の段 {dan.id} の火をつける所 {id} が2つある`)
+					elseif not HiTsuke.get(stageId, id) then
+						table.insert(problems, `{stageId} の段 {dan.id} の火をつける所 {id} が表に無い`)
+					end
+					hiIds[id] = true
+					hiTsukau[id] = true
 				end
 			elseif joken.shurui == "Taeru" then
 				-- 耐える段（#405）: 将は配置の部隊の上忍、秒は 0 より大きい数。制限時間とは両方書かない（秒が済む条件）
@@ -4223,6 +4278,14 @@ function Dankai.check(
 				end
 			end
 		end
+		-- 火をつける所の表（#702）
+		for _, problem in
+			HiTsuke.check(stageId, hiTsukau, function(id: string): boolean
+				return kyoten[id] == true or taishoKa(id)
+			end)
+		do
+			table.insert(problems, problem)
+		end
 		local tsuijuIds: { [string]: boolean } = {}
 		for _, tsuiju in teigi.tsuiju or {} do
 			if tsuijuIds[tsuiju.id] then
@@ -4297,6 +4360,12 @@ function Dankai.check(
 					end
 				end
 			end
+		end
+	end
+	-- 段の無いステージに火をつける所を書いても、倒せる番が来ない（#702）
+	for stageId in HiTsuke.definitions do
+		if not definitions[stageId] then
+			table.insert(problems, `{stageId} の火をつける所の表に、段階の目標が無い`)
 		end
 	end
 	return problems

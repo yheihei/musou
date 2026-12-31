@@ -20,6 +20,8 @@
 --   （Dankai.shimeshiNaosuOf。記録は MokuhyoNaoshi）
 -- - 味方軍の拠点の制圧（KyotenService.seiatsu）も覚える（制圧の段。#159 の PM判断 2026-11-20）
 -- - 攻城兵器が働いたこと（heikiHataraita。#244。HeikiService が知らせる）も覚える（攻城兵器の段 HeikiZenin）
+-- - 火をつける所に火がついたこと（hiTsuita。#702。HiTsukeService が知らせる）も覚える（火をつける段 HiTsuke）。篝火を今倒せるかは
+--   hiBanKa で引く
 -- - 今の段の番の攻城兵器が、手前の拠点が味方軍のものでないために出られずに待っている間（#300 の PM判断 2026-12-05 05:10。
 --   HeikiService が setTorikaesuProvider で渡す拠点の並び）、目標の文と対象の Attribute を「<拠点の名>を取り返せ！」と
 --   その拠点に替える（文は Heiki.torikaeseTextOf。この出撃で 1 度も落としていない拠点が混じれば「落とせ！」）。拠点が
@@ -997,6 +999,52 @@ function DankaiService.heikiHataraita(heikiId: string)
 	publish()
 end
 
+-- 火をつける所 hiId（#702）の篝火を、今倒せるか（その所を条件に書いた段の番の間で、まだ火がついていない。戦闘のフェーズの間だけ）
+function DankaiService.hiBanKa(hiId: string): boolean
+	local current = state
+	return current ~= nil and StageService.getPhase() == "Battle" and Dankai.hiBanKa(current, hiId)
+end
+
+-- 火をつける所 hiId に火がついた（#702。HiTsukeService が、範囲を焼いた後に呼ぶ）。覚えて、済んだ段を進める（火をつける段
+-- HiTsuke）。もうついている所と、段階の目標の無いステージ・ロビーでは何もしない
+function DankaiService.hiTsuita(hiId: string)
+	local current = state
+	if not current or not Dankai.hiTsuita(current, hiId) then
+		return
+	end
+	nokosu("Hi", hiId)
+	hyoka()
+	-- 段が進まなくても、火のついた所を今の段の対象から外す
+	publish()
+end
+
+-- 確認用（#702 の窓口 HiTsukeKari）: 今の段の条件を joken に替える。ロビーへ戻るか出撃し直すと、表の条件へ戻す。替えた段の ID を
+-- 返す（戦闘中の段が無ければ nil）
+local kariModosu: (() -> ())? = nil
+local function kariWoModosu()
+	local modosu = kariModosu
+	kariModosu = nil
+	if modosu then
+		modosu()
+	end
+end
+function DankaiService.setKariJoken(joken: Dankai.Joken): string?
+	local current = state
+	local dan = if current and StageService.getPhase() == "Battle" then Dankai.imaOf(current) else nil
+	if not dan then
+		return nil
+	end
+	kariWoModosu()
+	local moto = dan.joken
+	dan.joken = joken
+	kariModosu = function()
+		dan.joken = moto
+	end
+	nokosu("KariJoken", dan.id)
+	publish()
+	return dan.id
+end
+
 -- ステージ stageId の区画の景色が、段 dan で向かう進みと時刻（窓口の DumpDankai。#341）。段で進まない区画・段の無い間は nil
 local function keshikiOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
 	local stage = Stages.get(stageId)
@@ -1012,8 +1060,9 @@ local function keshikiOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
 	}
 end
 
--- ステージ stageId の区画の、段 dan で燃えている城の場所（窓口の DumpDankai。#348）。表の無い区画・段の無い間は nil
-local function enjoOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
+-- ステージ stageId の区画の、段 dan で燃えている城の場所（窓口の DumpDankai。#348）。tsuita は火がついた所（#702）。表の無い区画・
+-- 段の無い間は nil
+local function enjoOf(stageId: string, dan: Dankai.Dan?, tsuita: { [string]: boolean }): { [string]: any }?
 	local stage = Stages.get(stageId)
 	if not stage or not dan then
 		return nil
@@ -1025,7 +1074,7 @@ local function enjoOf(stageId: string, dan: Dankai.Dan?): { [string]: any }?
 	local genten = if yuka and yuka:IsA("BasePart")
 		then { x = yuka.Position.X, y = yuka.Position.Y + yuka.Size.Y / 2, z = yuka.Position.Z }
 		else nil
-	return ShiroEnjo.dumpOf(stage.kukaku, dan.id, genten)
+	return ShiroEnjo.dumpOf(stage.kukaku, dan.id, genten, tsuita)
 end
 
 -- 目標の文の Attribute の値（符号か、そのままの文）を、窓口へ返す日本語の文にする（サーバーの言語は日本語）
@@ -1058,6 +1107,8 @@ local function registerDebugCommands()
 			.. "クライアントの知らせの並びの Attribute の MokuhyoKaisu）と最後の合図の文（mokuhyoKaeBun。元の目標へ戻ると空）・"
 			.. "隊の到着の段（#657）のまだ着いていない隊の数（nokoriTai。隊の ID は nokori。着いた記録は TaiTochaku、向かわせた記録は"
 			.. " TaiIdo）・"
+			.. "火のついた所（hi。#702。火をつける段の nokori と taisho は、まだついていない所の ID。あといくつかは hiAto。記録は"
+			.. " Hi）・"
 			.. "目標の行の右に出している秒（gyoByo。#667。制限時間か、欄 nokoriByo のある耐える段の秒。無ければ 0）と、過ぎれば済む"
 			.. "秒か（gyoTaeru）・番の間だけ耐久を減らさないでいる拠点（mamoru。#667）・"
 			.. "済んだ段と送った目標の記録・到達の段の拠点と各メンバーの距離を JSON で返す",
@@ -1082,6 +1133,11 @@ local function registerDebugCommands()
 				table.insert(heiki, id)
 			end
 			table.sort(heiki)
+			local hi = {}
+			for id in current.hi do
+				table.insert(hi, id)
+			end
+			table.sort(hi)
 			local jikanGire = {}
 			for id in current.shippai do
 				table.insert(jikanGire, id)
@@ -1162,6 +1218,9 @@ local function registerDebugCommands()
 				-- 少ない。ほかの段は出ない）
 				seiatsuAto = Dankai.atoOf(current, "Seiatsu"),
 				heikiAto = Dankai.atoOf(current, "HeikiZenin"),
+				-- 火のついた所（#702）と、今の番が火をつける段のとき、あと何か所で済むか
+				hi = hi,
+				hiAto = Dankai.atoOf(current, "HiTsuke"),
 				nokoriTai = Dankai.nokoriTaiOf(current),
 				-- 今の段が、済む時に、まだ発動していない窮地を発動させる段か（#343。段の欄 kyuchiOkosu）
 				kyuchiOkosu = dan ~= nil and dan.kyuchiOkosu == true,
@@ -1186,7 +1245,7 @@ local function registerDebugCommands()
 				keshiki = keshikiOf(current.stageId, dan),
 				-- 今の段で燃えている城の場所（#348。表 ShiroEnjo.luau の行の ID と、炎・照り返し・煙・炎の形の数、行ごとの場所
 				-- basho。表のある区画だけ。画面に置いた数は、クライアントの workspace.ShiroEnjo の Attribute）
-				enjo = enjoOf(current.stageId, dan),
+				enjo = enjoOf(current.stageId, dan, current.hi),
 				taisho = Dankai.taishoListOf(current),
 				torikaesu = torikaesuOf(dan),
 				-- 目標の文の Attribute は符号で書いてある（#392）。窓口へは日本語の文で返す
@@ -1290,6 +1349,7 @@ function DankaiService.start()
 	)
 	publish()
 	StageService.started:Connect(function(info: StageService.StartInfo)
+		kariWoModosu()
 		state = Dankai.new(info.stageId)
 		table.clear(taiIdoBan)
 		table.clear(shikiJoninTsugi)
@@ -1346,6 +1406,7 @@ function DankaiService.start()
 	StageService.phaseChanged:Connect(function(next: StagePhase.Phase)
 		if next == "Lobby" then
 			state = nil
+			kariWoModosu()
 			publish()
 		end
 		-- 戦闘のフェーズでなくなったら、留めている将（#447）と守っている拠点（#667）を放す

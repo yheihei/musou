@@ -46,6 +46,7 @@ local EngunMonService = require(Services:WaitForChild("EngunMonService"))
 local TojiKidoService = require(Services:WaitForChild("TojiKidoService"))
 local KyotekiService = require(Services:WaitForChild("KyotekiService"))
 local WanaService = require(Services:WaitForChild("WanaService"))
+local HiTsukeService = require(Services:WaitForChild("HiTsukeService"))
 local KyuchiService = require(Services:WaitForChild("KyuchiService"))
 local IkkiuchiService = require(Services:WaitForChild("IkkiuchiService"))
 local TaoretaraMakeService = require(Services:WaitForChild("TaoretaraMakeService"))
@@ -149,6 +150,8 @@ EngunMonService.start()
 TojiKidoService.start()
 KyotekiService.start()
 WanaService.start()
+-- 火をつける所（#702）。段の番を DankaiService から読み、火がついたら段へ知らせ、範囲は DaikakeiService の同じ計算で焼く
+HiTsukeService.start()
 -- 窮地（#339。味方の将を伏兵が囲む罠）。段・部隊・上忍・士気・軍団の後
 KyuchiService.start()
 -- 首領との一騎打ち（#654）。門・拠点・上忍の後

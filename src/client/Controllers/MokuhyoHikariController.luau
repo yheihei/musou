@@ -4,7 +4,8 @@
 -- 対象は MokuhyoKanri.hikariTaisho（判断は ReplicatedStorage.Shared.Mokuhyo の hikariTaishoOf。ステージ ID では分けない）、
 -- 数値は Config.luau の Mokuhyo 節の Hikari。ミニマップの丸い強調（MinimapController）も同じ対象を読み、済むまで出す（#234）。
 --
--- - 対象の ID は種別を持たない。ReplicatedStorage.Kyoten にあれば拠点（脱出地点も拠点）、ReplicatedStorage.Jonin にあれば将
+-- - 対象の ID は種別を持たない。ReplicatedStorage.Kyoten にあれば拠点（脱出地点も拠点）、ReplicatedStorage.Jonin にあれば将、
+--   ReplicatedStorage.HiTsuke にあれば火をつける所（#702。篝火の足もとに、拠点と同じ柱と円を出す。HiTsukeKanri）
 -- - 拠点は、中心に金色の光の柱（地面から上へ。上へ行くほど薄れる）と、地面にゆっくり明滅する円
 -- - 将は、頭の上から上へ伸びる細い光の柱（体を隠さない）。個体（workspace.JoninKotai）が出ていれば毎フレーム追い、出て
 --   いなければ（遠くにいる）ReplicatedStorage.Jonin の位置と地面への光線で置く。倒れて戦場にいない間（一時退避）は出さない
@@ -33,6 +34,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local GekihaHyoji = require(script.Parent.Parent.GekihaHyoji)
 local HikariHashira = require(script.Parent.Parent.HikariHashira)
+local HiTsukeKanri = require(script.Parent.Parent.HiTsukeKanri)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 
 local MokuhyoHikariController = {}
@@ -51,10 +53,10 @@ local RAY_NAGASA = 800
 
 type Hikari = {
 	id: string,
-	shurui: "Kyoten" | "Sho",
+	shurui: "Kyoten" | "Sho" | "Hi",
 	-- 光の柱（HikariHashira）
 	hashira: HikariHashira.Hashira,
-	-- 拠点の地面の円
+	-- 拠点と火をつける所の地面の円
 	en: HikariHashira.Yuka?,
 	-- 柱の下の端の位置。今は出さない（将が戦場にいない・位置が読めない）なら nil
 	ichi: Vector3?,
@@ -80,19 +82,22 @@ local function configOf(folderName: string, id: string): Instance?
 	return if folder then folder:FindFirstChild(id) else nil
 end
 
--- 対象 id の光を 1 組作る。種別がまだ分からない（拠点も将も届いていない）なら nil（次に調べ直す）
+-- 対象 id の光を 1 組作る。種別がまだ分からない（どの表にも届いていない）なら nil（次に調べ直す）
 local function tsukuru(id: string): Hikari?
-	local shurui: "Kyoten" | "Sho"
+	local shurui: "Kyoten" | "Sho" | "Hi"
 	if configOf(KYOTEN_FOLDER, id) then
 		shurui = "Kyoten"
 	elseif configOf(JONIN_FOLDER, id) then
 		shurui = "Sho"
+	elseif HiTsukeKanri.ichiOf(id) then
+		shurui = "Hi"
 	else
 		return nil
 	end
-	local takasa = if shurui == "Kyoten" then params.Takasa else params.ShoTakasa
-	local futosa = if shurui == "Kyoten" then params.Futosa else params.ShoFutosa
-	local en = if shurui == "Kyoten" then HikariHashira.en(container, `En_{id}`) else nil
+	local sho = shurui == "Sho"
+	local takasa = if sho then params.ShoTakasa else params.Takasa
+	local futosa = if sho then params.ShoFutosa else params.Futosa
+	local en = if sho then nil else HikariHashira.en(container, `En_{id}`)
 	return {
 		id = id,
 		shurui = shurui,
@@ -260,6 +265,13 @@ local function shiraberu()
 			local en = hikari.en
 			if en and ichi then
 				-- 円柱の軸を上へ向けて、地面のすぐ上に寝かせる
+				HikariHashira.okuYuka(en, ichi)
+			end
+		elseif hikari.shurui == "Hi" then
+			local ichi = HiTsukeKanri.ichiOf(id)
+			hikari.ichi = ichi
+			local en = hikari.en
+			if en and ichi then
 				HikariHashira.okuYuka(en, ichi)
 			end
 		else

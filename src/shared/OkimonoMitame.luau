@@ -158,7 +158,7 @@ export type Teigi = {
 local OkimonoMitame = {}
 
 -- 描き手が見張るフォルダ（workspace の下）の名前。置物の Model の Attribute の Mitame が種類
-OkimonoMitame.FOLDERS = { "Heiki", "Wana" }
+OkimonoMitame.FOLDERS = { "Heiki", "Wana", "HiTsuke" }
 -- 描き手が部品を組むフォルダ（workspace の下。クライアントだけ）と、確認用の Attribute（足した部品の数・動かす部品の数・
 -- 一度きりの動きを出した回数）
 OkimonoMitame.EGAKU_FOLDER = "OkimonoEgaku"

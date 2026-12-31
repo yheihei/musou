@@ -2894,6 +2894,13 @@ export type DaikakeiSection = {
 	FireTime: number,
 }
 
+-- 火をつける所（#702。段の条件 HiTsuke）。篝火の当たりと、倒れた篝火の炎
+export type HiTsukeSection = {
+	Hankei: number,
+	KogekiBairitsu: number,
+	Honoo: number,
+}
+
 -- 秘計の落石の岩を試合の終わりまで残す比較（#114）。既定で残すかと、区画ごとの残さない落石地点（#223。書いていない地点は残す）
 export type RakusekiSection = {
 	Eizoku: {
@@ -4708,6 +4715,7 @@ export type Config = {
 	Daikatsu: DaikatsuSection,
 	Zengunhokyu: ZengunhokyuSection,
 	Daikakei: DaikakeiSection,
+	HiTsuke: HiTsukeSection,
 	Rakuseki: RakusekiSection,
 	Bakuhawana: BakuhawanaSection,
 	Chohatsu: ChohatsuSection,
@@ -19615,6 +19623,14 @@ local Config: Config = {
 		Power = 120, -- 上忍・首領・プレイヤー・下忍の個体に与えるダメージの威力（受ける側の防御で軽減する前）
 		HeisuRate = 0.5, -- 地域の中の部隊の兵数を減らす割合（端数は切り上げる）
 		FireTime = 3, -- 地域に炎の仮の見た目を出しておく秒数
+	},
+
+	-- 火をつける所（#702。段の条件 HiTsuke。表は HiTsuke.luau、動かすのは HiTsukeService）。篝火は操作キャラの攻撃が 1 回当たれば
+	-- 倒れ、焼ける範囲の敵を大火計と同じ計算（上の Daikakei 節の Power・HeisuRate）で 1 度だけ焼く
+	HiTsuke = {
+		Hankei = 3, -- 篝火の当たりの水平の半径（スタッド。篝火の脚の広がり 2.9 に合わせる）
+		KogekiBairitsu = 1, -- 当たった量の倍率（量は窓口の DumpKowasemono の記録だけに使う。0 にすると倒せない）
+		Honoo = 9, -- 倒れた篝火の所で燃え続ける炎の大きさ（Fire の Size）
 	},
 
 	-- 秘計の落石の岩を試合の終わり（決着・出撃し直し・ロビーへの戻り）まで残す設定（#114 の PM判断 2026-10-21 20:03 の比較を、

@@ -10,6 +10,8 @@
 --   3 段 = 門の前の兵器のそば、4 段 = 三の丸の曲輪、5 段 = 奥曲輪、7 段 = 二の丸。検査 Iga3Shiro.spec.luau が画の中の位置を計算する）
 -- - 行は、その段の番が来たら出る（dan）。owari を書いた行は、その段の番が来たら消える（門が破れた時の土煙・燃え広がる前の
 --   細い煙など）。段が全部済んだ後（勝った後）と決着の後は、最後の段のまま燃え続ける（bangoOf）
+-- - 行の dan の代わりに hiTsuke（火をつける所の ID。HiTsuke.luau。#702）を書くと、段の番によらず、その所に火がついた時から出る。
+--   dan とはどちらか 1 つを書く。ついた火は、その出撃の間ずっと消えない（owari は書かない）
 -- - 場所は区画の中心からの位置（東が +x、南が +z）と、床の上の面からの高さ。行の tatemono は燃えている建物（城の部品の表の
 --   まとまりの名前）で、検査（ShiroEnjo.spec.luau）が、場所がその建物の箱の中にあるかを城の部品の並びと照らす
 --   （クライアントに城の部品の表を読ませない。城を動かしたら検査が落ちるので、行を直す）
@@ -18,6 +20,7 @@
 -- - 低い画質では炎の粒が間引かれるので、大きい炎には炎の形の光る部品（kata。Neon の舌 4 つ。#273）と照り返し（akari）を付ける
 
 local Dankai = require("./Dankai")
+local HiTsuke = require("./HiTsuke")
 local ShiroHonoo = require("./ShiroHonoo")
 
 -- 煙の種類ごとの作り（ShiroHonoo.kemuri に渡す。欄の意味は ShiroHonoo.Kemuri）。大きさは行の okisa を掛ける
@@ -36,8 +39,10 @@ export type KemuriTsukuri = {
 -- 火（炎・煙）の行
 export type Hi = {
 	id: string,
-	-- この段の番が来たら出る（段の ID）
-	dan: string,
+	-- この段の番が来たら出る（段の ID）。hiTsuke とどちらか 1 つを書く
+	dan: string?,
+	-- この火をつける所（HiTsuke.luau の、表のステージの行の ID）に火がついたら出る（#702）
+	hiTsuke: string?,
 	-- この段の番が来たら消える（省くと最後まで）
 	owari: string?,
 	-- 燃えている建物（城の部品の表のまとまりの名前）
@@ -504,21 +509,35 @@ function ShiroEnjo.bangoOf(teigi: Teigi, danId: unknown, mae: number): number
 	return ShiroEnjo.danBangoOf(teigi, danId) or mae
 end
 
--- 行（dan と owari）が、段の番号 bango のときに出ているか
-function ShiroEnjo.deteiruKa(teigi: Teigi, dan: string, owari: string?, bango: number): boolean
-	local hajime = ShiroEnjo.danBangoOf(teigi, dan)
-	if not hajime or bango < hajime then
-		return false
+-- 行（dan と owari）が、段の番号 bango のときに出ているか。dan の代わりに火をつける所 hiTsuke を書いた行（#702）は、その所に
+-- 火がついているか（tsuita。火がついた所の ID の集まり。省くと 1 つもついていない）で見る
+function ShiroEnjo.deteiruKa(
+	teigi: Teigi,
+	dan: string?,
+	owari: string?,
+	bango: number,
+	hiTsuke: string?,
+	tsuita: { [string]: boolean }?
+): boolean
+	if hiTsuke then
+		if not tsuita or not tsuita[hiTsuke] then
+			return false
+		end
+	else
+		local hajime = if dan then ShiroEnjo.danBangoOf(teigi, dan) else nil
+		if not hajime or bango < hajime then
+			return false
+		end
 	end
 	local owariBango = if owari then ShiroEnjo.danBangoOf(teigi, owari) else nil
 	return not owariBango or bango < owariBango
 end
 
--- 段の番号 bango のときに出ている火（炎・煙）の行。表の順
-function ShiroEnjo.hiOf(teigi: Teigi, bango: number): { Hi }
+-- 段の番号 bango のときに出ている火（炎・煙）の行。表の順。tsuita は火がついた所（deteiruKa）
+function ShiroEnjo.hiOf(teigi: Teigi, bango: number, tsuita: { [string]: boolean }?): { Hi }
 	local result: { Hi } = {}
 	for _, row in teigi.hi do
-		if ShiroEnjo.deteiruKa(teigi, row.dan, row.owari, bango) then
+		if ShiroEnjo.deteiruKa(teigi, row.dan, row.owari, bango, row.hiTsuke, tsuita) then
 			table.insert(result, row)
 		end
 	end
@@ -539,10 +558,10 @@ end
 export type Kazu = { hi: number, honoo: number, akari: number, kemuri: number, kata: number, ya: number }
 
 -- 段の番号 bango のときの数。hi は火の行、honoo は炎、akari は照り返しの明かり、kemuri は煙、kata は炎の形の光る部品を
--- 付けた炎（舌はその 4 倍）、ya は火矢の出る所
-function ShiroEnjo.kazuOf(teigi: Teigi, bango: number): Kazu
+-- 付けた炎（舌はその 4 倍）、ya は火矢の出る所。tsuita は火がついた所（deteiruKa）
+function ShiroEnjo.kazuOf(teigi: Teigi, bango: number, tsuita: { [string]: boolean }?): Kazu
 	local result: Kazu = { hi = 0, honoo = 0, akari = 0, kemuri = 0, kata = 0, ya = #ShiroEnjo.yaOf(teigi, bango) }
-	for _, row in ShiroEnjo.hiOf(teigi, bango) do
+	for _, row in ShiroEnjo.hiOf(teigi, bango, tsuita) do
 		result.hi += 1
 		if row.honoo then
 			result.honoo += 1
@@ -611,13 +630,14 @@ end
 
 -- 区画 kukaku の、段 danId のときに出ている行の ID と数（窓口の DumpDankai。表の無い区画・並びに無い段は nil）。
 -- basho は行ごとの場所（表の順。Studio でカメラを向ける先に使う）: x・y・z は区画の中心からの位置と床の上の面からの高さ
--- （表の値）、dan はその行が出た段の番号、honoo は炎の大きさ、kemuriUe は煙の頂の高さ・kemuriMinami はそこまでに南へ
+-- （表の値）、dan はその行が出た段の番号（火をつける所で出た行は hiTsuke がその ID。#702）、honoo は炎の大きさ、kemuriUe は煙の頂の高さ・kemuriMinami はそこまでに南へ
 -- 流れる距離（見積もり。kemuriItadakiOf）。genten（区画の床の真ん中の上の面のワールド座標）を渡すと、ワールド座標の
--- wx・wy・wz も付ける
+-- wx・wy・wz も付ける。tsuita は火がついた所（deteiruKa）
 function ShiroEnjo.dumpOf(
 	kukaku: unknown,
 	danId: unknown,
-	genten: { x: number, y: number, z: number }?
+	genten: { x: number, y: number, z: number }?,
+	tsuita: { [string]: boolean }?
 ): { [string]: any }?
 	local teigi = ShiroEnjo.of(kukaku)
 	local bango = if teigi then ShiroEnjo.bangoOf(teigi, danId, 0) else 0
@@ -625,12 +645,13 @@ function ShiroEnjo.dumpOf(
 		return nil
 	end
 	local hi, ya, basho = {}, {}, {}
-	for _, row in ShiroEnjo.hiOf(teigi, bango) do
+	for _, row in ShiroEnjo.hiOf(teigi, bango, tsuita) do
 		table.insert(hi, row.id)
 		local itadaki, minami = ShiroEnjo.kemuriItadakiOf(row)
 		table.insert(basho, {
 			id = row.id,
-			dan = ShiroEnjo.danBangoOf(teigi, row.dan),
+			dan = if row.dan then ShiroEnjo.danBangoOf(teigi, row.dan) else nil,
+			hiTsuke = row.hiTsuke,
 			x = row.x,
 			y = row.y,
 			z = row.z,
@@ -645,7 +666,7 @@ function ShiroEnjo.dumpOf(
 	for _, row in ShiroEnjo.yaOf(teigi, bango) do
 		table.insert(ya, row.id)
 	end
-	local kazu = ShiroEnjo.kazuOf(teigi, bango)
+	local kazu = ShiroEnjo.kazuOf(teigi, bango, tsuita)
 	return {
 		bango = bango,
 		hi = hi,
@@ -658,8 +679,24 @@ function ShiroEnjo.dumpOf(
 	}
 end
 
+-- 火の行の出る時の欄の誤り（無ければ nil。#702）。dan と hiTsuke はどちらか 1 つを書き、hiTsuke はステージ stageId の火をつける所
+-- の表にある ID。ついた火は消えないので、hiTsuke の行に消える段 owari は書かない
+function ShiroEnjo.deruProblem(stageId: string, dan: string?, hiTsuke: string?, owari: string?): string?
+	if (dan == nil) == (hiTsuke == nil) then
+		return "は dan か hiTsuke のどちらか 1 つを書く"
+	end
+	if hiTsuke and not HiTsuke.get(stageId, hiTsuke) then
+		return `の火をつける所 {hiTsuke} が、{stageId} の表に無い`
+	end
+	if hiTsuke and owari then
+		return "は火をつける所で出るので、消える段 owari を書かない"
+	end
+	return nil
+end
+
 -- 表の誤りを、日本語の文で返す（無ければ空）。段の ID が段の並びにあるか、owari が dan より後か、ID が重ならないか、
--- 煙の種類があるか、炎の無い行に照り返し・炎の形を付けていないか、炎の形を付けた炎の数が上限の内か
+-- 煙の種類があるか、炎の無い行に照り返し・炎の形を付けていないか、炎の形を付けた炎の数が上限の内か（火をつける所の行は、全部に
+-- 火がついた時で数える）
 function ShiroEnjo.check(): { string }
 	local problems: { string } = {}
 	for _, kukaku in ShiroEnjo.kukakuList() do
@@ -673,13 +710,13 @@ function ShiroEnjo.check(): { string }
 			continue
 		end
 		local ids: { [string]: boolean } = {}
-		local function danWoMiru(id: string, dan: string, owari: string?)
+		local function danWoMiru(id: string, dan: string?, owari: string?)
 			if ids[id] then
 				table.insert(problems, `{kukaku} の燃える城の表の ID {id} が重なっている`)
 			end
 			ids[id] = true
-			local hajime = ShiroEnjo.danBangoOf(teigi, dan)
-			if not hajime then
+			local hajime = if dan then ShiroEnjo.danBangoOf(teigi, dan) else nil
+			if dan and not hajime then
 				table.insert(problems, `{kukaku} の {id} の段 {dan} が、{teigi.stage} の段の並びに無い`)
 			end
 			if owari then
@@ -692,13 +729,17 @@ function ShiroEnjo.check(): { string }
 				elseif hajime and owariBango <= hajime then
 					table.insert(
 						problems,
-						`{kukaku} の {id} は、出る段 {dan} より後の段で消す（{owari}）`
+						`{kukaku} の {id} は、出る段 {tostring(dan)} より後の段で消す（{owari}）`
 					)
 				end
 			end
 		end
 		for _, row in teigi.hi do
 			danWoMiru(row.id, row.dan, row.owari)
+			local deruProblem = ShiroEnjo.deruProblem(teigi.stage, row.dan, row.hiTsuke, row.owari)
+			if deruProblem then
+				table.insert(problems, `{kukaku} の {row.id} {deruProblem}`)
+			end
 			if not row.honoo and not row.kemuri then
 				table.insert(problems, `{kukaku} の {row.id} に炎も煙も無い`)
 			end
@@ -715,8 +756,12 @@ function ShiroEnjo.check(): { string }
 		for _, row in teigi.ya do
 			danWoMiru(row.id, row.dan, row.owari)
 		end
+		local zenbu: { [string]: boolean } = {}
+		for _, hiTsuke in HiTsuke.listOf(teigi.stage) do
+			zenbu[hiTsuke.id] = true
+		end
 		for bango = 1, #dankai.dan do
-			local kazu = ShiroEnjo.kazuOf(teigi, bango)
+			local kazu = ShiroEnjo.kazuOf(teigi, bango, zenbu)
 			if kazu.kata > ShiroEnjo.KATA_MAX then
 				table.insert(
 					problems,

@@ -64,7 +64,8 @@
 --   （#201。MokuhyoHikariController）と同じ MokuhyoKanri.hikariTaisho で、描き直すたびに読んで合わせる（awaseMokuhyoMaru。
 --   済んだ対象の輪はその時に消え、次の対象に出る。対象が複数なら全部に出す。ステージ ID では分けない）。輪は印の子で、
 --   印の今の位置を追う。倒れて印の無い将には出ず、戻ればまた出る。確認用に、Jonin と Kyoten の層の Attribute の
---   MokuhyoMaru に、輪を出している対象の ID（ID の順。「,」でつなぐ。無ければ nil）を書く
+--   MokuhyoMaru に、輪を出している対象の ID（ID の順。「,」でつなぐ。無ければ nil）を書く。火をつける所（#702）は地図に印が
+--   無いので、Kyoten の層に点を足して輪を重ねる（火がつけば対象から外れて、点ごと消える）
 -- - 自分は黄色の大きい丸、仲間は白い丸で、どちらも向きを示す針を付ける。範囲の外にいる仲間は地図の縁に出す
 -- - 見ている対象の詳細を、ミニマップの下に上段（味方軍）と下段（敵軍）の2段で出す（#119 の PM判断 2026-10-23 20:01・21:14。
 --   本人の UI の要望）。どちらの段も武将（倒れていない上忍と首領）とその軍団を1件ずつで、今ポイントしている場所の両軍の武将の
@@ -159,6 +160,7 @@ local Mokuhyo = require(ReplicatedStorage.Shared.Mokuhyo)
 local Shikake = require(ReplicatedStorage.Shared.Shikake)
 local ShosaiWaku = require(ReplicatedStorage.Shared.ShosaiWaku)
 local TouchLayout = require(ReplicatedStorage.Shared.TouchLayout)
+local HiTsukeKanri = require(script.Parent.Parent.HiTsukeKanri)
 local HudIsho = require(script.Parent.Parent.HudIsho)
 local MokuhyoKanri = require(script.Parent.Parent.MokuhyoKanri)
 local PartyClient = require(script.Parent.Parent.PartyClient)
@@ -255,7 +257,7 @@ local BATSU_KYOCHO_COLOR = Ui.Color.Gauge
 local BATSU_STROKE_TRANSPARENCY = 0.1
 -- 今の目標の対象の印に重ねる丸い強調の輪の色（#184。軍の色・交戦の黄色い縁と見分ける明るい金）
 local MOKUHYO_MARU_COLOR = Color3.fromRGB(255, 226, 120)
--- 拠点でない所を示す目標の点の大きさ（#668）
+-- 拠点でない所を示す目標の点の大きさ（#668・#702）
 local MOKUHYO_ICHI_DOT = 6
 -- どちらの兵站線にも入っていないつながりの線の色
 local NEUTRAL_LINE_COLOR = Color3.fromRGB(150, 150, 150)
@@ -673,6 +675,16 @@ local function kakuMokuhyoMaru(layer: Frame, ids: { string })
 	end
 end
 
+-- 拠点でない所を示す目標の点（#668・#702）。丸い強調は呼ぶ側が重ねる
+local function newMokuhyoTen(): Frame
+	return Ui.create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(MOKUHYO_ICHI_DOT, MOKUHYO_ICHI_DOT),
+		BackgroundColor3 = MOKUHYO_MARU_COLOR,
+		BorderSizePixel = 0,
+	}, { Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+end
+
 -- 拠点と本陣を軍の色で描く。本陣は白い縁と「本」、兵糧庫は「糧」、孤立した拠点は薄く塗って「孤」を出す。字を絞る画面では、
 -- 字を隠して（注目の拠点の字は札で出す）、兵糧庫を金の縁にし、注目の拠点を白い四角の輪で囲む
 local function drawKyoten(view: View, mokuhyo: { [string]: boolean })
@@ -731,17 +743,20 @@ local function drawKyoten(view: View, mokuhyo: { [string]: boolean })
 		awaseMokuhyoMaru(frame, taisho and zure == nil, SHURYO_DOT, maruDeteiru)
 	end
 	if zure and zureDasu then
-		local ten = childOf(layer, "MokuhyoIchi", function(): Frame
-			return Ui.create("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Size = UDim2.fromOffset(MOKUHYO_ICHI_DOT, MOKUHYO_ICHI_DOT),
-				BackgroundColor3 = MOKUHYO_MARU_COLOR,
-				BorderSizePixel = 0,
-			}, { Ui.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-		end)
+		local ten = childOf(layer, "MokuhyoIchi", newMokuhyoTen)
 		seen.MokuhyoIchi = true
 		ten.Position = UDim2.fromOffset(mapPoint(view, zure))
 		awaseMokuhyoMaru(ten, true, SHURYO_DOT, maruDeteiru)
+	end
+	-- まだ火のついていない所（#702）
+	for id in mokuhyo do
+		local ichi = if seen[id] then nil else HiTsukeKanri.ichiOf(id)
+		if ichi then
+			local ten = childOf(layer, id, newMokuhyoTen)
+			seen[id] = true
+			ten.Position = UDim2.fromOffset(mapPoint(view, Vector2.new(ichi.X, ichi.Z)))
+			awaseMokuhyoMaru(ten, true, SHURYO_DOT, maruDeteiru)
+		end
 	end
 	removeUnseen(layer, seen)
 	kakuMokuhyoMaru(layer, maruDeteiru)
