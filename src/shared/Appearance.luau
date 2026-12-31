@@ -437,6 +437,12 @@ function Appearance.attachGeninBuki(model: Model)
 	mountBuki(model, Buki.GENIN, geninBoneMount())
 end
 
+-- 体 model の左手に、物 bukiId（Buki.luau のモデル。握りは Buki.boneHidari）を持たせる（#699。イベントシーンの役者）。nil なら外す。
+-- キャラクターが左手に持つ武器（Characters の hidariBuki）も同じ名前で付くので、持っている人物に使うと替わる
+function Appearance.motaseruHidari(model: Model, bukiId: string?)
+	mountBuki(model, bukiId, if bukiId then boneMountHidariOf(bukiId) else BONE_BUKI_MOUNT, true)
+end
+
 -- NPC（上忍・首領・役者）のモデルを作る。置き場所は呼び出し側が決める。
 -- bodyColor を渡すと、胴と腕をキャラクターの色の代わりにその色で塗る（敵軍の上忍と首領の個体。名札と武器は同じ）
 function Appearance.createModel(characterId: string, bodyColor: Color3?): Model

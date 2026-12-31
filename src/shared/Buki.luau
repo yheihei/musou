@@ -351,6 +351,8 @@ Buki.boneHidari = {
 		ue = vector.create(-math.sqrt(0.5), 0, -math.sqrt(0.5)),
 		mae = vector.create(-math.sqrt(0.5), 0, math.sqrt(0.5)),
 	},
+	-- イベントシーンで左手に持つ巻物（#699。EventScenes の motsu）。筒を柄のように握り、筒の軸（mae）が親指の向き、札の面が手の甲の側
+	NagisaMakimono = nigiriNoMount({ taoshi = 90, ichi = 0.5 }, HIDARI_OYAYUBI),
 	-- ゴコウの左手の小刀（#589）。右手（boneNigiri）と鏡
 	Kogatana = nigiriNoMount(Buki.boneNigiri.Kogatana, HIDARI_OYAYUBI),
 } :: { [string]: BoneMount }

@@ -71,6 +71,7 @@ local KaoSakiyomi = require(script.Parent.Parent.KaoSakiyomi)
 local PartyClient = require(script.Parent.Parent.PartyClient)
 local TachiKarada = require(script.Parent.Parent.TachiKarada)
 local Ui = require(script.Parent.Parent.Ui)
+local YakushaKazari = require(script.Parent.Parent.YakushaKazari)
 local YakushaShigusa = require(script.Parent.Parent.YakushaShigusa)
 local ShiinDogu = require(script.Parent.Parent.ShiinDogu)
 local Washa = require(ReplicatedStorage.Shared.Washa)
@@ -459,7 +460,7 @@ local function tsugiYomi(scene: EventScenes.EventScene, joken: EventScenes.Joken
 		return
 	end
 	for _, name in EventScenes.yakushaOf(tsugi, joken) do
-		local template = templates:FindFirstChild(name)
+		local template = templates:FindFirstChild(EventScenes.hinagataOf(tsugi, name))
 		if template and template:IsA("Model") then
 			task.spawn(yomikomu, sozaiOf(template))
 		end
@@ -612,6 +613,8 @@ local function appear(playback: Playback, step: EventScenes.Step)
 	local actor = playback.actors[name]
 	if actor then
 		bukiMiseru(actor, not step.sude)
+		YakushaKazari.hata(actor.model, actor.root, liftOf(actor), step.hata)
+		YakushaKazari.motsu(actor.model, step.motsu)
 	end
 	local setting = playback.setting
 	local mark = if setting then setting.yakusha[name] else nil

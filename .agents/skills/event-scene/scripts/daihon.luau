@@ -100,7 +100,7 @@ local deta: { [string]: boolean } = {}
 for i, x in list do
 	local s = x.step
 	local name = s.yakusha
-	if s.mei and name and not Ugoki.clipOf(name, s.mei) then
+	if s.mei and name and not Ugoki.clipOf(EventScenes.hinagataOf(scene, name), s.mei) then
 		iu("×", `{name} の動き {s.mei} が Ugoki.SHIBAI に無い`)
 	end
 	if not name then
@@ -142,7 +142,7 @@ for i, x in list do
 	elseif s.kind == "Move" and not s.mei and not s.hashiru then
 		iu("△", string.format("%.2f %s が共通の歩きのクリップで歩く", x.at, name))
 	end
-	local clip = if s.mei then Ugoki.clipOf(name, s.mei) else nil
+	local clip = if s.mei then Ugoki.clipOf(EventScenes.hinagataOf(scene, name), s.mei) else nil
 	-- つなぐ動きは、終わりの姿で少しだけ次を待つ（Ugoki.omomiOf）
 	local machi = if clip and clip.tsunagu then Ugoki.TSUNAGI.MACHI else 0
 	local made = if tsugi then tsugi.at else nagasa

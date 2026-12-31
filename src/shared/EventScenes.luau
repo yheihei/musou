@@ -10,7 +10,7 @@
 -- | 手順 | 中身 | 次の手順を待たせる秒数 |
 -- |---|---|---|
 -- | Camera | 目印のショット（shot）へカメラを動かす。time 秒かけて動かし、省くと切り替える。fov（度）で画角を決め（省くといつもの画角）、noru に置物の名前を書くと、その置物（船）に据えて一緒に動かす（#687。目印は置物が元の所にある時の位置で置く） | 0 |
--- | Appear | 役者（yakusha）を目印の立ち位置に出す。x・z（立ち位置から見て右・前のスタッド）でずらし、muki（度。左回り）で回し、taoreta を true にすると仰向けに倒れた姿で出す（#590）。sude を true にすると手の武器を消す（#687） | 0 |
+-- | Appear | 役者（yakusha）を目印の立ち位置に出す。x・z（立ち位置から見て右・前のスタッド）でずらし、muki（度。左回り）で回し、taoreta を true にすると仰向けに倒れた姿で出す（#590）。sude を true にすると手の武器を消す（#687）。hata にクランを書くと背にその紋の幟を立て、motsu に武器のモデルの名前を書くと左手に持たせる（#699） | 0 |
 -- | Exit | 役者を下げる。kemuri を true にすると、煙に消える（#590） | 0 |
 -- | Move | 役者を、立ち位置から見て右へ x・前へ z スタッドの位置へ time 秒で歩かせる。hashiru を true にすると走る（#590）。mei を書くと、歩きのモーションの代わりに芝居の動きを流す（#687。距離と秒は動きの表とそろえる） | 0 |
 -- | Shibai | 役者に芝居の動き mei（Ugoki.luau の SHIBAI）を流す。動きの長さが過ぎると待機の構えへ戻るので、次の動きまで残す姿は長めに書くか、くり返す動きにする（#687） | 0 |
@@ -29,6 +29,7 @@
 -- | Anten | 画面の全面を time 秒で黒へ（暗転。#415）。シーンを終えるまで黒のまま。ake を true にすると、黒から time 秒で明ける（#701） | time |
 --
 -- - 役者の名前は、NPC はキャラクター ID、出撃したプレイヤーは出撃した順に Player1〜Player4（ADR 0006 の目印の名前）
+-- - シーンの hei に役者の名前とクランを書くと、その役者は下忍の体（Genin<クラン>）で出る（#699）。何人でも、どのステージでも出せる
 -- - 位置とカメラの向きは、区画の目印（<区画>.Mejirushi.EventScene.<シーン ID> の Camera と Yakusha）から引く
 -- - 台本に出る役者のうち出撃した人数より後ろのプレイヤーは出さず、その台詞は会話窓に出さない
 -- - 手順に shutsugeki・zaisen・taijo を置くと、出撃しているキャラクターと最終離脱した上忍（Joken）で流すかが決まる（#184）。
@@ -40,7 +41,10 @@
 -- - tsugi を書いたシーンは、終わった時（長さが過ぎたか全員がスキップした）に、同じフェーズのまま続けて tsugi のシーンを流す
 --   （#415。伊賀4 の勝った後のシーン → エンディング。続けたシーンもスキップできる）
 
+local Buki = require("./Buki")
 local Config = require("./Config")
+local Kamon = require("./Kamon")
+local Karada = require("./Karada")
 local Moji = require("./Moji")
 local RemoteSchema = require("./RemoteSchema")
 local Serifu = require("./Serifu")
@@ -82,6 +86,9 @@ export type Step = {
 	taoreta: boolean?,
 	-- Appear で、手の武器を消して出すか
 	sude: boolean?,
+	-- Appear で、背に立てる幟の紋のクランと、左手に持たせる物（Buki.luau のモデルの名前。#699）。どちらも次の Appear で書かなければ外れる
+	hata: string?,
+	motsu: string?,
 	-- Exit で、煙に消えるか
 	kemuri: boolean?,
 	-- Move で、歩く代わりに走るか
@@ -164,6 +171,8 @@ export type EventScene = {
 	kuroHajime: boolean?,
 	-- カメラのそばから弱い明かりを当てて、暗い空の下でも顔を読ませるか（#687。Config.luau の EventSceneDogu 節の Hojo）
 	hojo: boolean?,
+	-- 下忍の体で出す役者（役者の名前 → クラン。#699）。武器は下忍の刀、名札は無し。芝居の動きは Ugoki.SHIBAI の Genin<クラン> から引く
+	hei: { [string]: string }?,
 }
 
 -- 寄せたショット（yoriOf）の、役者の立ち位置の中心からのカメラの水平の距離と、足元からのカメラの高さ・見る先の高さ・
@@ -1337,6 +1346,13 @@ function EventScenes.yakushaOf(scene: EventScene, joken: Joken?): { string }
 	return result
 end
 
+-- NPC の役者 name の雛形の ID（ReplicatedStorage.Yakusha の下の名前で、体の CharacterId）。下忍の体で出す役者（hei。#699）は
+-- クランの下忍の型紙の ID、ほかはキャラクター ID と同じ役者の名前
+function EventScenes.hinagataOf(scene: EventScene, name: string): string
+	local clan = scene.hei and scene.hei[name]
+	return if clan then Karada.geninIdOf(clan) else name
+end
+
 -- 役者 name が最初に出る手順が、倒れた姿（taoreta。#590）か
 function EventScenes.taoreteDeru(scene: EventScene, name: string): boolean
 	for _, step in scene.steps or {} do
@@ -1425,6 +1441,15 @@ function EventScenes.check(scene: EventScene): { string }
 			end
 			if step.sude and step.kind ~= "Appear" then
 				table.insert(problems, `{where} の sude は、出す手順（Appear）にしか書けない`)
+			end
+			if (step.hata or step.motsu) and step.kind ~= "Appear" then
+				table.insert(problems, `{where} の hata と motsu は、出す手順（Appear）にしか書けない`)
+			end
+			if step.hata and not Kamon.aru(step.hata) then
+				table.insert(problems, `{where} の幟のクラン {step.hata} の紋が無い`)
+			end
+			if step.motsu and not Buki.boneHidari[step.motsu] then
+				table.insert(problems, `{where} の {step.motsu} は左手の握りが無い（Buki.boneHidari）`)
 			end
 			if step.kemuri and step.kind ~= "Exit" then
 				table.insert(problems, `{where} の kemuri は、下げる手順（Exit）にしか書けない`)

@@ -13002,6 +13002,19 @@ local Config: Config = {
 			Akarusa = 0.04,
 			Kontorasuto = 0.06,
 		},
+		-- 役者の背に立てる幟（手順 Appear の hata。#699）。Yoko・Ushiro は体の真ん中から竿までの右と後ろ、Shita は地面から竿の下の端、
+		-- Sao は竿の長さと太さ、Nuno は布の幅・丈・厚み、NunoShita は竿の先から布の上の端まで、Mon は紋の一辺と、布の上の端から
+		-- 紋の真ん中まで（スタッド）。布の色は遠くの大軍の旗（Taigun.Hata.IroKumi）と同じ
+		Hata = {
+			Yoko = 0.75,
+			Ushiro = 0.6,
+			Shita = 1.2,
+			Sao = { 8.4, 0.16 },
+			Nuno = { 2.1, 4.2, 0.08 },
+			NunoShita = 0.25,
+			Mon = { 1.7, 1.45 },
+			SaoIro = { 58, 44, 34 },
+		},
 		-- 絞った曲を、シーンの後に戻す秒（手順 Kyoku。#687）
 		Kyoku = { Modoshi = 0.8 },
 		-- 目の光（手順 MeHikari）の、人物（キャラクター ID）ごとの目の位置（#701）。頭の骨から見て右・上・後ろへのスタッド（前は負）で、

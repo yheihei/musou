@@ -15,6 +15,8 @@
 --   待つと、その間に流したイベントシーンでは雛形が無く、クライアントが雛形を待ったうえで役者を出せないので、出撃の流れと
 --   役者を欠かさない方を選んだ（KaradaService.start はこの start より後に呼ばれる。init.server.luau）。
 --   組めなかったキャラクターと型紙の無いキャラクターは仮の見た目のまま
+-- - 台本の hei の役者（下忍の体。#699）は、クランの下忍の型紙の体に下忍の武器だけを付けた雛形（名前は Genin<クラン>）を、流す前に
+--   作る。体を組めていなければ警告を出し、その役者を出さない
 -- - 窓口の DumpYakusha で、雛形ごとに骨の体か・立つ高さ・Animate・名札・武器を JSON で読む（確認用）
 
 local HttpService = game:GetService("HttpService")
@@ -115,6 +117,25 @@ local function createTemplate(characterId: string): Model
 		return boneTemplateOf(characterId, body)
 	end
 	return Appearance.createModel(characterId)
+end
+
+-- 下忍の体の役者（台本の hei。#699）の雛形を返す。無ければ、組み終えた型紙 karada の体に下忍の武器を付けて作る。体が無ければ nil
+local function heiTemplate(karada: string): Model?
+	local existing = folder:FindFirstChild(karada)
+	if existing and existing:IsA("Model") then
+		return existing
+	end
+	local body = KaradaService.readyBodyOf(karada, true)
+	if not body then
+		return nil
+	end
+	local model = body:Clone()
+	model.Name = karada
+	model:SetAttribute("CharacterId", karada)
+	model:SetAttribute(KARADA_ATTRIBUTE, karada)
+	Appearance.attachGeninBuki(model)
+	model.Parent = folder
+	return model
 end
 
 -- 役者の雛形を返す。無ければ作る
@@ -324,7 +345,15 @@ local function settingFor(stageId: string, sceneId: string, members: { Player })
 				characters[name] = PlayerService.getCharacterId(member)
 			end
 		else
-			characters[name] = name
+			local hinagata = EventScenes.hinagataOf(scene, name)
+			if hinagata == name or heiTemplate(hinagata) then
+				characters[name] = hinagata
+			else
+				-- 渡すと、端末が来ない雛形を待つ
+				warn(
+					`EventSceneService: {where}出す下忍の体 {hinagata} を組めていないので、役者 {name} を出さない`
+				)
+			end
 		end
 		if not yakusha[name] and characters[name] then
 			warn(`EventSceneService: {where}役者 {name} の目印が無いので、出撃地点の近くに出す`)
