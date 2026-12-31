@@ -23,12 +23,17 @@ local function eranda(list: { Taigun.Retsu }, ima: number, jogen: number): { str
 	return ids
 end
 
-local function dashita(list: { Taigun.Retsu }, me: Taigun.Me): { string }
+local function dashita(list: { Taigun.Retsu }, me: Taigun.Me, shotMita: ((string) -> boolean)?): { string }
 	local ids = {}
 	for _, item in
-		Taigun.dasuOf(list, "Shiin", { bango = BANGO, ima = 3, scene = "Kachi", me = me }, function(): boolean
-			return false
-		end)
+		Taigun.dasuOf(
+			list,
+			"Shiin",
+			{ bango = BANGO, ima = 3, scene = "Kachi", shotMita = shotMita, me = me },
+			function(): boolean
+				return false
+			end
+		)
 	do
 		table.insert(ids, item.id)
 	end
@@ -91,6 +96,20 @@ test(
 		expect(dashita(list, me)).toEqual({})
 	end
 )
+
+test("shot を書いた列は、カメラがそのショットへ動き始めてから出す", function()
+	local itsumo, ato = retsu("itsumo", "A"), retsu("ato", "A")
+	itsumo.scene, ato.scene, ato.shot = "Kachi", "Kachi", "Kita"
+	local me = { x = 0, z = 300 }
+	local mita: { [string]: boolean } = { Minami = true }
+	local function shotMita(shot: string): boolean
+		return mita[shot] == true
+	end
+	expect(dashita({ itsumo, ato }, me)).toEqual({ "itsumo" })
+	expect(dashita({ itsumo, ato }, me, shotMita)).toEqual({ "itsumo" })
+	mita.Kita = true
+	expect(dashita({ itsumo, ato }, me, shotMita)).toEqual({ "itsumo", "ato" })
+end)
 
 test("シーンの間に上限を超えるときは、カメラの画に入る列を先に取る", function()
 	-- 上限に収まる数だけ画の外の列（左右の両側）を並べ、その後ろに画に入る 2 列を書く

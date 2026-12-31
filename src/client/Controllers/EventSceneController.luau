@@ -180,6 +180,8 @@ type Playback = {
 	serifu: number,
 	-- カメラのそばの台（明かりと効果音を置く）
 	soba: BasePart?,
+	-- カメラがもう動き始めたショットの名前
+	shotMita: { [string]: boolean },
 }
 
 type Letterbox = {
@@ -219,6 +221,11 @@ EventSceneController.narukami = narukamiEvent.Event
 -- 再生しているか
 function EventSceneController.isPlaying(): boolean
 	return current ~= nil
+end
+
+-- 流しているシーンで、カメラがショット shot へもう動き始めたか（遠くの大軍の列の欄 shot。#699）
+function EventSceneController.shotMita(shot: string): boolean
+	return current ~= nil and current.shotMita[shot] == true
 end
 
 local function getLetterbox(): Letterbox
@@ -755,6 +762,7 @@ local function moveCamera(playback: Playback, step: EventScenes.Step)
 	if not target then
 		return
 	end
+	playback.shotMita[step.shot or ""] = true
 	local camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
 	if playback.cameraTween then
@@ -1224,6 +1232,7 @@ local function start(sceneId: string, setting: Setting?)
 		yotei = 0,
 		serifu = 0,
 		soba = nil,
+		shotMita = {},
 	}
 	current = playback
 	ShiinDogu.modosu()

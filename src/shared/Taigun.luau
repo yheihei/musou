@@ -10,6 +10,7 @@
 -- - 近寄ると本当の隊でないと分かるので、体が列の正面へ Config.Taigun.Chikai より近い間は出さない（mieruKa）
 -- - scene を書いた列は、その ID のイベントシーンの間も出す（#692）。シーンの間は段を見ず（決着の後は段の Attribute が空）、
 --   距離と向きはカメラから測る。dan を省いて scene だけを書くと、そのシーンの間だけ出る（勝った後だけの列）
+-- - scene の列に shot を書くと、カメラがそのショットへ動き始めるまで出さない（#699。先のカットで見せたくない列）
 -- - いつ・どこから見て選ぶか（bamenOf・dasuOf）と、旗の色（nunoIroOf）もここで決める。TaigunController は描くだけ
 
 local Config = require("./Config")
@@ -24,6 +25,9 @@ export type Retsu = {
 	owari: string?,
 	-- この ID のイベントシーンの間も出す（#692）。省くと、シーンの間は消える
 	scene: string?,
+	-- scene のシーンで、カメラがこの名前のショット（EventScenes.luau の Camera の shot）へ動き始めてから出す（#699）。後のカットでも
+	-- 出し続ける。省くと、シーンの始めから出す。戦いの間は見ない
+	shot: string?,
 	x: number,
 	z: number,
 	-- 列の横の幅（スタッド）
@@ -354,7 +358,8 @@ local hyo: { [string]: { Retsu } } = {
 			tooi = 600,
 		},
 		-- 勝った後のシーン（#699）。風魔は門の無い北の塀の屋根の上（夜の山を背に、手前の陣幕より高い）、伊賀は攻め上がってきた
-		-- 抜け道の門の塀の手前。天守の左右（西）の 2 列は、灯の輪を 1 つの画に入れる時だけ出る（カメラが x -98 より東）
+		-- 抜け道の門の塀の手前。天守の左右（西）の 2 列は、カット 3 の始めの画の外にいる間に置く
+		-- （西を向くカット 1 で鬨の声の前に写らないよう、shot で止める）
 		{
 			id = "KachiKitaNishi",
 			scene = "Koga3Kachi",
@@ -382,7 +387,8 @@ local hyo: { [string]: { Retsu } } = {
 		{
 			id = "KachiNishiKita",
 			scene = "Koga3Kachi",
-			x = -200,
+			shot = "Kita",
+			x = -212,
 			z = -437,
 			haba = 50,
 			ninzu = 13,
@@ -393,7 +399,8 @@ local hyo: { [string]: { Retsu } } = {
 		{
 			id = "KachiNishiMinami",
 			scene = "Koga3Kachi",
-			x = -200,
+			shot = "Kita",
+			x = -212,
 			z = -316,
 			haba = 40,
 			ninzu = 13,
@@ -565,11 +572,18 @@ end
 
 -- 今の場面 bamen に、me から見て出す列（部品の合計は Config.Taigun.GokeiJogen まで）。Sento は段の番号 ima で、Shiin は
 -- シーンの ID scene で選ぶ。Shiin は画に入る列を先に取り、画の外の列は残りの分だけ足す（合計が上限に収まれば、カットが
--- 替わっても組み直さない）。deteiru は、その ID の列が今出ているか
+-- 替わっても組み直さない）。shotMita は、シーンのカメラがそのショットへもう動き始めたか（列の shot。省くと、shot を書いた列は
+-- 出さない）。deteiru は、その ID の列が今出ているか
 function Taigun.dasuOf(
 	retsuList: { Retsu },
 	bamen: Bamen,
-	joken: { bango: { [string]: number }, ima: number, scene: string?, me: Me },
+	joken: {
+		bango: { [string]: number },
+		ima: number,
+		scene: string?,
+		shotMita: ((string) -> boolean)?,
+		me: Me,
+	},
 	deteiru: (string) -> boolean
 ): { Retsu }
 	local me, jogen = joken.me, Config.Taigun.GokeiJogen
@@ -579,9 +593,13 @@ function Taigun.dasuOf(
 	if bamen == "Sento" then
 		return Taigun.erabu(retsuList, joken.bango, joken.ima, jogen, mieru)
 	end
+	local shotMita = joken.shotMita
+	local function hajimatta(retsu: Retsu): boolean
+		return retsu.shot == nil or (shotMita ~= nil and shotMita(retsu.shot))
+	end
 	local naka: { Retsu }, soto: { Retsu } = {}, {}
 	for _, retsu in retsuList do
-		if retsu.scene ~= nil and retsu.scene == joken.scene and mieru(retsu) then
+		if retsu.scene ~= nil and retsu.scene == joken.scene and hajimatta(retsu) and mieru(retsu) then
 			table.insert(if utsuruKa(retsu, me) then naka else soto, retsu)
 		end
 	end
@@ -690,6 +708,8 @@ local function machigaiOf(retsu: Retsu): string?
 		return `部品 {Taigun.buhinOf(retsu)} が上限 {c.RetsuJogen} を超える`
 	elseif not retsu.dan and not retsu.scene then
 		return "dan か scene のどちらかを書く（どちらも無いと、いつも出ない）"
+	elseif retsu.shot and not retsu.scene then
+		return "shot は scene と一緒に書く（戦いの間は見ない）"
 	elseif retsu.iro and not c.Hata.IroKumi[retsu.iro] then
 		return `旗の色の組 {retsu.iro} が Config.Taigun.Hata.IroKumi に無い`
 	elseif retsu.tooi and retsu.tooi <= c.Chikai + c.Yoyu then
@@ -709,6 +729,7 @@ local TAMESHI_SHOURYAKU = {
 	dan = "string",
 	owari = "string",
 	scene = "string",
+	shot = "string",
 	muki = "number",
 	iro = "string",
 	tooi = "number",

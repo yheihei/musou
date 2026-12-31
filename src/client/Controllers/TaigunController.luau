@@ -341,15 +341,16 @@ local function koshin(): boolean
 	current.bamen = bamen
 	current.bango = Taigun.bangoOf(current.danBango, workspace:GetAttribute(Dankai.IMA_ATTRIBUTE), current.bango)
 
-	local erabareta = Taigun.dasuOf(
-		current.retsuList,
-		bamen,
-		{ bango = current.danBango, ima = current.bango, scene = scene, me = me },
-		function(id)
-			local oita = current.oita[id]
-			return oita ~= nil and not oita.kesu
-		end
-	)
+	local erabareta = Taigun.dasuOf(current.retsuList, bamen, {
+		bango = current.danBango,
+		ima = current.bango,
+		scene = scene,
+		shotMita = EventSceneController.shotMita,
+		me = me,
+	}, function(id)
+		local oita = current.oita[id]
+		return oita ~= nil and not oita.kesu
+	end)
 	local iru: { [string]: boolean } = {}
 	for _, retsu in erabareta do
 		iru[retsu.id] = true
