@@ -110,11 +110,15 @@ function Keshiki.susumiByoOf(def: Def): number
 	return def.SusumiByo or 3
 end
 
--- 漂う粒 item の、進み susumi のときの Rate。RateOwari の無い粒は Rate のまま
+-- 漂う粒 item の、進み susumi のときの Rate。RateOwari の無い粒は Rate のまま。RateKara があれば、進みがそこに届いてから変わり始める
 function Keshiki.tadayoiRateOf(item: Config.KeshikiTadayoi, susumi: number): number
 	local owari = item.RateOwari
 	if not owari then
 		return item.Rate
+	end
+	local kara = item.RateKara
+	if kara then
+		susumi = (susumi - kara) / math.max(1 - kara, 0.01)
 	end
 	return item.Rate + (owari - item.Rate) * math.clamp(susumi, 0, 1)
 end

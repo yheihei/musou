@@ -3638,6 +3638,9 @@ export type KeshikiTadayoi = {
 	Kaiten: number,
 	-- Owari の姿のときの Rate（省くと Rate のまま。景色の進みで Rate からこの値へ混ぜる。昼は出さず夕暮れに舞う火の粉。#341）
 	RateOwari: number?,
+	-- 景色の進みがここに届くまでは Rate のままで、ここから 1 までで RateOwari へ変える（#695。省くと 0 から。城に火がつくまで火の粉を
+	-- 舞わせない）
+	RateKara: number?,
 }
 
 -- その区画の空の下で、炎を空から浮かせて見せる基準（#341。城の炎 #348・火矢 #345 など、区画の中に炎を描く物が読む。
@@ -23615,6 +23618,117 @@ do
 				Kaze = { 0, 0, 1 },
 				Hikari = 0,
 				Kaiten = 8,
+			},
+		},
+	}
+end
+
+-- 甲賀3「望まぬ進軍」の景色（#695。Keshiki 節の行）。日の沈んだ直後の薄暮に始まり、段が進むほど暮れて、二の丸を破る頃には伊賀2 と
+-- 同じ月夜になる。夜の姿は伊賀2 の「伊賀の城 炎上」（上の Iga2Shin の Hajime）が手本。城が燃えるのは火計が済んでからなので、火の粉と灰も
+-- そこから舞う。値は見た目の仮（画面で合わせる前）
+do
+	Config.Keshiki.Koga3 = {
+		-- 南の空に甲賀1・2 の遠景の峰が見えるので隠す（南の山に並ぶ松明だけを見せる）
+		HokaEnkeiKakusu = true,
+		-- 薄暮。日は西の山の下で、空の裾だけが赤い
+		Hajime = {
+			ClockTime = 17.9,
+			GeographicLatitude = 20,
+			Brightness = 1.9,
+			ExposureCompensation = 0.55,
+			Ambient = { 104, 100, 128 },
+			OutdoorAmbient = { 154, 148, 182 },
+			EnvironmentDiffuseScale = 0.65,
+			EnvironmentSpecularScale = 0.4,
+			Kiri = {
+				Density = 0.24,
+				Offset = 0.12,
+				Color = { 148, 118, 140 },
+				Decay = { 196, 112, 88 },
+				Glare = 0.15,
+				Haze = 1.7,
+			},
+			Iro = { Brightness = 0.03, Contrast = 0.14, Saturation = 0.06, TintColor = { 242, 230, 246 } },
+			Bloom = { Intensity = 0.5, Size = 22, Threshold = 1.2 },
+			SunRays = { Intensity = 0.01, Spread = 0.5 },
+			Kumo = { Cover = 0.5, Density = 0.5, Color = { 188, 138, 142 } },
+		},
+		-- 夜。月は東の空の中ほど（真上に来る前に止める）。霧は伊賀2 の夜（0.27）より薄くする。七の砦から南の山の松明まで 1470 ある
+		Owari = {
+			ClockTime = 21.4,
+			GeographicLatitude = 20,
+			Brightness = 2,
+			ExposureCompensation = 0.9,
+			Ambient = { 96, 104, 146 },
+			OutdoorAmbient = { 146, 160, 212 },
+			EnvironmentDiffuseScale = 0.6,
+			EnvironmentSpecularScale = 0.4,
+			Kiri = {
+				Density = 0.24,
+				Offset = 0.12,
+				Color = { 78, 84, 122 },
+				Decay = { 170, 78, 52 },
+				Glare = 0.1,
+				Haze = 1.6,
+			},
+			Iro = { Brightness = 0.06, Contrast = 0.16, Saturation = 0.08, TintColor = { 214, 224, 255 } },
+			Bloom = { Intensity = 0.7, Size = 20, Threshold = 1.1 },
+			SunRays = { Intensity = 0, Spread = 0.5 },
+			Kumo = { Cover = 0.6, Density = 0.6, Color = { 86, 70, 84 } },
+		},
+		JikanSusumi = 0,
+		KattaByo = 12,
+		Kirikae = 1.2,
+		SusumiMoto = "Dan",
+		-- 段ごとの進み（ClockTime は 17.9 + 3.5 × 進み。外の陣 17.9 → 忍び込み 18.2 → 三の丸 18.5 → 火計 19.2 → 二の丸 20.1 → 本丸 21.1）
+		DanSusumi = {
+			SotoJin = 0,
+			Shinobi = 0.08,
+			Sannomaru = 0.18,
+			Kakei = 0.36,
+			Ninomaru = 0.62,
+			Honmaru = 0.9,
+			Rei = 0.95,
+		},
+		SusumiByo = 30,
+		Tadayoi = {
+			-- 城から舞う火の粉。北（燃える城）から南へ流れる。火計が済むまでは出ない
+			{
+				Name = "Hinoko",
+				Texture = "rbxasset://textures/particles/sparkles_main.dds",
+				Rate = 0,
+				RateOwari = 12,
+				RateKara = 0.36,
+				Haba = 100,
+				Takasa = 34,
+				Ue = 6,
+				Iro = { 255, 140, 60 },
+				Okisa = { 0.4, 0 },
+				Toumei = { 0.05, 1 },
+				Jumyo = { 4, 8 },
+				Hayasa = { 1, 3.5 },
+				Kaze = { 0, 1.4, 2.8 },
+				Hikari = 1,
+				Kaiten = 90,
+			},
+			-- 降る灰。頭より上をゆっくり落ちる
+			{
+				Name = "Hai",
+				Texture = "rbxasset://textures/particles/smoke_main.dds",
+				Rate = 0,
+				RateOwari = 5,
+				RateKara = 0.36,
+				Haba = 110,
+				Takasa = 26,
+				Ue = 12,
+				Iro = { 170, 164, 160 },
+				Okisa = { 0.5, 0.3 },
+				Toumei = { 0.55, 1 },
+				Jumyo = { 6, 10 },
+				Hayasa = { 0.6, 1.6 },
+				Kaze = { 0, -0.8, 1.2 },
+				Hikari = 0,
+				Kaiten = 30,
 			},
 		},
 	}
