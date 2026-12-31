@@ -115,6 +115,13 @@ local definitions: { [string]: string } = {
 	DankaiKoga1Kecchaku = "狐白を撃破せよ！",
 	-- 甲賀2「岩爺の追撃」の段の目標（#656 の本文の文。船待ちの 3 段と関の 3 段は #678）。関の将は名乗らない（表示は「？？？」）ので、
 	-- 名を出さない
+	DankaiKoga3SotoJin = "城の外の陣を落とせ！",
+	DankaiKoga3Shinobi = "忍び込んで、三つの門を開けろ！",
+	DankaiKoga3Sannomaru = "三つの砦を落とせ！",
+	DankaiKoga3Kakei = "城に火をかけろ！",
+	DankaiKoga3Ninomaru = "奥の門を開け！",
+	DankaiKoga3Honmaru = "本丸へ攻め込め！",
+	DankaiKoga3Rei = "令を倒せ！",
 	DankaiKoga2Toka = "橋を渡り、向こう岸の陣を落とせ！",
 	DankaiKoga2Tsuigeki = "敵の本陣の将を撃破せよ！",
 	DankaiKoga2Kyushutsu = "囲まれた味方を救い、陣へ退かせろ！",

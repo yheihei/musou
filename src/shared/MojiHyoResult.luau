@@ -10,6 +10,7 @@ local gyo: { { string } } = {
 	{ "Result.Reason.TekigunHonjinSeiatsu", "敵軍の本陣を制圧した", "Captured the enemy main camp" },
 	{ "Result.Reason.Dasshutsu", "城を脱出した", "Escaped the castle" },
 	{ "Result.Reason.Koga2", "船に乗り、甲賀へ退いた", "Fell back to Koga by boat" },
+	{ "Result.Reason.Koga3", "令を退け、伊賀の城を落とした", "Took the Iga castle from Rei" },
 	{ "Result.Reason.MikatagunHonjinKanraku", "味方軍の本陣が陥落した", "Our main camp has fallen" },
 	{ "Result.Reason.MikatagunShuryoGekiha", "味方軍の首領が敗走した", "Our commander was routed" },
 	{ "Result.Reason.SoloShibo", "力尽きた", "You went down" },

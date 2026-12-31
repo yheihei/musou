@@ -5110,6 +5110,10 @@ local Config: Config = {
 			KariGanziKo = "KariGanzi",
 			-- 甲賀2 の倒せない咲耶（KariSakuyaNe）は段に入れず、組 KyotekiOu の速さ（下の TsuyosaKumiHito。#681 の本人 2026-12-27
 			-- 「速さをあげて強さを際立たせる方向にしよう」）
+			KariReiIga = "KariRei",
+			KariYuiIga = "KariYui",
+			KariAnneIga = "KariAnne",
+			KariShionIga = "KariShion",
 			KariGokoSai = "KariGoko",
 			KariShinraSai = "KariShinra",
 		},
@@ -18979,7 +18983,7 @@ local Config: Config = {
 		-- 大きくする倍率は同じ。試験の上忍と加勢の上忍（shiken。どの軍にも付く）は今までどおり軍で決める
 		-- 雑賀の行は伊賀4 の雑賀の敵将と鉄砲頭（#399。新しい体ができるまで、雑賀の下忍の体で出す）
 		-- 根の国の行は、自分の型紙の無い根の国の仮の将（#586。甲賀1 のゴコウは #589 で自分の体になった）
-		KariKaradaClan = { Koga = "GeninKoga", Saika = "GeninSaika", NeNoKuni = "GeninNeNoKuni" },
+		KariKaradaClan = { Koga = "GeninKoga", Saika = "GeninSaika", NeNoKuni = "GeninNeNoKuni", Iga = "GeninIga" },
 		ShikenKaradaScale = 1.2,
 		-- 部隊の兵の体（Haichi.luau の heiKarada。#383 #384）の型紙を、その部隊の将（仮の役）にも着せるときの見た目の倍率
 		-- （JoninKarada.scaleOf。ShikenKaradaScale の代わり）。群れの中で頭とひと目で分かる大きさにする仮の値
@@ -23900,6 +23904,67 @@ do
 		kumi.Efude.Tame = tame(1.8, { migi, migi, migi, migi, migi, migi })
 		kumi.Taikyoku.Tame = tame(1.5, { hidari, ryote, ryote, ryote, migi, migi })
 	end
+end
+
+-- 甲賀3「望まぬ進軍」（#694。Stages.luau の Koga3）の値。広さは伊賀2 の城の南半分、兵数・難しさは甲賀1・2 並みから始める（どれも仮の値）
+do
+	Config.Butai.Heisu.Koga3 = {
+		MikataHonjin = 48,
+		MikataOto = 36,
+		MikataUka = 36,
+		MikataKonga = 36,
+		TekiNishiBayashi = 20,
+		TekiMaeJin = 20,
+		TekiHigashiNo = 20,
+		TekiNishiBan = 12,
+		TekiHigashiBan = 12,
+		TekiToride1 = 30,
+		TekiShion = 45,
+		TekiYui = 45,
+		TekiAnne = 45,
+		TekiToride8 = 20,
+		TekiKanaOni = 45,
+		TekiToride5 = 30,
+		TekiToride6 = 30,
+		TekiHonjin = 60,
+		TekiHi1 = 20,
+		TekiHi2 = 20,
+		TekiHi3 = 20,
+		TekiHayate1 = 30,
+		TekiHayate2 = 30,
+		TekiHayate3 = 30,
+		TekiHayate4 = 30,
+		TekiHayate5 = 30,
+		TekiHayate6 = 30,
+	}
+	Config.Butai.HeisuBairitsu.Koga3 = { Tekigun = 1.5 }
+	-- 敵の将の予備兵（甲賀1 と同じ 5 倍）。撃破のたびに 100 を失うので、ふだんの 2 倍では 1 度倒すと尽きて再出撃できない
+	Config.Gundan.YobiheiRateStage.Koga3 = { Tekigun = 5 }
+	-- 番所は 40（1 人で落とす所。甲賀2 の谷と同じ）。七の砦は、令を倒す前に落ちても勝ちにならないので 160（甲賀1・2 の敵の本陣と同じ）。
+	-- 中の砦は、岩爺のいる間（味方軍の物の間）だけ 160
+	Config.Kyoten.StageTaikyu.Koga3 = {
+		Tekigun = {
+			Kyoten = Config.Kyoten.Taikyu.Tekigun.Kyoten,
+			Honjin = Config.Kyoten.Taikyu.Tekigun.Honjin,
+			ById = { NishiBan = 40, HigashiBan = 40, Toride7 = 160 },
+		},
+		Mikatagun = {
+			Kyoten = Config.Kyoten.Taikyu.Mikatagun.Kyoten,
+			Honjin = Config.Kyoten.Taikyu.Mikatagun.Honjin,
+			ById = { NakaToride = 160 },
+		},
+	}
+	-- 令・結・餡音・紫苑は、味方の時と同じ人物の型の表を指す（表は写さない。AGENTS.md「キャラの型とモーション」）。4 人の型は Kojin でなく
+	-- MikataKojin にある。金鬼の型は #703、奥義と Hamari の行は #696・#697
+	local mikataKojin = Config.Kata.MikataKojin :: { [string]: { [string]: KataDef } }
+	local kari = Config.Kata.Kari :: KariKataSection
+	for ko, moto in
+		{ KariReiIga = "KariRei", KariYuiIga = "KariYui", KariAnneIga = "KariAnne", KariShionIga = "KariShion" }
+	do
+		mikataKojin[ko] = mikataKojin[moto]
+		kari.Yaku[ko] = kari.Yaku[moto]
+	end
+	(kari.Stage :: { [string]: boolean }).Koga3 = true
 end
 
 return Config

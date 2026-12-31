@@ -917,6 +917,103 @@ local definitions: { [string]: Teigi } = {
 		},
 		shori = "TekigunShuryoGekiha",
 	},
+	-- 甲賀3「望まぬ進軍」（#694。配置は Haichi.luau の Koga3、図は docs/map/koga-3.md）
+	Koga3 = {
+		dan = {
+			-- 1 城の外: 外の陣 3 つを落とす → 水路の口が開く（プレイヤーだけが通れる）。岩爺が前の陣へ進む
+			{
+				id = "SotoJin",
+				mokuhyo = "DankaiKoga3SotoJin",
+				joken = { shurui = "Seiatsu", kyotenList = { "NishiBayashi", "MaeJin", "HigashiNo" } },
+				koka = {
+					{ shurui = "MonAkeru", mon = "SuiroMon" },
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "MaeJin" },
+				},
+			},
+			-- 2 忍び込み: 水路から入って番所 2 つと一の砦を落とす。門は、落とした所から 1 つずつ開く（配置の門の欄 akuKyoten）
+			{
+				id = "Shinobi",
+				mokuhyo = "DankaiKoga3Shinobi",
+				joken = { shurui = "Seiatsu", kyotenList = { "NishiBan", "Toride1", "HigashiBan" } },
+				koka = { { shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Toride1" } },
+			},
+			-- 3 三の丸: 三・中・四の砦を落とす → 岩爺が中の砦へ（ここから動かない）。火をつける所 3 つに、伊賀の隊が出る
+			{
+				id = "Sannomaru",
+				mokuhyo = "DankaiKoga3Sannomaru",
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride3", "NakaToride", "Toride4" } },
+				koka = {
+					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "NakaToride" },
+					{ shurui = "Shutsugen", butai = { "TekiHi1", "TekiHi2", "TekiHi3" } },
+				},
+			},
+			-- 4 火計: 3 か所に火をつける（#702）→ 奥への門 2 つが開き、金鬼が中の砦へ攻めてくる。コンガは中の砦に残って
+			-- 岩爺を支える（戦線のままだと、取り返された南の拠点へ戻る）
+			{
+				id = "Kakei",
+				mokuhyo = "DankaiKoga3Kakei",
+				joken = { shurui = "HiTsuke", hiList = { "HiNishi", "HiNaka", "HiHigashi" } },
+				koka = {
+					{ shurui = "MonAkeru", mon = "HachiMon" },
+					{ shurui = "MonAkeru", mon = "NiMon" },
+					{ shurui = "Ugokidasu", butai = { "TekiKanaOni" } },
+					{ shurui = "TaiIdo", butai = { "MikataKonga" }, kyoten = "NakaToride" },
+				},
+			},
+			-- 5 二の丸: 八の砦か五の砦を落とす → 抜け道の門と三の門が開く。コンガとハヤテの台詞のあと、外の陣が 西 → 東 → 前 の順に伊賀へ
+			-- 戻り、戻った所に 1 隊ずつ出る。於兎・宇迦は、取り返しより先に七の砦へ向ける（南へ引き返さない）
+			{
+				id = "Ninomaru",
+				mokuhyo = "DankaiKoga3Ninomaru",
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride8", "Toride5" }, kazu = 1 },
+				koka = {
+					{ shurui = "MonAkeru", mon = "NukeMon" },
+					{ shurui = "MonAkeru", mon = "SanMon" },
+					{ shurui = "TaiIdo", butai = { "MikataOto", "MikataUka" }, kyoten = "Toride7" },
+					{
+						shurui = "Seiatsu",
+						gun = "Tekigun",
+						kyoten = "NishiBayashi",
+						joninNokosu = true,
+						okure = 12,
+					},
+					{ shurui = "Shutsugen", butai = { "TekiHayate1" }, okure = 12 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "HigashiNo", joninNokosu = true, okure = 20 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate2" }, okure = 20 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "MaeJin", joninNokosu = true, okure = 28 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate3" }, okure = 28 },
+				},
+			},
+			-- 6a 本丸: 誰かが七の砦に着く → 番所 2 つと一の砦が伊賀へ戻る。遅れは、5 段の最後の 28 秒より後になる秒（5 段が済んでから七の砦
+			-- まで 5 秒はかかる）。ここから再出撃は中の砦で、本陣は落ちない
+			{
+				id = "Honmaru",
+				mokuhyo = "DankaiKoga3Honmaru",
+				joken = { shurui = "Totatsu", kyoten = "Toride7" },
+				saishutsugeki = "NakaToride",
+				mamoruKyoten = { "KogaJin" },
+				koka = {
+					-- 火をつける所で生き残った隊が、八・五の砦へ引く
+					{ shurui = "Ugokidasu", butai = { "TekiHi1", "TekiHi2", "TekiHi3" } },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "NishiBan", joninNokosu = true, okure = 26 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate4" }, okure = 26 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "HigashiBan", joninNokosu = true, okure = 34 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate5" }, okure = 34 },
+					{ shurui = "Seiatsu", gun = "Tekigun", kyoten = "Toride1", joninNokosu = true, okure = 42 },
+					{ shurui = "Shutsugen", butai = { "TekiHayate6" }, okure = 42 },
+				},
+			},
+			-- 6b 令: 令を倒せば勝ち
+			{
+				id = "Rei",
+				mokuhyo = "DankaiKoga3Rei",
+				joken = { shurui = "JoninGekiha", jonin = "KariReiIga" },
+				saishutsugeki = "NakaToride",
+				mamoruKyoten = { "KogaJin" },
+			},
+		},
+		shori = "TekigunShuryoGekiha",
+	},
 	-- 甲賀2「岩爺の追撃」（#656・#669。配置は Haichi.luau の Koga2、図は docs/map/koga-2.md）
 	Koga2 = {
 		dan = {

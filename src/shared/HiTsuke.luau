@@ -48,7 +48,25 @@ HiTsuke.KITEI = "Kagari"
 HiTsuke.TATSU = "Kakatte"
 HiTsuke.TAORETA = "Hazure"
 
-local definitions: { [string]: { Teigi } } = {}
+local definitions: { [string]: { Teigi } } = {
+	Koga3 = {
+		{
+			id = "HiNishi",
+			name = "西の物見櫓",
+			x = -152,
+			z = 72,
+			yake = { x = -150, z = 74, sizeX = 60, sizeZ = 60 },
+		},
+		{ id = "HiNaka", name = "二重櫓", x = 37, z = 184, yake = { x = 37, z = 186, sizeX = 60, sizeZ = 60 } },
+		{
+			id = "HiHigashi",
+			name = "東の長屋",
+			x = 290,
+			z = 84,
+			yake = { x = 290, z = 86, sizeX = 60, sizeZ = 60 },
+		},
+	},
+}
 
 HiTsuke.definitions = definitions
 

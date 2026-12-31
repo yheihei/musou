@@ -343,6 +343,17 @@ local gyo: { { string } } = {
 		"Rout the Ferry and its leader!",
 	},
 	{ "Serifu.DankaiKoga2Jousen", "船に乗り込め！", "Get on the boat!" },
+	{ "Serifu.DankaiKoga3SotoJin", "城の外の陣を落とせ！", "Take the camps outside!" },
+	{
+		"Serifu.DankaiKoga3Shinobi",
+		"忍び込んで、三つの門を開けろ！",
+		"Sneak in and open three gates!",
+	},
+	{ "Serifu.DankaiKoga3Sannomaru", "三つの砦を落とせ！", "Take the three forts!" },
+	{ "Serifu.DankaiKoga3Kakei", "城に火をかけろ！", "Set the castle on fire!" },
+	{ "Serifu.DankaiKoga3Ninomaru", "奥の門を開け！", "Open the inner gate!" },
+	{ "Serifu.DankaiKoga3Honmaru", "本丸へ攻め込め！", "Storm the inner keep!" },
+	{ "Serifu.DankaiKoga3Rei", "令を倒せ！", "Defeat Rei!" },
 	{ "Serifu.DankaiIga3Kaisen", "前線の陣を落とせ！", "Capture the Forward Camp!" },
 	{
 		"Serifu.DankaiIga3Kishu",

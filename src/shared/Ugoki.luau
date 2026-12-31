@@ -263,6 +263,11 @@ Ugoki.HITO = {
 	KariKohakuNe = "Kohaku",
 	KariKohakuBunNe1 = "Kohaku",
 	KariKohakuBunNe2 = "Kohaku",
+	-- 甲賀3 の敵として出る令・結・餡音・紫苑（同じ人物の別の出会い。#694。金鬼は #703）
+	KariReiIga = "Rei",
+	KariYuiIga = "Yui",
+	KariAnneIga = "Anne",
+	KariShionIga = "Shion",
 	-- 伊賀4 の雑賀の敵将（#463）
 	KariNagisa = "Nagisa",
 	KariIchiya = "Ichiya",
