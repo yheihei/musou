@@ -41,14 +41,19 @@
 --   効果 Seiatsu で取らせた時も）に、段の番を待たずにその門だけを開ける（#691）。開けるのは出撃ごとに 1 回で、敵に取り返されても
 --   閉じない。段の効果 MonAkeru で先に開いていれば何もしない（音も changed も出ない）。後から段の効果で閉じた門は、同じ拠点を
 --   取り直しても開かない。書いていない門は今までどおり
+-- - 配置の門に playerDake = true を書くと、開いてもプレイヤーだけが通れる（#694 の甲賀3 の水路の口）。口に、両軍の個体だけを止める
+--   見えない板（<門 ID>Kotai。CollisionGroups.SHOGAI_KOTAI）を置き、開閉によらず残す。隊と兵站線はつながりをたどり、この門の両端は
+--   結ばれていないので、口を抜けない（兵站線も止めない）。隊や付いてくる人物の道の計算には、開いていても塞がった門として渡す
+--   （kotaiFusagaruKa）。書いていない門は今までどおり
 -- - tojitaOf で、閉じている門のワールドの位置・口の幅・両側の拠点・扉の上の高さを返す（読むだけ。#467 の行き来する将が
---   閉じた自軍の門を跳び越える IkikiService が使う。扉の当たりはそのままで、プレイヤーと味方は通れない）
+--   閉じた自軍の門を跳び越える IkikiService と、総攻撃の隊が門を開ける HoshinService が使う。扉の当たりはそのままで、プレイヤーと
+--   味方は通れない）。プレイヤーだけが通れる門（playerDake）は、将が跳び越えず隊も開けないので入れない
 --
 -- 窓口
 -- - SetMon <門 ID> <true|false> で開け閉め（true で開ける）
 -- - SetMonKyoten <門 ID> <拠点 ID> で、この出撃の間だけ、落とすと開く拠点（akuKyoten）を仮に付ける（#691 の確認）
 -- - DumpMon で、門ごとの aki・位置・後から閉じたか・兵站線を止めているか（tometa。配置の tojiTomeru で止めている軍は
---   tojiTometa）・落とすと開く拠点（akuKyoten）とその拠点をもう落としたか（kyotenSumi）・移した記録を JSON で返す
+--   tojiTometa）・プレイヤーだけが通れるか（playerDake）・落とすと開く拠点（akuKyoten）とその拠点をもう落としたか（kyotenSumi）・移した記録を JSON で返す
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -63,6 +68,7 @@ local SoundPlayer = require(ReplicatedStorage.Shared.SoundPlayer)
 local Stages = require(ReplicatedStorage.Shared.Stages)
 local StagePhase = require(ReplicatedStorage.Shared.StagePhase)
 local Push = require(script.Parent.Parent.Combat.Push)
+local CollisionGroups = require(script.Parent.Parent.CollisionGroups)
 local DebugCommand = require(script.Parent.Parent.DebugCommand)
 local HeitansenService = require(script.Parent.HeitansenService)
 local KukakuService = require(script.Parent.KukakuService)
@@ -397,6 +403,14 @@ local function build(stageId: string)
 		-- 衝車の揺れ（クライアントの MonEgakuController）で、門扉と一緒に揺らす
 		tobira:SetAttribute("Yure", ichi.id)
 		tobira:SetAttribute("Shime", tobira.CFrame)
+		if ichi.playerDake then
+			-- 両軍の個体だけを止める板。扉が開いても残す
+			local ita = newPart(`{ichi.id}Kotai`, Mon.tobiraOf(ichi), placed)
+			ita.Transparency = 1
+			ita.CastShadow = false
+			ita.CollisionGroup = CollisionGroups.SHOGAI_KOTAI
+			ita:SetAttribute("Mon", ichi.id)
+		end
 		local muki = Mon.mukiOf(ichi, mejirushi.kyoten)
 		local kumu = KUMU[Mon.mitameOf(ichi)]
 		local jotai: Jotai = {
@@ -545,8 +559,16 @@ function MonService.isAki(id: string): boolean?
 	return jotai.aki
 end
 
+-- 門 id の口が、両軍の個体に塞がっているか（閉じているか、プレイヤーだけが通れる門 playerDake。#694）。出撃しているステージに
+-- その門が無ければ false
+function MonService.kotaiFusagaruKa(id: string): boolean
+	local placed = current
+	local jotai = if placed then placed.mon[id] else nil
+	return jotai ~= nil and (not jotai.aki or jotai.ichi.playerDake == true)
+end
+
 -- 閉じている門（ワールドの座標と扉の上の高さ Y。#467 の行き来する将の跳び越えが読む。読むだけで門は変えない）。
--- 門の無いステージとロビーでは空
+-- 門の無いステージとロビーでは空。プレイヤーだけが通れる門（playerDake）は入れない
 function MonService.tojitaOf(): { IkikiTobi.Mon }
 	local placed = current
 	local list: { IkikiTobi.Mon } = {}
@@ -554,7 +576,7 @@ function MonService.tojitaOf(): { IkikiTobi.Mon }
 		return list
 	end
 	for _, jotai in placed.narabi do
-		if jotai.aki then
+		if jotai.aki or jotai.ichi.playerDake then
 			continue
 		end
 		local ichi = jotai.ichi
@@ -627,6 +649,8 @@ local function describe(): { [string]: any }
 			tometa = jotai.tometa,
 			-- 配置の tojiTomeru で止めている軍（ID の順）
 			tojiTometa = tojiTometaOf(jotai),
+			-- プレイヤーだけが通れる門か（#694。違えば出ない）
+			playerDake = ichi.playerDake,
 			-- 落とすと開く拠点（#691。無ければ出ない）と、この出撃でもう落としたか
 			akuKyoten = ichi.akuKyoten,
 			kyotenSumi = if ichi.akuKyoten then jotai.kyotenSumi else nil,
@@ -729,8 +753,8 @@ local function registerDebugCommands()
 	DebugCommand.register(
 		"DumpMon",
 		"",
-		"門（#159）ごとの開閉（aki）・位置・後から閉じたか（atoKara）・敵軍の兵站線を止めているか（tometa）・落とすと開く拠点"
-			.. "（akuKyoten。#691）とこの出撃でもう落としたか（kyotenSumi）・各メンバーの側と、"
+		"門（#159）ごとの開閉（aki）・位置・後から閉じたか（atoKara）・敵軍の兵站線を止めているか（tometa）・"
+			.. "プレイヤーだけが通れるか（playerDake。#694）・落とすと開く拠点（akuKyoten。#691）とこの出撃でもう落としたか（kyotenSumi）・各メンバーの側と、"
 			.. "外から中へ移した記録を JSON で返す",
 		function()
 			return HttpService:JSONEncode(describe())

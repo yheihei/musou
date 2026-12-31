@@ -95,6 +95,11 @@
   - 開くのは出撃ごとに 1 回。敵に取り返されても閉じない。段の効果 `MonAkeru` と両方書いてもよく、先に起きた方で開く。後から `MonShimeru` で閉じた門は、同じ拠点を取り直しても開かない
   - 開始時から味方軍の拠点は書けない（`Haichi.validate`）
   - 窓口は `SetMonKyoten <門 ID> <拠点 ID>`（この出撃の間だけ仮に付ける）と、`DumpMon` の `akuKyoten`・`kyotenSumi`（もう落としたか）
+- プレイヤーだけが通れる門（#694。配置の門 `mon` の省ける欄 `playerDake = true`。甲賀3 の水路の口）: 閉じている間はほかの門と同じで、開いても両軍の個体は通れない。口に、個体だけを止める見えない板（衝突のグループ `CollisionGroups.SHOGAI_KOTAI`）を開閉によらず残す
+  - 隊と兵站線はつながりをたどるので、両端の拠点 `kyotenA`・`kyotenB` は結ばない。壁の表と裏を決めるためだけに書く。結んである拠点の間・構成に無い拠点・`tojiTomeru`・`akuKyoten` は `Haichi.validate`（`Mon.playerDakeProblems`）が受け付けない
+  - 個体の道の計算（付いてくる人物・無限の追手）には、開いていても塞がった門として渡す（`MonService.kotaiFusagaruKa`）。行き来する将の跳び越えと、総攻撃の隊が開ける門（`MonService.tojitaOf`）には入れない
+- 段の途中で出て、その場にとどまる隊（#694。部隊の `machi` と `mochiba` を両方書く。甲賀3 の火をつける所の隊）: 段の効果 `Shutsugen` で、担当の拠点の中心から `deruZure` ずれた所に出て、そこを持ち場にする。効果 `Ugokidasu` で動き出すのは、`mochiba` だけの隊と同じ
+  - 将が再起したら、効果を待たずに動き出す（`HoshinService.saikiUgokidasu`）。再起先の拠点から、門の向こうになった持ち場へ戻ろうとしないため。`mochiba` だけの隊は、再起しても持ち場へ戻る
 - 火をつける所（#702。段の条件 `{ shurui = "HiTsuke", hiList = { 所の ID }, kazu? }`。`kazu` を省くと全部）: 建物のそばの篝火を操作キャラが攻撃して倒すと、火がつき、焼ける範囲の敵の軍がまとめて焼ける。決めた数だけ火がつくと段が済む。どのステージからも使える
   - 表は `src/shared/HiTsuke.luau` の `definitions` に、ステージの ID ごとに書く（`id`・`name`・`x`・`z`・焼ける範囲 `yake`・省ける見た目 `mitame`）。位置は区画の中心から。どの段の条件にも書いていない所・拠点や将と重なる ID・広さの無い範囲は `HiTsuke.check`（`Dankai.check` が呼ぶ）が受け付けない
   - 篝火は出撃の始めから立ち、倒せるのは、その所を条件に書いた段の番の間だけ（`Dankai.hiBanKa`）。1 回当たれば倒れ、火は決着の後まで消えない。1 人がつければ、出撃した全員に効く

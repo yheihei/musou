@@ -986,6 +986,8 @@ local function stepSaiki(current: Gundan.State, gundan: Gundan.Gundan, jonin: Jo
 		Config.Kasanari.SaikiHanare
 	)
 	JoninService.saiki(jonin.id, saki, center, rate)
+	-- 段の途中で持ち場に出た隊（配置の machi と mochiba）は、出た所へ戻らずに配置の方針で動く（#694）
+	HoshinService.saikiUgokidasu(gundan.id)
 	-- 再起先にとどめない（#181 の PM判断 2026-10-23 20:00「再起後も自然増援へ統一」。前は再起先を #102 の合流先にもして、
 	-- 再編を終えるまで再起先で予備兵から部隊を立て直した）。増援（予備兵が残った）か突撃の単騎の判断（HoshinService）で
 	-- 今の方針のまま進軍・交戦し、増援は ZoenService が送る

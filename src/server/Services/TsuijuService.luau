@@ -499,7 +499,8 @@ local function tsukuru(id: string): (Model, string?)
 	return model, body.Name
 end
 
--- ステージ id の閉じている門（Haichi の shikenMejirushi の mon）の、ワールドの壁の線（Mon.sekaiOf）
+-- ステージ id の、個体に塞がっている門（閉じているか、プレイヤーだけが通れる門。MonService.kotaiFusagaruKa）の、ワールドの
+-- 壁の線（Mon.sekaiOf）
 local function tojitaMon(id: string): { Tsuiju.ShinroMon }
 	local result: { Tsuiju.ShinroMon } = {}
 	local stage = Stages.get(id)
@@ -508,7 +509,7 @@ local function tojitaMon(id: string): { Tsuiju.ShinroMon }
 	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
 	if mejirushi and mejirushi.mon and bounds then
 		for _, mon in mejirushi.mon do
-			if MonService.isAki(mon.id) == false then
+			if MonService.kotaiFusagaruKa(mon.id) then
 				table.insert(result, Mon.sekaiOf(mon, bounds.Position.X, bounds.Position.Z))
 			end
 		end

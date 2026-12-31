@@ -53,7 +53,8 @@
 -- - 持ち場で待つ部隊（配置の mochiba。#367）は、段の効果 Ugokidasu（ugokidasu。DankaiService）で動き出すまで、判断に持ち場の
 --   場所（配置の拠点の中心 + deruZure）を渡す。判断は、配置の方針・兵器・戦線より先に、持ち場にとどまって近づいた相手だけ
 --   迎え撃つ（Hoshin.mochibaOf）。部隊を失った上忍の単騎の判断にも渡す。待つ間は壊しに行く兵器を持たない（heikiOf が nil）。
---   動き出した後は渡さず、配置の方針のとおり。窓口の DumpHoshin の mochiba と、確認用の Ugokidasu <部隊 ID>
+--   動き出した後は渡さず、配置の方針のとおり。待つ部隊（machi）と両方書いた部隊は、出た所を持ち場にし、将が再起したら効果を
+--   待たずに動き出す（saikiUgokidasu。GundanService の再起。#694）。窓口の DumpHoshin の mochiba と、確認用の Ugokidasu <部隊 ID>
 -- - 窓口の SetHoshinAI で判断を止められる（確認用）。止めると方針で動く部隊はその場で止まる。
 --   方針で動く部隊を窓口で動かすときは OverrideMokutekichi を使う（MoveButai は次の判断で目的地が戻る）
 -- - 判断の理由（Hoshin.luau の Riyu）を ButaiService.setRiyu で部隊の Attribute の Riyu に渡す（#102・#119）。
@@ -189,6 +190,8 @@ type Mochiba = {
 	ugoitaAt: number?,
 	-- 待つ間、拠点 kyoten の範囲に入った相手も迎え撃つか（配置の mochibaKyoten。本人 2026-12-16）
 	hani: boolean?,
+	-- 将が再起したら動き出すか（配置の machi と mochiba を両方書いた部隊。#694）
+	saikiUgoku: boolean?,
 }
 
 -- 方針で動かす部隊の、配置で決めた方針と担当の拠点
@@ -524,6 +527,16 @@ function HoshinService.ugokidasu(butaiId: string): boolean
 	-- 持ち場の判断を引き継がずに、次の判断で選び直す
 	decisions[butaiId] = nil
 	return true
+end
+
+-- 部隊 butaiId（配置の部隊 ID）の将が再起した（GundanService）。待つ部隊（machi）で持ち場も書いた部隊だけ、持ち場へ戻らせずに
+-- 動き出させる（#694。段の途中で出た所は、閉じた門の向こうになっていることがある）。ほかの部隊は何もしない
+function HoshinService.saikiUgokidasu(butaiId: string)
+	local entry = entries[butaiId]
+	local mochiba = if entry then entry.mochiba else nil
+	if mochiba and mochiba.saikiUgoku then
+		HoshinService.ugokidasu(butaiId)
+	end
 end
 
 -- 部隊 butaiId（配置の部隊 ID）の隊を、拠点 kyotenId へ向かわせる（段の効果 TaiIdo。#657）。次の判断から、途中の拠点の持ち主に
@@ -2448,6 +2461,7 @@ local function onStarted(info: StageService.StartInfo)
 					ugoita = false,
 					ugoitaAt = nil,
 					hani = butai.mochibaKyoten,
+					saikiUgoku = if butai.machi then true else nil,
 				}
 				else nil,
 			ikiki = if butai.ikiki then butai.id else nil,

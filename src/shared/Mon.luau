@@ -99,6 +99,48 @@ function Mon.akuKyotenProblem(mon: { id: string, akuKyoten: string? }, kyoten: {
 	return `門 {mon.id} を開ける拠点 {tostring(id)} が構成に無い`
 end
 
+-- プレイヤーだけが通れる門（欄 playerDake。#694）の誤りを日本語の文で返す（無ければ空）。kyoten は配置の拠点の並び、
+-- tsunagariKa は 2 つの拠点が構成のつながりで結ばれているか。両軍の隊と兵站線はつながりをたどるので、この門の両端は結ばない
+-- （結ぶと、体は板で止まるのに隊と兵站線だけが抜ける）。両端の拠点は、壁の表と裏を決めるためだけに使う
+function Mon.playerDakeProblems(
+	mon: {
+		id: string,
+		kyotenA: string,
+		kyotenB: string,
+		akuKyoten: string?,
+		tojiTomeru: { any }?,
+	},
+	kyoten: { { id: string } },
+	tsunagariKa: (kyotenA: string, kyotenB: string) -> boolean
+): { string }
+	local problems: { string } = {}
+	for _, id in { mon.kyotenA, mon.kyotenB } do
+		local aru = false
+		for _, item in kyoten do
+			aru = aru or item.id == id
+		end
+		if not aru then
+			table.insert(
+				problems,
+				`プレイヤーだけが通れる門 {mon.id} の端の拠点 {id} が構成に無い`
+			)
+		end
+	end
+	if tsunagariKa(mon.kyotenA, mon.kyotenB) then
+		table.insert(
+			problems,
+			`プレイヤーだけが通れる門 {mon.id} の両端 {mon.kyotenA}・{mon.kyotenB} が、つながりで結ばれている`
+		)
+	end
+	if mon.tojiTomeru or mon.akuKyoten then
+		table.insert(
+			problems,
+			`プレイヤーだけが通れる門 {mon.id} に、閉じている間に止める軍（tojiTomeru）か落とすと開く拠点（akuKyoten）は書けない`
+		)
+	end
+	return problems
+end
+
 -- 部品を組む枠の yaw（度）。枠の局所の u（+x）は壁に沿い、v（+z）は口を抜ける向き（tate の門は東）
 function Mon.yawOf(mon: { tate: boolean? }): number
 	return if mon.tate then 90 else 0

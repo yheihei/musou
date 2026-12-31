@@ -300,7 +300,7 @@ local function neraiMinaosu(c: Shutsugeki)
 	end
 end
 
--- 閉じている門（Haichi の shikenMejirushi の mon）の、ワールドの壁の線（Mon.sekaiOf。TsuijuService の tojitaMon と同じ引き方）
+-- 個体に塞がっている門（MonService.kotaiFusagaruKa）の、ワールドの壁の線（Mon.sekaiOf。TsuijuService の tojitaMon と同じ引き方）
 local function tojitaMon(stageId: string): { Mon.Kabe }
 	local result: { Mon.Kabe } = {}
 	local stage = Stages.get(stageId)
@@ -309,7 +309,7 @@ local function tojitaMon(stageId: string): { Mon.Kabe }
 	local bounds = if stage then KukakuService.bounds(stage.kukaku) else nil
 	if mejirushi and mejirushi.mon and bounds then
 		for _, mon in mejirushi.mon do
-			if MonService.isAki(mon.id) == false then
+			if MonService.kotaiFusagaruKa(mon.id) then
 				table.insert(result, Mon.sekaiOf(mon, bounds.Position.X, bounds.Position.Z))
 			end
 		end

@@ -127,7 +127,7 @@ test(
 )
 
 test(
-	"拠点を落とすと開く門の欄は、構成に無い拠点と、始めから味方軍の拠点を受け付けない",
+	"拠点を落とすと開く門の欄は構成に無い拠点と始めから味方軍の拠点を、プレイヤーだけの門はつながりのある拠点の間を受け付けない",
 	function()
 		local kyoten = { { id = "A", gun = "Tekigun" }, { id = "B", gun = "Mikatagun" } }
 		local function mondaiKa(akuKyoten: string?): boolean
@@ -137,5 +137,15 @@ test(
 		expect(mondaiKa("A")).toBe(false)
 		expect(mondaiKa("B")).toBe(true)
 		expect(mondaiKa("C")).toBe(true)
+		local function dakeKazu(kyotenB: string, tsunagari: boolean, akuKyoten: string?): number
+			local mon = { id = "M", kyotenA = "A", kyotenB = kyotenB, akuKyoten = akuKyoten }
+			return #Mon.playerDakeProblems(mon, kyoten, function(): boolean
+				return tsunagari
+			end)
+		end
+		expect(dakeKazu("B", false)).toBe(0)
+		expect(dakeKazu("B", true)).toBe(1)
+		expect(dakeKazu("C", false)).toBe(1)
+		expect(dakeKazu("B", false, "A")).toBe(1)
 	end
 )

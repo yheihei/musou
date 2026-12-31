@@ -107,7 +107,9 @@ export type Butai = {
 	-- heiki・戦線）を使わず、持ち場にとどまって守る: 持ち場から Config.luau の Hoshin 節の MochibaGeigeki の内に来た相手の
 	-- 部隊だけ迎え撃って戻る（Hoshin.luau の mochibaOf。拠点は攻めず、取られた担当の拠点も取り返しに行かない。部隊を失った
 	-- 上忍も持ち場にとどまる）。動き出した後は、配置の方針のとおり。兵数・帳簿・再起の決まりは開始時からいる部隊と同じ。
-	-- 上忍の部隊にだけ書け、待つ部隊（machi）とは両方書けない。省くと今までどおり
+	-- 上忍の部隊にだけ書ける。待つ部隊（machi）と両方書くと、段の効果 Shutsugen で出た所を持ち場にしてとどまる（#694 の
+	-- 火をつける所の隊）。両方書いた部隊は、将が再起したら Ugokidasu を待たずに動き出す（再起先の拠点から、出た所へ戻らない）。
+	-- 省くと今までどおり
 	mochiba: boolean?,
 	-- 持ち場で待つ間、配置の拠点 kyoten の範囲に入った相手も迎え撃つ部隊か（本人 2026-12-16「中の櫓台に入った時点で敵対して
 	-- ほしい」。伊賀3 のイズナ）。書くと、持ち場から MochibaGeigeki の内の相手に加えて、拠点の範囲の中の相手の部隊も迎え撃ち
@@ -250,7 +252,10 @@ export type ShutsugekiIchi = { x: number, z: number, facing: number }
 -- 省くと今までどおり（開始時から閉じている門は誰も止めず、後から閉じた門は敵軍だけ止める。MonService の先頭）。
 -- akuKyoten は、味方軍の物になったらこの門が開く拠点（#691）。段の番を待たずに、その拠点を落とした時にその門だけが開く。
 -- 開くのは出撃ごとに 1 回で、敵に取り返されても閉じない。段の効果 MonAkeru と両方書いてもよい（先に起きた方で開き、後は何も
--- しない）。省くと、段の効果と窓口だけで開け閉めする
+-- しない）。省くと、段の効果と窓口だけで開け閉めする。
+-- playerDake = true の門は、開いてもプレイヤーだけが通れる（#694 の水路の口）。両軍の個体の体は、開いた後も見えない板で止まる
+-- （MonService）。隊と兵站線はつながりをたどるので、kyotenA と kyotenB は結ばず、壁の表（A）と裏（B）を決めるためだけに書く。
+-- tojiTomeru・akuKyoten は書けない（Mon.playerDakeProblems）
 export type MonIchi = {
 	id: string,
 	x: number,
@@ -266,6 +271,7 @@ export type MonIchi = {
 	mitame: string?,
 	zai: string?, -- 門扉の縦材。省くと従来の扉板（Config.Mon.Monpi.Zai）
 	akuKyoten: string?, -- 味方軍の物になったら、この門が開く拠点（#691）。省くと拠点では開かない
+	playerDake: boolean?, -- 開いてもプレイヤーだけが通れる門か（#694）。省くと両軍の個体も通れる
 }
 -- 飛び道具の射線を遮る物（竹束・土塁。#402。Tobidogu.luau の Hako）。位置 (x, z) に、facing（北から時計回りの度）を
 -- 奥行きの向きにして、幅 sizeX・奥行き sizeZ の箱を置く（facing 0 なら東西に幅、南北に奥行き）
@@ -2937,7 +2943,19 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 		end
 		monIds[mon.id] = true
 		local monSou = Mon.kyokuOf(mon, mon.x, mon.z)
-		if not defined[Haichi.pairKey(mon.kyotenA, mon.kyotenB)] then
+		if mon.playerDake then
+			-- プレイヤーだけが通れる門（#694）は、つながりをくぐらない
+			local playerDakeProblems = Mon.playerDakeProblems(
+				mon,
+				haichi.kyoten,
+				function(a: string, b: string): boolean
+					return defined[Haichi.pairKey(a, b)] == true
+				end
+			)
+			for _, problem in playerDakeProblems do
+				table.insert(problems, problem)
+			end
+		elseif not defined[Haichi.pairKey(mon.kyotenA, mon.kyotenB)] then
 			table.insert(problems, `門 {mon.id} のつながり {mon.kyotenA}・{mon.kyotenB} は構成に無い`)
 		end
 		if mon.haba <= 0 or not inside(mon.x, mon.z, Mon.kukakuOf(mon, mon.haba, 0)) then
@@ -2998,7 +3016,7 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 				if math.abs(Mon.kyokuOf(tonari, tonari.x, tonari.z) - monSou) <= (tonari.haba + mon.haba) / 2 then
 					table.insert(problems, `門 {mon.id} と門 {tonari.id} の口が重なる`)
 				end
-				if key == Haichi.pairKey(mon.kyotenA, mon.kyotenB) then
+				if not mon.playerDake and key == Haichi.pairKey(mon.kyotenA, mon.kyotenB) then
 					table.insert(problems, `門 {mon.id} と門 {tonari.id} が同じつながりをくぐる`)
 				end
 			end
@@ -3345,12 +3363,6 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 				table.insert(
 					problems,
 					`持ち場で待つ部隊 {butai.id} に率いる上忍がいない（持ち場で待つのは上忍の部隊だけ）`
-				)
-			end
-			if butai.machi then
-				table.insert(
-					problems,
-					`部隊 {butai.id} に待つ部隊（machi）と持ち場で待つ部隊（mochiba）の両方がある`
 				)
 			end
 		end
