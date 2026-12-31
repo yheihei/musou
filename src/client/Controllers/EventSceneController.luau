@@ -441,10 +441,17 @@ local function yomikomu(list: { Instance }): number
 	return if ok then shippai else shippai + 1
 end
 
--- 役者 actor（キャラクター characterId）の体と、止まっている間の姿のモーションを読み始める。読み終えたら actor.yometa を立てる
-local function sakiyomi(actor: Actor, characterId: string)
+-- 役者 actor（キャラクター characterId）の体・付ける物の見本 mihon・止まっている間の姿のモーションを読み始める。読み終えたら
+-- actor.yometa を立てる
+local function sakiyomi(actor: Actor, characterId: string, mihon: Model?)
 	task.spawn(function()
 		local list = sozaiOf(actor.model)
+		if mihon then
+			-- 幟と左手の物は出す時に付けるので、体には入っていない（#699）
+			for _, sozai in sozaiOf(mihon) do
+				table.insert(list, sozai)
+			end
+		end
 		for _, content in
 			{ actor.idleId or "", Motions.kamaeContentOf(MotionPlayer.tests(), characterId, "Tachi") or "" }
 		do
@@ -480,8 +487,8 @@ local function nafudaMiseru(playback: Playback, actor: Actor, miseru: boolean)
 	end
 end
 
--- 雛形を写して役者を作る。まだ出さない
-local function createActor(characterId: string): Actor?
+-- 雛形を写して役者を作る。まだ出さない。mihon は、台本でこの役者に付ける物の見本（YakushaKazari.mihonOf。先に読む）
+local function createActor(characterId: string, mihon: Model?): Actor?
 	local templates = ReplicatedStorage:WaitForChild("Yakusha", TEMPLATE_TIMEOUT)
 	local template = templates and templates:WaitForChild(characterId, TEMPLATE_TIMEOUT)
 	if not template or not template:IsA("Model") then
@@ -532,7 +539,7 @@ local function createActor(characterId: string): Actor?
 		deta = false,
 		ireta = os.clock(),
 	}
-	sakiyomi(actor, characterId)
+	sakiyomi(actor, characterId, mihon)
 	return actor
 end
 
@@ -1025,7 +1032,7 @@ local function run(playback: Playback)
 	for _, name in EventScenes.yakushaOf(playback.scene, joken) do
 		local characterId = if setting then setting.characters[name] else nil
 		if characterId then
-			local actor = createActor(characterId)
+			local actor = createActor(characterId, YakushaKazari.mihonOf(playback.scene, name))
 			if token ~= myToken then
 				if actor then
 					actor.model:Destroy()

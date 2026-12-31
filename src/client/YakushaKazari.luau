@@ -5,12 +5,14 @@
 -- - 幟は、布の色を遠くの大軍の旗（Config.Taigun.Hata.IroKumi）と、紋を紋の表（Kamon.luau）と同じにする。近くの幟で紋を見せ、
 --   遠くの紋の無い旗がどの軍かを色でつなぐ
 -- - 付けた物は役者のモデルの子なので、シーンが終わるか飛ばされると役者と一緒に消える
+-- - 付けるのは出す時なので、紋の画像と物のメッシュは、シーンの始めに見本（mihonOf）を体と一緒に読んでおく
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Appearance = require(ReplicatedStorage.Shared.Appearance)
 local Buki = require(ReplicatedStorage.Shared.Buki)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EventScenes = require(ReplicatedStorage.Shared.EventScenes)
 local Kamon = require(ReplicatedStorage.Shared.Kamon)
 
 local YakushaKazari = {}
@@ -49,6 +51,40 @@ local function buhin(
 	weld.Parent = part
 	part.Parent = hata
 	return part
+end
+
+-- クラン clan の紋の面
+local function monOf(clan: string): Decal
+	local decal = Instance.new("Decal")
+	decal.Name = Kamon.MEN
+	decal.Texture = Kamon.gazoOf(clan)
+	decal.Color3 = iroOf(Kamon.IRO)
+	return decal
+end
+
+-- 台本 scene で役者 name に付ける物（幟の紋と、左手の物）を集めた見本。先に読むためだけの物で、workspace には置かない。
+-- 付ける物が無ければ nil
+function YakushaKazari.mihonOf(scene: EventScenes.EventScene, name: string): Model?
+	local mihon = Instance.new("Model")
+	local mita: { [string]: boolean } = {}
+	for _, step in scene.steps or {} do
+		if step.yakusha ~= name then
+			continue
+		end
+		if step.hata and not mita[step.hata] then
+			mita[step.hata] = true
+			monOf(step.hata).Parent = mihon
+		end
+		if step.motsu and not mita[step.motsu] then
+			mita[step.motsu] = true
+			local folder = ReplicatedStorage:FindFirstChild(Buki.FOLDER)
+			local mono = folder and folder:FindFirstChild(step.motsu)
+			if mono then
+				mono:Clone().Parent = mihon
+			end
+		end
+	end
+	return if next(mita) then mihon else nil
 end
 
 -- 役者の体 model（中心 root、地面から中心まで ashi）の背に、クラン clan の幟を立てる。nil なら外す
@@ -103,11 +139,8 @@ function YakushaKazari.hata(model: Model, root: BasePart, ashi: number, clan: st
 	)
 	ita.Transparency = 1
 	for _, men in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local decal = Instance.new("Decal")
-		decal.Name = Kamon.MEN
+		local decal = monOf(clan)
 		decal.Face = men
-		decal.Texture = Kamon.gazoOf(clan)
-		decal.Color3 = iroOf(Kamon.IRO)
 		decal.Parent = ita
 	end
 	hata.Parent = model
