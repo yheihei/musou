@@ -7,7 +7,7 @@
 --   シーンに入ったら全部消す
 -- - 流しているシーンに出す列（列の欄 scene。#692）がある時は、シーンの間、その列だけを出す。カメラから見て選び、カットの
 --   切り替えに遅れないよう、毎コマ選び直して、浮かび上がらせずにすぐ出してすぐ消す。シーンが終わるか飛ばされたら、次の
---   コマで全部消す
+--   コマで全部消す。地形を待っている列だけは、シーンの間も KANKAKU ごとに確かめ直す（毎コマ線を下ろさない）
 -- - どの列をいつ・どこから見て・どの色で出すかは Taigun.luau（bamenOf・dasuOf・nunoIroOf）が決め、ここは描くだけ
 -- - 決着の後（段の Attribute が空）は、前の段のまま
 -- - 体が列の正面の近く（Config.Taigun.Chikai）まで来た間と、裏へ回った間は、その列を消す（Taigun.mieruKa）
@@ -65,6 +65,8 @@ type Ima = {
 	bamen: Taigun.Bamen,
 	folder: Folder,
 	oita: { [string]: Oita },
+	-- 地形を待っている列を、シーンの間に次に確かめ直す時刻（os.clock）
+	matsu: { [string]: number },
 }
 
 local ima: Ima? = nil
@@ -131,6 +133,7 @@ local function hajimeru(stage: string, retsuList: { Taigun.Retsu }, bamen: Taigu
 		bamen = bamen,
 		folder = folder,
 		oita = {},
+		matsu = {},
 	}
 	ima = current
 	return current
@@ -367,6 +370,7 @@ local function koshin(): boolean
 		buhin += #oita.folder:GetChildren()
 	end
 	local kunda, nokori, machiKazu = false, false, 0
+	local jikoku = os.clock()
 	for _, retsu in erabareta do
 		if current.oita[retsu.id] then
 			continue
@@ -378,6 +382,10 @@ local function koshin(): boolean
 		if buhin + Taigun.buhinOf(retsu) > Config.Taigun.GokeiJogen then
 			break
 		end
+		if shiin and jikoku < (current.matsu[retsu.id] or 0) then
+			machiKazu += 1
+			continue
+		end
 		local oita = kumu(retsu, genten, if shiin then 1 else 0)
 		if oita then
 			oita.folder.Parent = current.folder
@@ -385,6 +393,7 @@ local function koshin(): boolean
 			buhin += Taigun.buhinOf(retsu)
 			kunda = true
 		else
+			current.matsu[retsu.id] = jikoku + KANKAKU
 			machiKazu += 1
 		end
 	end

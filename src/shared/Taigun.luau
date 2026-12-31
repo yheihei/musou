@@ -410,23 +410,52 @@ end
 -- 確認用に列を足す workspace の Attribute（読むのは Studio だけ。中身は Retsu の並びの JSON。ID が同じ列は置き換える）
 Taigun.TAMESHI_ATTRIBUTE = "TaigunTameshi"
 
+-- 確認用の列の欄の型（JSON なので型も見る。違う型のまま描くと例外になり、表の列まで出なくなる）。SHOURYAKU は省ける欄
+local TAMESHI_KATA = { id = "string", x = "number", z = "number", haba = "number", ninzu = "number", shurui = "string" }
+local TAMESHI_SHOURYAKU = {
+	dan = "string",
+	owari = "string",
+	scene = "string",
+	muki = "number",
+	iro = "string",
+	tooi = "number",
+	jimen = "table",
+}
+
+-- 確認用の列 item の、型の間違い。無ければ nil
+local function kataMachigaiOf(item: any): string?
+	if type(item) ~= "table" then
+		return "列は { } で書く"
+	end
+	for ran, kata in TAMESHI_KATA do
+		if type(item[ran]) ~= kata then
+			return `{ran} は {kata} で書く`
+		end
+	end
+	for ran, kata in TAMESHI_SHOURYAKU do
+		if item[ran] ~= nil and type(item[ran]) ~= kata then
+			return `{ran} は {kata} で書く`
+		end
+	end
+	for index = 1, if item.jimen then #item.jimen else 0 do
+		if type(item.jimen[index]) ~= "number" then
+			return "jimen は number の並びで書く"
+		end
+	end
+	return nil
+end
+
 -- 表の列 retsuList に、確認用の列 deta（JSON を読んだ物）を足した並び。書き間違えた列は足さず、2 つ目に文で返す
 function Taigun.tameshiTasu(retsuList: { Retsu }?, deta: unknown): ({ Retsu }, { string })
 	local result: { Retsu }, problems: { string } = {}, {}
 	local kaeru: { [string]: boolean } = {}
 	for index, item: any in if type(deta) == "table" then deta :: { any } else {} do
-		local ok, machigai = pcall(function(): string?
-			assert(
-				type(item.id) == "string" and type(item.x) == "number" and type(item.z) == "number",
-				"id・x・z が要る"
-			)
-			return machigaiOf(item)
-		end)
-		if ok and not machigai then
+		local machigai = kataMachigaiOf(item) or machigaiOf(item)
+		if machigai then
+			table.insert(problems, `{index} 番目の列: {machigai}`)
+		else
 			kaeru[item.id] = true
 			table.insert(result, item)
-		else
-			table.insert(problems, `{index} 番目の列: {machigai}`)
 		end
 	end
 	for _, retsu in retsuList or {} do

@@ -22475,7 +22475,8 @@ local Config: Config = {
 		-- 列の種類。Mure は群れの帯の数、Yari は 1 人あたりの槍の数、Hata は旗、Taimatsu は松明の数、Futosa は兵と旗の布の
 		-- 大きさの倍率、TaimatsuBai は松明の大きさの倍率（省くと 1）。Oku は谷の奥の遠い列、Jin は陣、One は尾根の上（空を背に
 		-- する。帯は無い）、Yama は夜の山に並ぶ灯（#692。約 1000〜1300 先から見る。縦 1080 の画で 1 スタッドが約 0.6 画素なので、
-		-- 灯を 5 倍にして約 3 × 5 画素で写す。灯どうしがつながらないよう、列の幅は 300 以上にする）
+		-- 灯を 5 倍にして約 3 × 5 画素で写す。灯は散らすので、隣どうしが必ず離れるのは、列の幅 500 以上（幅 ÷ 松明の数 × 0.3
+		-- が灯の幅 5 以上）。400 で 7 列に 1 列、300 で 3 列に 2 列は、どこかの灯が隣と重なる）
 		Shurui = {
 			Oku = { Mure = 2, Yari = 0, Hata = 4, Taimatsu = 1, Tsuchikemuri = true, Futosa = 1.5 },
 			Jin = { Mure = 3, Yari = 0.5, Hata = 5, Taimatsu = 2, Tsuchikemuri = true, Futosa = 1 },

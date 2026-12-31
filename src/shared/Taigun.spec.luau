@@ -93,16 +93,23 @@ test(
 )
 
 test("シーンの間に上限を超えるときは、カメラの画に入る列を先に取る", function()
-	local list = {}
-	for index, x in { -900, -600, 600, 0, 290 } do
-		local item = retsu(`{index}`, "A")
-		item.scene, item.shurui, item.x, item.tooi = "Kachi", "Yama", x, 2000
+	-- 上限に収まる数だけ画の外の列（左右の両側）を並べ、その後ろに画に入る 2 列を書く
+	local list: { Taigun.Retsu }, soto: { string } = {}, {}
+	local function tasu(id: string, x: number)
+		local item = retsu(id, "A")
+		item.scene, item.x, item.tooi = "Kachi", x, 2000
 		table.insert(list, item)
 	end
+	local hairu = math.floor(Config.Taigun.GokeiJogen / Taigun.buhinOf(retsu("a", "A")))
+	for index = 1, hairu do
+		tasu(`soto{index}`, if index % 2 == 0 then 600 else -600)
+		table.insert(soto, `soto{index}`)
+	end
+	tasu("naka", 0)
+	tasu("hashi", 290)
 	-- 横の画角 90 度で 300 先を見ると、画に入るのは x -300〜300。290 の列は端だけが入る
 	local me = { x = 0, z = 300, kamera = { mukiX = 0, mukiZ = -1, yokoTan = 1 } }
-	expect(Taigun.buhinOf(list[1]) * 4 > Config.Taigun.GokeiJogen).toBe(true)
-	expect(dashita(list, me)).toEqual({ "4", "5", "1" })
+	expect(dashita(list, me)).toEqual({ "naka", "hashi", table.unpack(soto, 1, hairu - 2) })
 end)
 
 test("表に書き間違いが無い", function()
