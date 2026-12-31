@@ -3,7 +3,7 @@
 絵: koga-3-mon.png（1672 x 941。2 回目の codex の出力 1664 x 936 を 1672 x 941 に広げただけ。色は変えていない）
 指示文: prompt.txt（1 回目）、prompt-2.txt（2 回目。1 回目の絵を moto.png として渡し、令の巻物の色と明るさだけ直した）。どちらも codex に渡した文そのまま
 作った日: 2026-12-31
-Roblox の画像 ID: まだ登録していない（2026-12-31、Studio のプレースが閉じていて open_cloud_invoke が「Place is not open」と返した）。登録したら StageEyecatch.luau の IMAGES の DuskGate に足し、ここにも書く
+Roblox の画像 ID: 123636441271545（2026-12-31、Open Cloud の POST /assets/v1/assets。StageEyecatch.luau の IMAGES の DuskGate）
 
 元にした公式原画（NINJAMCP の 2D イラスト。元画像はリポジトリに入れない）
 - #019 令 https://cn-lore-mcp.nubonba.workers.dev/images/019.jpg  右の手前

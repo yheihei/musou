@@ -8,7 +8,7 @@ local StageEyecatch = {}
 -- Siege は伊賀3「甲賀の城 総攻め」（#327。絵と指示文は assets/eyecatch/iga3）。MountainStorm は伊賀4「雑賀の山の決戦」
 -- （#461。絵と指示文は assets/eyecatch/iga4。孫市のキセルと煙を消した 2 回目）。MistyFort は甲賀1「消えた咲耶」（#617。絵と指示文は assets/eyecatch/koga1）。
 -- SunsetBridge は甲賀2「岩爺の追撃」（#663。絵と指示文は assets/eyecatch/koga2）。DuskGate は甲賀3「望まぬ進軍」（#700。絵と
--- 指示文は assets/eyecatch/koga3。画像はまだ登録していないので、影絵だけが出る）
+-- 指示文は assets/eyecatch/koga3）
 local IMAGES: { [string]: string } = {
 	Invasion = "rbxassetid://122422701212895",
 	BurningCastle = "rbxassetid://83658618284250",
@@ -16,6 +16,7 @@ local IMAGES: { [string]: string } = {
 	MountainStorm = "rbxassetid://78013124479407", -- 2026-12-10 に upload_image で登録（1672×941）
 	MistyFort = "rbxassetid://92556647770507", -- 2026-12-23 に Open Cloud で登録（1672×941。鳥居を外した 2 回目）
 	SunsetBridge = "rbxassetid://92123606123163", -- 2026-12-26 に Open Cloud で登録（1672×941）
+	DuskGate = "rbxassetid://123636441271545", -- 2026-12-31 に Open Cloud で登録（1672×941）
 }
 
 -- 絵のどこを見せるか（0〜1。0 が左・上の端）。Hiraku は出撃前の画面の大きく開いた面、Hosoi は細く畳んだ面、Fuda は小さい札
