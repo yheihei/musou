@@ -1864,8 +1864,9 @@ export type KataEnshutsuDef = {
 	-- 締めの光る粒と煙を減らし、操作キャラの後ろのカメラ向けに置き直す（操作キャラの奥義だけ。締めの衝撃は WazaMitame の Shime の
 	-- 層が描く。今は宇迦と於兎。#649）
 	ShimeBetsu: boolean?,
-	-- 上に重ねる見た目の種類（#552）。Kind の見た目はそのままで、この種類の描き手（KataEgaku）も同じ時刻に呼ぶ
-	Kasane: string?,
+	-- 上に重ねる見た目の種類（#552）。Kind の見た目はそのままで、この種類の描き手（KataEgaku）も同じ時刻に呼ぶ。2 つ以上重ねるなら
+	-- 並びで書く（#697。書いた順に呼ぶ）
+	Kasane: (string | { string })?,
 	-- 体の後ろへずらして置く物の離れ（スタッド。負なら前。省くと描き手の値。今は於兎の乱舞の大兎）
 	Ushiro: number?,
 	-- 体の後ろに開く尾の置き方（#612。省くと描き手の値。今は宇迦の九尾）
@@ -4984,19 +4985,27 @@ local function togeBanaNoNarabi(okure: number, iryoku: number): { HitDef }
 end
 
 -- 花の渦（HanaUzu）: 自分のまわりを回る輪を MA 秒ごとに kaisu 回当て、最後は吹き飛ばす。Inner の内側（渦の目）は当たらない。体の
--- 半径 1.5 を引いて中心から 7.5 までが、人の立てる目。外の半径は、型の間合いの中から見て外へ歩くと 1 つ目に間に合わない広さ
-local function hanaUzuNoWa(okure: number, iryoku: number, kaisu: number): HitDef
+-- 半径 1.5 を引いて中心から 7.5 までが、人の立てる目。外の半径は、型の間合いの中から見て外へ歩くと 1 つ目に間に合わない広さ。
+-- yocho は予兆の秒（省くと 1.2。別の当たりを避けて遠くにいる人へ続けて出す時に延ばす。令の #697）
+local function hanaUzuNoWa(okure: number, iryoku: number, kaisu: number, yocho: number?): HitDef
 	return {
 		Shape = { Kind = "Ring", Inner = 9, Radius = 30, Height = 8 },
 		Delay = okure,
 		Repeat = kaisu,
 		Interval = 1.2,
-		YochoMae = 1.2,
+		YochoMae = yocho or 1.2,
 		Power = iryoku,
 		Reaction = "Flinch",
 		Knockback = 4,
 		Saigo = { Reaction = "Knockback", Knockback = 55, Futtobi = true },
 	}
+end
+
+-- 当たりの並び a の後ろに b をつないだ、新しい並び（2 つ以上の当たりを 1 つの型に並べる時）
+local function tsunageru(a: { HitDef }, b: { HitDef }): { HitDef }
+	local list = table.clone(a)
+	table.move(b, 1, #b, #list + 1, list)
+	return list
 end
 
 -- 降る団子の串（KushiNoAme）: 相手の足元に影が出て、Kotei 秒後に串が落ちる。これを 0.8 秒ごとに kaisu 回。動き続ければ当たらない。
@@ -17178,7 +17187,7 @@ local Config: Config = {
 		MikataKojin = {
 			-- 伊賀2 の味方の 4 人（令・結・餡音・紫苑。#207 の本人の感想 2026-11-29「レイ、ゆい、あんね、しおんがあまり攻撃しない。
 			-- ハヤテぐらい頑張ってほしい。モーションもしょぼい」）。人物ごとに、通常の 2 段（1 段目から Tsugi で続く）と、範囲のある
-			-- チャージ（Charge。出したら Machi 秒は選ばない）を持つ。紫苑・餡音・結は、甲賀3 で敵の将として出す無双乱舞も持つ（#696。
+			-- チャージ（Charge。出したら Machi 秒は選ばない）を持つ。甲賀3 で敵の将として出す無双乱舞も持つ（#696・#697。
 			-- 名前は …Ranbu。当たりはこのファイルの始めの togeBanaNoNarabi・kushiNoAme・hanaUzuNoWa）。
 			-- 秒は書いたまま（Tosoku）で、モーション（Ugoki.luau の人物ごとの骨の動き）の長さと当たる時刻をこれに合わせる。
 			-- 威力に掛ける攻撃力と当てる相手は、出す側が決める（型の表は同じ）。付いてくる人物（伊賀2。TsuijuService の kataGakari）は
@@ -17326,6 +17335,41 @@ local Config: Config = {
 							Futtobi = true,
 						},
 					},
+				},
+				-- 無双乱舞の人身御供（#697）。匕首を捧げて祈り、棘の花（離れる）・降る串（走り続ける）・花の渦（懐へ入る）を続けて呼び、
+				-- 判定の終わりに自分の体力を最大の 1 割失って膝をつく（膝をついている後隙が、反撃の間）。抽選では出さない（Weight 0）。
+				-- 出すのは TairyokuWaza の行のある出会いだけ。
+				-- 当たりの時刻（予備動作の終わりから。秒）: 棘 0・0.8・1.6・2.4、串の影 2.8・3.6・4.4（0.85 後に落ちる）、渦 6.9・8.1。
+				-- 避け方を切り替える間は、棘の終わりから 1 本目の串まで 1.25、最後の串から渦まで 1.65。渦の予兆は 1.5 で、最後の串が落ちて
+				-- から出る（赤い輪の中では、足元の影が読めない）。動き（Ugoki の ReiRanbu）は同じ時刻に合わせてある
+				ReiRanbu = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "TogeBana",
+						Kasane = { "KushiAge", "HanaUzu", "Inori" },
+						Iro = { 255, 244, 226 },
+						Iro2 = { 214, 34, 54 },
+						Kazu = 1,
+						Nobi = 0.12,
+						Nokori = 0.35,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.25 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Maai = 22,
+					Weight = 0,
+					YobiDosa = 2.4,
+					Active = 8.3,
+					Recovery = 2.2,
+					Taeru = true,
+					MusouHatsudo = true,
+					Daisho = 0.1,
+					Hits = tsunageru(togeBanaNoNarabi(0, 1.2), { hanaUzuNoWa(6.9, 1.2, 2, 1.5) }),
+					Oki = kushiNoAme(2.8, 0.9, 3),
 				},
 			},
 			-- 結: 扇子であおいで花吹雪を前へ放つ（#208 の本人の依頼 2026-11-29「扇子をつかって花吹雪で攻撃する感じ。範囲大きめで」）。
@@ -18113,7 +18157,11 @@ local Config: Config = {
 		},
 		-- 体力で 1 度だけ出す型（#693。決まりは KataOugi.luau）。キーは出会いのキャラクター ID で、同じ人物の同じ型の表を使う別の
 		-- 出会い（味方で出るステージなど）には効かない。行の無い ID は今までどおり
-		TairyokuWaza = {},
+		TairyokuWaza = {
+			-- 甲賀3 の令（#697）。敵で出る出会いの ID だけに書く（味方で出る KariRei は撃たない）。令には Hamari の行を書かない（一度きりの型
+			-- なので、はめの抜けには使えない）。Todoku は棘の届く所（23.5）の少し内
+			KariReiIga = { Kata = "ReiRanbu", Wariai = 0.3, Todoku = 22 },
+		},
 		-- 逢魔刻の夕闇の色。値は見た目の仮で、判定には関係しない。Todoku は AggroRange と同じ（狙われる距離で色が付く）
 		OmagatokiMitame = {
 			Iro = { 255, 165, 125 },

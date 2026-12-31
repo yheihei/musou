@@ -53,6 +53,9 @@ local NUKERU = 0.2
 local KARADA = 1.5
 -- 型の終わりに渦がほどける秒
 local HODOKERU = 0.35
+-- 目の縁の輪が出始める、予兆の前の秒。ほかの当たりの後に続く型（令の #697）では、ここまで何も出さない（渦の前の当たりは目の中にも
+-- 届くので、早く出すと、そこを当たらない所と見せてしまう）
+local MAE_BURE = 0.6
 
 -- 受け持つ判定（中の空いた輪）の、内と外の半径と、当たる時刻の並び、予兆の出る時刻。無ければ nil
 local function waOf(bamen: Bamen): { uchi: number, soto: number, jikoku: { number }, deru: number }?
@@ -158,7 +161,12 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 		return IRO[index % #IRO + 1]
 	end)
 	local shimeta = false
+	-- 渦の見た目の始まり。回る角度と濃さは、ここからの秒で決める（型の始めの方で予兆が出る型では 0 で、t のまま）
+	local deHajime = math.max(wa.deru - MAE_BURE, 0)
 	ArashiBuhin.hajimeru(ba, function(t: number, naka: Vector3)
+		if t < deHajime then
+			return
+		end
 		-- 予兆の進み（0〜1）と、終わりのほどけ（0〜1）、最後に当たってからの秒
 		local tame = math.clamp((t - wa.deru) / math.max(hajimari - wa.deru, 0.05), 0, 1)
 		local hodoke = math.clamp((t - owari - 0.1) / HODOKERU, 0, 1)
@@ -171,8 +179,8 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 		end
 		local hikari = if mae then 1 - math.clamp(mae / HIKARU, 0, 1) else 0
 		if me then
-			-- 花の無い地面の印。型の始めからはっきり見せ、ゆっくり息をする
-			local koi = if t < wa.deru then t / math.max(wa.deru, 0.05) else 1
+			-- 花の無い地面の印。予兆の前からはっきり見せ、ゆっくり息をする
+			local koi = if t < wa.deru then (t - deHajime) / math.max(wa.deru - deHajime, 0.05) else 1
 			KataKazari.waWoOku(
 				me,
 				CFrame.new(naka + Vector3.new(0, 0.22, 0)) * CFrame.Angles(0, t * 0.6, 0),
@@ -188,7 +196,7 @@ local function hajime(dogu: Dogu, bamen: Bamen)
 			end
 			usui = if mieru then 1 - (1 - usui) * (1 - hodoke) else 1
 			-- 予兆の間は、外から巻き込むように締まりながら速くなる
-			local kaku = math.rad(def.hayasa) * (t * (0.35 + 0.65 * tame))
+			local kaku = math.rad(def.hayasa) * ((t - deHajime) * (0.35 + 0.65 * tame))
 			local hankei = wa.uchi + haba * def.wari * (1 + 0.12 * (1 - tame)) + haba * 0.1 * hodoke
 			local nami = 0.35 * math.sin(t * 5 + index * 2)
 			KataKazari.waWoOku(

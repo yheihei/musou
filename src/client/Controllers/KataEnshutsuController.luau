@@ -400,6 +400,23 @@ end
 -- プレイヤーの技の見た目（WazaEgaku/KataWaza。#596）も、同じ描き手を種類で引く
 KataEnshutsuController.egakiteWo = egakiteWo
 
+-- 型の見た目 def の上に重ねる描き手の並び（Kasane。1 つなら種類の名前、2 つ以上なら並び。#697）
+local KASANE_NASHI: { KataEgakuDogu.Egakite } = {}
+local function kasaneOf(def: Def): { KataEgakuDogu.Egakite }
+	local kasane = def.Kasane
+	if not kasane then
+		return KASANE_NASHI
+	end
+	local list: { KataEgakuDogu.Egakite } = {}
+	for _, kind in if type(kasane) == "string" then { kasane } else kasane do
+		local egakite = egakiteWo(kind)
+		if egakite then
+			table.insert(list, egakite)
+		end
+	end
+	return list
+end
+
 -- 狐白: 当たりごとの斬撃の弧
 local function zangeki(def: Def, root: BasePart, ashimoto: number, hankei: number, ban: number, kazu: number)
 	local ko = KataEnshutsu.koOf(def, ban, kazu)
@@ -990,8 +1007,8 @@ local function step()
 		-- 人物ごとの描き手（#294〜#298）。型を出し始めた時と、判定の時刻ごとに呼ぶ
 		local egakite = egakiteWo(def.Kind)
 		-- 上に重ねる見た目（#552）。Kind の見た目はそのまま描く
-		local kasane = if def.Kasane then egakiteWo(def.Kasane) else nil
-		local bamen: KataEgakuDogu.Bamen? = if egakite or kasane
+		local kasaneList = kasaneOf(def)
+		local bamen: KataEgakuDogu.Bamen? = if egakite or #kasaneList > 0
 			then {
 				model = model,
 				root = root,
@@ -1007,7 +1024,10 @@ local function step()
 		if egakite and bamen and hajimeta and egakite.hajime then
 			egakite.hajime(DOGU, bamen)
 		end
-		if kasane and bamen and hajimeta and kasane.hajime then
+		for _, kasane in kasaneList do
+			if not bamen or not hajimeta or not kasane.hajime then
+				continue
+			end
 			-- 続いている見た目を動かす関数の置き場は 1 つなので、重ねる側の分と続けて呼ぶ
 			local shita = current.koshin
 			current.koshin = nil
@@ -1058,8 +1078,10 @@ local function step()
 			elseif egakite and bamen and egakite.atari then
 				egakite.atari(DOGU, bamen, ban, #times)
 			end
-			if kasane and bamen and kasane.atari then
-				kasane.atari(DOGU, bamen, ban, #times)
+			for _, kasane in kasaneList do
+				if bamen and kasane.atari then
+					kasane.atari(DOGU, bamen, ban, #times)
+				end
 			end
 		end
 		current.mae = t

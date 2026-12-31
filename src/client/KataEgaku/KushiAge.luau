@@ -1,7 +1,7 @@
 --!strict
 -- 団子の串を天へ放つ、溜めの見た目（#696。種類 KushiAge）。続けて置く当たり（型の欄 Oki の Ashimoto）で串を降らせる型の、体の側の
--- 絵。溜めの終わりに、頭の上から串が 3 本続けて空へ飛び上がり、この後に上から降ることを読ませる。降る串と影は、サーバーの目印から
--- OchiruMono が描く（この種類が無くても出る）。色と数はこの描き手の値
+-- 絵。1 本目の影が出る直前（Oki の Delay が無ければ溜めの終わり）に、頭の上から串が 3 本続けて空へ飛び上がり、この後に上から降る
+-- ことを読ませる。降る串と影は、サーバーの目印から OchiruMono が描く（この種類が無くても出る）。色と数はこの描き手の値
 
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 local OchiruMono = require(script.Parent.Parent.OchiruMono)
@@ -9,7 +9,7 @@ local OchiruMono = require(script.Parent.Parent.OchiruMono)
 type Dogu = KataEgakuDogu.Dogu
 type Bamen = KataEgakuDogu.Bamen
 
--- 飛ぶ本数と、次の 1 本までの秒、最後の 1 本が飛んでから溜めの終わりまでの秒
+-- 飛ぶ本数と、次の 1 本までの秒、最後の 1 本が飛んでから 1 本目の影が出るまでの秒
 local KAZU = 3
 local MA = 0.12
 local NOKORI = 0.1
@@ -23,7 +23,11 @@ local HIKARI = Color3.fromRGB(255, 226, 160)
 
 local function hajime(dogu: Dogu, bamen: Bamen)
 	local list: { { kushi: OchiruMono.Kushi, at: number, yoko: number, hikatta: boolean } } = {}
-	local saigo = bamen.timeline.Startup - NOKORI
+	-- 1 本目の影までの秒（Oki の Delay）は表の秒なので、型の速さで縮んだ分を Active の比で合わせる（bamen.kata の注意）
+	local oki = bamen.kata.Oki
+	local okure = if oki then oki.Delay or 0 else 0
+	local chijimi = bamen.timeline.Active / math.max(bamen.kata.Active, 0.01)
+	local saigo = bamen.timeline.Startup + okure * chijimi - NOKORI
 	bamen.jotai.koshin = function(t: number, root: BasePart, ashimoto: number)
 		for ban = 1, KAZU do
 			local at = saigo - (KAZU - ban) * MA
