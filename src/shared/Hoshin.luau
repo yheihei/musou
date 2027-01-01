@@ -1870,7 +1870,8 @@ end
 
 -- 戦線の並びのある攻略の部隊が、段の目標の将へ向かう判断（#274 の PM判断。部隊の方針の共通の決まり）。
 -- 戦線の今の拠点（攻める先へたどれればその拠点、たどれなければ待つ拠点。どちらも無ければ最後に着いた拠点）の中心から
--- ShoMokuhyoDistance の中に段の目標の将がいて、部隊もその拠点の中心から ShoMokuhyoDistance の中にいれば、一番近い将の今の位置へ
+-- ShoMokuhyoDistance の中に段の目標の将がいて、部隊もその拠点の中心から ShoMokuhyoDistance の中にいれば、一番近い将
+-- （待たずに攻める部隊 matanai は、戦線の今の拠点に一番近い将。#705）の今の位置へ
 -- まっすぐ向かう（迎え撃ちと同じ Butai の判断。理由は攻略）。まっすぐ向かう道筋が自分の軍を止める落石の岩の並びを横切る将は選ばない。
 -- 部隊が遠ければ nil で、今までどおり戦線の拠点へ道に沿って向かう（近づいたら将へ）。将が倒れたら（渡されなくなったら）戦線へ戻る。
 -- 将の部隊の兵が、自分の戦線の部隊の兵の合計（sensenHei）× ShoMokuhyoHeiHi より少ない将だけを選ぶ（PM判断 2026-12-04 20:05。
@@ -1896,8 +1897,11 @@ function Hoshin.shoMokuhyoOf(butai: Butai, sensen: Sensen?, byId: { [string]: Ky
 	local best: ShoMokuhyo? = nil
 	local bestDistance = math.huge
 	local mikataHei = Hoshin.shoMokuhyoMikataHeiOf(butai, p)
+	-- 待たずに攻める部隊は、自分でなく戦線の今の拠点に近い将を選ぶ（隊が同じ所に集まっている時も、受け持ちの砦のそばの将へ分かれる。
+	-- 甲賀3 の火をつける所 3 つ。#705）
+	local moto = if butai.matanai then ima else butai.position
 	for _, sho in list do
-		local gap = distance(butai.position.x, butai.position.z, sho.position.x, sho.position.z)
+		local gap = distance(moto.x, moto.z, sho.position.x, sho.position.z)
 		local shoHei = sho.heisu or 0
 		if
 			distance(ima.x, ima.z, sho.position.x, sho.position.z) <= limit
