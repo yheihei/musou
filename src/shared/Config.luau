@@ -2458,7 +2458,7 @@ export type HoshinSection = {
 	RidatsuTime: number,
 	-- 待たずに攻める部隊が、行き先の拠点の外で組んだ遠くの交戦を切り上げるまでの秒数（Hoshin.kiriageOf。#704）
 	KiriageTime: number,
-	-- 待たずに攻める部隊が、閉じた門の前で待つ、壁の線からの距離と、後ろに並ぶ隊の間（スタッド。Hoshin.monMaeOf。#705）
+	-- 待たずに攻める部隊が、閉じた門の前で待つ、壁の線からの距離と、後ろに並ぶ隊の間（スタッド。MonMae.listOf。#705）
 	MonMaeKyori: number,
 	MonMaeKan: number,
 	-- 攻め先（相手の本陣か通常拠点）の後方を失ったら撤退する軍（軍の名前から引く）

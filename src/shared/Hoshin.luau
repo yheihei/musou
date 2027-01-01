@@ -151,6 +151,7 @@ local Config = require("./Config")
 local Gun = require("./Gun")
 local Haichi = require("./Haichi")
 local Heitansen = require("./Heitansen")
+local MonMae = require("./MonMae")
 local Rakuseki = require("./Rakuseki")
 
 export type Params = Config.HoshinSection
@@ -319,8 +320,8 @@ export type Butai = {
 	-- 拠点も入れて、道のりが一番近い相手の拠点を攻める（decide）。省くと今までどおり
 	matanai: boolean?,
 	-- 閉じた門の手前（待たずに攻める部隊 matanai にだけ渡す。#705）。攻められる相手の拠点が無い間、待つ拠点でなく、先の拠点を塞ぐ門の
-	-- 手前で開くのを待つ（monMaeOf）。省くか空なら、今までどおり待つ拠点で待つ
-	monMae: { MonMae }?,
+	-- 手前で開くのを待つ（MonMae.erabu）。省くか空なら、今までどおり待つ拠点で待つ
+	monMae: { MonMae.Mae }?,
 	-- 壊しに行く攻城兵器の場所（攻略の部隊だけ。配置の heiki の兵器が出て守られている間だけ渡す。#244）。渡さない間は nil で、
 	-- 今までどおりの選び方
 	heiki: Point?,
@@ -369,15 +370,6 @@ export type Butai = {
 	-- U 字の道では、まっすぐの距離の近い拠点が尾根の向こうにある）。目指す拠点でない拠点の範囲に入ったら、中心まで歩かずにそこから
 	-- 測る（通り抜ける拠点の中心で止まらない）。省くと今までどおり
 	michizoi: number?,
-}
-
--- 閉じた門の手前（#705）。temae は門の手前の、自分の軍の拠点、saki は門の先の、相手の軍の拠点、position は並んで待つ位置。
--- semeru は、出撃メンバーが先の拠点を攻めている（もうすぐ開く）門か
-export type MonMae = {
-	temae: string,
-	saki: string,
-	position: Point,
-	semeru: boolean?,
 }
 
 -- 段の目標の将（#274）。id は将のキャラクター ID、butai は率いている部隊（部隊を失った将は nil。ミニマップの行き先に出す）、
@@ -1940,34 +1932,6 @@ function Hoshin.shoMokuhyoOf(butai: Butai, sensen: Sensen?, byId: { [string]: Ky
 	}
 end
 
--- 戦線の並び sensen のうち、軍 gun の物でない最初の拠点（次に攻める先）。gunOf は拠点 ID から引く今の軍。無ければ nil
-function Hoshin.sensenSakiOf(sensen: { string }, gunOf: { [string]: Gun.Gun }, gun: Gun.Gun): string?
-	for _, id in sensen do
-		local ima = gunOf[id]
-		if ima and ima ~= gun then
-			return id
-		end
-	end
-	return nil
-end
-
--- 待たずに攻める部隊（matanai。#705）が、攻められる相手の拠点の無い間に、手前で開くのを待つ門。出撃メンバーが先の拠点を攻めている門
--- （semeru）があればそこへ集まり、無ければ、自分の戦線の次の拠点 saki を塞ぐ門。手前の拠点へたどれない門は選ばない。無ければ nil
-function Hoshin.monMaeOf(butai: Butai, saki: string?, reach: { [string]: Reach }): MonMae?
-	local jibun: MonMae? = nil
-	for _, mon in butai.monMae or {} do
-		if reach[mon.temae] then
-			if mon.semeru then
-				return mon
-			end
-			if mon.saki == saki then
-				jibun = mon
-			end
-		end
-	end
-	return jibun
-end
-
 -- 部隊の今の位置から測った、戦線の攻める先と待つ拠点（判断 decide と同じ道のりで sensenOf を引く。窓口の DumpHoshin が今の値を
 -- 読むのに使う）。並びの無い部隊は nil
 function Hoshin.sensenImaOf(butai: Butai, kyotenList: { Kyoten }, tsunagariList: { Tsunagari }): Sensen?
@@ -2077,7 +2041,7 @@ function Hoshin.decide(
 			end
 			-- 閉じた門の先にしか相手の拠点が無い間は、門の手前に並んで待つ。手前の拠点へ道に沿って向かい、着いてから門の前へ出る。
 			-- 待つ拠点に着けば段の目標の将へ向かう間は、先に待つ拠点へ戻る
-			local mon = Hoshin.monMaeOf(butai, saki, reach)
+			local mon = MonMae.erabu(butai.monMae, saki, reach)
 			local machi = if sensen.machi then byId[sensen.machi] else nil
 			if mon and machi and butai.shoMokuhyo then
 				local tsuitara = table.clone(butai)
