@@ -1068,6 +1068,22 @@ function Gundan.zanheiryokuOf(gundan: Gundan): number
 	return Gundan.genzaiheiOf(gundan) + gundan.yobihei
 end
 
+-- 上忍か首領の兵力として画面に出す数。自分の軍団の残兵力に、首領なら、同じ首領のほかの軍団（本陣の守備の 2 隊目）の現在兵を足す。
+-- 2 隊目の予備兵は足さない（増援も拠点の補充も 1 隊目の軍団だけが受けるので、使われない。#707）
+function Gundan.heiryokuOf(state: State, gundan: Gundan): number
+	local total = Gundan.zanheiryokuOf(gundan)
+	if gundan.kind ~= "Shuryo" then
+		return total
+	end
+	for _, id in state.order do
+		local hoka = state.gundan[id]
+		if hoka ~= gundan and hoka.kind == "Shuryo" and hoka.gun == gundan.gun and hoka.jonin == gundan.jonin then
+			total += Gundan.genzaiheiOf(hoka)
+		end
+	end
+	return total
+end
+
 -- 損耗の合計（理由を問わない）
 function Gundan.sonmoOf(gundan: Gundan): number
 	local total = 0

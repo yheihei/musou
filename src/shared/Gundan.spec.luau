@@ -100,6 +100,21 @@ test("残兵力は現在兵と予備兵の合計で、現在兵は軍団の部�
 	expect(Gundan.zanheiryokuOf(gundan)).toBe(77)
 	expect(gundan.shoki).toBe(77)
 	expect(Gundan.sonmoOf(gundan)).toBe(0)
+	expect(Gundan.heiryokuOf(state, gundan)).toBe(77)
+	-- 首領だけは、本陣の守備の 2 隊目の現在兵も足す（2 隊目の予備兵と、相手の軍の首領の兵は足さない）
+	local hoka = newState()
+	assert(Gundan.add(hoka, {
+		id = "MShuryo2",
+		gun = "Mikatagun",
+		kind = "Shuryo",
+		jonin = "MShuryoChara",
+		kyoten = "MHonjin",
+		saihenMax = 20,
+		heisu = { MShuryo2 = 20 },
+		yobihei = 40,
+	}))
+	expect(Gundan.heiryokuOf(hoka, getOf(hoka, "MShuryo"))).toBe(40 + 80 + 20)
+	expect(Gundan.heiryokuOf(hoka, getOf(hoka, "TShuryo"))).toBe(40 + 80)
 end)
 
 test(

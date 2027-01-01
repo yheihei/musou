@@ -803,11 +803,22 @@ local gyo: { { string } } = {
 		"日が暮れちゃった…。これ以上は進めないよ",
 		"The sun's gone down... We can't go any further.",
 	},
-	-- 甲賀3 の戦闘中と負け（#698。親 #690 の表。負けと、#704 の Koga3Doko1・Koga3Doko2・Koga3MonAki は開発の文）
+	-- 甲賀3 の戦闘中と負け（#698。親 #690 の表。負けと、#704 の Koga3Doko1・Koga3Doko2・Koga3MonAki、#707 の Koga3Rusu1・Koga3Rusu2・
+	-- Koga3Shimai1・Koga3Shimai2 は開発の文）
 	{
 		"Serifu.Koga3Kaishi",
 		"咲耶を操ったのは、伊賀じゃ。城を落とすぞ",
 		"It is Iga that controlled Sakuya. We shall take their castle.",
+	},
+	{
+		"Serifu.Koga3Rusu1",
+		"甲賀の大軍が…！？ まずいわ、ハヤテたちがいない、こんな時に…！",
+		"A whole Koga army...!? This is bad. Hayate and the others are away, at a time like this...!",
+	},
+	{
+		"Serifu.Koga3Rusu2",
+		"お城には、私たちしかいないよ…！ 母様、どうしよう！",
+		"We're the only ones here in the castle...! Mother, what do we do!?",
 	},
 	{
 		"Serifu.Koga3SotoJin",
@@ -859,6 +870,12 @@ local gyo: { { string } } = {
 		"火を放て。この城を、焼き払うんじゃ",
 		"Set the fires. We shall burn this castle to the ground.",
 	},
+	{
+		"Serifu.Koga3Shimai1",
+		"姉様…。城を焼くなんて、本当にこれでいいのですか",
+		"Sister... is it truly right to burn their castle?",
+	},
+	{ "Serifu.Koga3Shimai2", "…頭領の命よ。私は、従うだけ", "...It is the chief's order. I only obey." },
 	{
 		"Serifu.Koga3Enjo",
 		"城が燃えてる…！ この煙なら、ハヤテたちにも見えるわ。それまで持ちこたえて！",
@@ -1751,6 +1768,7 @@ local gyo: { { string } } = {
 		"You of Iga... Please, bring our chief back.",
 	},
 	{ "Serifu.SaigoIzuna2", "これで、やっと止まれる…", "Now I can finally stop..." },
+	{ "Serifu.SaigoKoga3Izuna", "宇迦…あとは、お願いね", "Uka... please take care of the rest." },
 }
 
 return gyo

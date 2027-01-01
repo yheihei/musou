@@ -5226,6 +5226,7 @@ local Config: Config = {
 			KariOtoKo = "KariOto",
 			KariUkaKo = "KariUka",
 			KariKongaKo = "KariKogaBan2",
+			KariIzunaKo = "KariKogaBan4",
 			KariIchiyaInori = "KariIchiya",
 			KariGanziAto = "KariGanzi",
 			KariGanziGen1 = "KariGanzi",
@@ -24603,41 +24604,49 @@ do
 	end
 end
 
--- 甲賀3「望まぬ進軍」（#694。Stages.luau の Koga3）の値。広さは伊賀2 の城の南半分、敵の兵数・難しさは甲賀1・2 並みから始める（どれも仮の値）
+-- 甲賀3「望まぬ進軍」（#694。Stages.luau の Koga3）の値。広さは伊賀2 の城の南半分、難しさは仮の値
 do
-	-- 味方の将 3 人の隊は甲賀1・2 の 2 倍（合戦らしく、大きな隊で攻め込む。#704）
+	-- 部隊の兵数（1 人出撃。#707）。敵軍は下の倍率 2 を掛けて 2454（始めから 1566、段で出る隊 888）で、伊賀3 の敵軍 3505 の約 0.7 倍（本人
+	-- 2027-01-01「伊賀3の0.7倍にして敵味方とも」）。味方軍は敵軍の始めと同じくらいの 1648（本人 2027-01-01「岩爺も320にしてよ。味方を敵と
+	-- 同じくらいの兵力にし、士気で負けてる感じに」）。本陣の守備は甲賀1・2 と同じ 48。将のいない番所 2 つ（18）と八の砦（30）は少ないまま
+	-- （番所は 1 人で落とす所。#388「湧き方は増やさないほうがいいかも」）。一の砦も、門が開くまで 1 人で攻めることがあるので、ほかの砦より
+	-- 少なくする
 	Config.Butai.Heisu.Koga3 = {
 		MikataHonjin = 48,
-		MikataOto = 72,
-		MikataUka = 72,
-		MikataKonga = 72,
-		TekiNishiBayashi = 20,
-		TekiMaeJin = 20,
-		TekiHigashiNo = 20,
-		TekiNishiBan = 12,
-		TekiHigashiBan = 12,
-		TekiToride1 = 30,
-		TekiShion = 45,
-		TekiYui = 45,
-		TekiAnne = 45,
-		TekiToride8 = 20,
-		TekiKanaOni = 45,
-		TekiToride5 = 30,
-		TekiToride6 = 30,
-		TekiHonjin = 60,
-		TekiHi1 = 20,
-		TekiHi2 = 20,
-		TekiHi3 = 20,
-		TekiHayate1 = 30,
-		TekiHayate2 = 30,
-		TekiHayate3 = 30,
-		TekiHayate4 = 30,
-		TekiHayate5 = 30,
-		TekiHayate6 = 30,
+		MikataGanziHei = 320,
+		MikataOto = 320,
+		MikataUka = 320,
+		MikataIzuna = 320,
+		MikataKonga = 320,
+		TekiNishiBayashi = 40,
+		TekiMaeJin = 40,
+		TekiHigashiNo = 40,
+		TekiNishiBan = 9,
+		TekiHigashiBan = 9,
+		TekiToride1 = 45,
+		TekiShion = 85,
+		TekiYui = 85,
+		TekiAnne = 85,
+		TekiToride8 = 15,
+		TekiKanaOni = 85,
+		TekiToride5 = 60,
+		TekiToride6 = 60,
+		TekiHonjin = 125,
+		TekiHi1 = 40,
+		TekiHi2 = 40,
+		TekiHi3 = 40,
+		TekiHayate1 = 54,
+		TekiHayate2 = 54,
+		TekiHayate3 = 54,
+		TekiHayate4 = 54,
+		TekiHayate5 = 54,
+		TekiHayate6 = 54,
 	}
-	Config.Butai.HeisuBairitsu.Koga3 = { Tekigun = 1.5 }
-	-- 両軍の将の予備兵（甲賀1 の敵の将と同じ 5 倍）。撃破のたびに 100 を失うので、ふだんの 2 倍ではほとんど再出撃できない
-	Config.Gundan.YobiheiRateStage.Koga3 = { Mikatagun = 5, Tekigun = 5 }
+	-- 伊賀3 と同じ 2 倍。2 人以上で足す加勢の上忍の隊も、伊賀3 と同じ兵数になる。予備兵の倍率は全体の値（Gundan 節の YobiheiRate）のまま
+	Config.Butai.HeisuBairitsu.Koga3 = { Tekigun = 2 }
+	-- 兵の数は敵軍の始めと同じくらいで、士気は負けて始まる（#707。本人の言葉は上）。伊賀3 と同じ値。名前のある敵の将を、味方の将が倒れずに
+	-- 4 回倒すと、70 と 70 で並ぶ
+	Config.Shiki.StageInitial.Koga3 = { Tekigun = 80, Mikatagun = 50 }
 	-- 味方軍の個体の割合（#704）。1 人なら 160 体のうち 64 体までが味方軍で、残りが敵軍
 	local mikataRateStage = Config.GeninKotai.MikataRateStage :: { [string]: number }
 	mikataRateStage.Koga3 = 0.4
@@ -24658,18 +24667,19 @@ do
 		},
 	}
 	-- 敵軍の砦は 100（守備の目標が 2 倍で、倒れる数も増えるので、全体の 80 より上げる）。一の砦は目標 10 のままなので 80、番所は 40（1 人で
-	-- 落とす所。甲賀2 の谷と同じ）。七の砦は全体の本陣の値（#705。160 では令より先に落ちて補充が止まり、令との戦いの後半に敵が
-	-- いなくなった）。中の砦は、岩爺のいる間（味方軍の物の間）だけ 160
+	-- 落とす所。甲賀2 の谷と同じ）。七の砦は 600（令より先に落ちると補充が止まり、令との戦いの後半に敵がいなくなる。味方の隊が 320 に
+	-- なって落ちるのが早まったので、#707 で 300 から上げた。勝ちは令の撃破だけで決まる）。中の砦は、岩爺のいる間
+	-- （味方軍の物の間）だけ 300（#707 で 160 から。金鬼の隊が攻め続けるので、プレイヤーが離れていると耐久だけが減る）
 	Config.Kyoten.StageTaikyu.Koga3 = {
 		Tekigun = {
 			Kyoten = 100,
-			Honjin = Config.Kyoten.Taikyu.Tekigun.Honjin,
+			Honjin = 600,
 			ById = { NishiBan = 40, HigashiBan = 40, Toride1 = Config.Kyoten.Taikyu.Tekigun.Kyoten },
 		},
 		Mikatagun = {
 			Kyoten = Config.Kyoten.Taikyu.Mikatagun.Kyoten,
 			Honjin = Config.Kyoten.Taikyu.Mikatagun.Honjin,
-			ById = { NakaToride = 160 },
+			ById = { NakaToride = 300 },
 		},
 	}
 	-- 令・結・餡音・紫苑は、味方の時と同じ人物の型の表を指す（表は写さない。AGENTS.md「キャラの型とモーション」）。4 人の型は Kojin でなく
@@ -24682,6 +24692,11 @@ do
 		mikataKojin[ko] = mikataKojin[moto]
 		kari.Yaku[ko] = kari.Yaku[moto]
 	end
+	-- 味方のイズナ（#707）は、伊賀3 の二の丸門の番の将と同じ型の表と、はめの見張りの行を指す（写さない）
+	local kojin = Config.Kata.Kojin :: { [string]: { [string]: KataDef } }
+	local hamari = Config.Kata.Hamari :: { [string]: HamariDef }
+	kojin.KariIzunaKo = kojin.KariKogaBan4
+	hamari.KariIzunaKo = hamari.KariKogaBan4;
 	(kari.Stage :: { [string]: boolean }).Koga3 = true
 end
 

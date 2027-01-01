@@ -1256,6 +1256,17 @@ function ButaiService.shubiKyotenOf(id: string): string?
 	return shubiKyotenOf[id]
 end
 
+-- 将のいない守備の部隊を別の拠点へ向かわせた時に、表示名を行き先の守備（「中の砦の守備」）に替える（#707）。守る拠点の印
+-- （shubiKyotenOf）は替えない。将のいる部隊と、守備でない部隊には何もしない
+function ButaiService.setShubiNoNa(id: string, kyotenId: string)
+	local butai = ButaiService.get(id)
+	if not butai or butai.jonin or not shubiKyotenOf[id] then
+		return
+	end
+	displayNames[id] = ButaiJotai.nameFugoOf(id, nil, false, kyotenNames[kyotenId] or kyotenId)
+	publish(butai)
+end
+
 -- 拠点 kyotenId の守備の部隊がとどまる位置の差し替え。差し替えていなければ nil
 function ButaiService.shubiIchiOf(kyotenId: string): Butai.Point?
 	local ichi = shubiIchi[kyotenId]

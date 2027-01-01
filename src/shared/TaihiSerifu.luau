@@ -442,6 +442,15 @@ local KUMI: { [string]: Kumi } = {
 		saigo = { { id = "SaigoKoga2Konga", hyojo = "Kumon" } },
 		shibori = true,
 	},
+	-- 甲賀3 の味方のイズナ（#707）。一時退避は伊賀3 の文のまま。最終離脱は、伊賀3 の文が敵の立場なので替える
+	IzunaKoga3 = {
+		taihi = {
+			{ id = "TaihiIzuna1", hyojo = "Kumon" },
+			{ id = "TaihiIzuna2", hyojo = "Tsujo" },
+		},
+		saigo = { { id = "SaigoKoga3Izuna", hyojo = "Kumon" } },
+		shibori = true,
+	},
 	GanziKoga2 = {
 		taihi = {},
 		saigo = { { id = "SaigoKoga2Ganzi", hyojo = "Kumon" } },
@@ -581,6 +590,7 @@ local STAGE_KUMI_OF: { [string]: { [string]: string } } = {
 		KariOto = "OtoKoga2",
 		KariUka = "UkaKoga2",
 		KariKogaBan2 = "KongaKoga3",
+		KariKogaBan4 = "IzunaKoga3",
 	},
 }
 

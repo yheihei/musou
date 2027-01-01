@@ -622,6 +622,7 @@ function HoshinService.mukawaseru(butaiId: string, kyotenId: string, sensen: { s
 	for id, other in entries do
 		if other == entry then
 			decisions[id] = nil
+			ButaiService.setShubiNoNa(id, kyotenId)
 		end
 	end
 	return true

@@ -688,13 +688,17 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Koga2Wana1", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariKongaKo", hyojo = "Odoroki" },
 		{ id = "Koga2Wana2", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
 	},
-	-- 甲賀3「望まぬ進軍」（#698。文は親 #690 の「台詞」の表のままで、洞穴を探す 2 行と門が開いた 1 行は #704。Serifu.luau）
+	-- 甲賀3「望まぬ進軍」（#698。文は親 #690 の「台詞」の表のままで、洞穴を探す 2 行と門が開いた 1 行は #704、留守を突かれた
+	-- 令と結の 2 行と、宇迦とイズナの 2 行は #707。Serifu.luau）
 	-- - 開戦の行は、始まりのムービーを見た人にも飛ばした人にも出すので、kaishiScene を書かない
 	-- - 段の始めの行は、前の段が済んだ時（Dankai）に置く。結の「もたない」は中の砦が落ちた時（倒しても戻ってくるので、撃破では言わせない）
 	-- - コンガの行に続くハヤテの行は、戦場にいない人物なので、段の効果 Serifu（Dankai.luau の 5 段）に置く
 	-- - 金鬼が倒れた時の一言は TaihiSerifu.luau の組 KanaOni。令は倒れた時に黙る（Stages.luau の mugon）
 	Koga3 = {
 		{ id = "Koga3Kaishi", kikkake = "Kaishi", speaker = "KariGanziKo", hyojo = "Ikari" },
+		-- ハヤテたちの留守を突かれた、令と結のやりとり（#707）
+		{ id = "Koga3Rusu1", kikkake = "Kaishi", speaker = "KariReiIga", hyojo = "Odoroki" },
+		{ id = "Koga3Rusu2", kikkake = "Kaishi", speaker = "KariYuiIga", hyojo = "Kumon" },
 		-- 最初の 1 つを落とした時。門と水路が閉じているので、始めに落とせるのは外の陣だけ
 		{ id = "Koga3SotoJin", kikkake = "Seiatsu", gun = "Mikatagun", speaker = "KariOtoKo", hyojo = "Yorokobi" },
 		{ id = "Koga3Shinobi", dan = "SotoJin", kikkake = "Dankai", speaker = "KariReiIga", hyojo = "Ikari" },
@@ -757,6 +761,23 @@ local definitions: { [string]: { Entry } } = {
 			hyojo = "Kumon",
 		},
 		{ id = "Koga3Kakei", dan = "Sannomaru", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
+		-- 城を焼く命に、宇迦が姉のイズナへ尋ねて答える 2 行（#707）。片方だけが残らないよう、2 行とも話者が離脱していても出す
+		{
+			id = "Koga3Shimai1",
+			dan = "Sannomaru",
+			kikkake = "Dankai",
+			speaker = "KariUkaKo",
+			hyojo = "Kumon",
+			ridatsuDemo = true,
+		},
+		{
+			id = "Koga3Shimai2",
+			dan = "Sannomaru",
+			kikkake = "Dankai",
+			speaker = "KariIzunaKo",
+			hyojo = "Tsujo",
+			ridatsuDemo = true,
+		},
 		{ id = "Koga3Enjo", dan = "Kakei", kikkake = "Dankai", speaker = "KariReiIga", hyojo = "Odoroki" },
 		{
 			id = "Koga3KanaOni",

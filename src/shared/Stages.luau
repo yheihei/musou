@@ -696,6 +696,7 @@ local definitions: { [string]: Stage } = {
 		npcs = {
 			"KariOtoKo",
 			"KariUkaKo",
+			"KariIzunaKo",
 			"KariKongaKo",
 			"KariYuiIga",
 			"KariAnneIga",
@@ -728,6 +729,7 @@ local definitions: { [string]: Stage } = {
 			KariSakuyaKo = "Sakuya",
 			KariOtoKo = "KariOto",
 			KariUkaKo = "KariUka",
+			KariIzunaKo = "Izuna",
 			KariKongaKo = "Konga",
 			KariReiIga = "Rei",
 			KariYuiIga = "Yui",

@@ -58,6 +58,14 @@ test(
 			z[tai.id] = mae.position.z
 		end
 		expect(z).toEqual({ B = KYORI, A = KYORI + KAN, C = KYORI + KAN * 2 })
+		-- 次に攻める先が同じ隊が 2 隊いれば、ID の順に前から並び、ほかの隊はその後ろ
+		local D = { id = "D", sensen = { "BanB" } }
+		local yon = {}
+		for _, tai in { A, B, C, D } do
+			local list = MonMae.listOf(tai, { A, B, C, D }, "Mikatagun", kyotenOf("BanB"), TOJITA, nil)
+			yon[tai.id] = (MonMae.erabu(list, "BanB", REACH) :: MonMae.Mae).position.z
+		end
+		expect(yon).toEqual({ B = KYORI, D = KYORI + KAN, A = KYORI + KAN * 2, C = KYORI + KAN * 3 })
 	end
 )
 

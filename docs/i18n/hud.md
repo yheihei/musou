@@ -557,7 +557,7 @@ PC は、秘計の枚を出していれば安全な範囲の高さ 734 ピクセ
 上忍に率いられていない部隊だけに出た2行目の「再出撃待ち」「再出撃待ち（{理由}）」「再出撃不可」と理由の2行、札の「退避中」「退場」、潜んでいる伏兵部隊の「潜伏中」も、段に出る場面が無くなったので表から消した（8行。README の「消した文言」。文は `ButaiJotai.luau` に残る）。
 守備の部隊名・伏兵部隊・増援の部隊名（`Minimap.Shosai.ButaiName.Shubi`・`Minimap.Shosai.ButaiName.Fukuhei`・`Minimap.Shosai.ButaiName.Zoen`）は1行目には出なくなり、交戦の相手の `{aite}` と迎え撃つ相手の `{ikisaki}` にだけ入る（行は残し、1行目の見積もりの印を外した。README の「はみ出しの推定と対処案」）。
 
-首領の段は、1行目に「◆ {首領の戦場の名前}」（names.md の `Senjo.*` の敵首領・味方首領 ハヤテ）、3行目の左に兵力（`Minimap.Shosai.Heiryoku`。首領の軍団の残兵力で、本陣の守備と予備兵。帳簿の無い戦いでは 0）、右に士気（`Minimap.Shosai.Shiki.Plain`。首領の軍の全体の士気で、届いていなければ出さない）を出す（`ButaiJotai.shuryoShosaiOf`）。
+首領の段は、1行目に「◆ {首領の戦場の名前}」（names.md の `Senjo.*` の敵首領・味方首領 ハヤテ）、3行目の左に兵力（`Minimap.Shosai.Heiryoku`。首領の軍団の残兵力で、本陣の守備と予備兵。守備が 2 隊あれば 2 隊目の今の兵も足す（`Gundan.heiryokuOf`。#707）。帳簿の無い戦いでは 0）、右に士気（`Minimap.Shosai.Shiki.Plain`。首領の軍の全体の士気で、届いていなければ出さない）を出す（`ButaiJotai.shuryoShosaiOf`）。
 首領は本陣にとどまるので、2行目（状態）と札は出さず、2行を段の上下の真ん中に寄せる。
 日本語の文字列で増えたのは、首領の段の士気を組む `ButaiJotai.luau:678` の「士気 {N}」だけで、部隊の士気（`ButaiJotai.luau:601`）と同じ文なので、行を足さずに `Minimap.Shosai.Shiki.Plain` の出典に足した（README の「直した文言」）。
 英語は ◆ Enemy Commander が 14px の太字で約148px（16px で入る）、◆ Allied Commander Hayate が約199px で、札が無くても約184px の1行を超える見込みである（推定。印は names.md の `Senjo.Name` に前からある）。

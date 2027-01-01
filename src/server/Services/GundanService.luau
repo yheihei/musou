@@ -57,7 +57,7 @@
 --   - workspace の Attribute の GundanShiken（true）・SoheiryokuMikatagun・SoheiryokuTekigun（軍の総兵力。整数）。
 --     差はクライアントが Gundan.saOf と同じ式（味方軍 − 敵軍）で求める
 --   - 部隊（ReplicatedStorage.Butai）と上忍・首領（ReplicatedStorage.Jonin）の Configuration の Gundan（軍団 ID）・
---     GundanYobihei（予備兵）・GundanZanheiryoku（残兵力）・GundanJotai（状態）・GundanRiyu（理由。無ければ nil）・
+--     GundanYobihei（予備兵）・GundanZanheiryoku（残兵力。首領は本陣の守備の 2 隊目の現在兵も足す。#707）・GundanJotai（状態）・GundanRiyu（理由。無ければ nil）・
 --     GundanChudan（再編中断の理由。無ければ nil）・GundanSaki（再編先の拠点の名前。無ければ nil）・
 --     GundanButai（上忍が率いる部隊 ID。率いていなければ nil。最後に書く）。帳簿に無い部隊（窓口の AddButai など）には付けない
 --   - クライアント（ButaiJotai）は GundanButai を、部隊の Jonin・上忍の Butai と体力・部隊の Riyu と照らし、届く順が前後して
@@ -241,11 +241,11 @@ local function addMondai(message: string)
 	log(`問題: {message}`)
 end
 
--- 部隊か上忍の Configuration に、属する軍団の様子を書く（軍団が無ければ外す）
-local function setGundanAttributes(instance: Instance, gundan: Gundan.Gundan?)
+-- 部隊か上忍の Configuration に、属する軍団の様子を書く（軍団が無ければ外す）。heiryoku は兵力の行に出す数（省けば軍団の残兵力）
+local function setGundanAttributes(instance: Instance, gundan: Gundan.Gundan?, heiryoku: number?)
 	instance:SetAttribute("Gundan", if gundan then gundan.id else nil)
 	instance:SetAttribute("GundanYobihei", if gundan then gundan.yobihei else nil)
-	instance:SetAttribute("GundanZanheiryoku", if gundan then Gundan.zanheiryokuOf(gundan) else nil)
+	instance:SetAttribute("GundanZanheiryoku", if gundan then heiryoku or Gundan.zanheiryokuOf(gundan) else nil)
 	instance:SetAttribute("GundanJotai", if gundan then gundan.jotai else nil)
 	instance:SetAttribute("GundanRiyu", if gundan then gundan.reason else nil)
 	instance:SetAttribute("GundanChudan", if gundan then gundan.chudan else nil)
@@ -598,7 +598,8 @@ local function publish(current: Gundan.State)
 	local joninFolder = ReplicatedStorage:FindFirstChild(JoninService.FOLDER)
 	if joninFolder then
 		for _, child in joninFolder:GetChildren() do
-			setGundanAttributes(child, Gundan.ofJonin(current, child.Name))
+			local gundan = Gundan.ofJonin(current, child.Name)
+			setGundanAttributes(child, gundan, if gundan then Gundan.heiryokuOf(current, gundan) else nil)
 		end
 	end
 	published = true

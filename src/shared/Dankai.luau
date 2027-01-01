@@ -922,7 +922,7 @@ local definitions: { [string]: Teigi } = {
 	-- 甲賀3「望まぬ進軍」（#694。配置は Haichi.luau の Koga3、図は docs/map/koga-3.md）
 	Koga3 = {
 		dan = {
-			-- 1 城の外: 外の陣 3 つを落とす → 水路の口が開く（プレイヤーだけが通れる）。岩爺が前の陣へ進む
+			-- 1 城の外: 外の陣 3 つを落とす → 水路の口が開く（プレイヤーだけが通れる）。岩爺と兵が前の陣へ進む
 			{
 				id = "SotoJin",
 				mokuhyo = "DankaiKoga3SotoJin",
@@ -930,20 +930,19 @@ local definitions: { [string]: Teigi } = {
 				koka = {
 					{ shurui = "MonAkeru", mon = "SuiroMon" },
 					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "MaeJin" },
-					{ shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } },
+					{ shurui = "TaiIdo", butai = { "MikataGanziHei" }, kyoten = "MaeJin" },
 				},
 			},
 			-- 2 忍び込み: 洞穴（水路の口）から入って、番所 2 つと一の砦のどれか 1 つを落とす。落とした所の門が開き（配置の門の欄 akuKyoten）、
-			-- 外の 3 隊が満員で、そこから城へ攻め込む（配置の部隊の欄 matanai。本人 2027-01-01「とびら一個開いたらみんなそこから攻め込んで」。
+			-- 外の 4 隊が、そこから城へ攻め込む（配置の部隊の欄 matanai。本人 2027-01-01「とびら一個開いたらみんなそこから攻め込んで」。
 			-- #704）。岩爺は前の陣に残る（一の門がまだ閉じていることがある）
 			{
 				id = "Shinobi",
 				mokuhyo = "DankaiKoga3Shinobi",
 				serifuSaki = true,
 				joken = { shurui = "Seiatsu", kyotenList = { "NishiBan", "Toride1", "HigashiBan" }, kazu = 1 },
-				koka = { { shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } } },
 			},
-			-- 3 三の丸: 一・三・中・四の砦を落とす → 岩爺が、一の門を通って中の砦へ（ここから動かない。一の砦が落ちているので、一の門は
+			-- 3 三の丸: 一・三・中・四の砦を落とす → 岩爺と兵が、一の門を通って中の砦へ（ここから動かない。一の砦が落ちているので、一の門は
 			-- 開いている）。火をつける所 3 つに、伊賀の隊が出る
 			{
 				id = "Sannomaru",
@@ -952,8 +951,8 @@ local definitions: { [string]: Teigi } = {
 				joken = { shurui = "Seiatsu", kyotenList = { "Toride1", "Toride3", "NakaToride", "Toride4" } },
 				koka = {
 					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "NakaToride" },
+					{ shurui = "TaiIdo", butai = { "MikataGanziHei" }, kyoten = "NakaToride" },
 					{ shurui = "Shutsugen", butai = { "TekiHi1", "TekiHi2", "TekiHi3" } },
-					{ shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } },
 				},
 			},
 			-- 4 火計: 3 か所に火をつける（#702）→ 奥への門 2 つが開き、金鬼が中の砦へ攻めてくる。コンガは中の砦に残って
@@ -962,7 +961,7 @@ local definitions: { [string]: Teigi } = {
 				id = "Kakei",
 				mokuhyo = "DankaiKoga3Kakei",
 				serifuSaki = true,
-				-- 味方の 3 隊は、砦で待たずに、火をつける所を守る 3 隊へ向かう（joninList）。番所が敵のまま残っていれば、先に番所を
+				-- 味方の 4 隊は、砦で待たずに、火をつける所を守る 3 隊へ向かう（joninList。宇迦とイズナは西の将へ）。番所が敵のまま残っていれば、先に番所を
 				-- 落としてから向かう隊がある（Haichi.luau の matanai）
 				joken = {
 					shurui = "HiTsuke",
@@ -973,12 +972,11 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "MonAkeru", mon = "HachiMon" },
 					{ shurui = "MonAkeru", mon = "NiMon" },
 					{ shurui = "Ugokidasu", butai = { "TekiKanaOni" } },
-					{ shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } },
 					{ shurui = "TaiIdo", butai = { "MikataKonga" }, kyoten = "NakaToride", hashiru = true },
 				},
 			},
 			-- 5 二の丸: 八の砦か五の砦を落とす → 抜け道の門と三の門が開く。コンガとハヤテの台詞のあと、外の陣が 西 → 東 → 前 の順に伊賀へ
-			-- 戻り、戻った所に 1 隊ずつ出る。於兎・宇迦は、取り返しより先に七の砦へ向ける（南へ引き返さない）
+			-- 戻り、戻った所に 1 隊ずつ出る。於兎・宇迦・イズナは、取り返しより先に七の砦へ向ける（南へ引き返さない）
 			{
 				id = "Ninomaru",
 				mokuhyo = "DankaiKoga3Ninomaru",
@@ -987,8 +985,12 @@ local definitions: { [string]: Teigi } = {
 				koka = {
 					{ shurui = "MonAkeru", mon = "NukeMon" },
 					{ shurui = "MonAkeru", mon = "SanMon" },
-					{ shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } },
-					{ shurui = "TaiIdo", butai = { "MikataOto", "MikataUka" }, kyoten = "Toride7", hashiru = true },
+					{
+						shurui = "TaiIdo",
+						butai = { "MikataOto", "MikataUka", "MikataIzuna" },
+						kyoten = "Toride7",
+						hashiru = true,
+					},
 					-- コンガの行（SenkyoSerifu.luau の Koga3Taimatsu）の直後に続ける。ハヤテは戦場にいないので、声だけの行
 					{
 						shurui = "Serifu",

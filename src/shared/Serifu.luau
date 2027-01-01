@@ -196,8 +196,11 @@ local definitions: { [string]: string } = {
 	Koga2Jikan = "日が暮れちゃった…。これ以上は進めないよ",
 	-- 甲賀3「望まぬ進軍」の台詞（#698。親 #690 の表の文のまま。変えるときは親の表と一緒に直す）。出し方は SenkyoSerifu.luau の
 	-- Koga3 と、段の効果 Serifu（Dankai.luau の Koga3 の 5 段）。金鬼が倒れた時の一言は下の TaihiKanaOni1。岩爺は操られているので、
-	-- やさしい言葉を言わない（#671 の keep）。Koga3Doko1・Koga3Doko2・Koga3MonAki は #704 で足した文
+	-- やさしい言葉を言わない（#671 の keep）。Koga3Doko1・Koga3Doko2・Koga3MonAki は #704、Koga3Rusu1・Koga3Rusu2・
+	-- Koga3Shimai1・Koga3Shimai2 は #707 で足した文
 	Koga3Kaishi = "咲耶を操ったのは、伊賀じゃ。城を落とすぞ",
+	Koga3Rusu1 = "甲賀の大軍が…！？ まずいわ、ハヤテたちがいない、こんな時に…！",
+	Koga3Rusu2 = "お城には、私たちしかいないよ…！ 母様、どうしよう！",
 	Koga3SotoJin = "守りが少ない！ このまま行っちゃおう！",
 	Koga3Shinobi = "門を閉じて！ ハヤテたちが戻るまで、ここは私が守るわ",
 	Koga3Doko1 = "ねえ、忍び込む穴って、どこー？",
@@ -208,6 +211,8 @@ local definitions: { [string]: string } = {
 	Koga3Anne = "お団子あげるから、帰って！ …だめ？ じゃあ、本気だよ！",
 	Koga3NakaToride = "ここはもう、もたない…。母様、巻物をお願い！",
 	Koga3Kakei = "火を放て。この城を、焼き払うんじゃ",
+	Koga3Shimai1 = "姉様…。城を焼くなんて、本当にこれでいいのですか",
+	Koga3Shimai2 = "…頭領の命よ。私は、従うだけ",
 	Koga3Enjo = "城が燃えてる…！ この煙なら、ハヤテたちにも見えるわ。それまで持ちこたえて！",
 	Koga3KanaOni = "フゥゥゥ…！ …お城に火をつけるなんて、ひどいです！",
 	Koga3Taimatsu = "南の山が、灯で真っ赤だ…！ 伊賀の人たちが帰ってくる！",
@@ -583,6 +588,8 @@ local definitions: { [string]: string } = {
 	TaihiIzuna2 = "…宇迦は、無事かしら",
 	SaigoIzuna1 = "伊賀の人…頭領を、元に戻して",
 	SaigoIzuna2 = "これで、やっと止まれる…",
+	-- 味方で出る甲賀3 の最終離脱（#707）。宇迦の SaigoUka1 と対
+	SaigoKoga3Izuna = "宇迦…あとは、お願いね",
 	-- 人物の組（TaihiSerifu.luau の組を人物で引く。#229）。岩爺と咲耶は、一時退避でも最終離脱でも元気なく同じ文を言う
 	-- （本人の依頼 2026-12-01「二人とも、元気なく『一時撤退する...』って言わせてね」。「...」は本人の言葉のまま）。
 	-- 文は同じでも、一時退避と最終離脱で ID を分ける（順番待ちの扱いが違う。TaihiSerifu.luau の先頭）。人物ごとに直せるよう、
@@ -767,6 +774,8 @@ local monogatariIds: { [string]: true } = {
 	Koga2Watari2 = true,
 	-- 甲賀3（#698）。決着の後に送る負けの行（Koga3Make）は入れない
 	Koga3Kaishi = true,
+	Koga3Rusu1 = true,
+	Koga3Rusu2 = true,
 	Koga3SotoJin = true,
 	Koga3Shinobi = true,
 	Koga3Doko1 = true,
@@ -777,6 +786,8 @@ local monogatariIds: { [string]: true } = {
 	Koga3Anne = true,
 	Koga3NakaToride = true,
 	Koga3Kakei = true,
+	Koga3Shimai1 = true,
+	Koga3Shimai2 = true,
 	Koga3Enjo = true,
 	Koga3KanaOni = true,
 	Koga3Taimatsu = true,
@@ -948,7 +959,8 @@ local MUGON_NO_HITOKOTO: { [string]: boolean } = {
 	Iga2ShinKohakuSoguu = true,
 	-- 無限の追手の出撃の時の一言（#212。本人の依頼 2026-11-29）
 	Iga2ShinOiteMugen = true,
-	-- 甲賀3 の令（#698）
+	-- 甲賀3 の令（#698。Koga3Rusu1 は #707）
+	Koga3Rusu1 = true,
 	Koga3Shinobi = true,
 	Koga3Enjo = true,
 	Koga3Rei = true,

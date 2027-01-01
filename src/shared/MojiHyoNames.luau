@@ -178,6 +178,8 @@ local gyo: { { string } } = {
 	{ "Character.KariOtoKo.Initial", "兎", "O" },
 	{ "Character.KariUkaKo.Name", "宇迦", "Uka" },
 	{ "Character.KariUkaKo.Initial", "宇", "U" },
+	{ "Character.KariIzunaKo.Name", "イズナ", "Izuna" },
+	{ "Character.KariIzunaKo.Initial", "管", "I" },
 	{ "Character.KariKongaKo.Name", "コンガ", "Konga" },
 	{ "Character.KariKongaKo.Initial", "剛", "K" },
 	{ "Character.KariKohakuKo.Name", "狐白", "Kohaku" },

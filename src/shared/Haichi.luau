@@ -1138,7 +1138,10 @@ local definitions: { [string]: Haichi } = {
 		},
 		butai = {
 			{ id = "MikataHonjin", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "KogaJin" },
-			-- 味方の 3 隊。待たずに攻める（matanai。#704）: 三つの門のどれか 1 つが開けば、3 隊ともそこから城へ入る。自分の戦線の
+			-- 岩爺の兵。首領は部隊の将に書けないので、本陣の守備の 2 隊目として置き、岩爺が進む段で一緒に向かわせる（段の効果 TaiIdo。所属の
+			-- 拠点兵は、先に書いた MikataHonjin のまま。#707）
+			{ id = "MikataGanziHei", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "KogaJin" },
+			-- 味方の 4 隊。待たずに攻める（matanai。#704）: 三つの門のどれか 1 つが開けば、4 隊ともそこから城へ入る。自分の戦線の
 			-- 拠点を落とし終えたら、残りの拠点へ加勢する。倒れた将は、落とした拠点のうち一番奥から戻る
 			{
 				id = "MikataOto",
@@ -1154,6 +1157,17 @@ local definitions: { [string]: Haichi } = {
 				id = "MikataUka",
 				gun = "Mikatagun",
 				jonin = "KariUkaKo",
+				hoshin = "Koryaku",
+				kyoten = "KogaJin",
+				sensen = { "NishiBayashi", "NishiBan", "Toride3", "Toride8", "Toride7" },
+				matanai = true,
+				saikiSaki = { "Toride8", "Toride3", "NishiBan", "NishiBayashi" },
+			},
+			-- 宇迦と同じ西の戦線。姉妹で並んで攻める（#707）
+			{
+				id = "MikataIzuna",
+				gun = "Mikatagun",
+				jonin = "KariIzunaKo",
 				hoshin = "Koryaku",
 				kyoten = "KogaJin",
 				sensen = { "NishiBayashi", "NishiBan", "Toride3", "Toride8", "Toride7" },

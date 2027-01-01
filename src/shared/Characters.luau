@@ -818,6 +818,18 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "宇",
 	},
+	-- 甲賀3 の味方の上忍のイズナ（伊賀3 では二の丸門の番の将 KariKogaBan4。#707）
+	KariIzunaKo = {
+		id = "KariIzunaKo",
+		displayName = "イズナ",
+		honnin = "KariKogaBan4",
+		clan = "Koga",
+		playable = false,
+		buki = "Ninjato",
+		teBuki = false,
+		kari = true,
+		initial = "管",
+	},
 	KariKongaKo = {
 		id = "KariKongaKo",
 		displayName = "コンガ",

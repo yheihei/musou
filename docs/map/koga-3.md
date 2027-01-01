@@ -92,15 +92,15 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | `Toride1` | 一の砦 | 敵 | 0, 350 | 90 | 80 | 2・3 段。落とすと一の門。取り返し 6 番目 |
 | `HigashiBan` | 東の番所 | 敵 | 230, 372 | 80 | 40 | 2 段。落とすと東の門。取り返し 5 番目 |
 | `Toride3` | 三の砦 | 敵 | -230, 100 | 90 | 100 | 3 段。紫苑 |
-| `NakaToride` | 中の砦 | 敵 | 0, 100 | 100 | 100（味方の物の間は 160） | 3 段。結。その後は岩爺がいて、6 段の再出撃の場所 |
+| `NakaToride` | 中の砦 | 敵 | 0, 100 | 100 | 100（味方の物の間は 300） | 3 段。結。その後は岩爺がいて、6 段の再出撃の場所 |
 | `Toride4` | 四の砦 | 敵 | 230, 100 | 90 | 100 | 3 段。餡音 |
 | `Toride8` | 八の砦 | 敵 | -100, -100 | 90 | 100 | 5 段（西の道）。始めは金鬼 |
 | `Toride5` | 五の砦 | 敵 | 230, -100 | 90 | 100 | 5 段（東の道） |
 | `Toride6` | 六の砦 | 敵 | 100, -290 | 90 | 100 | 東の道の先 |
-| `Toride7` | 七の砦 | 敵（`honjin`） | -120, -370 | 100 | 300 | 令 |
+| `Toride7` | 七の砦 | 敵（`honjin`） | -120, -370 | 100 | 600 | 令 |
 
 - どの拠点も孤立として扱わない（ステージの欄 `koritsuNashi = true`）。南を取り返された後も弱くならない
-- 耐久は `Config.Kyoten.StageTaikyu.Koga3`。敵の砦は 100、番所 2 つは 40、一の砦は 80（全体の値）、七の砦は 300（全体の本陣の値）。味方は全体の値で、中の砦だけ 160（#705）
+- 耐久は `Config.Kyoten.StageTaikyu.Koga3`。敵の砦は 100、番所 2 つは 40、一の砦は 80（全体の値）、七の砦は 600。味方は全体の値で、中の砦だけ 300（#705。七の砦と中の砦は、兵の数に合わせて #707 で 300・160 から上げた）
 - 敵の守備の補充の目標は `Config.Kyoten.StageShubiMokuhyo.Koga3`。外の陣 20、三・中・四・八・五・六の砦 18、七の砦 24。番所 2 つと一の砦は、門が開くまでプレイヤーだけで攻めるので、全体の 10 のまま。味方が取った後も 10（#705）
 - 出撃地点は (-18・-6・6・18, 770)、`facing = 0`
 
@@ -155,42 +155,44 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 ## 部隊（`butai`）
 
-`gun` は表の見出しのとおり。兵は 1 人出撃の表の値（`Config.Butai.Heisu.Koga3`）で、敵軍は 1.5 倍（`HeisuBairitsu.Koga3 = { Tekigun = 1.5 }`）。将の予備兵は両軍とも 5 倍（`Config.Gundan.YobiheiRateStage.Koga3`。敵は甲賀1 と同じ）。画面に出る下忍のうち味方の割合は 0.4 まで（`Config.GeninKotai.MikataRateStage.Koga3`。ふだんは 0.25。#704）。
+`gun` は表の見出しのとおり。兵は 1 人出撃の表の値（`Config.Butai.Heisu.Koga3`）で、敵軍は 2 倍（`HeisuBairitsu.Koga3 = { Tekigun = 2 }`。伊賀3 と同じ）。敵軍は 2454（始めから 1566、段で出る隊 888。伊賀3 の敵軍 3505 の約 0.7 倍）、味方軍は敵軍の始めと同じくらいの 1648。画面の総兵力（上忍の軍団の兵と予備兵）は、始めに味方 3840・敵 3750。2 人以上で増えるのは敵軍だけ。士気は味方 50・敵 80 で、負けて始まる（`Config.Shiki.StageInitial.Koga3`。伊賀3 と同じ値。名前のある敵の将を、味方の将が倒れずに 4 回倒すと 70 と 70 で並ぶ）。将の予備兵は両軍とも全体の値の 2 倍（#707）。画面に出る下忍のうち味方の割合は 0.4 まで（`Config.GeninKotai.MikataRateStage.Koga3`。ふだんは 0.25。#704）。
 
 味方軍
 
 | ID | 将 `jonin` | 方針 | 拠点 | 兵 | ほかの欄 |
 |---|---|---|---|---|---|
-| `MikataHonjin` | ― | `Boei` | `KogaJin` | 48 | |
-| `MikataOto` | `KariOtoKo` | `Koryaku` | `KogaJin` | 72 | `sensen = { HigashiNo, HigashiBan, Toride4, Toride5, Toride6, Toride7 }`、`saikiSaki = { Toride5, Toride4, HigashiBan, HigashiNo }` |
-| `MikataUka` | `KariUkaKo` | `Koryaku` | `KogaJin` | 72 | `sensen = { NishiBayashi, NishiBan, Toride3, Toride8, Toride7 }`、`saikiSaki = { Toride8, Toride3, NishiBan, NishiBayashi }` |
-| `MikataKonga` | `KariKongaKo` | `Koryaku` | `KogaJin` | 72 | `sensen = { MaeJin, Toride1, NakaToride }`、`saikiSaki = { NakaToride, Toride1, MaeJin }` |
+| `MikataHonjin` | ― | `Boei` | `KogaJin` | 48 | 本陣の守備。拠点の補充を受ける |
+| `MikataGanziHei` | ― | `Boei` | `KogaJin` | 320 | 岩爺の兵。1 段の後に前の陣、3 段の後に中の砦へ、岩爺を追って動く（段の効果 `TaiIdo`）。減っても補充されない |
+| `MikataOto` | `KariOtoKo` | `Koryaku` | `KogaJin` | 320 | `sensen = { HigashiNo, HigashiBan, Toride4, Toride5, Toride6, Toride7 }`、`saikiSaki = { Toride5, Toride4, HigashiBan, HigashiNo }` |
+| `MikataUka` | `KariUkaKo` | `Koryaku` | `KogaJin` | 320 | `sensen = { NishiBayashi, NishiBan, Toride3, Toride8, Toride7 }`、`saikiSaki = { Toride8, Toride3, NishiBan, NishiBayashi }` |
+| `MikataIzuna` | `KariIzunaKo` | `Koryaku` | `KogaJin` | 320 | 宇迦と同じ `sensen` と `saikiSaki` |
+| `MikataKonga` | `KariKongaKo` | `Koryaku` | `KogaJin` | 320 | `sensen = { MaeJin, Toride1, NakaToride }`、`saikiSaki = { NakaToride, Toride1, MaeJin }` |
 
-- 3 隊とも `matanai = true`（#704）。自分の戦線の先へ行けない間、待たずに、道のりが一番近い敵の拠点へ攻める。決まりは [`../sekkei-memo/gun-kosen.md`](../sekkei-memo/gun-kosen.md)
-- 2 段の間、3 隊は北の塀の門の前（z 480・504・528）に並んで待つ。プレイヤーが番所か一の砦を攻め始めると、3 隊ともその門の前へ集まる。門が開くと、その順にくぐる（#705）
-- 段 1〜5 が済むたびに、3 隊の兵を満員に戻す（効果 `Hojuu`）
+- 将の 4 隊とも `matanai = true`（#704）。自分の戦線の先へ行けない間、待たずに、道のりが一番近い敵の拠点へ攻める。決まりは [`../sekkei-memo/gun-kosen.md`](../sekkei-memo/gun-kosen.md)
+- 2 段の間、4 隊は北の塀の門の前に並んで待つ。西の門の前はイズナ（z 480）と宇迦（z 504）、一の門と東の門の前はコンガと於兎（z 480）。プレイヤーが番所か一の砦を攻め始めると、4 隊ともその門の前へ集まる（z 480・504・528・552）。門が開くと、その順にくぐる（#705）
+- 減った隊は、ほかのステージと同じく予備兵からの増援で戻る。段が済んでも満員には戻さない（#707。前は効果 `Hojuu`）
 
 敵軍
 
 | ID | 将 `jonin` | 方針 | 拠点 | 兵 | `saikiSaki` | ほかの欄 |
 |---|---|---|---|---|---|---|
-| `TekiNishiBayashi` | `KariIgaNishi` | `Boei` | `NishiBayashi` | 20 | `NishiBayashi, Toride3, Toride7` | |
-| `TekiMaeJin` | `KariIgaMae` | `Boei` | `MaeJin` | 20 | `MaeJin, NakaToride, Toride7` | |
-| `TekiHigashiNo` | `KariIgaHigashi` | `Boei` | `HigashiNo` | 20 | `HigashiNo, Toride4, Toride7` | |
-| `TekiNishiBan`・`TekiHigashiBan` | ― | `Boei` | `NishiBan`・`HigashiBan` | 各 12 | | 1 人で落とす所なので少ない |
-| `TekiToride1` | `KariIgaOte` | `Boei` | `Toride1` | 30 | `Toride1, NakaToride, Toride7` | |
-| `TekiShion` | `KariShionIga` | `Boei` | `Toride3` | 45 | `Toride3, Toride8, Toride7` | |
-| `TekiYui` | `KariYuiIga` | `Boei` | `NakaToride` | 45 | `NakaToride, Toride5, Toride7` | 2 番目が五の砦なのは下の「再起した将の動き」 |
-| `TekiAnne` | `KariAnneIga` | `Boei` | `Toride4` | 45 | `Toride4, Toride5, Toride7` | |
-| `TekiToride8` | ― | `Boei` | `Toride8` | 20 | | 金鬼が出た後の守り |
-| `TekiKanaOni` | `KariKanaOniIga` | `Koryaku` | `Toride8` | 45 | `Toride8, Toride7` | `mochiba = true`・`mochibaKyoten = true` |
-| `TekiToride5` | `KariIgaGo` | `Boei` | `Toride5` | 30 | `Toride5, Toride7` | |
-| `TekiToride6` | `KariIgaRoku` | `Boei` | `Toride6` | 30 | `Toride6, Toride7` | |
-| `TekiHonjin` | ― | `Boei` | `Toride7` | 60 | | |
-| `TekiHi1` | `KariIgaHi1` | `Boei` | `Toride8` | 20 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -56, z = 186 }` → (-156, 86) |
-| `TekiHi2` | `KariIgaHi2` | `Boei` | `Toride5` | 20 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -193, z = 296 }` → (37, 196) |
-| `TekiHi3` | `KariIgaHi3` | `Boei` | `Toride5` | 20 | `Toride5, Toride7` | `machi`・`mochiba`・`deruZure = { x = 62, z = 212 }` → (292, 112) |
-| `TekiHayate1`〜`6` | `KariHayateTai1`〜`6` | `Boei` | 順に `NishiBayashi`・`HigashiNo`・`MaeJin`・`NishiBan`・`HigashiBan`・`Toride1` | 各 30 | 自分の拠点だけ | `machi` |
+| `TekiNishiBayashi` | `KariIgaNishi` | `Boei` | `NishiBayashi` | 40 | `NishiBayashi, Toride3, Toride7` | |
+| `TekiMaeJin` | `KariIgaMae` | `Boei` | `MaeJin` | 40 | `MaeJin, NakaToride, Toride7` | |
+| `TekiHigashiNo` | `KariIgaHigashi` | `Boei` | `HigashiNo` | 40 | `HigashiNo, Toride4, Toride7` | |
+| `TekiNishiBan`・`TekiHigashiBan` | ― | `Boei` | `NishiBan`・`HigashiBan` | 各 9 | | 1 人で落とす所なので少ない |
+| `TekiToride1` | `KariIgaOte` | `Boei` | `Toride1` | 45 | `Toride1, NakaToride, Toride7` | |
+| `TekiShion` | `KariShionIga` | `Boei` | `Toride3` | 85 | `Toride3, Toride8, Toride7` | |
+| `TekiYui` | `KariYuiIga` | `Boei` | `NakaToride` | 85 | `NakaToride, Toride5, Toride7` | 2 番目が五の砦なのは下の「再起した将の動き」 |
+| `TekiAnne` | `KariAnneIga` | `Boei` | `Toride4` | 85 | `Toride4, Toride5, Toride7` | |
+| `TekiToride8` | ― | `Boei` | `Toride8` | 15 | | 金鬼が出た後の守り |
+| `TekiKanaOni` | `KariKanaOniIga` | `Koryaku` | `Toride8` | 85 | `Toride8, Toride7` | `mochiba = true`・`mochibaKyoten = true` |
+| `TekiToride5` | `KariIgaGo` | `Boei` | `Toride5` | 60 | `Toride5, Toride7` | |
+| `TekiToride6` | `KariIgaRoku` | `Boei` | `Toride6` | 60 | `Toride6, Toride7` | |
+| `TekiHonjin` | ― | `Boei` | `Toride7` | 125 | | |
+| `TekiHi1` | `KariIgaHi1` | `Boei` | `Toride8` | 40 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -56, z = 186 }` → (-156, 86) |
+| `TekiHi2` | `KariIgaHi2` | `Boei` | `Toride5` | 40 | `Toride8, Toride7` | `machi`・`mochiba`・`deruZure = { x = -193, z = 296 }` → (37, 196) |
+| `TekiHi3` | `KariIgaHi3` | `Boei` | `Toride5` | 40 | `Toride5, Toride7` | `machi`・`mochiba`・`deruZure = { x = 62, z = 212 }` → (292, 112) |
+| `TekiHayate1`〜`6` | `KariHayateTai1`〜`6` | `Boei` | 順に `NishiBayashi`・`HigashiNo`・`MaeJin`・`NishiBan`・`HigashiBan`・`Toride1` | 各 54 | 自分の拠点だけ | `machi` |
 
 - 将なしの守備を置くのは番所・八の砦・七の砦だけ。ほかの砦は将の隊が、その砦の補充を受ける（`Haichi.shozokuButaiOf`。同じ拠点で始めの `Boei` で、`machi` でない部隊）
 - 2 人以上の出撃で足す加勢の上忍（#134。1 人増えるごとに 1 人）は、伊賀の `KaseiIga1`〜`3`。三の砦・中の砦・四の砦の順に 1 人ずつ置き、番所には置かない（拠点の欄 `kaseiNashi`）。z 440 の門が閉じている間は置いた砦に残り、門が開くと、取られた番所や一の砦を取り返しに来る
@@ -213,20 +215,20 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 | 段 | ID | 目標の文 | 済む条件 `joken` | 効果 `koka`（この順に書く） |
 |---|---|---|---|---|
-| 1 | `SotoJin` | 城の外の陣を落とせ！ | `Seiatsu { NishiBayashi, MaeJin, HigashiNo }` | `MonAkeru SuiroMon`、`ShuryoIdo Mikatagun → MaeJin`、`Hojuu` 味方の 3 隊 |
-| 2 | `Shinobi` | 洞穴から忍び込んで、門を開けろ！ | `Seiatsu { NishiBan, Toride1, HigashiBan }`・`kazu = 1` | `Hojuu`（門は `akuKyoten` が開ける） |
-| 3 | `Sannomaru` | 砦を攻め落とせ！ | `Seiatsu { Toride1, Toride3, NakaToride, Toride4 }` | `ShuryoIdo Mikatagun → NakaToride`、`Shutsugen { TekiHi1, TekiHi2, TekiHi3 }`、`Hojuu` |
-| 4 | `Kakei` | 城に火をかけろ！ | `HiTsuke { HiNishi, HiNaka, HiHigashi }`・`joninList` 火をつける所の将 3 人 | `MonAkeru HachiMon`、`MonAkeru NiMon`、`Ugokidasu { TekiKanaOni }`、`Hojuu`、`TaiIdo { MikataKonga } → NakaToride`（`hashiru`） |
-| 5 | `Ninomaru` | 奥の門を開け！ | `Seiatsu { Toride8, Toride5 }`・`kazu = 1` | `MonAkeru NukeMon`、`MonAkeru SanMon`、`Hojuu`、`TaiIdo { MikataOto, MikataUka } → Toride7`（`hashiru`）、下の取り返し 1〜3 |
+| 1 | `SotoJin` | 城の外の陣を落とせ！ | `Seiatsu { NishiBayashi, MaeJin, HigashiNo }` | `MonAkeru SuiroMon`、`ShuryoIdo Mikatagun → MaeJin`、`TaiIdo { MikataGanziHei } → MaeJin` |
+| 2 | `Shinobi` | 洞穴から忍び込んで、門を開けろ！ | `Seiatsu { NishiBan, Toride1, HigashiBan }`・`kazu = 1` | なし（門は `akuKyoten` が開ける） |
+| 3 | `Sannomaru` | 砦を攻め落とせ！ | `Seiatsu { Toride1, Toride3, NakaToride, Toride4 }` | `ShuryoIdo Mikatagun → NakaToride`、`TaiIdo { MikataGanziHei } → NakaToride`、`Shutsugen { TekiHi1, TekiHi2, TekiHi3 }` |
+| 4 | `Kakei` | 城に火をかけろ！ | `HiTsuke { HiNishi, HiNaka, HiHigashi }`・`joninList` 火をつける所の将 3 人 | `MonAkeru HachiMon`、`MonAkeru NiMon`、`Ugokidasu { TekiKanaOni }`、`TaiIdo { MikataKonga } → NakaToride`（`hashiru`） |
+| 5 | `Ninomaru` | 奥の門を開け！ | `Seiatsu { Toride8, Toride5 }`・`kazu = 1` | `MonAkeru NukeMon`、`MonAkeru SanMon`、`TaiIdo { MikataOto, MikataUka, MikataIzuna } → Toride7`（`hashiru`）、下の取り返し 1〜3 |
 | 6a | `Honmaru` | 本丸へ攻め込め！ | `Totatsu Toride7` | `Ugokidasu { TekiHi1, TekiHi2, TekiHi3 }`、下の取り返し 4〜6 |
 | 6b | `Rei` | 令を倒せ！ | `JoninGekiha KariReiIga` | （勝ち） |
 
 - 6a と 6b には `saishutsugeki = "NakaToride"` と `mamoruKyoten = { "KogaJin" }` を両方書く（段の欄は、その段の番の間だけ効く）
 - 門を 2 つ開ける段は `MonAkeru` を 2 行に分ける（`mon` は 1 つ）
 - 2 段は、番所 2 つと一の砦のどれか 1 つで済む（#704）。岩爺は前の陣に残り、3 段の後に一の門を通って中の砦へ行く。3 段に `Toride1` を入れてあるので、その時には一の門が開いている
-- 4 段の `joninList` は、段の済み方には使わない。味方の戦線の隊が、火をつける所の将へ向かう。番所が敵のまま残っていれば、先に番所を落としてから向かう隊がある（#704）。宇迦は西、コンガは中、於兎は東へ分かれ、受け持ちが済んだ隊は、まだの所が近ければそこへ、遠ければ八の砦か五の砦への門の前へ行く（#705）
+- 4 段の `joninList` は、段の済み方には使わない。味方の戦線の隊が、火をつける所の将へ向かう。番所が敵のまま残っていれば、先に番所を落としてから向かう隊がある（#704）。宇迦とイズナは西、コンガは中、於兎は東へ分かれ、受け持ちが済んだ隊は、まだの所が近ければそこへ、遠ければ八の砦か五の砦への門の前へ行く（#705）
 - 4 段でコンガを中の砦に残す。戦線のままだと、取り返された南へ戻る
-- 5 段の `TaiIdo` は、取り返しより先に効かせる。於兎・宇迦が南へ引き返さない
+- 5 段の `TaiIdo` は、取り返しより先に効かせる。於兎・宇迦・イズナが南へ引き返さない
 - 火をつける所の生き残りを引かせるのは 6a 段。拠点の外の部隊はまっすぐ引くので、4 段で動かすと `TekiHi2`・`TekiHi3` の体が z 0 の壁に掛かる。出撃メンバーが離れて個体が消えた後なら、データだけが動く
 
 - 目標の札は、段の台詞の後に出す（`serifuSaki`）。2 段の始めは、令・於兎（「どこー？」）・宇迦の 3 行の後。3 段の始めは、於兎の「門が開いた！」の後。5 段が済んだ時のハヤテの声は、ハヤテが戦場にいないので段の効果 `Serifu`
@@ -258,12 +260,12 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 | 時 | 隊 | 向かう先 |
 |---|---|---|
-| 1 段。自分の陣を取った | 於兎・宇迦・コンガ | まだ敵の、一番近い外の陣へ加勢に行く |
-| 2 段。門が全部閉じている | 於兎・宇迦・コンガ | 東の野・西の林・前の陣で待つ |
-| 2 段の後。西の門だけ開いた | 宇迦・コンガ・於兎 | 宇迦は西の番所を通って三の砦へ。コンガと於兎は西の門を通って一の砦へ |
-| 2 段の後。一の門だけ開いた | 宇迦・コンガ・於兎 | 一の門を通って、宇迦は西の番所、コンガは中の砦、於兎は東の番所へ |
-| 2 段の後。東の門だけ開いた | 宇迦・コンガ・於兎 | 於兎は東の番所を通って四の砦へ。宇迦とコンガは東の門を通って一の砦へ |
-| 3 段。自分の砦を取った | 宇迦・於兎 | まだ敵の、一番近い砦へ加勢に行く |
+| 1 段。自分の陣を取った | 於兎・宇迦・イズナ・コンガ | まだ敵の、一番近い外の陣へ加勢に行く |
+| 2 段。門が全部閉じている | 於兎・宇迦・イズナ・コンガ | 於兎は東の門、宇迦とイズナは西の門、コンガは一の門の前で待つ |
+| 2 段の後。西の門だけ開いた | 宇迦・イズナ・コンガ・於兎 | 宇迦とイズナは西の番所を通って三の砦へ。コンガと於兎は西の門を通って一の砦へ |
+| 2 段の後。一の門だけ開いた | 宇迦・イズナ・コンガ・於兎 | 一の門を通って、宇迦とイズナは西の番所、コンガは中の砦、於兎は東の番所へ |
+| 2 段の後。東の門だけ開いた | 宇迦・イズナ・コンガ・於兎 | 於兎は東の番所を通って四の砦へ。宇迦・イズナ・コンガは東の門を通って一の砦へ |
+| 3 段。自分の砦を取った | 宇迦・イズナ・於兎 | まだ敵の、一番近い砦へ加勢に行く |
 | 3 段。一の砦の将が中の砦で再起 | `TekiToride1` | 一の砦を取り返しに来る |
 | 4 段。z 0 の門が閉じている | 八・五の砦で再起した将 | その砦に残る |
 | 〃 | 火をつける所の将だけが倒れて残った隊 | 将が再起した後も、その所で待つ。6a 段で砦へ引く |
@@ -271,13 +273,13 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | 〃 | 紫苑（八の砦） | 八の砦に残る（三の砦は中の砦の先なのでたどれない） |
 | 〃 | 餡音（五の砦） | 四の砦を取り返しに来る |
 | 〃 | 結（五の砦） | 五の砦に残る。四の砦が取り返されたら、そこを通って中の砦へ来る。八の砦で再起させると、金鬼と 2 人で中の砦へ来る |
-| 5 段の後。八の砦を取った | 宇迦・於兎 | 宇迦は抜け道の門から七の砦へ。四の砦にいる於兎は、五の砦を通り抜けて七の砦へ |
-| 5 段の後。五の砦を取った | 宇迦・於兎 | 三の砦にいる宇迦は、中・八の砦を通り抜けて七の砦へ。於兎は六の砦を通り抜けて七の砦へ |
+| 5 段の後。八の砦を取った | 宇迦・イズナ・於兎 | 宇迦とイズナは抜け道の門から七の砦へ。四の砦にいる於兎は、五の砦を通り抜けて七の砦へ |
+| 5 段の後。五の砦を取った | 宇迦・イズナ・於兎 | 三の砦にいる宇迦とイズナは、中・八の砦を通り抜けて七の砦へ。於兎は六の砦を通り抜けて七の砦へ |
 | 〃 | 結（七の砦） | 八の砦を通って中の砦へ来る |
-| 南の 6 つを取り返された後 | 於兎・宇迦・コンガ | 七の砦・七の砦・中の砦のまま。南へ引き返さない |
+| 南の 6 つを取り返された後 | 於兎・宇迦・イズナ・コンガ | コンガは中の砦、ほかの 3 人は七の砦のまま。南へ引き返さない |
 | 〃 | ハヤテ隊 6 つ | 自分の拠点に残る。中の砦へ来ない |
 
-戻れる回数の見積もり（1 人出撃の兵数で、倒すたびに隊も全滅していた時。`Gundan.gekiha` に予備兵の減りを足して数えた）: 兵 20 と 30 の将は 1 回、45 の将は 2 回。隊が残っていれば、30 の将は 2 回、45 の将は 3 回。令のほかは全員が 1 回は戻る。倒す前に隊だけが 2 度全滅した兵 20 の将（城の外の陣 3 と火をつける所 3）は、増援で予備兵が減り、戻れないことがある。直すなら `YobiheiRateStage.Koga3` か兵数を上げる。
+戻れる回数の見積もり（1 人出撃の兵数で、`Gundan.gekiha` に予備兵の減りを足して数えた。#707）: 倒すたびに隊も全滅していれば、敵の将は全員 1 回、味方の 4 人は 2 回。増援で満員に戻ってから倒れても同じ回数。再起してすぐ、増援が来る前に倒れ続けた時が一番多く、紫苑・結・餡音・金鬼は 3 回、五と六の砦とハヤテ隊は 2 回、外の陣・一の砦・火をつける所は 1 回、味方の 4 人は 6 回。隊だけが 2 度全滅し、満員に戻ってから倒れた将は、両軍とも予備兵が残らず戻れない。直すなら `YobiheiRateStage` に `Koga3` の行を足すか、兵数を上げる。
 
 - 再起先は、自分の砦が落ちていれば次の砦、そこも落ちていれば七の砦。七の砦へ戻った名の無い将は、担当の拠点へたどれないので、そこにとどまって令と一緒に戦う
 - 再起した将は 1 人で戻り、予備兵からの増援の隊が後から合流する（`Gundan.saiki`）
@@ -300,12 +302,13 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | `KariHayateTai1`〜`6` | どれもハヤテ隊・疾 | 〃。`2`〜`6` は `honnin = "KariHayateTai1"` | 〃 |
 
 - 味方は甲賀1・2 の ID をそのまま使う。`karada` は `KariGanziKo = "Ganzi"`・`KariOtoKo = "KariOto"`・`KariUkaKo = "KariUka"`・`KariKongaKo = "Konga"`
+- 味方のイズナ（#707）は新しい ID `KariIzunaKo`（`honnin = "KariKogaBan4"`、`karada` は `Izuna`）。型・はめの見張り・速さ・骨の動きは、伊賀3 の二の丸門の番の将の行を指す。乱舞も出す
 - 名の無い上忍の体は、`Config.Appearance` の `KariKaradaClan` の行 `Iga` で、伊賀の下忍の型紙を借りる（`JoninKarada.kariKaradaOf`）。行が無いと風魔の下忍の体になる
 - 令・結・餡音・紫苑の型は `Config.Kata.MikataKojin` にある。`Kojin` ではない。末尾で `MikataKojin.KariReiIga = MikataKojin.KariRei` の形で同じ表を指す。骨の動きは `Ugoki.HITO` の 4 行。`Kari.Stage.Koga3 = true`
 - 金鬼は専用の型（#703。体と金遁は操作キャラと同じ物）
 - 移動と攻撃の速さは `Config.Stats.HitoHayasaOnaji` の 4 行で、味方の時と同じにする
 
-ステージの定義の、ほかの欄: `displayName = "望まぬ進軍"`、`shoriRiyu = "Result.Reason.Koga3"`、`clan = "Koga"`、`order = 0`、`next = nil`、`tekigun = "Iga"`、`shuryo = { mikatagun = "KariGanziKo", tekigun = "KariReiIga" }`、`npcs` は首領のほかの 22 人、`kukaku = "Koga3"`、`eyecatch = "DuskGate"`、`eventScenes = { start = "Koga3Start", victory = "Koga3Kachi" }`、`koritsuNashi`・`kyotenBan`・`gundan` は `true`。`tekigunFuseru`・`tekiSaikiNashi`・`rengo`・`michiShoheki` は書かない。
+ステージの定義の、ほかの欄: `displayName = "望まぬ進軍"`、`shoriRiyu = "Result.Reason.Koga3"`、`clan = "Koga"`、`order = 0`、`next = nil`、`tekigun = "Iga"`、`shuryo = { mikatagun = "KariGanziKo", tekigun = "KariReiIga" }`、`npcs` は首領のほかの 23 人、`kukaku = "Koga3"`、`eyecatch = "DuskGate"`、`eventScenes = { start = "Koga3Start", victory = "Koga3Kachi" }`、`koritsuNashi`・`kyotenBan`・`gundan` は `true`。`tekigunFuseru`・`tekiSaikiNashi`・`rengo`・`michiShoheki` は書かない。
 
 ## 水路の口（門の欄 `playerDake`）
 
@@ -338,9 +341,10 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 |---|---|
 | 令が首領になって強くなる | 体力 600 → 1500、攻撃 14 → 20.16、防御 12 → 17.28。移動と攻撃の速さは上忍の時と同じ。強すぎれば `Stages.shuryoTsuyosa` に `TsuyosaKumi` の組を 1 つ足す。鬼神化は `mochikomi` を書かないので起きない |
 | 本丸に将が集まり乱舞が重なる | 数を絞る決まりは無い。乱舞を出すのは `Config.Kata.Hamari` に行のある人物だけなので、名の無い将は重ならない。令と合わせて 3 人までの見込みで、両方の砦を落とすと最大 5 人。紫苑・結・餡音は抽選の重み（`Weight`）を 6 にして、砦の戦いで 1 度は出るようにした（#696）。重なって避けられなければ、まずこの重みを下げる |
-| 金鬼が攻めて岩爺が倒れる | 支えは、コンガの隊・中の砦の耐久 160・結の再起先を五の砦にすること。東の道では、七の砦で再起した結も中の砦へ来る。#704 の後に始めから終わりまで通した 3 回とも岩爺は倒れず、体力は 1350 のうち 1311 までしか減らなかった。逃げ道はまだ作らない（PM判断）。金鬼の行き先を門の手前にするには、新しい欄が要る |
-| 番所を 1 人で落とせる兵数 | 兵 12（1.5 倍で 18）・将なし・耐久 40。一の砦は将と兵 30 で、門が 1 つ開くまで味方が来ない。重ければ `TekiToride1` の兵を先に減らす |
+| 金鬼が攻めて岩爺が倒れる | 支えは、コンガの隊・岩爺の兵・中の砦の耐久 300・結の再起先を五の砦にすること。東の道では、七の砦で再起した結も中の砦へ来る。#704 の後に始めから終わりまで通した 3 回とも岩爺は倒れず、体力は 1350 のうち 1311 までしか減らなかった（#707 の前の兵の数で）。逃げ道はまだ作らない（PM判断）。金鬼の行き先を門の手前にするには、新しい欄が要る |
+| 番所を 1 人で落とせる兵数 | 兵 9（2 倍で 18）・将なし・耐久 40。一の砦は将と兵 45（2 倍で 90）で、門が 1 つ開くまで味方が来ない。重ければ `TekiToride1` の兵を先に減らす |
 | 敵の兵の厚みと、砦が落ちるまでの長さ | 守備の目標と耐久の組（#705）。まだ遊んでいない。長ければ耐久 100 を、敵が多すぎれば目標 20・18 を先に下げる |
+| 士気の差 | 始めは 50 対 80（#707）。味方の将が 1 回倒れるごとに差が 10 開く。試遊で差が開き続けるなら、敵の始まりを 80 から 70 へ下げる |
 | 難しさ | 本人が決める。操作ループで決めない |
 
 ## 台詞と曲（#698）
@@ -350,8 +354,9 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 ## 確かめたことと、残り
 
-Studio で 1 人・PC で確かめたことは、#694〜#704 のコメントにある。#704 の後は、始めから終わりまで、キー操作だけで 3 回通した（ネムで東の道 2 回と西の道 1 回。戦闘の長さは約 12 分。体力は回復し続けたので、強さは見ていない）。残りは次のとおり。
+Studio で 1 人・PC で確かめたことは、#694〜#704 のコメントにある。#704 の後は、始めから終わりまで、キー操作だけで 3 回通した（ネムで東の道 2 回と西の道 1 回。戦闘の長さは、#707 の前の兵の数で約 12 分。体力は回復し続けたので、強さは見ていない）。残りは次のとおり。
 
 - #705（守備の厚み・門の前の隊・火計の手分け）は、配置の表を通した計算だけで、Studio では見ていない
+- #707（兵の数・士気・イズナ・岩爺の兵・増援だけで戻る形・七の砦と中の砦の耐久）も計算だけ。通す時に、4 段が済んだ時と勝った時の中の砦の耐久、七の砦が落ちた時と令が倒れた時の順を見る
 - 2 人以上の出撃、スマホ実機、ゲームパッド
 - 難しさ（本人が決める）

@@ -42,7 +42,8 @@ end
 
 -- 軍 gun の隊 tai が待てる門の並びと、出撃メンバーが攻めている門の先の拠点（次の呼び出しに semeruMae で渡す）。
 -- - 待てるのは、その軍を止める閉じた門のうち、片側が自分の軍、反対側が相手の軍の拠点の物だけ
--- - 待つ位置は門の手前 MonMaeKyori。次に攻める先がその門の先の隊が先頭で、ほかの隊（tachi の中の ID の順）は、後ろへ MonMaeKan おき
+-- - 待つ位置は門の手前 MonMaeKyori。次に攻める先がその門の先の隊が前、ほかの隊はその後ろで、どちらも tachi の中の ID の順に
+--   MonMaeKan おき
 -- - 1 度攻めた門は、開くか、ほかの門が攻められるまで、攻めている門のまま（拠点の範囲を出入りするたびに、隊を引き返させない）
 function MonMae.listOf(
 	tai: Tai,
@@ -66,14 +67,19 @@ function MonMae.listOf(
 		if oku.kogeki and (not semeru or semeruMae == saki) then
 			semeru = saki
 		end
-		local jun = 0
-		if MonMae.sakiOf(tai.sensen, kyoten, gun) ~= saki then
-			jun = 1
-			for _, hoka in tachi do
-				if hoka.id < tai.id and MonMae.sakiOf(hoka.sensen, kyoten, gun) ~= saki then
-					jun += 1
-				end
+		local sento = MonMae.sakiOf(tai.sensen, kyoten, gun) == saki
+		local jun, sentoSu = 0, 0
+		for _, hoka in tachi do
+			local hokaSento = MonMae.sakiOf(hoka.sensen, kyoten, gun) == saki
+			if hokaSento then
+				sentoSu += 1
 			end
+			if hokaSento == sento and hoka.id < tai.id then
+				jun += 1
+			end
+		end
+		if not sento then
+			jun += math.max(sentoSu, 1)
 		end
 		local x, z = Mon.temaeOf(mon, mae.x, mae.z, Config.Hoshin.MonMaeKyori + Config.Hoshin.MonMaeKan * jun)
 		table.insert(result, { temae = temae, saki = saki, position = { x = x, z = z } })
