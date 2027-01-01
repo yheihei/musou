@@ -153,6 +153,22 @@ function Kyoten.shubiMax(honjin: boolean, params: Params?): number
 	return if honjin then p.Shubi.Honjin else p.Shubi.Kyoten
 end
 
+-- 拠点 kyoten の補充に使う値。StageShubiMokuhyo（出撃したステージ・今の所属の軍・拠点 ID から引く守備の目標の上書き。#705）に
+-- あれば、守備の目標だけを替えた写し、無ければ params のまま。目標を読む計算（shubiMokuhyo・hojuHeisu・stepHoju と HojuTempo の
+-- hojuOf・stepTick）には、どれにもこれを渡す
+function Kyoten.hojuParamsOf(kyoten: Kyoten, params: Params?): Params
+	local p = params or Config.Kyoten
+	local stage = if kyoten.stageId then p.StageShubiMokuhyo[kyoten.stageId] else nil
+	local gun = if stage then stage[kyoten.gun] else nil
+	local mokuhyo = if gun then gun[kyoten.id] else nil
+	if not mokuhyo then
+		return p
+	end
+	local utsushi = table.clone(p)
+	utsushi.ShubiMokuhyo = mokuhyo
+	return utsushi
+end
+
 -- 守備の目標の兵数（#134 の PM判断 2026-10-24 JST）。ShubiMokuhyo で、守備の上限を超えない（両軍・通常拠点と本陣で同じ）
 function Kyoten.shubiMokuhyo(honjin: boolean, params: Params?): number
 	local p = params or Config.Kyoten

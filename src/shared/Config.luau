@@ -2508,6 +2508,8 @@ export type KyotenSection = {
 	},
 	-- 守備の目標の兵数（両軍・通常拠点と本陣で同じ。守備の上限を超えない。#134）
 	ShubiMokuhyo: number,
+	-- 守備の目標の上書き（ステージ ID → 今の所属の軍 → 拠点 ID → 兵数。無ければ ShubiMokuhyo。#705）
+	StageShubiMokuhyo: { [string]: { [string]: { [string]: number } } },
 	HojuMachi: number,
 	MushubiGensho: number,
 	TickInterval: number,
@@ -19155,6 +19157,8 @@ local Config: Config = {
 		-- 守備の目標の兵数。両軍・通常拠点と本陣で同じ（守備の上限を超えない）。全体の個体の上限（GeninKotai 節の MaxKotai 160・
 		-- 味方軍の割合）は変えないので、画面に 10 体を同時に出す保証ではない
 		ShubiMokuhyo = 10,
+		-- 守備の目標の上書き。ステージ ID・今の所属の軍・拠点 ID から引き、無ければ ShubiMokuhyo（Kyoten.hojuParamsOf。#705）
+		StageShubiMokuhyo = {},
 		HojuMachi = 0.5, -- 守備の兵数が目標を下回ってから補充するまでの秒数
 		-- 孤立した（兵站線が本陣から切れた）拠点も、両軍とも、つながっている拠点と同じ決まりで補充する（本人 2026-11-29「孤立時も
 		-- 敵拠点からは敵兵が通常通り出る」「孤立のデメリットは弱体化のみ」「味方拠点も同じにして」）。孤立で変わるのは
@@ -24629,13 +24633,30 @@ do
 	-- 味方軍の個体の割合（#704）。1 人なら 160 体のうち 64 体までが味方軍で、残りが敵軍
 	local mikataRateStage = Config.GeninKotai.MikataRateStage :: { [string]: number }
 	mikataRateStage.Koga3 = 0.4
-	-- 番所は 40（1 人で落とす所。甲賀2 の谷と同じ）。七の砦は、令を倒す前に落ちても勝ちにならないので 160（甲賀1・2 の敵の本陣と同じ）。
-	-- 中の砦は、岩爺のいる間（味方軍の物の間）だけ 160
+	-- 敵軍の砦の守備の目標（#705）。ふだんの 10 では、始めの兵が尽きた後に敵が約 9 人まで減り、味方 2 隊と着いても戦う相手がいない。番所
+	-- 2 つと一の砦は、門が開くまでプレイヤーだけで攻める所なので 10 のまま。味方軍が取った後も 10。どれも仮の値
+	Config.Kyoten.StageShubiMokuhyo.Koga3 = {
+		Tekigun = {
+			NishiBayashi = 20,
+			MaeJin = 20,
+			HigashiNo = 20,
+			Toride3 = 18,
+			NakaToride = 18,
+			Toride4 = 18,
+			Toride8 = 18,
+			Toride5 = 18,
+			Toride6 = 18,
+			Toride7 = 24,
+		},
+	}
+	-- 敵軍の砦は 100（守備の目標が 2 倍で、倒れる数も増えるので、全体の 80 より上げる）。一の砦は目標 10 のままなので 80、番所は 40（1 人で
+	-- 落とす所。甲賀2 の谷と同じ）。七の砦は全体の本陣の値（#705。160 では令より先に落ちて補充が止まり、令との戦いの後半に敵が
+	-- いなくなった）。中の砦は、岩爺のいる間（味方軍の物の間）だけ 160
 	Config.Kyoten.StageTaikyu.Koga3 = {
 		Tekigun = {
-			Kyoten = Config.Kyoten.Taikyu.Tekigun.Kyoten,
+			Kyoten = 100,
 			Honjin = Config.Kyoten.Taikyu.Tekigun.Honjin,
-			ById = { NishiBan = 40, HigashiBan = 40, Toride7 = 160 },
+			ById = { NishiBan = 40, HigashiBan = 40, Toride1 = Config.Kyoten.Taikyu.Tekigun.Kyoten },
 		},
 		Mikatagun = {
 			Kyoten = Config.Kyoten.Taikyu.Mikatagun.Kyoten,

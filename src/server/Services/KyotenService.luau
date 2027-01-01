@@ -1028,7 +1028,7 @@ local function hoju(entry: Entry, heisu: number?, kind: HojuTempo.HojuKind, mach
 	local furiwake = furiwakeOf(entry)
 	-- 知らせる「補充の前の守備の兵数」は、今までどおり範囲の中の合計（所属の拠点兵とほかの部隊）
 	local shubiMae = furiwake.goukei
-	local want = Kyoten.hojuHeisu(furiwake.shozoku, entry.state.honjin, nil, heisu)
+	local want = Kyoten.hojuHeisu(furiwake.shozoku, entry.state.honjin, Kyoten.hojuParamsOf(entry.state), heisu)
 	if want <= 0 then
 		return
 	end
@@ -1592,11 +1592,12 @@ local function tick(dt: number)
 		local id = entry.state.id
 		local kogeki = kogekiCountOf(entry)
 		local honjin = entry.state.honjin
-		local interval, heisu, kind = HojuTempo.hojuOf(kogeki > 0, honjin, settei)
+		local hojuParams = Kyoten.hojuParamsOf(entry.state)
+		local interval, heisu, kind = HojuTempo.hojuOf(kogeki > 0, honjin, settei, hojuParams)
 		-- 補充は所属の拠点兵の兵数で決め、守備がいるかは範囲の中の合計で見る（#134 の PM判断 2026-10-24 09:52）
 		local furiwake = furiwakeOf(entry)
 		local shubi = furiwake.goukei
-		if furiwake.shozoku >= Kyoten.shubiMokuhyo(honjin) then
+		if furiwake.shozoku >= Kyoten.shubiMokuhyo(honjin, hojuParams) then
 			hojuFuka[id] = nil
 		end
 		markShubiZero(id, shubi)
@@ -1612,7 +1613,8 @@ local function tick(dt: number)
 			honjin,
 			kind,
 			interval,
-			kind ~= hojuKind[id]
+			kind ~= hojuKind[id],
+			hojuParams
 		)
 		hojuKind[id] = kind
 		hojuMachi[id] = machi
@@ -1817,11 +1819,12 @@ local function describe(entry: Entry): { [string]: any }
 	local settei = tempoOf()
 	-- 今の設定で、この拠点を補充する間隔と種類（攻めている拠点の補充 B を使い、B の対象で攻められていれば B。#134）。
 	-- A の間隔は、守備が目標を下回ってから補充するまでの秒
-	local interval, _, kind = HojuTempo.hojuOf(kogeki > 0, state.honjin, settei)
+	local hojuParams = Kyoten.hojuParamsOf(state)
+	local interval, _, kind = HojuTempo.hojuOf(kogeki > 0, state.honjin, settei, hojuParams)
 	-- 守備の兵数の振り分け（範囲の中の合計 shubiHeisu・所属の拠点兵・範囲の中のほかの部隊。#134 の PM判断 2026-10-24 09:52）
 	local furiwake = furiwakeOf(entry)
 	local shubiHeisu = furiwake.goukei
-	local mokuhyo = Kyoten.shubiMokuhyo(state.honjin)
+	local mokuhyo = Kyoten.shubiMokuhyo(state.honjin, hojuParams)
 	local koritsu = (koritsuOf(state.id))
 	-- 補充までの残りの秒。補充を受ける守備の部隊が生きて範囲の外にいる（戻る途中など）拠点は補充しない
 	-- ので無し。所属の拠点兵が目標を下回っていれば下回ってからの待ちの残り、B なら B の間隔の残り（短いほう）。A で目標以上の間は無し

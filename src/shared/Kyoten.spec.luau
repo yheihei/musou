@@ -22,6 +22,8 @@ local PARAMS: Kyoten.Params = {
 	GeninGekiha = 1,
 	Shubi = { Kyoten = 10, Honjin = 25 },
 	ShubiMokuhyo = 6,
+	-- 仮のステージ Katai の敵軍の拠点 Atsui だけ、守備の目標を上げる（試験だけの上書き）
+	StageShubiMokuhyo = { Katai = { Tekigun = { Atsui = 9 } } },
 	HojuMachi = 0.5,
 	MushubiGensho = 2,
 	TickInterval = 0.1,
@@ -127,6 +129,11 @@ test(
 		expect(Kyoten.shubiMokuhyo(false, takai)).toBe(10)
 		expect(Kyoten.shubiMokuhyo(true, takai)).toBe(25)
 		expect(Kyoten.hojuHeisu(3, false, takai)).toBe(7)
+		-- ステージの上書きは、今の所属の軍と拠点 ID が合う拠点だけに効く（制圧されて所属が替わったら、ふだんの目標）
+		local atsui = Kyoten.new("Atsui", false, "Tekigun", PARAMS, "Katai")
+		expect(Kyoten.hojuHeisu(5, false, Kyoten.hojuParamsOf(atsui, PARAMS))).toBe(4)
+		Kyoten.seiatsu(atsui, "Mikatagun", PARAMS)
+		expect(Kyoten.hojuHeisu(5, false, Kyoten.hojuParamsOf(atsui, PARAMS))).toBe(1)
 	end
 )
 
