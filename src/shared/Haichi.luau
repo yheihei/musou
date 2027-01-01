@@ -1263,7 +1263,7 @@ local definitions: { [string]: Haichi } = {
 			{
 				id = "TekiToride5",
 				gun = "Tekigun",
-				jonin = "KariIgaGo",
+				jonin = "KariSekishusaiIga",
 				hoshin = "Boei",
 				kyoten = "Toride5",
 				saikiSaki = { "Toride5", "Toride7" },

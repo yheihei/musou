@@ -472,7 +472,7 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 ## 甲賀3（開発確認用）
 
 甲賀3「望まぬ進軍」（`Koga3`。#694）のステージ・拠点・名の無い将の名前。英語の正は `src/shared/MojiHyoNames.luau`。
-敵の令・結・餡音・紫苑・金鬼と、味方の岩爺・於兎・宇迦・コンガ・イズナの英語は、ほかのステージと同じ。件数の表には数えていない。
+敵の令・結・餡音・紫苑・金鬼・石舟斎と、味方の岩爺・於兎・宇迦・コンガ・イズナの英語は、ほかのステージと同じ。石舟斎の頭文字だけは D（大典太 Oodenta の D。同じ敵軍の紫苑の S と重ねない。#708）。件数の表には数えていない。
 
 | キー | 場所 | 日本語 | 英訳案 | 差し込み | 出典 | 状態 | 備考 |
 |---|---|---|---|---|---|---|---|
@@ -495,7 +495,6 @@ Allied Main Camp は 14px で約124px で、ちょうど入る見込みである
 | `Character.KariIgaMae.Name` | キャラクターの名前 | 前陣頭 | Forward Camp Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
 | `Character.KariIgaHigashi.Name` | キャラクターの名前 | 東野頭 | East Field Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
 | `Character.KariIgaOte.Name` | キャラクターの名前 | 大手頭 | Fort 1 Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
-| `Character.KariIgaGo.Name` | キャラクターの名前 | 五砦頭 | Fort 5 Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
 | `Character.KariIgaRoku.Name` | キャラクターの名前 | 六砦頭 | Fort 6 Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
 | `Character.KariIgaHi1.Name` | キャラクターの名前 | 櫓番頭 | Watchtower Leader | なし | `src/shared/Characters.luau` | 訳案 |  |
 | `Character.KariIgaHi2.Name` | キャラクターの名前 | 二重番頭 | Turret Leader | なし | `src/shared/Characters.luau` | 訳案 |  |

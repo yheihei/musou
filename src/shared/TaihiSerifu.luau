@@ -374,6 +374,15 @@ local KUMI: { [string]: Kumi } = {
 		hajime = { id = "TaihiKanaOni1", hyojo = "Odoroki" },
 		shibori = true,
 	},
+	-- 甲賀3 の石舟斎（#708）。五の砦から何度でも戻る
+	Sekishusai = {
+		taihi = {
+			{ id = "TaihiSekishusai1", hyojo = "Odoroki" },
+			{ id = "TaihiSekishusai2", hyojo = "Kumon" },
+		},
+		saigo = { { id = "SaigoSekishusai1", hyojo = "Kumon" } },
+		shibori = true,
+	},
 	-- 甲賀1 の味方の将（#590。ステージの組 STAGE_KUMI_OF で引く）。伊賀3 の敵将の組（Oto・Uka・Konga）は不本意に戦う文なので替える。
 	-- 1 行ずつなので絞った組。再出撃する将だが、戻れるとは限らない時（予備兵なし）にも選ぶ文なので、戻るとは約束しない
 	OtoKoga1 = {
@@ -523,12 +532,13 @@ local KUMI_OF: { [string]: string } = {
 	KariGoko = "Goko",
 	-- 甲賀3 の金鬼（#703）。人物の ID は操作キャラクターの金鬼
 	KanaOni = "KanaOni",
+	-- 甲賀3 の石舟斎（#708）。人物の ID は操作キャラクターの石舟斎
+	Sekishusai = "Sekishusai",
 	-- 甲賀3 の名の無い伊賀の敵将・ハヤテ隊（6 人とも最初の ID で引く）・加勢の上忍（#698）。どれも名の無い伊賀の上忍の組
 	KariIgaNishi = "Iga",
 	KariIgaMae = "Iga",
 	KariIgaHigashi = "Iga",
 	KariIgaOte = "Iga",
-	KariIgaGo = "Iga",
 	KariIgaRoku = "Iga",
 	KariIgaHi1 = "Iga",
 	KariIgaHi2 = "Iga",

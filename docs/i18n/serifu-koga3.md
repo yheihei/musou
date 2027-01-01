@@ -1,7 +1,7 @@
 # 甲賀第3ステージの台詞の対訳表
 
 甲賀第3ステージ「望まぬ進軍」（`Koga3`）で出る台詞の英訳（#698）。
-日本語は親 Issue #690 の「台詞」の表の文のまま。表に無いのは、負けの一言と、#704 の 3 行（`Koga3Doko1`・`Koga3Doko2`・`Koga3MonAki`）、#707 の 5 行（`Koga3Rusu1`・`Koga3Rusu2`・`Koga3Shimai1`・`Koga3Shimai2`・`SaigoKoga3Izuna`）で、開発の文。
+日本語は親 Issue #690 の「台詞」の表の文のまま。表に無いのは、負けの一言と、#704 の 3 行（`Koga3Doko1`・`Koga3Doko2`・`Koga3MonAki`）、#707 の 5 行（`Koga3Rusu1`・`Koga3Rusu2`・`Koga3Shimai1`・`Koga3Shimai2`・`SaigoKoga3Izuna`）、#708 の 4 行（`Koga3Sekishusai`・`TaihiSekishusai1`・`TaihiSekishusai2`・`SaigoSekishusai1`）で、開発の文。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
 ## 直すとき
@@ -19,12 +19,12 @@
 | 城の外の陣を 1 つ落とす | 1 | きっかけ `Seiatsu`（拠点は決めない。最初の 1 つだけ） |
 | 外の陣を 3 つ落とす | 3 | きっかけ `Dankai`（1 段 `SotoJin`）。令の後に、於兎と宇迦の問答が続く（2 人の行は `ridatsuDemo`） |
 | 三つの門のどれかが最初に開く | 1 | きっかけ `Dankai`（2 段 `Shinobi`。門を開ける拠点のどれか 1 つで済む。`ridatsuDemo`） |
-| 紫苑・結・餡音・金鬼・令と出会う | 5 | きっかけ `Soguu`（`toujo`） |
+| 紫苑・結・餡音・金鬼・石舟斎・令と出会う | 6 | きっかけ `Soguu`（`toujo`） |
 | 中の砦を落とす | 1 | きっかけ `Seiatsu`（`NakaToride`） |
 | 一・三・中・四の砦を落とす | 3 | きっかけ `Dankai`（3 段 `Sannomaru`）。岩爺の後に、宇迦とイズナの問答が続く（2 人の行は `ridatsuDemo`。#707） |
 | 城に火がつく | 1 | きっかけ `Dankai`（4 段 `Kakei`） |
 | 南の山に松明が並ぶ | 2 | コンガはきっかけ `Dankai`（5 段 `Ninomaru`。離脱した後でも声だけで出す `ridatsuDemo`）、ハヤテは同じ段の効果 `Serifu`（`Dankai.luau`） |
-| 将の退避・離脱 | 1 | 足したのは、イズナの最終離脱だけ（組 `IzunaKoga3`。一時退避は伊賀3 の文。#707）。ほかは今ある文。結・餡音・紫苑は伊賀3 の組、名の無い伊賀の将・ハヤテ隊・加勢は組 `Iga`、於兎・宇迦は甲賀2 の組、コンガは `KongaKoga3`、金鬼は組 `KanaOni`（#703） |
+| 将の退避・離脱 | 4 | 足したのは、イズナの最終離脱（組 `IzunaKoga3`。一時退避は伊賀3 の文。#707）と、石舟斎の退避 2 つ・最終離脱 1 つ（組 `Sekishusai`。#708）。ほかは今ある文。結・餡音・紫苑は伊賀3 の組、名の無い伊賀の将・ハヤテ隊・加勢は組 `Iga`、於兎・宇迦は甲賀2 の組、コンガは `KongaKoga3`、金鬼は組 `KanaOni`（#703） |
 | 勝った後のムービー | 7 | `EventScenes.luau` の `Koga3Kachi` |
 | 負け・時間切れ | 1 | `Ketchaku.luau` の `stageShime` の `Koga3`。どの理由でも同じ文 |
 
@@ -41,6 +41,7 @@
 | 岩爺（Ganzi） | 頭領。古風で落ち着いた言い方のまま。短縮形を使わない。操られているので、やさしい言葉は言わせない |
 | イズナ（Izuna） | 宇迦の姉。静かに短く言い切る。岩爺を the chief と呼ぶ |
 | 金鬼（Kana-Oni） | 唸ってから、乙女の口調に戻る |
+| 石舟斎（Sekishusai） | 気さくな兄貴分（本人 2026-12-30「むしろにいちゃんてきな」）。短縮形で軽く話す |
 
 ## 対訳
 
@@ -65,6 +66,7 @@
 | `Serifu.Koga3Shimai2` | イズナ | …頭領の命よ。私は、従うだけ | ...It is the chief's order. I only obey. | 直前の宇迦への答え。甲賀4 で 2 人が分かれる前ぶれ |
 | `Serifu.Koga3Enjo` | 令 | 城が燃えてる…！ この煙なら、ハヤテたちにも見えるわ。それまで持ちこたえて！ | The castle is burning...! Hayate and the others will see this smoke. Hold on until they come! |  |
 | `Serifu.Koga3KanaOni` | 金鬼 | フゥゥゥ…！ …お城に火をつけるなんて、ひどいです！ | Hnnnngh...! ...Setting a castle on fire is just awful! | 唸り声の後に乙女の口調 |
+| `Serifu.Koga3Sekishusai` | 石舟斎 | よう、来たな。ここから先は、俺が相手だ！ | Hey, you made it. From here on, you're up against me! | 開発の文（#708） |
 | `Serifu.Koga3Taimatsu` | コンガ | 南の山が、灯で真っ赤だ…！ 伊賀の人たちが帰ってくる！ | The southern mountains are glowing red with torches...! The people of Iga are coming back! |  |
 | `Serifu.Koga3Hayate` | ハヤテ | 令さま、今戻ります！ 奪われた陣を、取り返せ！ | Lady Rei, we are on our way back! Men, retake the camps they stole! | 戦場にいないハヤテの声。直前のコンガの行に続ける |
 | `Serifu.Koga3Rei` | 令 | ひとりでも、守り抜くわ。里も、この巻物も、渡さない！ | Even alone, I will protect it all. You will have neither our village nor this scroll! |  |
@@ -101,5 +103,8 @@
 | キー | 話者 | 日本語 | 英語 | 覚え書き |
 |---|---|---|---|---|
 | `Serifu.TaihiKanaOni1` | 金鬼 | お、お面が…！ み、見ないでください…！ | M-my mask...! P-please, don't look...! | 親 #690 の表の文。始めの 1 回だけ（#703） |
+| `Serifu.TaihiSekishusai1` | 石舟斎 | おっと、やるじゃないか。ここは下がるか | Whoa, not bad. Guess I'll fall back. | 開発の文（#708） |
+| `Serifu.TaihiSekishusai2` | 石舟斎 | 今のは効いた…。いったん引く！ | That one hurt... I'm pulling back! | 〃 |
+| `Serifu.SaigoSekishusai1` | 石舟斎 | 参った、俺の負けだ。みんな、後は頼む | You got me. I lose. Everyone, the rest is up to you. | 〃 |
 | `Serifu.SaigoKoga3Izuna` | イズナ | 宇迦…あとは、お願いね | Uka... please take care of the rest. | 開発の文。宇迦の `SaigoUka1` と対 |
 | `Serifu.Koga3Make` | コンガ | もう、これ以上は無理だよ…！ みんな、いったん退こう！ | We can't keep this up any longer...! Everyone, let's fall back for now! | 開発の文。岩爺が倒れた・本陣が落ちた・時間切れのどれでも通じる文 |

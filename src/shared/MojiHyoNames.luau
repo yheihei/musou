@@ -52,6 +52,9 @@ local gyo: { { string } } = {
 	{ "Character.KariShionIga.Initial", "紫", "S" },
 	{ "Character.KariKanaOniIga.Name", "金鬼", "Kana-Oni" },
 	{ "Character.KariKanaOniIga.Initial", "金", "K" },
+	{ "Character.KariSekishusaiIga.Name", "石舟斎", "Sekishusai" },
+	-- 石舟斎の頭文字は大典太（Oodenta）の D。同じ敵軍の紫苑の S と重ねない（#708）
+	{ "Character.KariSekishusaiIga.Initial", "石", "D" },
 	{ "Character.KariIgaNishi.Name", "西林頭", "West Woods Leader" },
 	{ "Character.KariIgaNishi.Initial", "林", "W" },
 	{ "Character.KariIgaMae.Name", "前陣頭", "Forward Camp Leader" },
@@ -60,8 +63,6 @@ local gyo: { { string } } = {
 	{ "Character.KariIgaHigashi.Initial", "野", "E" },
 	{ "Character.KariIgaOte.Name", "大手頭", "Fort 1 Leader" },
 	{ "Character.KariIgaOte.Initial", "大", "1" },
-	{ "Character.KariIgaGo.Name", "五砦頭", "Fort 5 Leader" },
-	{ "Character.KariIgaGo.Initial", "五", "5" },
 	{ "Character.KariIgaRoku.Name", "六砦頭", "Fort 6 Leader" },
 	{ "Character.KariIgaRoku.Initial", "六", "6" },
 	{ "Character.KariIgaHi1.Name", "櫓番頭", "Watchtower Leader" },

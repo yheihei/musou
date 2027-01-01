@@ -1502,8 +1502,9 @@ KOGA2 = {"Shinra": "shinra"}
 for _name, _mod in KOGA2.items():
     HITO[_name] = _koga(_mod)
 
-# 甲賀3 の敵将（#703）も同じ。操作キャラクターの KanaOniSosa とは別の動き
-KOGA3 = {"KanaOni": "kanaoni"}
+# 甲賀3 の敵将（#703・#708）も同じ。操作キャラクターの KanaOniSosa・SekishusaiSosa とは別の動き
+KOGA3 = {"KanaOni": "kanaoni", "Sekishusai": "sekishusai"}
+KOGA3_NO_ISSUE = {"KanaOni": "#703", "Sekishusai": "#708"}
 for _name, _mod in KOGA3.items():
     HITO[_name] = _koga(_mod)
 
@@ -1561,7 +1562,7 @@ def encode(value):
 def luau_of(name, clips, baked):
     lines = [
         "--!strict",
-        f"-- {name} の動き（{SOSA_NO_ISSUE.get(name, '#596') + '。操作キャラクターの攻撃' if name in SOSA else '操作キャラクターのチャージの溜めの姿' if name in TAME else '#403。兵の組' if name in HEI else '#687。イベントシーンの芝居。キーは hito_shibai.py' if name in SHIBAI else '#294〜#298' if name in KOGA else '#463' if name in IGA4 else '#572' if name in IGA1 else '#591' if name in KOGA1 else '#662' if name in KOGA2 else '#703' if name in KOGA3 else SOSA_KAMAE_NO_ISSUE[name] if name in SOSA_KAMAE else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
+        f"-- {name} の動き（{SOSA_NO_ISSUE.get(name, '#596') + '。操作キャラクターの攻撃' if name in SOSA else '操作キャラクターのチャージの溜めの姿' if name in TAME else '#403。兵の組' if name in HEI else '#687。イベントシーンの芝居。キーは hito_shibai.py' if name in SHIBAI else '#294〜#298' if name in KOGA else '#463' if name in IGA4 else '#572' if name in IGA1 else '#591' if name in KOGA1 else '#662' if name in KOGA2 else KOGA3_NO_ISSUE[name] if name in KOGA3 else SOSA_KAMAE_NO_ISSUE[name] if name in SOSA_KAMAE else '#194'}）。kensho/meshy-rig/tools/ugoki/hito_clips.py が書いた生成物で、手では直さない。",
         "-- 形と読み方は Ugoki.luau。koma は 1 コマ 1 行で、骨 22 本の Bone.Transform の回転（x・y・z・w を 2 文字ずつ）、",
         "-- koshi は 1 コマに 3 つで、Hips の Transform の位置（型紙の骨の長さ。体の縮尺を掛けて使う）",
         "",

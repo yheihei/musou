@@ -197,7 +197,7 @@ local definitions: { [string]: string } = {
 	-- 甲賀3「望まぬ進軍」の台詞（#698。親 #690 の表の文のまま。変えるときは親の表と一緒に直す）。出し方は SenkyoSerifu.luau の
 	-- Koga3 と、段の効果 Serifu（Dankai.luau の Koga3 の 5 段）。金鬼が倒れた時の一言は下の TaihiKanaOni1。岩爺は操られているので、
 	-- やさしい言葉を言わない（#671 の keep）。Koga3Doko1・Koga3Doko2・Koga3MonAki は #704、Koga3Rusu1・Koga3Rusu2・
-	-- Koga3Shimai1・Koga3Shimai2 は #707 で足した文
+	-- Koga3Shimai1・Koga3Shimai2 は #707、Koga3Sekishusai は #708 で足した文
 	Koga3Kaishi = "咲耶を操ったのは、伊賀じゃ。城を落とすぞ",
 	Koga3Rusu1 = "甲賀の大軍が…！？ まずいわ、ハヤテたちがいない、こんな時に…！",
 	Koga3Rusu2 = "お城には、私たちしかいないよ…！ 母様、どうしよう！",
@@ -215,6 +215,7 @@ local definitions: { [string]: string } = {
 	Koga3Shimai2 = "…頭領の命よ。私は、従うだけ",
 	Koga3Enjo = "城が燃えてる…！ この煙なら、ハヤテたちにも見えるわ。それまで持ちこたえて！",
 	Koga3KanaOni = "フゥゥゥ…！ …お城に火をつけるなんて、ひどいです！",
+	Koga3Sekishusai = "よう、来たな。ここから先は、俺が相手だ！",
 	Koga3Taimatsu = "南の山が、灯で真っ赤だ…！ 伊賀の人たちが帰ってくる！",
 	Koga3Hayate = "令さま、今戻ります！ 奪われた陣を、取り返せ！",
 	Koga3Rei = "ひとりでも、守り抜くわ。里も、この巻物も、渡さない！",
@@ -493,6 +494,10 @@ local definitions: { [string]: string } = {
 	TaihiKanaOni1 = "お、お面が…！ み、見ないでください…！",
 	TaihiKanaOni2 = "ま、また外れて…！ もう、顔から火が出そうです…！",
 	SaigoKanaOni1 = "フゥゥ…。私の刃、まだまだでした…。一から、打ち直します…",
+	-- 甲賀3 の石舟斎（#708）。気さくな兄貴分（本人 2026-12-30「むしろにいちゃんてきな」）。開発の文（仮）
+	TaihiSekishusai1 = "おっと、やるじゃないか。ここは下がるか",
+	TaihiSekishusai2 = "今のは効いた…。いったん引く！",
+	SaigoSekishusai1 = "参った、俺の負けだ。みんな、後は頼む",
 	TaihiKoga1Oto = "もう、しつこいんだから！ 兎たち、いったん下がるよ！",
 	SaigoKoga1Oto = "くやしい…！ 咲耶のこと、お願いね！",
 	TaihiKoga1Uka = "…少し読み違えたわ。狐たち、一度下がるわよ",
@@ -790,6 +795,7 @@ local monogatariIds: { [string]: true } = {
 	Koga3Shimai2 = true,
 	Koga3Enjo = true,
 	Koga3KanaOni = true,
+	Koga3Sekishusai = true,
 	Koga3Taimatsu = true,
 	Koga3Hayate = true,
 	Koga3Rei = true,

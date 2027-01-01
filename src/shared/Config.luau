@@ -187,7 +187,7 @@ export type ShapeDef = {
 -- 手足を動かすモーションの無い体（Kiseki.ugokuOf）には出さず、サーバーが仮エフェクトを出す。
 -- Kemuri は煙玉の炸裂（球だけ）、Shogeki は地面に広がる衝撃の輪（球だけ）で、どちらもサーバーの Combat/Vfx が判定の半径に
 -- 合わせて描く（#49 の PM判断 2026-10-30 15:45 の4）。
--- Hankyu は足もとの半球（半球だけ）で、サーバーは何も描かず、クライアントが判定の半径のドームと判定の時刻に走る斬撃の弧を描く
+-- Hankyu は足もとの半球（半球と、敵将の大技の輪だけ）で、サーバーは何も描かず、クライアントが判定の半径のドームと判定の時刻に走る斬撃の弧を描く
 -- （形と予定は MutoDoriMitame.luau と MutoDoriMitame 節、描くのは MutoDoriController。#141 #106 の PM判断 2026-11-02 17:53）
 -- Funshutsu は地面から噴き上がる衝撃（輪と箱だけ。サーバーの Combat/Vfx.funshutsu が判定の面に合わせて描く。アトザの型。#108）。
 -- Hanafubuki は花吹雪（扇形と輪だけ。サーバーの Combat/Vfx.hanafubuki が判定の面へ花びらの粒を散らす。結の型。#208）。
@@ -5212,6 +5212,8 @@ local Config: Config = {
 			KariShinra = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
 			-- 金鬼（#703）。大きな包丁を担いで歩くので遅い段。型の秒は表のまま（重い振りの予兆を縮めない）
 			KariKanaOniIga = { Dan = "Osoi", AttackSpeed = 1, KataHayasa = 1 },
+			-- 石舟斎。型の秒は表のまま（予兆を縮めない）
+			KariSekishusaiIga = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
 			-- 甲賀編の代わりの上忍（操作する人物の代わりに立つ。KawariJonin.luau）。歩く速さだけを宇迦と同じ段にする（#682。上忍の
 			-- 14 のままだと、甲賀2 の退き道で 1 人だけ置いていかれる）。仮の値
 			KawariKoga1 = { Dan = "Futsu", AttackSpeed = 1, KataHayasa = 1 },
@@ -11861,6 +11863,15 @@ local Config: Config = {
 				DanBetsu = { Tsujo = eShuyakuTsujo({ 255, 170, 90 }), Charge = eShuyaku({ 255, 160, 80 }) },
 				RanbuNashi = true,
 			},
+			-- 敵将の石舟斎の、銀白と石舟斎の色の青緑。操作の石舟斎（Sekishusai）の見た目には効かない。通常とチャージは筆を主役にし、体の
+			-- 光・輪を出さない。無刀取りは音も型の Oto だけ（ChargeOtoNashi）。大典太乱舞は光の刃が主役なので、乱舞の光も足さない
+			KariSekishusaiIga = {
+				Iro = { { 245, 252, 255 }, { 120, 205, 212 } },
+				Tsuyosa = 1,
+				DanBetsu = { Tsujo = eShuyakuTsujo({ 200, 225, 235 }), Charge = eShuyaku({ 120, 205, 212 }) },
+				ChargeOtoNashi = true,
+				RanbuNashi = true,
+			},
 			-- イチヤの七色
 			KariIchiya = {
 				Iro = {
@@ -16604,6 +16615,307 @@ local Config: Config = {
 					},
 				},
 			},
+			-- 石舟斎（甲賀3 の五の砦の敵将。伊賀の剣士で、武器は太刀の大典太 Oodenta。操作キャラクターの石舟斎と同じ人物）。相手に先に打たせて
+			-- 受け流す剣士で、通常は 浮かし → 転 → 片手突き の 3 段、チャージは公式の忍術の無刀取り（素手で掴んで止め、掌底で飛ばす）、
+			-- 大技は操作の石舟斎と同じ大典太乱舞。人物の動き（Ugoki。UgokiSekishusai.luau）は敵将だけの物で、操作の動き
+			-- （UgokiSekishusaiSosa.luau）とは別。技ごとに、止める時の太刀の向きが違う（1 右の真横・2 左の肩の上・3 相手へ水平・チャージは
+			-- 体の後ろへ隠す・乱舞は正面に立てる）。避け方は 横 → 後ろ → 横 と替わる。秒は動きに合わせて攻撃の速さで割らない（Tosoku）。
+			-- 当たりの形・威力・秒は仮の値
+			KariSekishusaiIga = {
+				-- 1 段目（浮かし）。下げていた太刀を右の真横へ引いて止め、右足で踏み込みながら下から真上へ斬り上げる。前の箱 8×4.5 と細いので、
+				-- 横へ外れて避ける
+				SekishusaiUkashi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 245, 252, 255 },
+						Iro2 = { 44, 50, 74 },
+						Kazu = 0,
+						Nobi = 0.08,
+						Nokori = 0.15,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Tate",
+								Kara = -15,
+								Made = 75,
+								Katamuki = 6,
+								Takasa = 2,
+								Hankei = 7.6,
+								Haba = 1.6,
+								Hayame = 0.05,
+								Nobi = 0.08,
+								Nokori = 0.15,
+							},
+						},
+					},
+					Oto = { Furi = { Sound = "KatanaSwing", Volume = 0.35 }, Atari = { Sound = "KatanaHit" } },
+					Maai = 8,
+					Weight = 5,
+					YobiDosa = 0.65,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Tsugi = "SekishusaiMarobashi",
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 8, Width = 4.5 },
+							Power = 1,
+							Reaction = "Flinch",
+							Knockback = 6,
+						},
+					},
+				},
+				-- 2 段目（転）。左の肩の上で太刀を立てて止め、右足を引きながら、左の上から右の下へ引き斬る。前の扇（半径 8・110 度）。後ろへ
+				-- 下がって避けるか、正面のガードで防ぐ
+				SekishusaiMarobashi = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 245, 252, 255 },
+						Iro2 = { 44, 50, 74 },
+						Kazu = 0,
+						Nobi = 0.1,
+						Nokori = 0.16,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = -45,
+								Made = 70,
+								Katamuki = -36,
+								Takasa = 4.6,
+								Hankei = 7.3,
+								Haba = 1.6,
+								Hayame = 0.05,
+								Nobi = 0.1,
+								Nokori = 0.16,
+							},
+						},
+					},
+					Oto = { Furi = { Sound = "KatanaSwing", Volume = 0.4 }, Atari = { Sound = "KatanaHit" } },
+					Maai = 10,
+					Weight = 0,
+					YobiDosa = 0.7,
+					Active = 0.1,
+					Recovery = 0.3,
+					Fumikomi = 1,
+					Tsuibi = 20,
+					Tsugi = "SekishusaiKatatezuki",
+					Hits = {
+						{
+							Shape = { Kind = "Sector", Radius = 8, Angle = 110 },
+							Power = 1.1,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Knockback = 6,
+						},
+					},
+				},
+				-- 3 段目（片手突き）。太刀を右の胸の横へ水平に引き、左手を柄から離して切っ先の下へ添えて止め、右足で飛び込んで片手で突き抜く。
+				-- 前の箱 13×4 と長くて細い。下がっても届くので、横へ外れて避ける。突き切って止まる後隙 1.1 秒が反撃の機会
+				SekishusaiKatatezuki = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 245, 252, 255 },
+						Iro2 = { 44, 50, 74 },
+						Kazu = 0,
+						Nobi = 0.06,
+						Nokori = 0.16,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.12,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Obi",
+								Zenpo = 1,
+								Ue = -2,
+								Takasa = 2.9,
+								Hankei = 13,
+								Haba = 1,
+								Senko = 4,
+								Hayame = 0.03,
+								Nobi = 0.06,
+								Nokori = 0.16,
+							},
+						},
+					},
+					Oto = { Furi = { Sound = "KatanaSwing", Volume = 0.45 }, Atari = { Sound = "KatanaHit" } },
+					Maai = 13,
+					Weight = 0,
+					YobiDosa = 0.85,
+					Active = 0.1,
+					Recovery = 1.1,
+					Fumikomi = 2,
+					Tsuibi = 10,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 13, Width = 4 },
+							Power = 1.4,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- チャージ（無刀取り。公式の忍術）。太刀を腰の後ろへ隠し、空いた左の掌を前へ見せて沈む。1.2 秒耐えた後、踏み込んで左手で掴み、
+				-- 0.3 秒後に左の掌底で吹き飛ばす。掴みは引き寄せの倍率（Oshi が負。おえんの絡め取りと同じ）だが、手前 4 で止まる決まりなので、
+				-- 近くの相手はその場に止まり、離れて当たった相手だけが寄る。踏み込みは 2 つの判定で 2 度。手を止めて横へ回るか、正面のガードで
+				-- 2 つとも防ぐ。打ち終えた後隙 1.4 秒が反撃の機会。12 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				SekishusaiMutodori = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "FudeSo",
+						Iro = { 43, 138, 150 },
+						Iro2 = { 44, 50, 74 },
+						Kazu = 0,
+						Nobi = 0.08,
+						Nokori = 0.2,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.25,
+						So = {
+							{
+								Hit = 1,
+								Shu = "Fude",
+								Men = "Yoko",
+								Kara = 20,
+								Made = -45,
+								Katamuki = -25,
+								Takasa = 2.5,
+								Hankei = 3.4,
+								Haba = 0.9,
+								Hayame = 0.05,
+								Nobi = 0.1,
+								Nokori = 0.14,
+							},
+							{
+								Hit = 2,
+								Shu = "Obi",
+								Zenpo = 1,
+								Takasa = 2.4,
+								Hankei = 6.5,
+								Haba = 2.2,
+								Senko = 5,
+								Hayame = 0.03,
+								Nobi = 0.07,
+								Nokori = 0.2,
+							},
+						},
+					},
+					Oto = {
+						Furi = { Sound = "KinkyuKaihi", Volume = 0.3 },
+						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
+					},
+					Charge = true,
+					Maai = 7,
+					Weight = 3,
+					Machi = 12,
+					HajimeMachi = 6,
+					YobiDosa = 1.2,
+					Active = 0.4,
+					Recovery = 1.4,
+					Fumikomi = 1.6,
+					Tsuibi = 25,
+					Taeru = true,
+					YochoNokoru = true,
+					Hits = {
+						{
+							Shape = { Kind = "Box", Range = 6, Width = 5 },
+							Power = 0.3,
+							Reaction = "Flinch",
+							Oshi = -8,
+							Tsuranuku = true,
+							Knockback = 0,
+						},
+						{
+							Shape = { Kind = "Box", Range = 6, Width = 5 },
+							Delay = 0.3,
+							Power = 1.3,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+						},
+					},
+				},
+				-- 大典太乱舞。操作の石舟斎の奥義（Ougi 節の MutoDori）と同じ間隔の 11 回の斬撃で、見た目も同じ描き手（MutoDoriController）が描く。
+				-- 敵将だけ、両手で太刀を正面に立てる構えを足して予備動作を 2.3 秒にする。判定は体の真ん中を原点にした輪（Inner 0）で、操作の
+				-- 足もとの半球は使わない（将の判定の原点は腰なので、低い所の相手に当たらなくなる）。外の円（24）は予備動作の始めから、内の円と
+				-- 締めは当たる 0.8 秒前から予兆を出す。判定の終わりまで無敵。後隙 2 秒が反撃の機会
+				SekishusaiOdentaRanbu = {
+					Tosoku = true,
+					Enshutsu = {
+						Kind = "MutoDori",
+						Iro = { 245, 252, 255 },
+						Iro2 = { 44, 50, 74 },
+						Kazu = 0,
+						Nobi = 0.1,
+						Nokori = 0.42,
+						Gamen = 0,
+						GamenByo = 0,
+						Yure = 0.45,
+					},
+					Oto = {
+						Furi = { Sound = "KatanaSwing", Volume = 0.2 },
+						Saigo = { Sound = "KatanaChargeKogeki", Volume = 0.6 },
+						Atari = { Sound = "KatanaHit" },
+					},
+					Maai = 18,
+					Weight = 6,
+					Machi = 40,
+					HajimeMachi = 15,
+					YobiDosa = 2.3,
+					Active = 1.25,
+					Recovery = 2,
+					Taeru = true,
+					YochoNokoru = true,
+					MusouHatsudo = true,
+					Hits = {
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 15, Height = 30 },
+							Power = 0.4,
+							Reaction = "Flinch",
+							Oshi = 0,
+							Knockback = 0,
+							YochoMae = 0.8,
+							Mitame = "Hankyu",
+						},
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 24, Height = 30 },
+							Delay = 0.13,
+							Repeat = 9,
+							Interval = 0.11,
+							Power = 0.15,
+							Reaction = "Flinch",
+							Tsuranuku = true,
+							Oshi = 0,
+							Knockback = 5,
+							Mitame = "Hankyu",
+						},
+						{
+							Shape = { Kind = "Ring", Inner = 0, Radius = 24, Height = 30 },
+							Delay = 1.2,
+							Power = 1.25,
+							Reaction = "Knockback",
+							Knockback = 55,
+							Futtobi = true,
+							YochoMae = 0.8,
+							Mitame = "Hankyu",
+						},
+					},
+				},
+			},
 			-- 孫市（#409。伊賀4 の総大将、敵軍の首領。雑賀の首領で銃の名手。忍術は一発必中、武器は回転式の拳銃 2 丁。NINJAMCP #034）。
 			-- 通常は 銃床打ち → 二丁撃ち → 乱れ撃ち の 3 段。離れた相手へは一発必中の狙撃（MagoichiSogeki。伊賀4 の最後の祈りの
 			-- 狙撃と同じ Tobidogu 節の Sogeki の Ippatsu の行を読む）と、溜めて太い 1 発の込め撃ち（チャージ）を混ぜ、大技は全方位の
@@ -18491,6 +18803,8 @@ local Config: Config = {
 			KariYuiIga = { Kata = "YuiRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
 			-- 甲賀3 の金鬼（#703）。Todoku は金遁の締めの円の半径
 			KariKanaOniIga = { Kata = "KanaOniKinton", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 26 },
+			-- 甲賀3 の石舟斎。Todoku は大典太乱舞の外の円の半径
+			KariSekishusaiIga = { Kata = "SekishusaiOdentaRanbu", Genkai = 8, Kaiho = 0.75, Kigen = 6, Todoku = 24 },
 		},
 		-- 体力で 1 度だけ出す型（#693。決まりは KataOugi.luau）。キーは出会いのキャラクター ID で、同じ人物の同じ型の表を使う別の
 		-- 出会い（味方で出るステージなど）には効かない。行の無い ID は今までどおり
@@ -23620,6 +23934,7 @@ do
 			"KariGoko",
 			"KariShinra",
 			"KariKanaOniIga",
+			"KariSekishusaiIga",
 		}
 	do
 		-- 人物のチャージの型（Charge）は、敵のガードの反撃が選ぶ型の表（TekiGuard 節の Charge）にも入れる（2 か所に書かない）
@@ -24606,7 +24921,7 @@ end
 
 -- 甲賀3「望まぬ進軍」（#694。Stages.luau の Koga3）の値。広さは伊賀2 の城の南半分、難しさは仮の値
 do
-	-- 部隊の兵数（1 人出撃。#707）。敵軍は下の倍率 2 を掛けて 2454（始めから 1566、段で出る隊 888）で、伊賀3 の敵軍 3505 の約 0.7 倍（本人
+	-- 部隊の兵数（1 人出撃。#707）。敵軍は下の倍率 2 を掛けて 2504（始めから 1616、段で出る隊 888）で、伊賀3 の敵軍 3505 の約 0.7 倍（本人
 	-- 2027-01-01「伊賀3の0.7倍にして敵味方とも」）。味方軍は敵軍の始めと同じくらいの 1648（本人 2027-01-01「岩爺も320にしてよ。味方を敵と
 	-- 同じくらいの兵力にし、士気で負けてる感じに」）。本陣の守備は甲賀1・2 と同じ 48。将のいない番所 2 つ（18）と八の砦（30）は少ないまま
 	-- （番所は 1 人で落とす所。#388「湧き方は増やさないほうがいいかも」）。一の砦も、門が開くまで 1 人で攻めることがあるので、ほかの砦より
@@ -24629,7 +24944,7 @@ do
 		TekiAnne = 85,
 		TekiToride8 = 15,
 		TekiKanaOni = 85,
-		TekiToride5 = 60,
+		TekiToride5 = 85,
 		TekiToride6 = 60,
 		TekiHonjin = 125,
 		TekiHi1 = 40,

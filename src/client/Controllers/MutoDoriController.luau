@@ -236,6 +236,8 @@ type Kai = {
 	kenKukan: MutoDoriMitame.KenKukan?,
 	ken: KenBuhin,
 	hone: { [string]: Bone },
+	-- 将の体（骨の表の動きを UgokiController が PreSimulation で書く体）の奥義か。腕と腰の骨を、その後（task.defer）に書く
+	ato: boolean,
 }
 
 local container: Folder? = nil
@@ -660,6 +662,7 @@ local function tsukuru(
 		kenKukan = MutoDoriMitame.kenKukanOf(yotei),
 		ken = { ne = ne, atoNe = atoNe, saki = saki, shin = kenShin, kasa = kenKasa, ato = ato },
 		hone = hone,
+		ato = false,
 	}
 	kenWoKesu(kai)
 	chushinWoOku(kai, Ground.ashimotoOf(root.Position))
@@ -992,18 +995,40 @@ local function katazukeru(kai: Kai)
 	ArashiDogu.katazukeru(DOGU, list)
 end
 
+-- 奥義 kai を、行動の開始から keika 秒でやめる。次の判定の弧を出さず、輪郭を消す
+local function yameru(kai: Kai, keika: number)
+	if kai.tsugi <= #kai.yotei then
+		count("Yameta", #kai.yotei - kai.tsugi + 1)
+		kai.tsugi = #kai.yotei + 1
+	end
+	kai.kieAt = math.min(kai.kieAt, keika)
+end
+
 -- キャラクターの行動が変わった（サーバーの時刻 hajime に始めた行動へ）。別の行動を始めた奥義の、次の判定の弧を出さず、輪郭を消す
 local function kawaru(character: Model, hajime: number)
 	for _, kai in kais do
 		if kai.character == character and kai.startedAt ~= hajime then
-			local keika = hajime - kai.startedAt
-			if kai.tsugi <= #kai.yotei then
-				count("Yameta", #kai.yotei - kai.tsugi + 1)
-				kai.tsugi = #kai.yotei + 1
-			end
-			kai.kieAt = math.min(kai.kieAt, keika)
+			yameru(kai, hajime - kai.startedAt)
 		end
 	end
+end
+
+-- 作った奥義 kai を時刻 now から描き始める。消え終わる時刻を過ぎてから知った奥義は出さない（false）
+local function dasu(kai: Kai, now: number): boolean
+	if not susumeru(kai, now) then
+		kai.folder:Destroy()
+		return false
+	end
+	local zentai = folderOf()
+	kai.folder.Parent = zentai
+	Debris:AddItem(
+		kai.folder,
+		kai.kieAt + DEF.Rinkaku.Kie + math.max(DEF.Shime.Nokori, TSUBU_NOKORI) + DEBRIS_AMARI - (now - kai.startedAt)
+	)
+	table.insert(kais, kai)
+	zentai:SetAttribute("Hankei", kai.hankei)
+	count("Kaisu")
+	return true
 end
 
 -- キャラクターの今の行動（サーバーの時刻 hajime に始めた）を時刻 now に知った。見た目 Hankyu の奥義なら部品を作って出す
@@ -1022,21 +1047,7 @@ local function shiru(character: Model, player: Player, hajime: number, now: numb
 	if not timeline or not hankei then
 		return
 	end
-	local kai = tsukuru(character, root, humanoid, hajime, hankei, timeline)
-	-- 消え終わる時刻を過ぎてから知った奥義は出さない
-	if not susumeru(kai, now) then
-		kai.folder:Destroy()
-		return
-	end
-	local zentai = folderOf()
-	kai.folder.Parent = zentai
-	Debris:AddItem(
-		kai.folder,
-		kai.kieAt + DEF.Rinkaku.Kie + math.max(DEF.Shime.Nokori, TSUBU_NOKORI) + DEBRIS_AMARI - (now - hajime)
-	)
-	table.insert(kais, kai)
-	zentai:SetAttribute("Hankei", hankei)
-	count("Kaisu")
+	dasu(tsukuru(character, root, humanoid, hajime, hankei, timeline), now)
 end
 
 local function update()
@@ -1070,6 +1081,25 @@ local function update()
 	end
 end
 
+-- 将の型の乱舞（型の描き手 KataEgaku/Sekishusai.luau が呼ぶ）。将の体 character が、サーバーの時刻 hajime に始めた型 timeline を、
+-- プレイヤーの奥義と同じ見た目で描く。見た目 Hankyu の判定が無い型・倒れた体・消え終わった後に知った時は nil
+function MutoDoriController.hajimeru(character: Model, hajime: number, timeline: ActionState.Timeline): Kai?
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local hankei = MutoDoriMitame.hankeiOf(timeline)
+	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 or not hankei then
+		return nil
+	end
+	local kai = tsukuru(character, root, humanoid, hajime, hankei, timeline)
+	kai.ato = true
+	return if dasu(kai, workspace:GetServerTimeNow()) then kai else nil
+end
+
+-- 将の型が終わった・止まった。まだ出していない判定の弧を出さず、輪郭を消し始める（締めの後なら、そのまま最後まで描く）
+function MutoDoriController.tomeru(kai: Kai)
+	yameru(kai, workspace:GetServerTimeNow() - kai.startedAt)
+end
+
 -- 確かめる用に、1 フレームに掛かった秒の最大（ms）を Folder の Attribute の SaidaiMs に書く（重さ。Config.Omosa の Ms と比べる）
 local saidaiMs = 0
 local function hakaru(ms: number)
@@ -1093,7 +1123,11 @@ function MutoDoriController.start()
 			local hajime = os.clock()
 			local now = workspace:GetServerTimeNow()
 			for _, kai in kais do
-				kenWoFuru(kai, now)
+				if kai.ato then
+					task.defer(kenWoFuru, kai, now)
+				else
+					kenWoFuru(kai, now)
+				end
 			end
 			hakaru((os.clock() - hajime) * 1000)
 		end

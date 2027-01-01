@@ -689,11 +689,11 @@ local definitions: { [string]: { Entry } } = {
 		{ id = "Koga2Wana2", dan = "Tsuigeki", kikkake = "Dankai", speaker = "KariGanziKo", hyojo = "Ikari" },
 	},
 	-- 甲賀3「望まぬ進軍」（#698。文は親 #690 の「台詞」の表のままで、洞穴を探す 2 行と門が開いた 1 行は #704、留守を突かれた
-	-- 令と結の 2 行と、宇迦とイズナの 2 行は #707。Serifu.luau）
+	-- 令と結の 2 行と、宇迦とイズナの 2 行は #707、石舟斎の 1 行は #708。Serifu.luau）
 	-- - 開戦の行は、始まりのムービーを見た人にも飛ばした人にも出すので、kaishiScene を書かない
 	-- - 段の始めの行は、前の段が済んだ時（Dankai）に置く。結の「もたない」は中の砦が落ちた時（倒しても戻ってくるので、撃破では言わせない）
 	-- - コンガの行に続くハヤテの行は、戦場にいない人物なので、段の効果 Serifu（Dankai.luau の 5 段）に置く
-	-- - 金鬼が倒れた時の一言は TaihiSerifu.luau の組 KanaOni。令は倒れた時に黙る（Stages.luau の mugon）
+	-- - 金鬼と石舟斎（#708）が倒れた時の一言は TaihiSerifu.luau の組 KanaOni・Sekishusai。令は倒れた時に黙る（Stages.luau の mugon）
 	Koga3 = {
 		{ id = "Koga3Kaishi", kikkake = "Kaishi", speaker = "KariGanziKo", hyojo = "Ikari" },
 		-- ハヤテたちの留守を突かれた、令と結のやりとり（#707）
@@ -785,6 +785,14 @@ local definitions: { [string]: { Entry } } = {
 			jonin = "KariKanaOniIga",
 			kikkake = "Soguu",
 			speaker = "KariKanaOniIga",
+			hyojo = "Ikari",
+		},
+		{
+			id = "Koga3Sekishusai",
+			toujo = true,
+			jonin = "KariSekishusaiIga",
+			kikkake = "Soguu",
+			speaker = "KariSekishusaiIga",
 			hyojo = "Ikari",
 		},
 		-- 誰が取り返しに来るかを先に伝える行なので、コンガが離脱していても出す（コンガは 1 度倒れると戻らない）

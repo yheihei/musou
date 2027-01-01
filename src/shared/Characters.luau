@@ -1462,7 +1462,18 @@ local definitions: { [string]: Character } = {
 		kari = true,
 		initial = "金",
 	},
-	-- 名の無い伊賀の上忍。城の外の陣 3・一の砦・五の砦・六の砦・火をつける所 3（体はクランの下忍の型紙。Appearance 節の KariKaradaClan）
+	-- 石舟斎（#708。五の砦。体と武器は操作キャラクターの石舟斎と同じ）
+	KariSekishusaiIga = {
+		id = "KariSekishusaiIga",
+		displayName = "石舟斎",
+		honnin = "Sekishusai",
+		clan = "Iga",
+		playable = false,
+		buki = "Oodenta",
+		kari = true,
+		initial = "石",
+	},
+	-- 名の無い伊賀の上忍。城の外の陣 3・一の砦・六の砦・火をつける所 3（体はクランの下忍の型紙。Appearance 節の KariKaradaClan）
 	KariIgaNishi = {
 		id = "KariIgaNishi",
 		displayName = "西林頭",
@@ -1501,16 +1512,6 @@ local definitions: { [string]: Character } = {
 		buki = "Ninjato",
 		kari = true,
 		initial = "大",
-		yaku = true,
-	},
-	KariIgaGo = {
-		id = "KariIgaGo",
-		displayName = "五砦頭",
-		clan = "Iga",
-		playable = false,
-		buki = "Ninjato",
-		kari = true,
-		initial = "五",
 		yaku = true,
 	},
 	KariIgaRoku = {

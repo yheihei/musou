@@ -887,6 +887,11 @@ local gyo: { { string } } = {
 		"Hnnnngh...! ...Setting a castle on fire is just awful!",
 	},
 	{
+		"Serifu.Koga3Sekishusai",
+		"よう、来たな。ここから先は、俺が相手だ！",
+		"Hey, you made it. From here on, you're up against me!",
+	},
+	{
 		"Serifu.Koga3Taimatsu",
 		"南の山が、灯で真っ赤だ…！ 伊賀の人たちが帰ってくる！",
 		"The southern mountains are glowing red with torches...! The people of Iga are coming back!",
@@ -1330,6 +1335,22 @@ local gyo: { { string } } = {
 		"Serifu.SaigoKanaOni1",
 		"フゥゥ…。私の刃、まだまだでした…。一から、打ち直します…",
 		"Hnnngh... My blade still wasn't good enough... I'll forge it anew, from scratch...",
+	},
+	-- 甲賀3 の石舟斎（#708）
+	{
+		"Serifu.TaihiSekishusai1",
+		"おっと、やるじゃないか。ここは下がるか",
+		"Whoa, not bad. Guess I'll fall back.",
+	},
+	{
+		"Serifu.TaihiSekishusai2",
+		"今のは効いた…。いったん引く！",
+		"That one hurt... I'm pulling back!",
+	},
+	{
+		"Serifu.SaigoSekishusai1",
+		"参った、俺の負けだ。みんな、後は頼む",
+		"You got me. I lose. Everyone, the rest is up to you.",
 	},
 	-- 甲賀1 のゴコウと、味方の於兎・宇迦・コンガ（#590）
 	{
