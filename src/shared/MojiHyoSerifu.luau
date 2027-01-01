@@ -803,7 +803,7 @@ local gyo: { { string } } = {
 		"日が暮れちゃった…。これ以上は進めないよ",
 		"The sun's gone down... We can't go any further.",
 	},
-	-- 甲賀3 の戦闘中と負け（#698。親 #690 の表。負けは開発の文）
+	-- 甲賀3 の戦闘中と負け（#698。親 #690 の表。負けと、#704 の Koga3Doko1・Koga3Doko2・Koga3MonAki は開発の文）
 	{
 		"Serifu.Koga3Kaishi",
 		"咲耶を操ったのは、伊賀じゃ。城を落とすぞ",
@@ -818,6 +818,21 @@ local gyo: { { string } } = {
 		"Serifu.Koga3Shinobi",
 		"門を閉じて！ ハヤテたちが戻るまで、ここは私が守るわ",
 		"Close the gates! Until Hayate and the others return, I will hold this castle.",
+	},
+	{
+		"Serifu.Koga3Doko1",
+		"ねえ、忍び込む穴って、どこー？",
+		"Hey, that hole we sneak in through... where iiis it?",
+	},
+	{
+		"Serifu.Koga3Doko2",
+		"小川をたどって。狐たちが、洞穴を見つけたわ",
+		"Follow the stream. My foxes found a cave.",
+	},
+	{
+		"Serifu.Koga3MonAki",
+		"門が開いた！ みんな、攻め込めー！",
+		"The gate's open! Everyone, chaaarge!",
 	},
 	{
 		"Serifu.Koga3Shion",

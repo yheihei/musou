@@ -2159,7 +2159,8 @@ end
 
 -- 段の効果 Hojuu（#507）。上忍の軍団 gundanId（配置の部隊 ID）の部隊を、予備兵を使わず定員まで満員に戻す（決まりは
 -- Gundan.manin）。先に戦場の兵数を帳簿へ合わせ（まだ数えていない損耗を数え）、帳簿を書いてから戦場の兵数を足す。部隊を作る時は、
--- 上忍が率いるなら将の位置に作って率いさせ、上忍が倒れていれば配置の拠点に作る（方針は配置の部隊のものを継ぐ）。
+-- 上忍が率いるなら将の位置に作って率いさせ、上忍が倒れていれば、再起先の候補の並び（配置の saikiSaki）のある軍団は再起先と
+-- 同じ拠点に、無い軍団は配置の拠点に作る（方針は配置の部隊のものを継ぐ）。
 -- 記録に残す文を返す。戻せなければ nil と理由
 function GundanService.manin(gundanId: string): (string?, string?)
 	local current = state
@@ -2203,6 +2204,11 @@ function GundanService.manin(gundanId: string): (string?, string?)
 			shubi = entry.hoshin == "Boei"
 			break
 		end
+	end
+	-- 率いる将のいない部隊は、再起先の候補の並び（配置の saikiSaki）がある軍団なら、将が戻る所と同じ拠点に作る。無ければ配置の
+	-- 拠点（遠い本陣に作ると、段が進むほど戦いに間に合わない。#704）
+	if not jonin and gundan.saikiSaki then
+		kyoten = Gundan.saikisakiOf(kouhoOf(gundan.gun), gundan.gun, gundan.saikiSaki) or kyoten
 	end
 	local position = if jonin
 		then { x = jonin.position.x, z = jonin.position.z }

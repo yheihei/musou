@@ -89,6 +89,31 @@ test(
 	end
 )
 
+test(
+	"火をつける段は、守る将（joninList）のうち倒していない将だけを、味方の隊が向かう将に返す",
+	function()
+		Dankai.definitions.TameshiHi = {
+			dan = {
+				{
+					id = "Hi",
+					mokuhyo = "X",
+					joken = { shurui = "HiTsuke", hiList = { "A" }, joninList = { "Ko", "Otsu" } },
+				},
+				{ id = "Ato", mokuhyo = "Y", joken = { shurui = "HiTsuke", hiList = { "B" } } },
+			},
+			shori = "Dasshutsu",
+		}
+		local state = Dankai.new("TameshiHi") :: Dankai.State
+		Dankai.okiru(state, "Ko")
+		expect(Dankai.nokoriJoninOf(state)).toEqual({ "Otsu" })
+		-- 火は将を残していてもつく
+		Dankai.hiTsuita(state, "A")
+		expect(Dankai.susumu(state, false).sunda).toEqual({ "Hi" })
+		expect(Dankai.nokoriJoninOf(state)).toEqual({})
+		Dankai.definitions.TameshiHi = nil :: any
+	end
+)
+
 test("段の効果 Seiatsu の遅れ（okure）は、0 以上の数だけを受け付ける", function()
 	local function mondaiOf(okure: number?): number
 		Dankai.definitions.TameshiOkure = {

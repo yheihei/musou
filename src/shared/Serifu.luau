@@ -116,8 +116,8 @@ local definitions: { [string]: string } = {
 	-- 甲賀2「岩爺の追撃」の段の目標（#656 の本文の文。船待ちの 3 段と関の 3 段は #678）。関の将は名乗らない（表示は「？？？」）ので、
 	-- 名を出さない
 	DankaiKoga3SotoJin = "城の外の陣を落とせ！",
-	DankaiKoga3Shinobi = "忍び込んで、三つの門を開けろ！",
-	DankaiKoga3Sannomaru = "三つの砦を落とせ！",
+	DankaiKoga3Shinobi = "洞穴から忍び込んで、門を開けろ！",
+	DankaiKoga3Sannomaru = "砦を攻め落とせ！",
 	DankaiKoga3Kakei = "城に火をかけろ！",
 	DankaiKoga3Ninomaru = "奥の門を開け！",
 	DankaiKoga3Honmaru = "本丸へ攻め込め！",
@@ -196,10 +196,13 @@ local definitions: { [string]: string } = {
 	Koga2Jikan = "日が暮れちゃった…。これ以上は進めないよ",
 	-- 甲賀3「望まぬ進軍」の台詞（#698。親 #690 の表の文のまま。変えるときは親の表と一緒に直す）。出し方は SenkyoSerifu.luau の
 	-- Koga3 と、段の効果 Serifu（Dankai.luau の Koga3 の 5 段）。金鬼が倒れた時の一言は下の TaihiKanaOni1。岩爺は操られているので、
-	-- やさしい言葉を言わない（#671 の keep）
+	-- やさしい言葉を言わない（#671 の keep）。Koga3Doko1・Koga3Doko2・Koga3MonAki は #704 で足した文
 	Koga3Kaishi = "咲耶を操ったのは、伊賀じゃ。城を落とすぞ",
 	Koga3SotoJin = "守りが少ない！ このまま行っちゃおう！",
 	Koga3Shinobi = "門を閉じて！ ハヤテたちが戻るまで、ここは私が守るわ",
+	Koga3Doko1 = "ねえ、忍び込む穴って、どこー？",
+	Koga3Doko2 = "小川をたどって。狐たちが、洞穴を見つけたわ",
+	Koga3MonAki = "門が開いた！ みんな、攻め込めー！",
 	Koga3Shion = "こ、来ないでください…！ 令さまのところへは、行かせません…！",
 	Koga3Yui = "甲賀の人たちが、どうして…！ この先へは行かせないよ！",
 	Koga3Anne = "お団子あげるから、帰って！ …だめ？ じゃあ、本気だよ！",
@@ -766,6 +769,9 @@ local monogatariIds: { [string]: true } = {
 	Koga3Kaishi = true,
 	Koga3SotoJin = true,
 	Koga3Shinobi = true,
+	Koga3Doko1 = true,
+	Koga3Doko2 = true,
+	Koga3MonAki = true,
 	Koga3Shion = true,
 	Koga3Yui = true,
 	Koga3Anne = true,

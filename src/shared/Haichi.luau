@@ -95,6 +95,13 @@ export type Butai = {
 	-- ある拠点にだけ書ける。書くと、その拠点が攻める先になっても、門が閉じている間は（ほかの道でたどれても）攻めず、並びの中の
 	-- 一番先の自分の軍の拠点で待つ（Hoshin.luau の sensenOf の sensenTojita）。部隊を失った上忍も同じ。省くと今までどおり
 	sensenMon: { [string]: string }?,
+	-- 待たずに攻める部隊か（#704 の本人の依頼 2027-01-01「味方が待ってたりするのでもうちょい攻撃的に」「とびら一個開いたらみんな
+	-- そこから攻め込んで」）。書くと、戦線の攻める先へたどれない間、味方の拠点で待つ代わりに、並びに無い拠点も入れて、道のりが
+	-- 一番近い相手の拠点を攻める（ほかの門が 1 つ開けばそこから入り、自分の拠点を落とし終えたら残りへ加勢する）。たどれる相手の
+	-- 拠点が 1 つも無い間だけ、今までどおり待つ。向かう間は、交戦していなければ率いる上忍の歩く速さで進む（HoshinService の
+	-- hashiruAteru）。部隊を失った上忍も同じ拠点を攻める。戦線（sensen）のある部隊にだけ書け、待つための sensenMon とは両方
+	-- 書けない。省くと今までどおり
+	matanai: boolean?,
 	-- 壊しに行く攻城兵器の ID（#244 の PM判断 2026-12-03 17:10。Heiki.luau のそのステージの表）。攻略の部隊だけに書ける。書くと、
 	-- その兵器が出て守られている間は、ほかの判断（孤立・撤退・戦線・攻略）より先に、兵器の場所へまっすぐ向かう（Hoshin.luau の
 	-- 「兵器」）。兵器が出ていない間（出る前・働いた後・壊されて出し直しを待つ間）は、今までどおりの判断。兵器を壊せるのは、
@@ -274,7 +281,8 @@ export type MonIchi = {
 	tate: boolean?, -- 東西に抜ける門か。省くと南北に抜ける
 	kabeHani: Mon.KabeHani?, -- 壁の範囲 { hajime, owari }。省くと区画の端から端まで
 	tojiTomeru: { Gun.Gun }?,
-	-- 見た目の種類（#371。Mon.MITAME）。省くと門扉（Config.luau の Mon 節の Monpi の Kitei）。門扉にしない門は "Ita"
+	-- 見た目の種類（#371。Mon.MITAME）。省くと門扉（Config.luau の Mon 節の Monpi の Kitei）。門扉にしない門は "Ita"、
+	-- 開くと消える岩は "Iwa"（#704）
 	mitame: string?,
 	zai: string?, -- 門扉の縦材。省くと従来の扉板（Config.Mon.Monpi.Zai）
 	akuKyoten: string?, -- 味方軍の物になったら、この門が開く拠点（#691）。省くと拠点では開かない
@@ -1109,6 +1117,9 @@ local definitions: { [string]: Haichi } = {
 			{ kyotenA = "KogaJin", kyotenB = "NishiBayashi" },
 			{ kyotenA = "KogaJin", kyotenB = "MaeJin" },
 			{ kyotenA = "KogaJin", kyotenB = "HigashiNo" },
+			-- 外の陣どうしの横の道（#704）。隊が、開いた門へ本陣まで戻らずに回る
+			{ kyotenA = "NishiBayashi", kyotenB = "MaeJin" },
+			{ kyotenA = "MaeJin", kyotenB = "HigashiNo" },
 			{ kyotenA = "NishiBayashi", kyotenB = "NishiBan" },
 			{ kyotenA = "MaeJin", kyotenB = "Toride1" },
 			{ kyotenA = "HigashiNo", kyotenB = "HigashiBan" },
@@ -1127,7 +1138,8 @@ local definitions: { [string]: Haichi } = {
 		},
 		butai = {
 			{ id = "MikataHonjin", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "KogaJin" },
-			-- 味方の 3 隊。門が開くまでは、自分の戦線の門の外で待つ（sensenMon。無いと、先に開いたほかの門へ本陣から回り込む）
+			-- 味方の 3 隊。待たずに攻める（matanai。#704）: 三つの門のどれか 1 つが開けば、3 隊ともそこから城へ入る。自分の戦線の
+			-- 拠点を落とし終えたら、残りの拠点へ加勢する。倒れた将は、落とした拠点のうち一番奥から戻る
 			{
 				id = "MikataOto",
 				gun = "Mikatagun",
@@ -1135,7 +1147,8 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Koryaku",
 				kyoten = "KogaJin",
 				sensen = { "HigashiNo", "HigashiBan", "Toride4", "Toride5", "Toride6", "Toride7" },
-				sensenMon = { HigashiBan = "HigashiMon" },
+				matanai = true,
+				saikiSaki = { "Toride5", "Toride4", "HigashiBan", "HigashiNo" },
 			},
 			{
 				id = "MikataUka",
@@ -1144,7 +1157,8 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Koryaku",
 				kyoten = "KogaJin",
 				sensen = { "NishiBayashi", "NishiBan", "Toride3", "Toride8", "Toride7" },
-				sensenMon = { NishiBan = "NishiMon" },
+				matanai = true,
+				saikiSaki = { "Toride8", "Toride3", "NishiBan", "NishiBayashi" },
 			},
 			{
 				id = "MikataKonga",
@@ -1153,7 +1167,8 @@ local definitions: { [string]: Haichi } = {
 				hoshin = "Koryaku",
 				kyoten = "KogaJin",
 				sensen = { "MaeJin", "Toride1", "NakaToride" },
-				sensenMon = { Toride1 = "IchiMon" },
+				matanai = true,
+				saikiSaki = { "NakaToride", "Toride1", "MaeJin" },
 			},
 			-- 城の外の陣 3 つ。守りは薄い。倒れた将は、番所を飛ばして 3 つの砦へ戻る（番所に戻すと、1 人で落とす段 2 が重くなる）
 			{
@@ -1464,6 +1479,8 @@ local definitions: { [string]: Haichi } = {
 				{ kyotenA = "KogaJin", kyotenB = "NishiBayashi", keiyuten = {} },
 				{ kyotenA = "KogaJin", kyotenB = "MaeJin", keiyuten = {} },
 				{ kyotenA = "KogaJin", kyotenB = "HigashiNo", keiyuten = {} },
+				{ kyotenA = "NishiBayashi", kyotenB = "MaeJin", keiyuten = {} },
+				{ kyotenA = "MaeJin", kyotenB = "HigashiNo", keiyuten = {} },
 				{ kyotenA = "NishiBayashi", kyotenB = "NishiBan", keiyuten = { { x = -230, z = 468 } } },
 				{ kyotenA = "MaeJin", kyotenB = "Toride1", keiyuten = {} },
 				{ kyotenA = "HigashiNo", kyotenB = "HigashiBan", keiyuten = { { x = 230, z = 468 } } },
@@ -1515,6 +1532,7 @@ local definitions: { [string]: Haichi } = {
 					kyotenB = "NishiBan",
 					aki = false,
 					playerDake = true,
+					mitame = "Iwa",
 				},
 				-- 三つの門（内側の拠点を落とした所から 1 つずつ開く。#691）
 				{
@@ -3871,6 +3889,12 @@ function Haichi.validate(haichi: Haichi, stage: Stages.Stage): { string }
 					table.insert(problems, `部隊 {butai.id} の sensenMon の拠点 {monKyoten} の門が空`)
 				end
 			end
+		end
+		if butai.matanai and (not sensen or sensenMon) then
+			table.insert(
+				problems,
+				`部隊 {butai.id} の matanai は、戦線（sensen）があって sensenMon の無い部隊にしか書けない`
+			)
 		end
 		local heiki = butai.heiki
 		if heiki then

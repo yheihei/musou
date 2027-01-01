@@ -88,7 +88,8 @@ Koga3Chikei.OBI_HASHI = 40
 local function ten(x: number, z: number): { x: number, z: number, takasa: number }
 	return { x = x, z = z, takasa = Koga3Chikei.HEIYA }
 end
--- つながり（配置の構成の写し。水路は、拠点のつながりではないので書かない）
+-- つながり（配置の構成の写し。水路は、拠点のつながりではないので書かない。外の陣どうしの横の道 2 本は、もとから平らな野の上を通るだけ
+-- なので、地形の側には書かない。#704）
 Koga3Chikei.TSUNAGARI = {
 	{ a = "KogaJin", b = "NishiBayashi" },
 	{ a = "KogaJin", b = "MaeJin" },

@@ -6,8 +6,9 @@
 -- - 建物・隅櫓・天守の場所と向きは、伊賀2 の城と同じ。伊賀2 で燃えている建物も、ここでは焼けていない。火が回るのは
 --   ShiroEnjo.luau の Koga3 の行（火をつけた所と、段の番）
 -- - 門の線は、z 440・0・-200 の 3 本。伊賀2 では開かない門だった z 0 の西（x -120）も、ここでは開く門（八の砦へ）
--- - 水路（SUIRO）: z 440 の線の x -115 に、石の水門がある。中から浅い水が流れ出て、外の小川（Koga3Chikei の SAWA）へ続く。両脇の
---   篝火と葦で、外から口と分かる。まぐさの下は 16.5 で、目の高さ（10 前後）の普段のカメラが入る
+-- - 水路（SUIRO・IWA）: z 440 の線の x -115 に、塀をまたぐ岩山があり、その洞穴から浅い水が流れ出て、外の小川（Koga3Chikei の SAWA）へ
+--   続く。手前の篝火 2 つと葦で、外から口と分かる。洞穴は幅 14・天井の下 16 より上で、目の高さ（10 前後）の普段のカメラが入る。天井の
+--   ある奥行きは、通り抜ける間に体が長く隠れないよう 18 まで
 -- - 北の塀（KITA_HEI）: 伊賀2 では延長の野へ出る門の線。ここでは塀だけで、門は無い
 -- - 高さはどれも地面から。Koga3Jin が、地形の高さ（Koga3Chikei の HEIYA）を足す
 
@@ -89,14 +90,95 @@ Koga3Shiro.MATSU = {
 	{ -204.2, -46.6, 32.3 },
 } :: { { number } }
 
--- 水路。moku は奥の水の湧く所の z、soto は外の小川へ落ちる所の z、haba は水の幅、ue は水の面の高さ、magusa はまぐさの下の端
-Koga3Shiro.SUIRO = { mon = "SuiroMon", oku = 398, soto = 492, haba = 10, ue = 0.3, magusa = 16.5 }
+-- 水路。oku は奥の水の湧く所の z、soto は外の小川へ落ちる所の z、haba は水の幅、ue は水の面の高さ
+Koga3Shiro.SUIRO = { mon = "SuiroMon", oku = 398, soto = 492, haba = 10, ue = 0.3 }
+
+-- 洞穴の岩山。欄は、名前、口の真ん中からの位置 u（東）、下の端の高さ、v（南）、大きさ（u・高さ・v）、色（IWA_IRO）、yaw・pitch・roll、
+-- 形（省くと箱。Wedge は高い端が、yaw 0 で南、90 で東を向く斜面）
+-- - Dai は、出撃の時に見えない当たりが付く台（TSUKEKAE）。左右それぞれ 1 つの四角の箱にまとまるので、回さず、口の側の面を 8 より外に
+--   置く。ほかの岩は見た目だけ
+-- - 口（左右 7 の内）の上の物は、下の端を 16 より上にする。Oku は、サーバーが置く門の壁の端（左右 7 の面）を暗く覆うため、0.05 だけ内へ出す
+-- - 閉じている間に口をふさぐ岩は、門の見た目の種類 Iwa（Mon.MITAME）で MonService が置く
+Koga3Shiro.IWA = {
+	{ "Dai", -17.5, -1, 0, 18, 12, 26, "Naka" },
+	{ "Dai", -18.5, -1, 17, 12, 2.6, 10, "Naka" },
+	{ "Dai", 17.5, -1, 0, 18, 10, 26, "Naka" },
+	{ "Dai", 18, -1, 15.5, 12, 2, 8, "Naka" },
+	-- 西の岩（高い側）と、塀へ下る尾根・手前の斜面
+	{ "Iwa", -18, -1, 5, 17, 19, 15, "Naka", 13, -9, -6 },
+	{ "Iwa", -20, 11, -1, 18, 17, 17, "Usui", -13, -4, 9 },
+	{ "Iwa", -11.5, 17, 1, 12, 15, 12, "Naka", 17, -6, -9 },
+	{ "Iwa", -16, 25, -1, 12, 9, 11, "Usui", 31, -8, 14 },
+	{ "Iwa", -17.6, -1.5, -10.5, 15, 19.5, 9, "Naka", -12, 8, 5 },
+	{ "Iwa", -13, -1, 20, 6, 6, 6, "Koi", 33, -6, 8 },
+	{ "Iwa", -24.5, -1, 11, 7, 12, 8, "Koi", 38, -8, 7 },
+	{ "Iwa", -30, -1, 0, 13, 21, 13, "Koi", 84, 0, 0, "Wedge" },
+	{ "Iwa", -19, -1, 18, 14, 14, 13, "Usui", 168, 0, 4, "Wedge" },
+	-- 東の岩と、塀へ下る尾根・手前の斜面
+	{ "Iwa", 18, -2.5, 4, 17, 17.5, 15, "Naka", -12, -8, 8 },
+	{ "Iwa", 18.5, 10, -1, 17, 15, 16, "Koi", 12, -3, -10 },
+	{ "Iwa", 12, 18, 0, 13, 11, 12, "Usui", -19, -7, 10 },
+	{ "Iwa", 17.8, -2, -10.5, 15, 16, 9, "Usui", 13, 9, -7 },
+	{ "Iwa", 12.5, -1, 18, 5, 5, 6, "Usui", -28, -8, -6 },
+	{ "Iwa", 29.5, -1, 0, 13, 17, 13, "Naka", -96, 0, 0, "Wedge" },
+	{ "Iwa", 18.5, -1, 16, 13, 11, 11, "Usui", -166, 0, -5, "Wedge" },
+	-- 口の縁と、上にかぶさる岩
+	{ "Iwa", -11.6, -1, 3.8, 7, 21, 6, "Usui", 3, 0, -5 },
+	{ "Iwa", 12.6, -1, 3.6, 7, 22, 6, "Koi", -3, 0, 11 },
+	{ "Iwa", 1, 19, 2.2, 19, 9, 8, "Naka", -4, 6, 6 },
+	{ "Iwa", 1, 25, -0.3, 17, 7, 11, "Usui", 12, -5, -7 },
+	{ "Iwa", -4.6, 17.5, 4, 7, 6, 4.6, "Koi", 12, 0, 22 },
+	{ "Iwa", 5.4, 18.6, 4.2, 4, 5, 3.6, "Naka", 30, 0, 32 },
+	{ "Iwa", 0, 16.7, -6.6, 21, 11, 8.2, "Usui", 0, 0, -1.5 },
+	-- 口の上の角を丸くする岩（南と北。歩く人の頭より上。下の端は地面から 10 より上にする）
+	{ "Iwa", -6.9, 11.6, 4.4, 5, 7, 3.4, "Koi", 6, 0, -38 },
+	{ "Iwa", 7, 12.6, 4.2, 4.4, 6.6, 3.2, "Naka", -8, 0, 42 },
+	{ "Iwa", -7.2, 12.4, -8.9, 4.6, 6.4, 3, "Naka", -5, 0, -42 },
+	{ "Iwa", 7.4, 11.8, -8.8, 5, 6.6, 3.2, "Koi", 7, 0, 36 },
+	-- 口の中の、暗い壁と天井
+	{ "Oku", -8.45, -0.2, -3.5, 3, 17, 13.8, "Yami" },
+	{ "Oku", 8.45, -0.2, -3.5, 3, 17, 13.8, "Yami" },
+	{ "OkuUe", 0, 16.5, -3.5, 17, 5, 13.8, "Yami" },
+	-- 苔とやぶ
+	{ "Koke", -17, 32.8, -1, 10, 1.6, 9, "Koke", 31, -8, 14 },
+	{ "Koke", 2, 31.2, 0, 13, 1.4, 9, "Koke", 12, -5, -7 },
+	{ "Koke", 20, 24.4, 0, 9, 1.4, 11, "Koke", 12, -3, -10 },
+	{ "Yabu", -8, 31, 3, 5, 3.6, 4, "Yabu", 40, 10, 12 },
+	{ "Yabu", 11.5, 28, 4, 4.6, 3.2, 4, "Yabu", -25, 8, -12 },
+	{ "Yabu", -25, 17.4, 6, 4.6, 3.4, 4.4, "Yabu", 20, 6, 14 },
+	-- 垂れる蔦
+	{ "Tsuta", -9.6, 7.5, 7.3, 1.1, 15.5, 0.3, "Tsuta", 6, 0, -2 },
+	{ "Tsuta", -7.8, 13, 7.1, 0.6, 12, 0.3, "Tsuta", -8, 0, 1 },
+	{ "Tsuta", -3.4, 16.3, 6.6, 1.2, 6.5, 0.3, "Tsuta", 6, 0, -1 },
+	{ "Tsuta", 1.4, 18, 6.6, 0.6, 8, 0.3, "Tsuta", -6, 0, 2 },
+	{ "Tsuta", 4.2, 16.4, 6.6, 0.9, 7, 0.3, "Tsuta", 8, 0, -1 },
+	{ "Tsuta", 9, 11, 7, 1.2, 12.5, 0.3, "Tsuta", -6, 0, 2 },
+	{ "Tsuta", 14, 14, 8.1, 0.7, 9, 0.3, "Tsuta", 4, -3, -2 },
+	{ "Tsuta", -15.5, 17, 8.9, 0.8, 11, 0.3, "Tsuta", -4, -5, 2 },
+	{ "Tsuta", -5.5, 16.3, -10.7, 0.9, 11, 0.3, "Tsuta", 4, 0, 1 },
+	{ "Tsuta", 6, 16.3, -10.7, 0.7, 8, 0.3, "Tsuta", -4, 0, -2 },
+	-- 口の前に転がる岩
+	{ "Koishi", -10.6, -0.4, 29, 2.6, 2, 2.2, "Naka", 25, 8, 6 },
+	{ "Koishi", 10.8, -0.5, 25, 3, 2.4, 2.6, "Koi", -35, -8, 10 },
+	{ "Koishi", 16, -0.4, 27.5, 2, 1.6, 2, "Usui", 15, 12, 0 },
+} :: { { any } }
 
 -- 城の旗の色（伊賀の紺。陣の布 Iga4Jin の Iga と同じ）
 local HATA_IGA = { 36, 40, 60 }
 local MIZU = { 52, 88, 96 }
 local AWA = { 176, 196, 198 }
-local KOKE = { 66, 82, 52 }
+-- 洞穴の岩山の色（岩の明るさ 3 つ、口の中の暗がり、草 3 つ）
+local IWA_IRO: { [string]: { number } } = {
+	Usui = { 112, 108, 98 },
+	Naka = { 92, 89, 82 },
+	Koi = { 74, 72, 68 },
+	Yami = { 20, 19, 20 },
+	Koke = { 78, 96, 58 },
+	Yabu = { 64, 84, 46 },
+	Tsuta = { 58, 78, 42 },
+}
+-- 草の質感にする色（ほかは岩の質感）
+local KUSA: { [string]: boolean } = { Koke = true, Yabu = true, Tsuta = true }
 local ASHI = { { 118, 112, 62 }, { 96, 104, 54 }, { 134, 118, 70 } }
 
 -- 建物の、地面に立つ部品の名前の付け替え（Config の Shogai の Tatemono の城の行。当たりを置く部品だけが、この名前になる）
@@ -112,6 +194,7 @@ local TSUKEKAE: { [string]: { [string]: string } } = {
 	Nagaya = { Ishizue = "ShiroDai" },
 	Tenshu = { Ishigaki = "ShiroDai" },
 	Matsu = { Miki = "ShiroMiki" },
+	SuiroSuiroMon = { Dai = "ShiroDai" },
 }
 -- まとまりの名前から、末尾の番号や門の名前を除いた種類
 local function shuruiOf(group: string): string?
@@ -123,24 +206,18 @@ local function shuruiOf(group: string): string?
 	return nil
 end
 
--- 水路の口（石の水門）と、浅い水
+-- 水路の口（岩山の洞穴）と、浅い水
 local function suiro(k: Kumi, mon: any)
 	local s = Koga3Shiro.SUIRO
 	local ishi, ishiKoi = D.IRO.ISHI, D.IRO.ISHI_KOI
 	local w = D.wakuOf(k, `Suiro{mon.id}`, mon.x, mon.z, 0)
-	D.monSode(w, mon.haba / 2)
-	-- まぐさの石と、その上の壁。壁の屋根は、両脇の塀の屋根とつながる高さ
-	local haba = mon.haba + 15.5
-	D.hako(w, "Magusa", 0, s.magusa, 0, haba, 3, 12, ishiKoi, "Cobblestone")
-	D.hako(w, "MagusaUe", 0, s.magusa + 3, 0, haba, 3.1, 7.6, ishi, "Slate")
-	D.yane(w, "Yane", 0, 22.6, 0, mon.haba + 29, 10.4, 4, 0, D.IRO.KAWARA, "Slate")
-	-- 引き上げた格子の先（まぐさの下に覗く）
-	for index = 0, 4 do
-		D.hako(w, "Koushi", -5.6 + 2.8 * index, s.magusa - 1.5, 0, 0.5, 1.6, 0.5, D.IRO.TETSU, "Metal")
-	end
-	-- 石の脇の、水の跡の苔
-	for _, muki in { -1, 1 } do
-		D.hako(w, "Koke", muki * (mon.haba / 2 + 0.95), 0, 0, 0.3, 2.2, 13.2, KOKE, "Slate")
+	for _, i in Koga3Shiro.IWA do
+		D.hako(w, i[1], i[2], i[3], i[4], i[5], i[6], i[7], IWA_IRO[i[8]], if KUSA[i[8]] then "Grass" else "Slate", {
+			yaw = i[9],
+			pitch = i[10],
+			roll = i[11],
+			shape = i[12],
+		})
 	end
 	-- 水。奥の湧く所から外の小川まで、口をまたぐ 1 枚の板
 	local nagasa = s.soto - s.oku
@@ -170,9 +247,9 @@ local function suiro(k: Kumi, mon: any)
 		"SmoothPlastic",
 		{ transparency = 0.3 }
 	)
-	-- 岸の石。口の中（壁の厚みの前後 8）は、石の台が岸になるので置かない
+	-- 岸の石。扉の回る所（口の線の 3 南から 8 北まで）には置かない
 	for _, muki in { -1, 1 } do
-		for _, kukan in { { s.oku - mon.z, -8 }, { 8, s.soto - mon.z - 3 } } do
+		for _, kukan in { { s.oku - mon.z, -8 }, { 3, s.soto - mon.z - 3 } } do
 			local kazu = math.floor((kukan[2] - kukan[1]) / 6 + 0.5)
 			local aida = (kukan[2] - kukan[1]) / kazu
 			for index = 1, kazu do
@@ -195,10 +272,10 @@ local function suiro(k: Kumi, mon: any)
 	end
 	-- 奥の石組みの升（水が湧く所）
 	D.hako(w, "Masu", 0, -0.3, s.oku - mon.z - 1, s.haba + 3.4, 1.9, 2, ishiKoi, "Cobblestone")
-	-- 口の両脇の篝火と、外の葦
+	-- 岩山の手前の篝火と、外の葦
 	for _, muki in { -1, 1 } do
 		D.kagaribi(
-			D.wakuOf(k, `SuiroAkari{if muki < 0 then "Nishi" else "Higashi"}`, mon.x + muki * 14, mon.z + 15, 0),
+			D.wakuOf(k, `SuiroAkari{if muki < 0 then "Nishi" else "Higashi"}`, mon.x + muki * 13, mon.z + 33, 0),
 			"Suiro"
 		)
 	end

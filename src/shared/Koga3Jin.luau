@@ -16,7 +16,7 @@ local Koga3Shiro = require("./Koga3Shiro")
 
 local Koga3Jin = {}
 
-Koga3Jin.VERSION = "2026-12-31.1"
+Koga3Jin.VERSION = "2027-01-01.1"
 Koga3Jin.STAGE = "Koga3"
 Koga3Jin.FOLDER = "Jin"
 Koga3Jin.MARK = "Koga3Jin"

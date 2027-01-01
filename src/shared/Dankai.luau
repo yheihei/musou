@@ -204,6 +204,8 @@ export type Joken = {
 	-- JoninZenin: 全員を撃破する上忍のキャラクター ID（1人以上）
 	-- JoninDareka: 誰か 1 人を撃破すれば済む上忍のキャラクター ID（1人以上）
 	-- Taeru: 全員を撃破したら、秒を待たずに済む上忍のキャラクター ID（この段で出る将。省くと秒だけで済む）
+	-- HiTsuke: 火をつける所を守る上忍のキャラクター ID（#704）。段の済み方には使わず、味方の戦線の部隊が向かう将になる
+	-- （nokoriJoninOf）。省くと、味方の部隊は火をつける所へ向かわない
 	joninList: { string }?,
 	-- Taeru: joninList と一緒に書く。この中の 1 人でも戦場に立っている間は、joninList を倒し切っても済まない（前の段から残る将）
 	nokoriList: { string }?,
@@ -928,24 +930,30 @@ local definitions: { [string]: Teigi } = {
 				koka = {
 					{ shurui = "MonAkeru", mon = "SuiroMon" },
 					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "MaeJin" },
+					{ shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } },
 				},
 			},
-			-- 2 忍び込み: 水路から入って番所 2 つと一の砦を落とす。門は、落とした所から 1 つずつ開く（配置の門の欄 akuKyoten）
+			-- 2 忍び込み: 洞穴（水路の口）から入って、番所 2 つと一の砦のどれか 1 つを落とす。落とした所の門が開き（配置の門の欄 akuKyoten）、
+			-- 外の 3 隊が満員で、そこから城へ攻め込む（配置の部隊の欄 matanai。本人 2027-01-01「とびら一個開いたらみんなそこから攻め込んで」。
+			-- #704）。岩爺は前の陣に残る（一の門がまだ閉じていることがある）
 			{
 				id = "Shinobi",
 				mokuhyo = "DankaiKoga3Shinobi",
 				serifuSaki = true,
-				joken = { shurui = "Seiatsu", kyotenList = { "NishiBan", "Toride1", "HigashiBan" } },
-				koka = { { shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "Toride1" } },
+				joken = { shurui = "Seiatsu", kyotenList = { "NishiBan", "Toride1", "HigashiBan" }, kazu = 1 },
+				koka = { { shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } } },
 			},
-			-- 3 三の丸: 三・中・四の砦を落とす → 岩爺が中の砦へ（ここから動かない）。火をつける所 3 つに、伊賀の隊が出る
+			-- 3 三の丸: 一・三・中・四の砦を落とす → 岩爺が、一の門を通って中の砦へ（ここから動かない。一の砦が落ちているので、一の門は
+			-- 開いている）。火をつける所 3 つに、伊賀の隊が出る
 			{
 				id = "Sannomaru",
 				mokuhyo = "DankaiKoga3Sannomaru",
-				joken = { shurui = "Seiatsu", kyotenList = { "Toride3", "NakaToride", "Toride4" } },
+				serifuSaki = true,
+				joken = { shurui = "Seiatsu", kyotenList = { "Toride1", "Toride3", "NakaToride", "Toride4" } },
 				koka = {
 					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "NakaToride" },
 					{ shurui = "Shutsugen", butai = { "TekiHi1", "TekiHi2", "TekiHi3" } },
+					{ shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } },
 				},
 			},
 			-- 4 火計: 3 か所に火をつける（#702）→ 奥への門 2 つが開き、金鬼が中の砦へ攻めてくる。コンガは中の砦に残って
@@ -954,12 +962,19 @@ local definitions: { [string]: Teigi } = {
 				id = "Kakei",
 				mokuhyo = "DankaiKoga3Kakei",
 				serifuSaki = true,
-				joken = { shurui = "HiTsuke", hiList = { "HiNishi", "HiNaka", "HiHigashi" } },
+				-- 味方の 3 隊は、砦で待たずに、火をつける所を守る 3 隊へ向かう（joninList）。番所が敵のまま残っていれば、先に番所を
+				-- 落としてから向かう隊がある（Haichi.luau の matanai）
+				joken = {
+					shurui = "HiTsuke",
+					hiList = { "HiNishi", "HiNaka", "HiHigashi" },
+					joninList = { "KariIgaHi1", "KariIgaHi2", "KariIgaHi3" },
+				},
 				koka = {
 					{ shurui = "MonAkeru", mon = "HachiMon" },
 					{ shurui = "MonAkeru", mon = "NiMon" },
 					{ shurui = "Ugokidasu", butai = { "TekiKanaOni" } },
-					{ shurui = "TaiIdo", butai = { "MikataKonga" }, kyoten = "NakaToride" },
+					{ shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } },
+					{ shurui = "TaiIdo", butai = { "MikataKonga" }, kyoten = "NakaToride", hashiru = true },
 				},
 			},
 			-- 5 二の丸: 八の砦か五の砦を落とす → 抜け道の門と三の門が開く。コンガとハヤテの台詞のあと、外の陣が 西 → 東 → 前 の順に伊賀へ
@@ -972,7 +987,8 @@ local definitions: { [string]: Teigi } = {
 				koka = {
 					{ shurui = "MonAkeru", mon = "NukeMon" },
 					{ shurui = "MonAkeru", mon = "SanMon" },
-					{ shurui = "TaiIdo", butai = { "MikataOto", "MikataUka" }, kyoten = "Toride7" },
+					{ shurui = "Hojuu", butai = { "MikataOto", "MikataUka", "MikataKonga" } },
+					{ shurui = "TaiIdo", butai = { "MikataOto", "MikataUka" }, kyoten = "Toride7", hashiru = true },
 					-- コンガの行（SenkyoSerifu.luau の Koga3Taimatsu）の直後に続ける。ハヤテは戦場にいないので、声だけの行
 					{
 						shurui = "Serifu",
@@ -2932,14 +2948,23 @@ function Dankai.nokoriTaiFugoOf(value: unknown): string?
 end
 
 -- 今の番の段の条件のうち、まだ撃破していない上忍のキャラクター ID（上忍の撃破の条件 JoninGekiha・JoninZenin・JoninDareka の
--- 対象と、制圧の条件 Seiatsu の将の欄 jonin。表の順）。ほかの条件の段と全部済んだ後は空。戦線の部隊が段の目標の将へ向かうのに
--- 使う（#274）
+-- 対象と、制圧の条件 Seiatsu の将の欄 jonin と、火をつける条件 HiTsuke の守る将の欄 joninList。表の順）。ほかの条件の段と全部
+-- 済んだ後は空。戦線の部隊が段の目標の将へ向かうのに使う（#274・#704）
 function Dankai.nokoriJoninOf(state: State): { string }
 	local dan = Dankai.imaOf(state)
 	local shurui = if dan then dan.joken.shurui else nil
 	if dan and shurui == "Seiatsu" then
 		local id = dan.joken.jonin
 		return if id and not state.gekiha[id] then { id } else {}
+	end
+	if dan and shurui == "HiTsuke" then
+		local mamori: { string } = {}
+		for _, id in dan.joken.joninList or {} do
+			if not state.gekiha[id] then
+				table.insert(mamori, id)
+			end
+		end
+		return mamori
 	end
 	if shurui ~= "JoninGekiha" and shurui ~= "JoninZenin" and shurui ~= "JoninDareka" then
 		return {}
@@ -3636,6 +3661,14 @@ function Dankai.check(
 					end
 					hiIds[id] = true
 					hiTsukau[id] = true
+				end
+				for _, id in joken.joninList or {} do
+					if not jonin[id] then
+						table.insert(
+							problems,
+							`{stageId} の段 {dan.id} の火をつける所を守る将 {id} が配置の部隊の上忍に無い`
+						)
+					end
 				end
 			elseif joken.shurui == "Taeru" then
 				-- 耐える段（#405）: 将は配置の部隊の上忍、秒は 0 より大きい数。制限時間とは両方書かない（秒が済む条件）

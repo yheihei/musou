@@ -313,6 +313,9 @@ export type Butai = {
 	-- 戦線の並びの拠点のうち、門が閉じているので今は攻める先にしない拠点（配置の sensenMon の門が閉じている拠点。#268）。
 	-- 攻める先がこの表にあれば、たどれても攻めず、並びの中の待つ拠点で待つ。省くと今までどおり
 	sensenTojita: { [string]: boolean }?,
+	-- 待たずに攻める部隊か（配置の matanai。#704）。true なら、戦線の攻める先へたどれない間、待つ拠点へ下がる前に、並びに無い
+	-- 拠点も入れて、道のりが一番近い相手の拠点を攻める（decide）。省くと今までどおり
+	matanai: boolean?,
 	-- 壊しに行く攻城兵器の場所（攻略の部隊だけ。配置の heiki の兵器が出て守られている間だけ渡す。#244）。渡さない間は nil で、
 	-- 今までどおりの選び方
 	heiki: Point?,
@@ -478,6 +481,7 @@ export type TankiHoshin = {
 	tokko: boolean?,
 	sensen: { string }?,
 	sensenTojita: { [string]: boolean }?,
+	matanai: boolean?,
 	mochiba: Point?,
 	mochibaKyoten: string?,
 	-- 道に沿って進む部隊の、道の上とみなす離れの上限（Butai の michizoi。#682）
@@ -506,6 +510,16 @@ export type RidatsuAite = {
 export type Ridatsu = {
 	hanareru: boolean,
 	aite: { [string]: boolean },
+}
+
+-- 待たずに攻める部隊の、途中の交戦の切り上げ（kiriageOf の結果。#704）。saki は行き先の拠点 ID（将の部隊へ向かう間は、その部隊
+-- ID）、hanareru は今の交戦から離れるか、aite は行き先が替わるまで離れたままにする相手の部隊 ID、kaishi は出撃メンバーが遠くにいる
+-- まま、行き先の外の相手と組み始めた時刻（組んでいなければ nil）
+export type Kiriage = {
+	saki: string,
+	hanareru: boolean,
+	aite: { [string]: boolean },
+	kaishi: number?,
 }
 
 -- 護衛する部隊から見た相手の軍の部隊（goeiOf。#346）。kosen は今その部隊と交戦しているか
@@ -1871,7 +1885,9 @@ function Hoshin.shoMokuhyoOf(butai: Butai, sensen: Sensen?, byId: { [string]: Ky
 	if not ima then
 		return nil
 	end
-	local limit = p.ShoMokuhyoDistance
+	-- 待たずに攻める部隊（matanai。#704）は、将が持ち場から追って動く分まで広げる（縁で将を見失うと、待つ拠点へ引き返して
+	-- 行き来する。甲賀3 の西の篝火の将は、中の砦から 156.6 の所に立つ）
+	local limit = p.ShoMokuhyoDistance + (if butai.matanai then Config.Kata.ChaseRadius else 0)
 	if distance(butai.position.x, butai.position.z, ima.x, ima.z) > limit then
 		return nil
 	end
@@ -1993,8 +2009,25 @@ function Hoshin.decide(
 		-- 戦線の攻める先の並びのある攻略の部隊（#243）。並びの攻める先へたどれれば攻め、たどれなければ自分の戦線の拠点で待つ。
 		-- 道のりが一番近い相手の拠点（ほかの戦線の拠点）は選ばない。待つ拠点も無ければ、下の担当の拠点へ戻る判断にする
 		local saki = sensen.saki
+		-- 待たずに攻める部隊（matanai。#704）は、着いた相手の拠点を落とし切ってから次へ向かう（ほかの戦線の拠点に入ると、そこから
+		-- 自分の戦線の先へたどれるようになり、落とす前に出て行くため）
+		local naka = if butai.matanai and butai.atKyoten and butai.kyoten then byId[butai.kyoten] else nil
+		if naka and naka.gun == opponent and not (butai.sensenTojita and butai.sensenTojita[naka.id]) then
+			return toward(reach, naka.id, "Koryaku")
+		end
 		if saki and sensen.tadoreru then
 			return toward(reach, saki, "Koryaku")
+		end
+		-- 待たずに攻める部隊（matanai。#704）は、ほかの戦線の拠点も入れて、道のりが一番近い相手の拠点を攻める。閉じた拠点
+		-- （sensenTojita）は開くまで攻めない。たどれる相手の拠点が無い間だけ、下の拠点で待つ
+		if butai.matanai then
+			local tojita = butai.sensenTojita
+			local target = closest(kyotenList, reach, function(kyoten)
+				return kyoten.gun == opponent and not (tojita ~= nil and tojita[kyoten.id])
+			end)
+			if target then
+				return toward(reach, target, "Koryaku")
+			end
 		end
 		local machi = sensen.machi
 		if machi then
@@ -2140,6 +2173,38 @@ function Hoshin.ridatsuAite(
 		aite[id] = true
 	end
 	return { hanareru = #kosen > 0, aite = aite }
+end
+
+-- 待たずに攻める部隊（配置の matanai。#704）が、行き先 saki へ向かう途中で組んだ交戦を切り上げるかと、切り上げた相手を決める
+-- （HoshinService が判断ごとに呼ぶ）。mae は前の判断の結果、kosen は今の交戦の相手、tooi は出撃メンバーが遠くにいるか、now は時刻。
+-- - 行き先が替わるまで、切り上げた相手を覚えて離れたままにする（その相手に捕まり直さない）
+-- - kosen の相手がみな行き先の外にいて（inSemesaki が false）、遠くのまま KiriageTime 秒が過ぎたら切り上げる（hanareru）。
+--   行き先の中の相手とは、決着まで戦う
+function Hoshin.kiriageOf(
+	mae: Kiriage?,
+	saki: string,
+	kosen: { RidatsuAite },
+	tooi: boolean,
+	now: number,
+	params: Params?
+): Kiriage
+	local p = params or Config.Hoshin
+	local aite: { [string]: boolean } = if mae and mae.saki == saki then table.clone(mae.aite) else {}
+	local soto = #kosen > 0
+	for _, item in kosen do
+		soto = soto and not item.inSemesaki
+	end
+	if not soto or not tooi then
+		return { saki = saki, hanareru = false, aite = aite }
+	end
+	local kaishi = if mae and mae.kaishi then mae.kaishi else now
+	if now - kaishi < p.KiriageTime then
+		return { saki = saki, hanareru = false, aite = aite, kaishi = kaishi }
+	end
+	for _, item in kosen do
+		aite[item.id] = true
+	end
+	return { saki = saki, hanareru = true, aite = aite }
 end
 
 -- 単騎の上忍か相手 a と b（部隊 ID か上忍のキャラクター ID）が、時刻 now に戦いから離れているか（#102 の PM判断 2026-10-28 09:45 の2）。
@@ -2592,6 +2657,7 @@ function Hoshin.decideTanki(
 		-- 戦線の攻める先の並びのある部隊の上忍は、部隊を失っても同じ戦線の拠点を攻め、同じ拠点で待つ（#243）
 		walker.sensen = hoshin.sensen
 		walker.sensenTojita = hoshin.sensenTojita
+		walker.matanai = hoshin.matanai
 	end
 	if mode == "Zoen" then
 		local decision = Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)

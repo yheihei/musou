@@ -346,10 +346,10 @@ local gyo: { { string } } = {
 	{ "Serifu.DankaiKoga3SotoJin", "城の外の陣を落とせ！", "Take the camps outside!" },
 	{
 		"Serifu.DankaiKoga3Shinobi",
-		"忍び込んで、三つの門を開けろ！",
-		"Sneak in and open three gates!",
+		"洞穴から忍び込んで、門を開けろ！",
+		"Enter the cave. Open a gate!",
 	},
-	{ "Serifu.DankaiKoga3Sannomaru", "三つの砦を落とせ！", "Take the three forts!" },
+	{ "Serifu.DankaiKoga3Sannomaru", "砦を攻め落とせ！", "Storm the forts!" },
 	{ "Serifu.DankaiKoga3Kakei", "城に火をかけろ！", "Set the castle on fire!" },
 	{ "Serifu.DankaiKoga3Ninomaru", "奥の門を開け！", "Open the inner gate!" },
 	{ "Serifu.DankaiKoga3Honmaru", "本丸へ攻め込め！", "Storm the inner keep!" },

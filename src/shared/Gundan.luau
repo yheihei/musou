@@ -499,7 +499,8 @@ export type SaihenMove = { butai: string, amount: number, created: boolean }
 export type GouryuMove = { butai: string, zoen: string, amount: number, created: boolean }
 
 -- 段の効果で満員に戻した兵（manin。#507）。butai は戻した部隊、amount は無償で足した兵、created は部隊を新しく帳簿に入れたか
--- （呼ぶ側が戦場に部隊を作る）、hikiiru は上忍が率いる部隊か（作ったなら将の位置に作って率いさせ、そうでなければ配置の拠点に作る）
+-- （呼ぶ側が戦場に部隊を作る）、hikiiru は上忍が率いる部隊か（作ったなら将の位置に作って率いさせ、そうでなければ、
+-- saikiSaki のある軍団は再起先と同じ拠点、無い軍団は配置の拠点に作る）
 export type ManinMove = { butai: string, amount: number, created: boolean, hikiiru: boolean }
 
 -- 撃破の損耗（#533）で、部隊から引いた兵（gekiha）。呼ぶ側が戦場の部隊の兵数を同じだけ減らす

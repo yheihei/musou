@@ -1045,9 +1045,9 @@ returns は帰還（`Minimap.Shosai.Fuda.Gundan.Kikan`・`Minimap.Shosai.Idou.Ki
 | ID | 出る時 | 日本語 | 英訳案 | 状態 | 備考 |
 |---|---|---|---|---|---|
 | `Serifu.DankaiKoga3SotoJin` | 目標の行と知らせの並びの今の段の目標（出撃の直後） | 城の外の陣を落とせ！ | Take the camps outside! | 訳案 |  |
-| `Serifu.DankaiKoga3Shinobi` | 目標の行と知らせの並びの今の段の目標（外の陣を 3 つ落とした後） | 忍び込んで、三つの門を開けろ！ | Sneak in and open three gates! | 訳案 |  |
-| `Serifu.DankaiKoga3Sannomaru` | 目標の行と知らせの並びの今の段の目標（番所 2 つと一の砦を落とした後） | 三つの砦を落とせ！ | Take the three forts! | 訳案 |  |
-| `Serifu.DankaiKoga3Kakei` | 目標の行と知らせの並びの今の段の目標（三つの砦を落とした後） | 城に火をかけろ！ | Set the castle on fire! | 訳案 |  |
+| `Serifu.DankaiKoga3Shinobi` | 目標の行と知らせの並びの今の段の目標（外の陣を 3 つ落とした後） | 洞穴から忍び込んで、門を開けろ！ | Enter the cave. Open a gate! | 訳案 |  |
+| `Serifu.DankaiKoga3Sannomaru` | 目標の行と知らせの並びの今の段の目標（番所 2 つと一の砦のどれか 1 つを落として、門が 1 つ開いた後） | 砦を攻め落とせ！ | Storm the forts! | 訳案 |  |
+| `Serifu.DankaiKoga3Kakei` | 目標の行と知らせの並びの今の段の目標（一・三・中・四の砦を落とした後） | 城に火をかけろ！ | Set the castle on fire! | 訳案 |  |
 | `Serifu.DankaiKoga3Ninomaru` | 目標の行と知らせの並びの今の段の目標（3 か所に火がついた後） | 奥の門を開け！ | Open the inner gate! | 訳案 |  |
 | `Serifu.DankaiKoga3Honmaru` | 目標の行と知らせの並びの今の段の目標（八の砦か五の砦を落とした後） | 本丸へ攻め込め！ | Storm the inner keep! | 訳案 |  |
 | `Serifu.DankaiKoga3Rei` | 目標の行と知らせの並びの今の段の目標（七の砦に着いた後） | 令を倒せ！ | Defeat Rei! | 訳案 |  |

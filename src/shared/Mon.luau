@@ -408,8 +408,9 @@ function Mon.tobiraOf(mon: Kuchi): Shikaku
 	return shikakuOf(mon, (Mon.kyokuOf(mon, mon.x, mon.z)), mon.haba)
 end
 
--- 門の見た目の種類（#371）。Monpi は両開きの門扉（Mon.monpiOf）、Ita は今までの板 1 枚（閉じて赤、開いて緑の透かし）
-Mon.MITAME = { Monpi = true, Ita = true }
+-- 門の見た目の種類（#371）。Monpi は両開きの門扉（Mon.monpiOf）、Ita は今までの板 1 枚（閉じて赤、開いて緑の透かし）、Iwa は穴を
+-- ふさぐ岩（#704。開くと消えて、口の全部が見える。洞穴の口に使う）
+Mon.MITAME = { Monpi = true, Ita = true, Iwa = true }
 
 -- 門扉の部品をまとめる Model の名前（MonService が Workspace.Mon の下に置く。クライアントの MonEgakuController も同じ名前で探す）
 function Mon.monpiNameOf(id: string): string

@@ -1,7 +1,7 @@
 # 甲賀第3ステージの台詞の対訳表
 
 甲賀第3ステージ「望まぬ進軍」（`Koga3`）で出る台詞の英訳（#698）。
-日本語は親 Issue #690 の「台詞」の表の文のまま。表に無いのは負けの一言だけで、開発の文。
+日本語は親 Issue #690 の「台詞」の表の文のまま。表に無いのは、負けの一言と #704 の 3 行（`Koga3Doko1`・`Koga3Doko2`・`Koga3MonAki`）で、開発の文。
 英訳は開発の訳で、本人の確認は受けていない。仕組みは伊賀1（#393）のままで、足したのは表の行だけ。
 
 ## 直すとき
@@ -17,10 +17,11 @@
 | 始まりのムービー | 10 | `EventScenes.luau` の `Koga3Start` |
 | 開戦 | 1 | `SenkyoSerifu.luau` の `Koga3` のきっかけ `Kaishi`。始まりのムービーを見ても飛ばしても、終わった後に出る |
 | 城の外の陣を 1 つ落とす | 1 | きっかけ `Seiatsu`（拠点は決めない。最初の 1 つだけ） |
-| 外の陣を 3 つ落とす | 1 | きっかけ `Dankai`（1 段 `SotoJin`） |
+| 外の陣を 3 つ落とす | 3 | きっかけ `Dankai`（1 段 `SotoJin`）。令の後に、於兎と宇迦の問答が続く（2 人の行は `ridatsuDemo`） |
+| 三つの門のどれかが最初に開く | 1 | きっかけ `Dankai`（2 段 `Shinobi`。門を開ける拠点のどれか 1 つで済む。`ridatsuDemo`） |
 | 紫苑・結・餡音・金鬼・令と出会う | 5 | きっかけ `Soguu`（`toujo`） |
 | 中の砦を落とす | 1 | きっかけ `Seiatsu`（`NakaToride`） |
-| 三つの砦を落とす | 1 | きっかけ `Dankai`（3 段 `Sannomaru`） |
+| 一・三・中・四の砦を落とす | 1 | きっかけ `Dankai`（3 段 `Sannomaru`） |
 | 城に火がつく | 1 | きっかけ `Dankai`（4 段 `Kakei`） |
 | 南の山に松明が並ぶ | 2 | コンガはきっかけ `Dankai`（5 段 `Ninomaru`。離脱した後でも声だけで出す `ridatsuDemo`）、ハヤテは同じ段の効果 `Serifu`（`Dankai.luau`） |
 | 将の退避・離脱 | 0 | 今ある文だけ。結・餡音・紫苑は伊賀3 の組、名の無い伊賀の将・ハヤテ隊・加勢は組 `Iga`、於兎・宇迦は甲賀2 の組、コンガは `KongaKoga3`、金鬼は組 `KanaOni`（#703） |
@@ -49,6 +50,9 @@
 | `Serifu.Koga3Kaishi` | 岩爺 | 咲耶を操ったのは、伊賀じゃ。城を落とすぞ | It is Iga that controlled Sakuya. We shall take their castle. | 操られた岩爺の言葉 |
 | `Serifu.Koga3SotoJin` | 於兎 | 守りが少ない！ このまま行っちゃおう！ | There's hardly anyone guarding this! Let's keep going! |  |
 | `Serifu.Koga3Shinobi` | 令 | 門を閉じて！ ハヤテたちが戻るまで、ここは私が守るわ | Close the gates! Until Hayate and the others return, I will hold this castle. | 敵の令が言う |
+| `Serifu.Koga3Doko1` | 於兎 | ねえ、忍び込む穴って、どこー？ | Hey, that hole we sneak in through... where iiis it? | 「どこー？」の伸ばしを iiis で出す |
+| `Serifu.Koga3Doko2` | 宇迦 | 小川をたどって。狐たちが、洞穴を見つけたわ | Follow the stream. My foxes found a cave. | 直前の於兎への答え。狐たちは My foxes（serifu-koga2.md と同じ） |
+| `Serifu.Koga3MonAki` | 於兎 | 門が開いた！ みんな、攻め込めー！ | The gate's open! Everyone, chaaarge! | 「攻め込めー！」の伸ばしを chaaarge で出す |
 | `Serifu.Koga3Shion` | 紫苑 | こ、来ないでください…！ 令さまのところへは、行かせません…！ | P-please, stay back...! I will not let you reach Lady Rei...! | 令さまは Lady Rei（serifu-iga2.md と同じ） |
 | `Serifu.Koga3Yui` | 結 | 甲賀の人たちが、どうして…！ この先へは行かせないよ！ | Why would the people of Koga do this...!? You're not getting past me! |  |
 | `Serifu.Koga3Anne` | 餡音 | お団子あげるから、帰って！ …だめ？ じゃあ、本気だよ！ | I'll give you dumplings, so go home! ...No? Then I'm getting serious! |  |

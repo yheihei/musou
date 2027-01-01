@@ -1,7 +1,7 @@
 # 甲賀第3ステージ「望まぬ進軍」の配置図
 
 甲賀3（`Koga3`）の骨組み（#694）の図と表。決まったことは親 Issue #690 の本文が正。
-遊びの核は「入って、焼いて、追いつかれる前に討つ」。外の陣を落とし、水路から 1 人で忍び込んで門を内から開け、城に火をかけ、本丸の令を倒す。本丸の門が開いた頃から、落とした拠点が南から順に取り返される。
+遊びの核は「入って、焼いて、追いつかれる前に討つ」。外の陣を落とし、洞穴（水路の口）から 1 人で忍び込んで門を内から 1 つ開け、そこから味方が攻め込み、城に火をかけ、本丸の令を倒す。本丸の門が開いた頃から、落とした拠点が南から順に取り返される。
 
 段・城と景色・敵将の奥義・台詞・2 つのムービーまで入っている（2026-12-31）。出撃できるのは Studio でだけ。数値はどれも仮で、本人が遊んで決める。
 
@@ -45,14 +45,14 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 - 世界の (0, -21800)、東西 800 × 南北 2000。甲賀2 の地形（北の端 z -18980）とは、地形どうしで 1284 離れる（下限は 1024）
 - 置く順は、区画（`tools/place/koga3_kukaku.luau`）→ 地形と林（`tools/place/koga3_keshiki.luau`）。地形の道具は、区画が無いと止まる。区画を先に置く時の「地形の印が無い」の WARN は、地形を描けば消える。どちらも `MODE` は check / place / remove で、`TAMESHI = true` ならテストプレイのサーバーに置いて試せる（止めれば消える）
 - 前の版は、区画が `ServerStorage.Koga3KukakuHokan`、林が `ServerStorage.Koga3KeshikiHokan` へ移る。地形は控えが無い（表から描き直す）
-- 部品 約 2920（上限 3000）・明かり 41・炎 31。伊賀2 の城は 3058・65・51。林は別に 300 本（1353 部品）
+- 部品 約 2960（上限 3000）・明かり 41・炎 31。伊賀2 の城は 3058・65・51。林は別に 300 本（1353 部品）
 
 ### 城と陣
 
 城は `src/shared/Koga3Shiro.luau`、陣を足して 1 つにまとめるのは `src/shared/Koga3Jin.luau`。城は伊賀2 と同じ場所・同じ形（作り手は `Iga2ShinShiro.dogu`）で、燃える前の姿。
 
-- 伊賀2 と違う所: 南の門の線に水路、z 0 の西は開かない門でなく八の砦への門、z -470 は門の無い塀。松は、道・拠点・火をつける所に掛かる物と、七の砦から南の山を隠す 2 本を外した
-- 水路の口: 幅 14、まぐさの下 16.5。外へ流れ出る小川をたどると見つかる。口の両脇に篝火
+- 伊賀2 と違う所: 南の門の線に、水路の洞穴のある岩山、z 0 の西は開かない門でなく八の砦への門、z -470 は門の無い塀。松は、道・拠点・火をつける所に掛かる物と、七の砦から南の山を隠す 2 本を外した
+- 水路の口: 塀をまたぐ岩山の洞穴（`Koga3Shiro.IWA`。本人 2027-01-01「洞穴みたいなのにして欲しい」。#704）。幅 14、天井の下 16 以上、天井のある奥行き約 18。中から小川が流れ出るので、小川をたどると見つかる。篝火 2 つは岩山の手前（x -128・-102、z 473）
 - 城の中の道と拠点の広場には、当たりのある物を置かない（道の真ん中から 21 以上あける。道の半分は 20）
 - 旗と陣幕は、拠点の所属の色と、軍のクランの紋に替わる（敵は伊賀、取ると甲賀）
 - 甲賀の本陣は、南の辺の真ん中を空ける。岩爺が山の切り通しから歩いてくる道。ここから南を向くと山だけが見え、城は入らない
@@ -89,7 +89,7 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | `MaeJin` | 前の陣 | 敵 | 0, 640 | 90 | 80 | 1 段。取り返し 3 番目 |
 | `HigashiNo` | 東の野 | 敵 | 240, 620 | 90 | 80 | 1 段。取り返し 2 番目 |
 | `NishiBan` | 西の番所 | 敵 | -230, 372 | 80 | 40 | 2 段。落とすと西の門。取り返し 4 番目 |
-| `Toride1` | 一の砦 | 敵 | 0, 350 | 90 | 80 | 2 段。落とすと一の門。取り返し 6 番目 |
+| `Toride1` | 一の砦 | 敵 | 0, 350 | 90 | 80 | 2・3 段。落とすと一の門。取り返し 6 番目 |
 | `HigashiBan` | 東の番所 | 敵 | 230, 372 | 80 | 40 | 2 段。落とすと東の門。取り返し 5 番目 |
 | `Toride3` | 三の砦 | 敵 | -230, 100 | 90 | 80 | 3 段。紫苑 |
 | `NakaToride` | 中の砦 | 敵 | 0, 100 | 100 | 80（味方の物の間は 160） | 3 段。結。その後は岩爺がいて、6 段の再出撃の場所 |
@@ -110,11 +110,13 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | `T1`・`T2`・`T3` | `KogaJin` | 0, 770 / -30, 780 / 30, 780 |
 | `T4`・`T5`・`T6` | `NakaToride` | 0, 135 / -30, 135 / 30, 135 |
 
-## つながり（`tsunagari`。18 本。`heitanTsunagari` は無し）
+## つながり（`tsunagari`。20 本。`heitanTsunagari` は無し）
 
 | A | B | 経由点（`keiyuten`） | くぐる門 |
 |---|---|---|---|
 | `KogaJin` | `NishiBayashi`・`MaeJin`・`HigashiNo` | | |
+| `NishiBayashi` | `MaeJin` | | |
+| `MaeJin` | `HigashiNo` | | |
 | `NishiBayashi` | `NishiBan` | (-230, 468) | `NishiMon` |
 | `MaeJin` | `Toride1` | | `IchiMon` |
 | `HigashiNo` | `HigashiBan` | (230, 468) | `HigashiMon` |
@@ -133,6 +135,7 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 - 伊賀2 の兵站だけのつながり 2 本（一→八、三→八）は入れない
 - 五の砦と八の砦を結ぶ道は #690 の道に無いので入れていない
+- 外の陣どうしの横の 2 本（#704）は、隊が本陣まで戻らずに、開いた門へ回るための道。平らな野の上なので、地形の表 `Koga3Chikei.TSUNAGARI` には書かない
 
 ## 門（`mon`）
 
@@ -140,7 +143,7 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 | ID | 位置 (x, z) | `kyotenA`・`kyotenB` | 開く時 | 書く欄 |
 |---|---|---|---|---|
-| `SuiroMon` 水路の口 | -115, 440 | `MaeJin`・`NishiBan` | 1 段の効果 | `haba = 14`・`playerDake = true`（下の「水路の口」） |
+| `SuiroMon` 水路の口 | -115, 440 | `MaeJin`・`NishiBan` | 1 段の効果 | `haba = 14`・`playerDake = true`・`mitame = "Iwa"`（下の「水路の口」） |
 | `NishiMon` 西の門 | -230, 440 | `NishiBayashi`・`NishiBan` | 西の番所を取った時 | `akuKyoten = "NishiBan"`（#691） |
 | `IchiMon` 一の門 | 0, 440 | `MaeJin`・`Toride1` | 一の砦を取った時 | `akuKyoten = "Toride1"` |
 | `HigashiMon` 東の門 | 230, 440 | `HigashiNo`・`HigashiBan` | 東の番所を取った時 | `akuKyoten = "HigashiBan"` |
@@ -151,16 +154,19 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 ## 部隊（`butai`）
 
-`gun` は表の見出しのとおり。兵は 1 人出撃の表の値（`Config.Butai.Heisu.Koga3`）で、敵軍は 1.5 倍（`HeisuBairitsu.Koga3 = { Tekigun = 1.5 }`）。敵の予備兵は 5 倍（`Config.Gundan.YobiheiRateStage.Koga3 = { Tekigun = 5 }`。甲賀1 と同じ）。
+`gun` は表の見出しのとおり。兵は 1 人出撃の表の値（`Config.Butai.Heisu.Koga3`）で、敵軍は 1.5 倍（`HeisuBairitsu.Koga3 = { Tekigun = 1.5 }`）。将の予備兵は両軍とも 5 倍（`Config.Gundan.YobiheiRateStage.Koga3`。敵は甲賀1 と同じ）。画面に出る下忍のうち味方の割合は 0.4 まで（`Config.GeninKotai.MikataRateStage.Koga3`。ふだんは 0.25。#704）。
 
 味方軍
 
 | ID | 将 `jonin` | 方針 | 拠点 | 兵 | ほかの欄 |
 |---|---|---|---|---|---|
 | `MikataHonjin` | ― | `Boei` | `KogaJin` | 48 | |
-| `MikataOto` | `KariOtoKo` | `Koryaku` | `KogaJin` | 36 | `sensen = { HigashiNo, HigashiBan, Toride4, Toride5, Toride6, Toride7 }`、`sensenMon = { HigashiBan = "HigashiMon" }` |
-| `MikataUka` | `KariUkaKo` | `Koryaku` | `KogaJin` | 36 | `sensen = { NishiBayashi, NishiBan, Toride3, Toride8, Toride7 }`、`sensenMon = { NishiBan = "NishiMon" }` |
-| `MikataKonga` | `KariKongaKo` | `Koryaku` | `KogaJin` | 36 | `sensen = { MaeJin, Toride1, NakaToride }`、`sensenMon = { Toride1 = "IchiMon" }` |
+| `MikataOto` | `KariOtoKo` | `Koryaku` | `KogaJin` | 72 | `sensen = { HigashiNo, HigashiBan, Toride4, Toride5, Toride6, Toride7 }`、`saikiSaki = { Toride5, Toride4, HigashiBan, HigashiNo }` |
+| `MikataUka` | `KariUkaKo` | `Koryaku` | `KogaJin` | 72 | `sensen = { NishiBayashi, NishiBan, Toride3, Toride8, Toride7 }`、`saikiSaki = { Toride8, Toride3, NishiBan, NishiBayashi }` |
+| `MikataKonga` | `KariKongaKo` | `Koryaku` | `KogaJin` | 72 | `sensen = { MaeJin, Toride1, NakaToride }`、`saikiSaki = { NakaToride, Toride1, MaeJin }` |
+
+- 3 隊とも `matanai = true`（#704）。自分の戦線の先へ行けない間、待たずに、道のりが一番近い敵の拠点へ攻める。決まりは [`../sekkei-memo/gun-kosen.md`](../sekkei-memo/gun-kosen.md)
+- 段 1〜5 が済むたびに、3 隊の兵を満員に戻す（効果 `Hojuu`）
 
 敵軍
 
@@ -205,21 +211,23 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 | 段 | ID | 目標の文 | 済む条件 `joken` | 効果 `koka`（この順に書く） |
 |---|---|---|---|---|
-| 1 | `SotoJin` | 城の外の陣を落とせ！ | `Seiatsu { NishiBayashi, MaeJin, HigashiNo }` | `MonAkeru SuiroMon`、`ShuryoIdo Mikatagun → MaeJin` |
-| 2 | `Shinobi` | 忍び込んで、三つの門を開けろ！ | `Seiatsu { NishiBan, Toride1, HigashiBan }` | `ShuryoIdo Mikatagun → Toride1`（門は `akuKyoten` が開ける） |
-| 3 | `Sannomaru` | 三つの砦を落とせ！ | `Seiatsu { Toride3, NakaToride, Toride4 }` | `ShuryoIdo Mikatagun → NakaToride`、`Shutsugen { TekiHi1, TekiHi2, TekiHi3 }` |
-| 4 | `Kakei` | 城に火をかけろ！ | `HiTsuke { HiNishi, HiNaka, HiHigashi }` | `MonAkeru HachiMon`、`MonAkeru NiMon`、`Ugokidasu { TekiKanaOni }`、`TaiIdo { MikataKonga } → NakaToride` |
-| 5 | `Ninomaru` | 奥の門を開け！ | `Seiatsu { Toride8, Toride5 }`・`kazu = 1` | `MonAkeru NukeMon`、`MonAkeru SanMon`、`TaiIdo { MikataOto, MikataUka } → Toride7`、下の取り返し 1〜3 |
+| 1 | `SotoJin` | 城の外の陣を落とせ！ | `Seiatsu { NishiBayashi, MaeJin, HigashiNo }` | `MonAkeru SuiroMon`、`ShuryoIdo Mikatagun → MaeJin`、`Hojuu` 味方の 3 隊 |
+| 2 | `Shinobi` | 洞穴から忍び込んで、門を開けろ！ | `Seiatsu { NishiBan, Toride1, HigashiBan }`・`kazu = 1` | `Hojuu`（門は `akuKyoten` が開ける） |
+| 3 | `Sannomaru` | 砦を攻め落とせ！ | `Seiatsu { Toride1, Toride3, NakaToride, Toride4 }` | `ShuryoIdo Mikatagun → NakaToride`、`Shutsugen { TekiHi1, TekiHi2, TekiHi3 }`、`Hojuu` |
+| 4 | `Kakei` | 城に火をかけろ！ | `HiTsuke { HiNishi, HiNaka, HiHigashi }`・`joninList` 火をつける所の将 3 人 | `MonAkeru HachiMon`、`MonAkeru NiMon`、`Ugokidasu { TekiKanaOni }`、`Hojuu`、`TaiIdo { MikataKonga } → NakaToride`（`hashiru`） |
+| 5 | `Ninomaru` | 奥の門を開け！ | `Seiatsu { Toride8, Toride5 }`・`kazu = 1` | `MonAkeru NukeMon`、`MonAkeru SanMon`、`Hojuu`、`TaiIdo { MikataOto, MikataUka } → Toride7`（`hashiru`）、下の取り返し 1〜3 |
 | 6a | `Honmaru` | 本丸へ攻め込め！ | `Totatsu Toride7` | `Ugokidasu { TekiHi1, TekiHi2, TekiHi3 }`、下の取り返し 4〜6 |
 | 6b | `Rei` | 令を倒せ！ | `JoninGekiha KariReiIga` | （勝ち） |
 
 - 6a と 6b には `saishutsugeki = "NakaToride"` と `mamoruKyoten = { "KogaJin" }` を両方書く（段の欄は、その段の番の間だけ効く）
 - 門を 2 つ開ける段は `MonAkeru` を 2 行に分ける（`mon` は 1 つ）
+- 2 段は、番所 2 つと一の砦のどれか 1 つで済む（#704）。岩爺は前の陣に残り、3 段の後に一の門を通って中の砦へ行く。3 段に `Toride1` を入れてあるので、その時には一の門が開いている
+- 4 段の `joninList` は、段の済み方には使わない。味方の戦線の隊が、火をつける所の将へ向かう。番所が敵のまま残っていれば、先に番所を落としてから向かう隊がある（#704）
 - 4 段でコンガを中の砦に残す。戦線のままだと、取り返された南へ戻る
 - 5 段の `TaiIdo` は、取り返しより先に効かせる。於兎・宇迦が南へ引き返さない
 - 火をつける所の生き残りを引かせるのは 6a 段。拠点の外の部隊はまっすぐ引くので、4 段で動かすと `TekiHi2`・`TekiHi3` の体が z 0 の壁に掛かる。出撃メンバーが離れて個体が消えた後なら、データだけが動く
 
-- 目標の札は、段の台詞の後に出す（`serifuSaki`）。5 段が済んだ時のハヤテの声は、ハヤテが戦場にいないので段の効果 `Serifu`
+- 目標の札は、段の台詞の後に出す（`serifuSaki`）。2 段の始めは、令・於兎（「どこー？」）・宇迦の 3 行の後。3 段の始めは、於兎の「門が開いた！」の後。5 段が済んだ時のハヤテの声は、ハヤテが戦場にいないので段の効果 `Serifu`
 
 取り返し。同じ `okure` で、効果 `Seiatsu`（`gun = "Tekigun"`・`joninNokosu = true`）の次に `Shutsugen` を書く
 
@@ -248,8 +256,12 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 | 時 | 隊 | 向かう先 |
 |---|---|---|
+| 1 段。自分の陣を取った | 於兎・宇迦・コンガ | まだ敵の、一番近い外の陣へ加勢に行く |
 | 2 段。門が全部閉じている | 於兎・宇迦・コンガ | 東の野・西の林・前の陣で待つ |
-| 2 段。西の門だけ開いた | 宇迦 | 三の砦へ攻める。於兎とコンガは自分の門の外で待つ（`sensenMon` が無いと、コンガは本陣まで戻って西の門へ回り込む） |
+| 2 段の後。西の門だけ開いた | 宇迦・コンガ・於兎 | 宇迦は西の番所を通って三の砦へ。コンガと於兎は西の門を通って一の砦へ |
+| 2 段の後。一の門だけ開いた | 宇迦・コンガ・於兎 | 一の門を通って、宇迦は西の番所、コンガは中の砦、於兎は東の番所へ |
+| 2 段の後。東の門だけ開いた | 宇迦・コンガ・於兎 | 於兎は東の番所を通って四の砦へ。宇迦とコンガは東の門を通って一の砦へ |
+| 3 段。自分の砦を取った | 宇迦・於兎 | まだ敵の、一番近い砦へ加勢に行く |
 | 3 段。一の砦の将が中の砦で再起 | `TekiToride1` | 一の砦を取り返しに来る |
 | 4 段。z 0 の門が閉じている | 八・五の砦で再起した将 | その砦に残る |
 | 〃 | 火をつける所の将だけが倒れて残った隊 | 将が再起した後も、その所で待つ。6a 段で砦へ引く |
@@ -288,16 +300,18 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 - 味方は甲賀1・2 の ID をそのまま使う。`karada` は `KariGanziKo = "Ganzi"`・`KariOtoKo = "KariOto"`・`KariUkaKo = "KariUka"`・`KariKongaKo = "Konga"`
 - 名の無い上忍の体は、`Config.Appearance` の `KariKaradaClan` の行 `Iga` で、伊賀の下忍の型紙を借りる（`JoninKarada.kariKaradaOf`）。行が無いと風魔の下忍の体になる
 - 令・結・餡音・紫苑の型は `Config.Kata.MikataKojin` にある。`Kojin` ではない。末尾で `MikataKojin.KariReiIga = MikataKojin.KariRei` の形で同じ表を指す。骨の動きは `Ugoki.HITO` の 4 行。`Kari.Stage.Koga3 = true`
-- 金鬼は、#703 が型を足すまで上忍の共通の型で戦う
+- 金鬼は専用の型（#703。体と金遁は操作キャラと同じ物）
 - 移動と攻撃の速さは `Config.Stats.HitoHayasaOnaji` の 4 行で、味方の時と同じにする
 
-ステージの定義の、ほかの欄: `displayName = "望まぬ進軍"`、`shoriRiyu = "Result.Reason.Koga3"`、`clan = "Koga"`、`order = 0`、`next = nil`、`tekigun = "Iga"`、`shuryo = { mikatagun = "KariGanziKo", tekigun = "KariReiIga" }`、`npcs` は首領のほかの 22 人、`kukaku = "Koga3"`、`eyecatch = "DuskGate"`、`eventScenes = {}`（#699 が足す）、`koritsuNashi`・`kyotenBan`・`gundan` は `true`。`tekigunFuseru`・`tekiSaikiNashi`・`rengo`・`michiShoheki` は書かない。
+ステージの定義の、ほかの欄: `displayName = "望まぬ進軍"`、`shoriRiyu = "Result.Reason.Koga3"`、`clan = "Koga"`、`order = 0`、`next = nil`、`tekigun = "Iga"`、`shuryo = { mikatagun = "KariGanziKo", tekigun = "KariReiIga" }`、`npcs` は首領のほかの 22 人、`kukaku = "Koga3"`、`eyecatch = "DuskGate"`、`eventScenes = { start = "Koga3Start", victory = "Koga3Kachi" }`、`koritsuNashi`・`kyotenBan`・`gundan` は `true`。`tekigunFuseru`・`tekiSaikiNashi`・`rengo`・`michiShoheki` は書かない。
 
 ## 水路の口（門の欄 `playerDake`）
 
 プレイヤーだけが通れる門。決まりは [`../sekkei-memo/stage-kyoten.md`](../sekkei-memo/stage-kyoten.md)。
 
 - 両端の拠点 `MaeJin`・`NishiBan` は、扉の表と裏を決めるためだけに書く。2 つの拠点の間に道は無く、味方の隊・敵の隊・兵站線は通らない
+- 閉じている間は岩でふさがっていて、開くと岩が消える（門の見た目の種類 `Iwa`。`Mon.MITAME`）。門扉だと、開いた扉が口の幅の 3 分の 2 を隠す
+- 岩には当たりが無い。両脇の台 `Dai` にだけ、出撃の時に見えない当たりが付く（口の真ん中から左右 8.5〜26.5、北 13〜南 22。東は南 19.5 まで）
 - 開いた後も、両軍の個体だけを止める見えない板が口に残る（`MonService`。部品の名前は `SuiroMonKotai`）
 - 開けるのは 1 段の `MonAkeru`。閉じる効果は無いので、開いたら出撃の終わりまで開いている
 - 城の中で倒れた人は、番所を 1 つも取っていない間は城の外の拠点から出て、開いたままの水路へ歩いて戻る。番所を取ると、そこも再出撃の候補に入る。1 人の出撃では、倒れたら負けなので関わらない
@@ -323,7 +337,7 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 | 令が首領になって強くなる | 体力 600 → 1500、攻撃 14 → 20.16、防御 12 → 17.28。移動と攻撃の速さは上忍の時と同じ。強すぎれば `Stages.shuryoTsuyosa` に `TsuyosaKumi` の組を 1 つ足す。鬼神化は `mochikomi` を書かないので起きない |
 | 本丸に将が集まり乱舞が重なる | 数を絞る決まりは無い。乱舞を出すのは `Config.Kata.Hamari` に行のある人物だけなので、名の無い将は重ならない。令と合わせて 3 人までの見込みで、両方の砦を落とすと最大 5 人。紫苑・結・餡音は抽選の重み（`Weight`）を 6 にして、砦の戦いで 1 度は出るようにした（#696）。重なって避けられなければ、まずこの重みを下げる |
 | 金鬼が攻めて岩爺が倒れる | 支えは、コンガの隊・中の砦の耐久 160・結の再起先を五の砦にすること。東の道では、七の砦で再起した結も中の砦へ来る。始めから終わりまで通した 2 回とも岩爺は倒れず、体力を記録した 1 回（西の道）では、金鬼が中の砦へ来た後も減らなかった（コンガは倒された）。逃げ道はまだ作らない（PM判断）。金鬼の行き先を門の手前にするには、新しい欄が要る |
-| 番所を 1 人で落とせる兵数 | 兵 12（1.5 倍で 18）・将なし・耐久 40。一の砦は将と兵 30 で、一の門が開くまで味方が来ない。重ければ `TekiToride1` の兵を先に減らす |
+| 番所を 1 人で落とせる兵数 | 兵 12（1.5 倍で 18）・将なし・耐久 40。一の砦は将と兵 30 で、門が 1 つ開くまで味方が来ない。重ければ `TekiToride1` の兵を先に減らす |
 | 難しさ | 本人が決める。操作ループで決めない |
 
 ## 台詞と曲（#698）
@@ -337,4 +351,3 @@ Studio で 1 人・PC で確かめたことは、#694〜#703 のコメントに�
 
 - 2 人以上の出撃、スマホ実機、ゲームパッド
 - 難しさ（本人が決める）
-- 味方の兵が終盤にほとんどいなくなること。本丸に着いた時の画面の数は、ネムの回が 0、於兎の回が 64。コンガ・於兎・宇迦は、倒れると戻らないことが多い

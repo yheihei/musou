@@ -11,6 +11,7 @@
 --   扉（<門 ID>Tobira）は口を塞ぐ 1 枚。どれも上が平らな板で、跳び越えられない高さ（Takasa）。両軍の個体も止める（衝突のグループは既定）
 -- - 扉の見た目は、配置の門の欄 mitame（Mon.mitameOf。#371）で決める。ステージ ID・門 ID では分けない
 --   - Ita: 閉じている間は当たり判定のある赤い板、開いている間は当たり判定の無い薄い緑の板
+--   - Iwa: 閉じている間は当たり判定のある岩の色の板、開いたら見えなくする（#704 の洞穴の口。口の幅の全部を見せる）
 --   - Monpi（既定）: 両開きの門扉（形は Mon.monpiOf、数値は Config.luau の Mon 節の Monpi）。閉じている間は当たりの扉を
 --     濃い木の板目にして扉板に見せ、扉 2 枚の飾りと閂を重ねる。開いている間は当たりの扉を消し、扉 2 枚（扉板と飾り）を
 --     B の側へ開いた姿に置き、閂を消す。門扉の部品は <門 ID>Monpi の Model にまとめ、全部、当たり・光線・接触なし。
@@ -213,6 +214,12 @@ local function nuru(jotai: Jotai)
 		local zai = jotai.ichi.zai
 		tobira.Color = colorOf(if zai then settei.Monpi.Zai[zai].Color else settei.Monpi.Color)
 		monpiWoOku(monpi, jotai.aki)
+		return
+	end
+	if Mon.mitameOf(jotai.ichi) == "Iwa" then
+		tobira.Transparency = if jotai.aki then 1 else 0
+		tobira.Material = Enum.Material.Slate
+		tobira.Color = colorOf(settei.IwaColor)
 		return
 	end
 	tobira.Transparency = if jotai.aki then settei.TobiraAkiTransparency else 0

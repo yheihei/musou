@@ -209,6 +209,8 @@ type Entry = {
 	sensen: { string }?,
 	-- 戦線の並びの拠点 → 開くまでその拠点を攻めない門（配置の sensenMon。#268）
 	sensenMon: { [string]: string }?,
+	-- 戦線の攻める先へたどれない間も、待たずに攻めるか（配置の matanai。#704）
+	matanai: boolean?,
 	-- 壊しに行く攻城兵器の ID（配置の heiki。#244）。再編や増援の合流で作り直した部隊も同じ兵器を狙う
 	heiki: string?,
 	-- 持ち場で待つ部隊の持ち場（配置の mochiba。#367）。書いていない部隊は nil
@@ -251,6 +253,8 @@ local prevKyotenOf: { [string]: string } = {}
 -- 撤退の続きを始めた時刻（os.clock。窓口の確認用）
 local tettaiAiteOf: { [string]: { [string]: boolean } } = {}
 local tettaiKaishiOf: { [string]: number } = {}
+-- 待たずに攻める部隊の ID から引く、途中の交戦の切り上げ（kiriageTsukeru。#704）
+local kiriageOf: { [string]: Hoshin.Kiriage } = {}
 -- 部隊を失った上忍のキャラクター ID から引く、最後の判断
 local joninDecisions: { [string]: Hoshin.JoninDecision } = {}
 -- 出撃したステージの拠点 ID から引く、拠点の名前（Haichi.luau の name。無ければ拠点 ID）
@@ -471,8 +475,15 @@ local function sensenTojitaOf(entry: Entry): { [string]: boolean }?
 			aru = true
 		end
 	end
-	-- 閉じた拠点（配置の tojiru。本人 2026-12-16）も、開くまで攻めずに並びの手前の拠点で待つ
-	for _, kyoten in sensen or {} do
+	-- 閉じた拠点（配置の tojiru。本人 2026-12-16）も、開くまで攻めずに並びの手前の拠点で待つ。並びの外の拠点も攻める部隊
+	-- （matanai。#704）には、並びに無い閉じた拠点も渡す
+	local taisho = table.clone(sensen or {})
+	if entry.matanai then
+		for _, kyoten in KyotenService.list() do
+			table.insert(taisho, kyoten.id)
+		end
+	end
+	for _, kyoten in taisho do
 		if KyotenService.isTojita(kyoten) then
 			tojita[kyoten] = true
 			aru = true
@@ -1116,6 +1127,7 @@ end
 local function forgetTettai(butaiId: string)
 	tettaiAiteOf[butaiId] = nil
 	tettaiKaishiOf[butaiId] = nil
+	kiriageOf[butaiId] = nil
 end
 
 -- 拠点 hop へ続くつながりを、相手側の拠点からの向きにそろえた並び（Kawa.michi・Butai.michizoiOf に渡す）
@@ -1558,6 +1570,7 @@ local function thinkJonin(
 						tokko = if entry.yusen then entry.yusen.tokko else nil,
 						sensen = entry.sensen,
 						sensenTojita = sensenTojitaOf(entry),
+						matanai = entry.matanai,
 						mochiba = mochibaInputOf(entry),
 						mochibaKyoten = mochibaKyotenInputOf(entry),
 						michizoi = michizoiOf(entry),
@@ -1667,6 +1680,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, bo
 		tokko = if entry.yusen then entry.yusen.tokko else nil,
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
+		matanai = entry.matanai,
 		mochiba = mochibaInputOf(entry, butai.id),
 		mochibaKyoten = mochibaKyotenInputOf(entry, butai.id),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
@@ -1727,13 +1741,88 @@ function HoshinService.hayasaWoSoroeru(butaiId: string, kotai: boolean): boolean
 	return ButaiService.setSpeed(butaiId, hayasa, if kotai then hayasa else nil)
 end
 
--- 段の効果 TaiIdo の hashiru（#682）で向かう部隊に、行き先の範囲の外にいる間だけ、率いる将の歩く速さを当てる。着いた・行き先が
--- 替わった・目的地を差し替えられた（yusen が nil）・将が倒れた部隊は、当てた部隊だけふだんの速さへ戻す
-local function hashiruAteru(butai: Butai.Butai, yusen: Yusen?)
+-- 待たずに攻める部隊（配置の matanai。#704）が、戦線の判断で今向かう途中か（拠点なら範囲の外、相手の部隊なら交戦の前まで）。
+-- 交戦している間と、段の効果で向かわせている間（sensen が nil）は false
+local function semeniHashiruKa(butai: Butai.Butai, entry: Entry, decision: Hoshin.Decision): boolean
+	if not entry.matanai or not entry.sensen or ButaiService.aiteOf(butai.id) then
+		return false
+	end
+	if decision.kind == "Kyoten" then
+		local saki = decision.kyoten
+		return saki ~= nil and not KyotenService.contains(saki, butai.position)
+	end
+	-- 部隊を失った将とは部隊の交戦にならないので、交戦を始める距離まで来たら着いたことにする
+	local position = decision.position
+	return decision.kind == "Butai"
+		and position ~= nil
+		and Butai.distance(butai.position, position) > Config.Kosen.StartDistance
+end
+
+-- 出撃メンバーがみな、位置 position から体の出る距離（Jittaikaken.DisappearRadius）より遠くにいるか
+local function memberTooiKa(position: Butai.Point): boolean
+	for _, member in StageService.getMembers() do
+		local root = member.Character and member.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local x, z = root.Position.X - position.x, root.Position.Z - position.z
+			if math.sqrt(x * x + z * z) <= Config.Jittaikaken.DisappearRadius then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- 待たずに攻める部隊（配置の matanai。#704）が、行き先へ向かう途中で組んだ遠くの交戦を切り上げて先へ進む（Hoshin.kiriageOf）。
+-- 離れた相手とは、行き先が替わるか着くまで交戦を始めない（判断ごとに RidatsuTime を延ばす）。兵数・体力は変えない
+local function kiriageTsukeru(butai: Butai.Butai, entry: Entry, decision: Hoshin.Decision)
+	local sakiButai = if decision.kind == "Butai" then decision.butai else nil
+	local sakiKyoten = if decision.kind == "Kyoten" then decision.kyoten else nil
+	local saki = sakiButai or sakiKyoten
+	if
+		not entry.matanai
+		or not entry.sensen
+		or decision.riyu ~= "Koryaku"
+		or not saki
+		or (sakiKyoten and KyotenService.contains(sakiKyoten, butai.position))
+	then
+		if kiriageOf[butai.id] then
+			kiriageOf[butai.id] = nil
+			ButaiService.keepRidatsu(butai.id, 0, {})
+		end
+		return
+	end
+	local kosen: { Hoshin.RidatsuAite } = {}
+	for _, aiteId in ButaiService.aiteListOf(butai.id) do
+		local aite = ButaiService.get(aiteId)
+		if aite then
+			local naka = if sakiKyoten then KyotenService.contains(sakiKyoten, aite.position) else aiteId == sakiButai
+			table.insert(kosen, { id = aiteId, position = aite.position, inSemesaki = naka })
+		end
+	end
+	local kiriage = Hoshin.kiriageOf(kiriageOf[butai.id], saki, kosen, memberTooiKa(butai.position), os.clock())
+	kiriageOf[butai.id] = kiriage
+	local aiteList: { string } = {}
+	for id in kiriage.aite do
+		table.insert(aiteList, id)
+	end
+	if kiriage.hanareru then
+		ButaiService.ridatsu(butai.id, Config.Hoshin.RidatsuTime, aiteList)
+	elseif #aiteList > 0 then
+		ButaiService.keepRidatsu(butai.id, Config.Hoshin.RidatsuTime, aiteList)
+	end
+end
+
+-- 段の効果 TaiIdo の hashiru（#682）で向かう部隊と、待たずに攻める部隊（semeniHashiruKa）に、向かう間だけ、率いる将の歩く速さを
+-- 当てる。着いた・行き先が替わった・目的地を差し替えられた（entry が nil）・将が倒れた部隊は、当てた部隊だけふだんの速さへ戻す
+local function hashiruAteru(butai: Butai.Butai, entry: Entry?, decision: Hoshin.Decision?)
+	local yusen = if entry then entry.yusen else nil
 	local hashiru = yusen ~= nil
 		and yusen.hashiru == true
 		and yusen.kaijo == nil
 		and not KyotenService.contains(yusen.kyoten, butai.position)
+	if entry and decision and semeniHashiruKa(butai, entry, decision) then
+		hashiru = true
+	end
 	if hashiru and HoshinService.hayasaWoSoroeru(butai.id, true) then
 		hashiruButai[butai.id] = true
 	elseif hashiruButai[butai.id] then
@@ -1807,7 +1896,8 @@ local function decideButai(
 		end
 		ButaiService.setKosenMachi(butai.id, machi)
 	end
-	hashiruAteru(butai, yusen)
+	kiriageTsukeru(butai, entry, decision)
+	hashiruAteru(butai, entry, decision)
 end
 
 -- 方針で動かす部隊の目的地と、部隊を失った上忍の合流先を決め直す
@@ -2479,6 +2569,7 @@ local function clear()
 	table.clear(prevKyotenOf)
 	table.clear(tettaiAiteOf)
 	table.clear(tettaiKaishiOf)
+	table.clear(kiriageOf)
 	table.clear(joninDecisions)
 	table.clear(kyotenNames)
 	table.clear(walkGapOf)
@@ -2511,6 +2602,7 @@ local function onStarted(info: StageService.StartInfo)
 				else nil,
 			sensen = butai.sensen,
 			sensenMon = butai.sensenMon,
+			matanai = butai.matanai,
 			heiki = butai.heiki,
 			mochiba = if butai.mochiba
 				then {

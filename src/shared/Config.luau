@@ -2456,6 +2456,8 @@ export type HoshinSection = {
 	SaisetsuzokuRate: number,
 	AnzenDistance: number,
 	RidatsuTime: number,
+	-- 待たずに攻める部隊が、行き先の拠点の外で組んだ遠くの交戦を切り上げるまでの秒数（Hoshin.kiriageOf。#704）
+	KiriageTime: number,
 	-- 攻め先（相手の本陣か通常拠点）の後方を失ったら撤退する軍（軍の名前から引く）
 	TettaiGun: { [string]: boolean },
 	-- 戦線の並びのある攻略の部隊が、段の目標の将へ向かう距離（スタッド。#274）。将と部隊の両方が戦線の今の拠点の中心から
@@ -19053,6 +19055,10 @@ local Config: Config = {
 		-- 行き先へ動いている間は、方針の判断の間隔（Interval 2）ごとにこの秒数を延ばすので切れない（元の交戦の相手に捕まり直さない。
 		-- #102 の PM判断 2026-10-21 19:51）。着いた後・経路なしで待つ間・突破の拠点の中で攻める間は延ばさず、この秒数で切れる
 		RidatsuTime = 6,
+		-- 待たずに攻める部隊（配置の matanai。#704）が、行き先の拠点の外で敵の部隊と組み、出撃メンバーが遠くにいる（体の出る距離
+		-- Jittaikaken.DisappearRadius より遠い）まま、この秒数が過ぎたら、交戦を切り上げて行き先へ進む。遠くの交戦は兵の減りが
+		-- 遅く（Enkei.Bai）、増援も来るので決着しない（通しの記録で、於兎の隊が一の砦のそばに約 290 秒いた）。仮の値
+		KiriageTime = 15,
 		-- 攻め先（相手の本陣か通常拠点）の後方を失ったら撤退する軍。敵軍の攻略の部隊だけ（味方軍へは広げない。#102 の PM判断 10/20 の
 		-- 範囲。通常拠点を攻める間は 2026-10-21 19:51 の PM判断で足し、範囲は本陣攻めと同じにそろえた）
 		TettaiGun = {
@@ -21215,6 +21221,7 @@ local Config: Config = {
 		TobiraShimeColor = { 170, 60, 40 }, -- 閉じた扉の色（赤。遠目に壁と見分ける）
 		TobiraAkiColor = { 90, 210, 120 }, -- 開いた扉の色（緑。薄く透かして、通れる口を見せる）
 		TobiraAkiTransparency = 0.8, -- 開いた扉の透かし（閉じた扉は 0）
+		IwaColor = { 74, 70, 68 }, -- 穴をふさぐ岩（門の見た目の種類 Iwa。#704）の色
 		Kankaku = 0.5, -- 後から閉じた門の外に残った出撃メンバーを調べる間隔（秒）
 		-- 門の線からこの距離より先（kyotenB の側）にいなければ、kyotenA の側とみなす（扉の厚みの半分に足す余裕。扉に
 		-- 埋まった人も移す。扉の内側の面に体を付けて立つ人（体の中心は面から約 1）は移さない）
@@ -21225,7 +21232,7 @@ local Config: Config = {
 		KirokuMax = 20, -- 移した記録を残す件数（古いものから捨てる）
 		-- 門扉（#371 の PM判断 2026-12-06 13:45。本人「兵器でやぶる門がただの赤い壁になってる。門扉にしようか」）。#154 の伊賀2 の
 		-- 木戸を広げ、門のあるステージ全部の既定にした。見た目の種類は門の配置の欄 mitame（Haichi.luau。省くと Kitei）で、
-		-- 門扉にしない門は mitame = "Ita"（今までの赤い板・緑の透かし。今は使う門が無い）。形の計算は Mon.monpiOf、
+		-- 門扉にしない門は mitame = "Ita"（今までの赤い板・緑の透かし。今は使う門が無い）か "Iwa"（穴をふさぐ岩。開くと消える。#704）。形の計算は Mon.monpiOf、
 		-- 置くのは MonService、開く動きと衝車の揺れはクライアントの MonEgakuController
 		-- - 閉じている間: 当たりの扉（<門 ID>Tobira）を濃い木の板目にして扉板に見せ、両開きの扉 2 枚の飾り（鉄の帯・赤い帯・
 		--   乳鋲・合わせ目）と閂を重ねる。飾りは扉の両面から Deppari だけ出る。陣営の赤は帯で残す（#154 の決まり）
@@ -21234,7 +21241,7 @@ local Config: Config = {
 		-- - 部品は全部、当たり・光線・接触なし（地面の高さの計算と道の障壁に掛からない）。門 1 つの部品は 30 以下。
 		--   既定 22・縦材付き 28。影を落とすのは扉板だけ（スマホに軽く）
 		Monpi = {
-			Kitei = "Monpi", -- 配置の mitame を省いた門の見た目（Monpi = 門扉、Ita = 赤い板）
+			Kitei = "Monpi", -- 配置の mitame を省いた門の見た目（Monpi = 門扉、Ita = 赤い板、Iwa = 岩）
 			-- 配置の zai で選ぶ縦材。扉の両面から鉄帯より浅く出す。乳鋲を減らして部品数を抑える。
 			Zai = {
 				Maruta = { Color = { 156, 99, 53 }, Kazu = 5, ByoKazu = 2, Deppari = 0.24, Suki = 0 },
@@ -24584,13 +24591,14 @@ do
 	end
 end
 
--- 甲賀3「望まぬ進軍」（#694。Stages.luau の Koga3）の値。広さは伊賀2 の城の南半分、兵数・難しさは甲賀1・2 並みから始める（どれも仮の値）
+-- 甲賀3「望まぬ進軍」（#694。Stages.luau の Koga3）の値。広さは伊賀2 の城の南半分、敵の兵数・難しさは甲賀1・2 並みから始める（どれも仮の値）
 do
+	-- 味方の将 3 人の隊は甲賀1・2 の 2 倍（合戦らしく、大きな隊で攻め込む。#704）
 	Config.Butai.Heisu.Koga3 = {
 		MikataHonjin = 48,
-		MikataOto = 36,
-		MikataUka = 36,
-		MikataKonga = 36,
+		MikataOto = 72,
+		MikataUka = 72,
+		MikataKonga = 72,
 		TekiNishiBayashi = 20,
 		TekiMaeJin = 20,
 		TekiHigashiNo = 20,
@@ -24616,8 +24624,11 @@ do
 		TekiHayate6 = 30,
 	}
 	Config.Butai.HeisuBairitsu.Koga3 = { Tekigun = 1.5 }
-	-- 敵の将の予備兵（甲賀1 と同じ 5 倍）。撃破のたびに 100 を失うので、ふだんの 2 倍では 1 度倒すと尽きて再出撃できない
-	Config.Gundan.YobiheiRateStage.Koga3 = { Tekigun = 5 }
+	-- 両軍の将の予備兵（甲賀1 の敵の将と同じ 5 倍）。撃破のたびに 100 を失うので、ふだんの 2 倍ではほとんど再出撃できない
+	Config.Gundan.YobiheiRateStage.Koga3 = { Mikatagun = 5, Tekigun = 5 }
+	-- 味方軍の個体の割合（#704）。1 人なら 160 体のうち 64 体までが味方軍で、残りが敵軍
+	local mikataRateStage = Config.GeninKotai.MikataRateStage :: { [string]: number }
+	mikataRateStage.Koga3 = 0.4
 	-- 番所は 40（1 人で落とす所。甲賀2 の谷と同じ）。七の砦は、令を倒す前に落ちても勝ちにならないので 160（甲賀1・2 の敵の本陣と同じ）。
 	-- 中の砦は、岩爺のいる間（味方軍の物の間）だけ 160
 	Config.Kyoten.StageTaikyu.Koga3 = {
