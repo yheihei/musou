@@ -1741,10 +1741,10 @@ function HoshinService.hayasaWoSoroeru(butaiId: string, kotai: boolean): boolean
 	return ButaiService.setSpeed(butaiId, hayasa, if kotai then hayasa else nil)
 end
 
--- 待たずに攻める部隊（配置の matanai。#704）が、戦線の判断で今向かう途中か（拠点なら範囲の外、相手の部隊なら交戦の前まで）。
--- 交戦している間と、段の効果で向かわせている間（sensen が nil）は false
-local function semeniHashiruKa(butai: Butai.Butai, entry: Entry, decision: Hoshin.Decision): boolean
-	if not entry.matanai or not entry.sensen or ButaiService.aiteOf(butai.id) then
+-- 待たずに攻める部隊（配置の matanai。#704）が、戦線の判断で行き先へ向かう途中か（行き先が拠点なら範囲の外、将なら離れている
+-- 間）。段の効果で向かわせている間（sensen が nil）は false
+local function tochuuKa(butai: Butai.Butai, entry: Entry, decision: Hoshin.Decision): boolean
+	if not entry.matanai or not entry.sensen then
 		return false
 	end
 	if decision.kind == "Kyoten" then
@@ -1756,6 +1756,11 @@ local function semeniHashiruKa(butai: Butai.Butai, entry: Entry, decision: Hoshi
 	return decision.kind == "Butai"
 		and position ~= nil
 		and Butai.distance(butai.position, position) > Config.Kosen.StartDistance
+end
+
+-- 待たずに攻める部隊が、行き先へ向かう途中で、交戦していないか（この間は将の足で走る）
+local function semeniHashiruKa(butai: Butai.Butai, entry: Entry, decision: Hoshin.Decision): boolean
+	return tochuuKa(butai, entry, decision) and not ButaiService.aiteOf(butai.id)
 end
 
 -- 出撃メンバーがみな、位置 position から体の出る距離（Jittaikaken.DisappearRadius）より遠くにいるか
@@ -1773,17 +1778,17 @@ local function memberTooiKa(position: Butai.Point): boolean
 end
 
 -- 待たずに攻める部隊（配置の matanai。#704）が、行き先へ向かう途中で組んだ遠くの交戦を切り上げて先へ進む（Hoshin.kiriageOf）。
--- 離れた相手とは、行き先が替わるか着くまで交戦を始めない（判断ごとに RidatsuTime を延ばす）。兵数・体力は変えない
+-- 離れた相手とは、行き先が替わるか着くまで交戦を始めない（判断ごとに RidatsuTime を延ばす）。兵数・体力は変えない。
+-- 攻める拠点や将へ向かう時だけでなく、自分の戦線の拠点へ戻る時（Kikan・Shubi）も同じ。撤退と護衛は、それぞれの決まりが離す
 local function kiriageTsukeru(butai: Butai.Butai, entry: Entry, decision: Hoshin.Decision)
-	local sakiButai = if decision.kind == "Butai" then decision.butai else nil
 	local sakiKyoten = if decision.kind == "Kyoten" then decision.kyoten else nil
-	local saki = sakiButai or sakiKyoten
+	local saki = sakiKyoten or decision.sho
+	local riyu = decision.riyu
 	if
-		not entry.matanai
-		or not entry.sensen
-		or decision.riyu ~= "Koryaku"
-		or not saki
-		or (sakiKyoten and KyotenService.contains(sakiKyoten, butai.position))
+		not saki
+		or decision.tettai
+		or not (riyu == "Koryaku" or riyu == "Kikan" or riyu == "Shubi")
+		or not tochuuKa(butai, entry, decision)
 	then
 		if kiriageOf[butai.id] then
 			kiriageOf[butai.id] = nil
@@ -1795,7 +1800,9 @@ local function kiriageTsukeru(butai: Butai.Butai, entry: Entry, decision: Hoshin
 	for _, aiteId in ButaiService.aiteListOf(butai.id) do
 		local aite = ButaiService.get(aiteId)
 		if aite then
-			local naka = if sakiKyoten then KyotenService.contains(sakiKyoten, aite.position) else aiteId == sakiButai
+			local naka = if sakiKyoten
+				then KyotenService.contains(sakiKyoten, aite.position)
+				else aiteId == decision.butai
 			table.insert(kosen, { id = aiteId, position = aite.position, inSemesaki = naka })
 		end
 	end

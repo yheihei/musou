@@ -268,6 +268,8 @@ export type Decision = {
 	kyoten: string?,
 	next: string?,
 	butai: string?,
+	-- 段の目標の将へ向かう判断（shoMokuhyoOf）の、将のキャラクター ID（部隊を失った将は butai が nil になるので、こちらで見分ける）
+	sho: string?,
 	position: Point?,
 	riyu: Riyu?,
 	tettai: boolean?,
@@ -512,8 +514,8 @@ export type Ridatsu = {
 	aite: { [string]: boolean },
 }
 
--- 待たずに攻める部隊の、途中の交戦の切り上げ（kiriageOf の結果。#704）。saki は行き先の拠点 ID（将の部隊へ向かう間は、その部隊
--- ID）、hanareru は今の交戦から離れるか、aite は行き先が替わるまで離れたままにする相手の部隊 ID、kaishi は出撃メンバーが遠くにいる
+-- 待たずに攻める部隊の、途中の交戦の切り上げ（kiriageOf の結果。#704）。saki は行き先の拠点 ID（将へ向かう間は、将の
+-- キャラクター ID）、hanareru は今の交戦から離れるか、aite は行き先が替わるまで離れたままにする相手の部隊 ID、kaishi は出撃メンバーが遠くにいる
 -- まま、行き先の外の相手と組み始めた時刻（組んでいなければ nil）
 export type Kiriage = {
 	saki: string,
@@ -1916,6 +1918,7 @@ function Hoshin.shoMokuhyoOf(butai: Butai, sensen: Sensen?, byId: { [string]: Ky
 		kyoten = nil,
 		next = nil,
 		butai = target.butai,
+		sho = target.id,
 		position = { x = target.position.x, z = target.position.z },
 		riyu = "Koryaku",
 	}
