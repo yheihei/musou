@@ -1124,7 +1124,12 @@ function MutoDoriController.start()
 			local now = workspace:GetServerTimeNow()
 			for _, kai in kais do
 				if kai.ato then
-					task.defer(kenWoFuru, kai, now)
+					-- 後で書く分の重さは、書く所で測る
+					task.defer(function()
+						local atoHajime = os.clock()
+						kenWoFuru(kai, now)
+						hakaru((os.clock() - atoHajime) * 1000)
+					end)
 				else
 					kenWoFuru(kai, now)
 				end
