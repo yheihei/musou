@@ -255,6 +255,8 @@ local tettaiAiteOf: { [string]: { [string]: boolean } } = {}
 local tettaiKaishiOf: { [string]: number } = {}
 -- 待たずに攻める部隊の ID から引く、途中の交戦の切り上げ（kiriageTsukeru。#704）
 local kiriageOf: { [string]: Hoshin.Kiriage } = {}
+-- 軍から引く、出撃メンバーが最後に攻めた、閉じた門の先の拠点（monMaeOf。#705）
+local semeruSaki: { [Gun.Gun]: string } = {}
 -- 部隊を失った上忍のキャラクター ID から引く、最後の判断
 local joninDecisions: { [string]: Hoshin.JoninDecision } = {}
 -- 出撃したステージの拠点 ID から引く、拠点の名前（Haichi.luau の name。無ければ拠点 ID）
@@ -1653,6 +1655,59 @@ local function sensenHeiOf(gun: Gun.Gun, sensen: { string }): number
 	return Hoshin.sensenHeiOf(list, gun, sensen)
 end
 
+-- 待たずに攻める部隊 butai（配置の matanai。#705）が、手前で開くのを待てる門の並び（Hoshin.monMaeOf が選ぶ）。部隊の軍を止める閉じた門の
+-- うち、片側が自分の軍、反対側が相手の軍の拠点の物だけ。待つ位置は門の手前 MonMaeKyori で、ほかの戦線の隊は、その後ろへ MonMaeKan
+-- おきに並ぶ（開いたら、その順にまっすぐ門をくぐる）
+local function monMaeInputOf(butai: Butai.Butai, entry: Entry): { Hoshin.MonMae }?
+	if not entry.matanai or not entry.sensen then
+		return nil
+	end
+	local gun = butai.gun
+	local gunOf: { [string]: Gun.Gun } = {}
+	for _, kyoten in KyotenService.list() do
+		gunOf[kyoten.id] = kyoten.gun
+	end
+	local result: { Hoshin.MonMae } = {}
+	local seme: string? = nil
+	for _, mon in MonService.tojitaOf() do
+		local temae, saki = mon.kyotenA, mon.kyotenB
+		if gunOf[temae] ~= gun then
+			temae, saki = saki, temae
+		end
+		local center = KyotenService.centerOf(temae)
+		if not center or gunOf[temae] ~= gun or gunOf[saki] == gun or not table.find(mon.tojiTomeru or {}, gun) then
+			continue
+		end
+		-- 1 度攻めた門は、開くか、ほかの門が攻められるまで、攻めている門のまま（拠点の範囲を出入りするたびに、隊を引き返させない）
+		if KyotenService.kogekiOf(saki) > 0 and (not seme or semeruSaki[gun] == saki) then
+			seme = saki
+		end
+		-- 自分の戦線の次の拠点がこの門の先の隊が先頭、ほかの隊は ID の順
+		local jun = 0
+		if Hoshin.sensenSakiOf(entry.sensen, gunOf, gun) ~= saki then
+			jun = 1
+			for id, hoka in entries do
+				if
+					id < butai.id
+					and hoka.matanai
+					and hoka.sensen
+					and ButaiService.get(id)
+					and Hoshin.sensenSakiOf(hoka.sensen, gunOf, gun) ~= saki
+				then
+					jun += 1
+				end
+			end
+		end
+		local x, z = Mon.temaeOf(mon, center.x, center.z, Config.Hoshin.MonMaeKyori + Config.Hoshin.MonMaeKan * jun)
+		table.insert(result, { temae = temae, saki = saki, position = { x = x, z = z } })
+	end
+	semeruSaki[gun] = seme or semeruSaki[gun]
+	for _, mon in result do
+		mon.semeru = if mon.saki == semeruSaki[gun] then true else nil
+	end
+	return result
+end
+
 -- 方針で動かす部隊を判断に渡す形にする（think と窓口の DumpHoshin が使う）。最後に着いた拠点の無い部隊（拠点の外に置いて
 -- 奇襲した伏兵部隊。#113）は、担当の拠点（奇襲した位置に一番近い自分の軍の拠点）から来たものとして渡す（道のりは今いる道の
 -- 両端から測り、担当の拠点へもまっすぐ向かえるものとする）。
@@ -1681,6 +1736,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, bo
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
 		matanai = entry.matanai,
+		monMae = monMaeInputOf(butai, entry),
 		mochiba = mochibaInputOf(entry, butai.id),
 		mochibaKyoten = mochibaKyotenInputOf(entry, butai.id),
 		heiki = if entry.heiki and heikiProvider then heikiProvider(entry.heiki) else nil,
@@ -2577,6 +2633,7 @@ local function clear()
 	table.clear(tettaiAiteOf)
 	table.clear(tettaiKaishiOf)
 	table.clear(kiriageOf)
+	table.clear(semeruSaki)
 	table.clear(joninDecisions)
 	table.clear(kyotenNames)
 	table.clear(walkGapOf)
