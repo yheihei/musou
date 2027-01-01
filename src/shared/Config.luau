@@ -1518,6 +1518,7 @@ export type GeninKotaiSection = {
 	MaxPerTickStage: { [string]: number }?,
 	HojuTomeNokoriStage: { [string]: boolean }?,
 	MikataRate: number,
+	MikataRateStage: { [string]: number }?,
 	KyoyoWaku: number,
 	KyoyoWariai: number,
 	MikataReclaimStep: number,
@@ -12729,6 +12730,10 @@ local Config: Config = {
 		-- MaxKotai を出撃メンバーのまとまりごとに人数の比で分けた取り分のうち、味方軍の個体に回す割合の上限。
 		-- 1人なら 160 × 0.25 = 40 体、離れた2人なら 80 体ずつのうち 20 体ずつ（切り捨て）。敵軍はまとまりの枠の残りを使う
 		MikataRate = 0.25,
+		-- ステージごとの、味方軍の個体に回す割合の上限（書いたステージだけ、MikataRate の代わりに使う。GeninKotai.mikataRateOf。
+		-- #704）。合計の上限は変わらないので、味方軍が増えた分だけ敵軍が減る。味方軍のプールの用意もこの割合に合わせる
+		-- （GeninKotai.poolOf）。値はステージごとの節に書く
+		MikataRateStage = {},
 		-- まとまりの味方軍の上限のうち、将へ走る増援の部隊と奇襲の戦いの間の伏兵部隊だけが使える共用枠の数。
 		-- min(KyoyoWaku, floor(味方軍の上限 × KyoyoWariai)) で、1人（味方軍の上限 20）なら 4、離れた2人（10 ずつ）なら 2 ずつ、
 		-- 3人（6 ずつ）と4人（5 ずつ）なら 1 ずつ。ほかの味方軍の部隊の目標の合計は、味方軍の上限 − 共用枠まで（1人なら 16）。
@@ -12793,7 +12798,8 @@ local Config: Config = {
 		-- （敵軍は GeninKotai 節の MaxKotai、味方軍は MaxKotai × MikataRate の切り捨て。近くに味方軍の部隊がいなければ、
 		-- 敵軍は MaxKotai まで出す）
 		-- GeninKotai 節の MaxKotaiStage に書いたステージは、先読みの数と下の MaxIdle を、そのステージの上限 ÷ MaxKotai の
-		-- 倍率で増やす（切り上げ。GeninKotai.poolOf。#203）。ここの数は既定の上限（MaxKotai）のステージの値
+		-- 倍率で増やす（切り上げ。GeninKotai.poolOf。#203）。MikataRateStage に書いたステージは、味方軍だけその割合 ÷ MikataRate の
+		-- 倍率も掛ける（#704）。ここの数は既定の上限（MaxKotai）と割合（MikataRate）のステージの値
 		Prewarm = {
 			Mikatagun = 40,
 			Tekigun = 160,
@@ -19141,7 +19147,7 @@ local Config: Config = {
 			Honjin = 40, -- 本陣の守備の兵数の上限
 		},
 		-- 守備の目標の兵数。両軍・通常拠点と本陣で同じ（守備の上限を超えない）。全体の個体の上限（GeninKotai 節の MaxKotai 160・
-		-- 味方軍 25%）は変えないので、画面に 10 体を同時に出す保証ではない
+		-- 味方軍の割合）は変えないので、画面に 10 体を同時に出す保証ではない
 		ShubiMokuhyo = 10,
 		HojuMachi = 0.5, -- 守備の兵数が目標を下回ってから補充するまでの秒数
 		-- 孤立した（兵站線が本陣から切れた）拠点も、両軍とも、つながっている拠点と同じ決まりで補充する（本人 2026-11-29「孤立時も

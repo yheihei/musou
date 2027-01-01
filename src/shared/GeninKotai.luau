@@ -448,10 +448,18 @@ function GeninKotai.maxKotaiOf(stageId: string?, params: Config.GeninKotaiSectio
 	return stage or p.MaxKotai
 end
 
+-- ステージ stageId の、まとまりの取り分のうち味方軍の個体に回す割合の上限（Config.luau の GeninKotai 節。#704）。MikataRateStage に
+-- 書いたステージはその値、ほかのステージとステージが無いときは MikataRate
+function GeninKotai.mikataRateOf(stageId: string?, params: Config.GeninKotaiSection?): number
+	local p = params or Config.GeninKotai
+	local stage = if stageId and p.MikataRateStage then p.MikataRateStage[stageId] else nil
+	return stage or p.MikataRate
+end
+
 -- ステージ stageId の、端末の倍率を掛けた個体の上限（#204 の PM判断 2026-11-29）。touchAri は出撃メンバーに 1 人でもタッチの端末
 -- （スマホ・タブレット）がいるか（Tanmatsu.touchAri）。いれば maxKotaiOf に Config.luau の GeninKotai 節の TouchBairitsu を掛けて
--- 切り捨てる（160 → 112）。いなければ maxKotaiOf のまま。倍率が 1 なら端末を問わず同じ。味方軍の割合（MikataRate）は
--- この上限に掛かるので、割合は変わらない（112 なら 1 人の味方軍の枠は 28）。ステージ ID では分けない
+-- 切り捨てる（160 → 112）。いなければ maxKotaiOf のまま。倍率が 1 なら端末を問わず同じ。味方軍の割合（mikataRateOf）は
+-- この上限に掛かるので、割合は変わらない（112 で割合 0.25 なら 1 人の味方軍の枠は 28）。ステージ ID では分けない
 function GeninKotai.capOf(stageId: string?, touchAri: boolean, params: Config.GeninKotaiSection?): number
 	local p = params or Config.GeninKotai
 	local moto = GeninKotai.maxKotaiOf(stageId, p)
@@ -491,7 +499,9 @@ end
 -- ステージ stageId の軍 gun の、個体の体のプールの先読みの数と置ける数の上限（Config.luau の KotaiPool 節の Prewarm・MaxIdle に、
 -- そのステージの個体の上限 ÷ 既定の上限 MaxKotai を掛けた数。切り上げ。#203）。MaxKotaiStage に無いステージは Prewarm・MaxIdle
 -- のまま。上限 200 のステージは、敵軍 200・味方軍 50 を先に作り、置けるのは 300・75 まで。touchAri（出撃メンバーにタッチの端末が
--- いるか。省くと false）なら、端末の倍率を掛けた上限（capOf）に合わせる（160 → 112 なら敵軍 112・味方軍 28、置けるのは 168・42。#204）
+-- いるか。省くと false）なら、端末の倍率を掛けた上限（capOf）に合わせる（160 → 112 なら敵軍 112・味方軍 28、置けるのは 168・42。#204）。
+-- 味方軍は、ステージの割合 mikataRateOf ÷ 既定の割合 MikataRate も掛ける（0.4 のステージは 64 を先に作り、置けるのは 96 まで。敵軍は
+-- 近くに味方軍がいなければ上限まで出るので減らさない。#704）
 function GeninKotai.poolOf(
 	stageId: string?,
 	gun: Gun.Gun,
@@ -502,6 +512,9 @@ function GeninKotai.poolOf(
 	local p = params or Config.GeninKotai
 	local k = pool or Config.KotaiPool
 	local bairitsu = if p.MaxKotai > 0 then GeninKotai.capOf(stageId, touchAri == true, p) / p.MaxKotai else 1
+	if gun == "Mikatagun" and p.MikataRate > 0 then
+		bairitsu *= GeninKotai.mikataRateOf(stageId, p) / p.MikataRate
+	end
 	-- 割り算の誤差で1つ多くならないよう、わずかに引いてから切り上げる
 	return math.ceil(k.Prewarm[gun] * bairitsu - 1e-9), math.ceil(k.MaxIdle[gun] * bairitsu - 1e-9)
 end

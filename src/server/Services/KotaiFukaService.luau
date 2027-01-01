@@ -426,7 +426,7 @@ local function newKiroku(label: unknown): Kiroku
 	end
 	local kotaiParams = Config.GeninKotai
 	local params = Config.KotaiFuka
-	-- 上限の既定・1回の判断で出す数・プールの数は、今のステージの値（#203。ステージごとの表と窓口で替えた値を含む）
+	-- 上限の既定・味方軍の割合・1回の判断で出す数・プールの数は、今のステージの値（#203。ステージごとの表と窓口で替えた値を含む）
 	local hayasa = GeninKotaiService.hayasaOf()
 	return {
 		label = if type(label) == "string" and label ~= "" then label else `Kiroku{kirokuCount}`,
@@ -439,7 +439,7 @@ local function newKiroku(label: unknown): Kiroku
 		settei = {
 			cap = cap,
 			capDefault = hayasa.capDefault,
-			mikataRate = kotaiParams.MikataRate,
+			mikataRate = GeninKotaiService.mikataRateOf(),
 			soloMikata = GeninKotaiService.soloMikataOf(cap),
 			mikataReclaimStep = kotaiParams.MikataReclaimStep,
 			maxPerTick = hayasa.maxPerTick,

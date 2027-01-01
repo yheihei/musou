@@ -11,7 +11,7 @@
 --   範囲の中に攻める側（拠点の軍の相手の部隊と、敵軍の拠点では倒れていない出撃メンバー）がいる拠点だけ、守備が残っていても
 --   B の間隔ごとに B の兵数まで補充する（両軍の拠点。攻められていない拠点と対象の外の拠点は A）。
 --   守備の上限・軍団の帳簿（同じ軍団の予備兵から移すだけで、予備兵 0 なら補充しない）と、個体の出し入れ
---   （全体の個体の上限・味方軍の 25%・視界の外）は変えない
+--   （全体の個体の上限・味方軍の割合・視界の外）は変えない
 -- - 窓口の SetMushubiKasoku on [毎秒] [対象] で、守備のいない拠点の制圧の加速（C）を使う。対象の拠点のうち、攻める側が
 --   範囲の中にいて、データの守備の兵数が 0 で、範囲の中に守る者（拠点の軍の倒れていない上忍・首領と、味方軍の拠点では
 --   生きている出撃したプレイヤー。#134 の PM判断 2026-10-24 朝）がいない間だけ、守備のいない減りを C の値にする（減った耐久は
@@ -119,7 +119,7 @@ local function setteiOf(): HojuTempo.Settei
 end
 
 -- ほかの比べる設定（補充のテンポと混ぜていないかを記録に添える）。本陣の配置 B・本陣の守備の追跡・首領の迎え撃ちを使って
--- いるか（HonjinBunriService）と、下忍の個体の全体の上限（窓口の SetMaxKotai）・味方軍の割合
+-- いるか（HonjinBunriService）と、下忍の個体の全体の上限（窓口の SetMaxKotai）・今のステージの味方軍の割合
 local function hokaOf(): { [string]: any }
 	local ok, bunri = pcall(HonjinBunriService.setteiOf)
 	local honjinBunri = if ok and type(bunri) == "table" then bunri else {}
@@ -129,7 +129,7 @@ local function hokaOf(): { [string]: any }
 		tsuiseki = type(tsuiseki) == "table" and tsuiseki.enabled == true,
 		geigeki = honjinBunri.geigeki == true,
 		kotaiCap = GeninKotaiService.capOf(),
-		mikataRate = Config.GeninKotai.MikataRate,
+		mikataRate = GeninKotaiService.mikataRateOf(),
 	}
 end
 

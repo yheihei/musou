@@ -36,8 +36,9 @@
 -- - 対象は、両軍の部隊のうち潜んでいない伏兵でないもの。半径・視界・Spread・MaxPerTick の決まりは両軍で同じ
 -- - 区画の中にいる倒れていない出撃メンバーとの距離で、部隊ごとの個体の数（目標）を決める（GeninKotai.planWaku）。
 --   サーバー全体の上限は MaxKotai（両軍とパーティー全体の合計で既定 160 体。1人あたりでも敵軍だけでもない）。上限を先に
---   近いメンバーのまとまりごとに人数の比で分け（#85）、まとまりの取り分の MikataRate（25%）までを味方軍の個体にする（既定で
---   1人なら 40 体、離れた2人なら 20 体ずつ）。まとまりの枠は近くの部隊の兵数（味方軍はその上限まで）を超えず、余りはほかのまとまりへ回す
+--   近いメンバーのまとまりごとに人数の比で分け（#85）、まとまりの取り分の MikataRate（25%。
+--   MikataRateStage に書いたステージはその割合）までを味方軍の個体にする（25% で 1人なら 40 体、離れた2人なら 20 体ずつ）。
+--   まとまりの枠は近くの部隊の兵数（味方軍はその上限まで）を超えず、余りはほかのまとまりへ回す
 -- - 敵軍の目標は、まとまりの枠から味方軍が押さえている数（部隊ごとの max(出ている数, min(目標, 出ている数 + 返却の求め))
 --   の和）を引いた残りで決める。まだ出ていない味方軍の目標だけでは、同じまとまりの敵軍を減らさない（ほかのまとまりへ回す
 --   余りからは除く）。目標より多く視界の中に残る味方軍の個体は、同じまとまりの敵軍が返す（ほかのまとまりは減らさない。
@@ -178,8 +179,8 @@
 -- 上限を比べる設定（#76 の PM判断 2026-10-21。40 → 48 → 60 の段階の比較）
 -- - 窓口の SetMaxKotai <上限|default> で、サーバー全体の上限（MaxKotai）だけを替える。既定は 10/21 15:49 の判断で 60 に、
 --   2026-10-24 09:38 の判断（本人の指示）で 80 に、2026-11-27 の本人の指示で 160 にし、60・40・48 は測るときと戻すときに使う。味方軍の割合（MikataRate）・
---   返却の数（MikataReclaimStep）・まとまりの配分（#85）の決まりはそのままなので、1人の味方軍の枠は floor(上限 × MikataRate)
---   （40 で 10、48 で 12、60 で 15、80 で 20、既定の 160 で 40）。先読みの数（KotaiPool 節の
+--   返却の数（MikataReclaimStep）・まとまりの配分（#85）の決まりはそのままなので、1人の味方軍の枠は floor(上限 × 割合)。0.25 なら
+--   40 で 10、48 で 12、60 で 15、80 で 20、既定の 160 で 40。先読みの数（KotaiPool 節の
 --   Prewarm。出撃したステージの上限に合わせた数。GeninKotai.poolOf）も変えないので、ステージの上限より上げた分はプールが空の
 --   ときに新しく作る。戦闘の間に打つと次の判断から効き、
 --   出撃し直しても続き、テストプレイを止めれば消える（default で Config.luau の今のステージの上限に戻す）
@@ -714,6 +715,11 @@ local function perTickOf(): number
 	return hayasaOverride.perTick or GeninKotai.maxPerTickOf(StageService.getStage())
 end
 
+-- まとまりの取り分のうち味方軍の個体に回す割合の上限（Config.luau の今のステージの値。GeninKotai.mikataRateOf。#704）
+local function mikataRateOf(): number
+	return GeninKotai.mikataRateOf(StageService.getStage())
+end
+
 -- 敵軍の補充を止めている間も、味方軍の目標の分を残した枠の空きを敵軍へ出すか（窓口の SetHojuTomeNokori で替えた値か、
 -- Config.luau の今のステージの値。#203）
 local function tomeNokoriOf(): boolean
@@ -798,9 +804,14 @@ function GeninKotaiService.capOf(): number
 	return capOf()
 end
 
+-- 今のステージの、味方軍の個体に回す割合の上限（負荷の記録と補充の記録に添える。#704）
+function GeninKotaiService.mikataRateOf(): number
+	return mikataRateOf()
+end
+
 -- 上限 cap のときの、1人（まとまりが1つ）の味方軍の枠（planWaku の mikataCap と同じ求め方）
 local function soloMikataOf(cap: number): number
-	return math.floor(cap * math.clamp(Config.GeninKotai.MikataRate, 0, 1) + 1e-9)
+	return math.floor(cap * math.clamp(mikataRateOf(), 0, 1) + 1e-9)
 end
 
 function GeninKotaiService.soloMikataOf(cap: number): number
@@ -2482,7 +2493,7 @@ local function tick()
 	returnMukou(butaiList, watchers)
 
 	-- 個体の数は、区画の中にいる倒れていないメンバーとの距離で決める。両軍の合計の上限を先にまとまりへ分け、
-	-- まとまりの取り分の MikataRate までを味方軍にする（敵軍の目標は、味方軍が押さえている数を引いた残り）
+	-- まとまりの取り分の割合（mikataRateOf）までを味方軍にする（敵軍の目標は、味方軍が押さえている数を引いた残り）
 	local points = membersInBounds(bounds)
 	local states: { GeninKotai.ButaiState } = {}
 	local positions: { [string]: { x: number, z: number } } = {}
@@ -2547,7 +2558,7 @@ local function tick()
 		forgetKaramachi()
 	end
 	local cap = susumeruCap(totalCount())
-	local plan = GeninKotai.planWaku(states, points, cap, Config.GeninKotai.MikataRate, { kyoyo = kyoyoOf() })
+	local plan = GeninKotai.planWaku(states, points, cap, mikataRateOf(), { kyoyo = kyoyoOf() })
 	-- 味方軍の部隊の返却の求めを増やし（減らし）てから、押さえている数で敵軍の目標を決める
 	updateRequests(states, plan, watchers, bounds)
 	local teki = GeninKotai.tekiTargets(plan, GeninKotai.heldOf(plan, present, requests.counts))
@@ -2939,7 +2950,7 @@ local function kyoyoKazuOf(cap: number, kyoyo: GeninKotai.Kyoyo): string
 		local values: { string } = {}
 		local same = true
 		for index, share in KotaiHaibun.split(weights, unlimited, cap) do
-			local mikataCap = math.floor(share * math.clamp(Config.GeninKotai.MikataRate, 0, 1) + 1e-9)
+			local mikataCap = math.floor(share * math.clamp(mikataRateOf(), 0, 1) + 1e-9)
 			values[index] = tostring(GeninKotai.kyoyoOf(mikataCap, kyoyo))
 			if values[index] ~= values[1] then
 				same = false
@@ -2986,7 +2997,7 @@ local function registerDebugCommands()
 		"<上限|default>",
 		"サーバー全体で個体として出す下忍の上限（両軍とパーティー全体の合計。Config.luau の GeninKotai 節の MaxKotai）を替える"
 			.. `（#76 の比べる設定。既定は {Config.GeninKotai.MaxKotai} で、測るときと戻すときに 60・40 などにする。`
-			.. `1〜{MAX_KOTAI_LIMIT} の整数）。味方軍の割合（MikataRate）・返却の数・`
+			.. `1〜{MAX_KOTAI_LIMIT} の整数）。味方軍の割合（MikataRate・MikataRateStage）・返却の数・`
 			.. "まとまりの配分の決まりと先読みの数（KotaiPool 節の Prewarm）は変えない。戦闘の間に打つと次の出し入れの判断から効く。"
 			.. "default で既定に戻す。出撃し直しても続き、テストプレイを止めれば消える（比べる確認用）",
 		function(value)
@@ -3011,7 +3022,7 @@ local function registerDebugCommands()
 			local head = if maxKotaiOverride == nil
 				then `サーバー全体の下忍の個体の上限を既定の {cap} 体に戻した`
 				else `サーバー全体の下忍の個体の上限を {cap} 体にした（既定 {default}）`
-			return `{head}。1人の味方軍の枠は {soloMikataOf(cap)} 体（MikataRate {Config.GeninKotai.MikataRate}）、`
+			return `{head}。1人の味方軍の枠は {soloMikataOf(cap)} 体（割合 {mikataRateOf()}）、`
 				.. `先読みは敵軍 {prewarm.Tekigun}・味方軍 {prewarm.Mikatagun} のまま。{when}`
 		end
 	)
@@ -3260,7 +3271,7 @@ local function registerDebugCommands()
 				capMoto = GeninKotai.maxKotaiOf(StageService.getStage()),
 				touch = touchAriOf(),
 				touchBairitsu = Config.GeninKotai.TouchBairitsu,
-				mikataRate = Config.GeninKotai.MikataRate,
+				mikataRate = mikataRateOf(),
 				total = totalCount(),
 				totals = { Mikatagun = countOfGun("Mikatagun"), Tekigun = countOfGun("Tekigun") },
 				saidai = {
@@ -3357,7 +3368,7 @@ local function registerDebugCommands()
 			return HttpService:JSONEncode({
 				enabled = enabled,
 				cap = capOf(),
-				mikataRate = Config.GeninKotai.MikataRate,
+				mikataRate = mikataRateOf(),
 				kyoyoSettei = kyoyoSetteiOf(),
 				total = totalCount(),
 				groups = groups,
