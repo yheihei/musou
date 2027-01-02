@@ -1,8 +1,9 @@
-"""敵将の石舟斎（甲賀3）の動き。通常 3 段（浮かし・転・片手突き）、チャージ（無刀取り）、大典太乱舞、構え。
+"""敵将の石舟斎（甲賀3）の動き。通常 3 段（浮かし・転・片手突き）、チャージ（大回転）、大典太乱舞、構え。
 
-操作キャラクターの石舟斎（hito_sekishusai_sosa.py）とは別の動き。同じなのは太刀の握りと足の幅の基準（sekishusai.py の CHUDAN）だけ。
+操作キャラクターの石舟斎（hito_sekishusai_sosa.py）とは別の動き。同じなのは太刀の握りと足の幅の基準（sekishusai.py の CHUDAN）と、
+チャージの姿（sekishusai.py の C4。本人 2027-01-01「操作キャラの時のC4と同じ感じに」）だけ。
 打つ前の形を見せて止め、止めから当たりまでは 0.15 秒で一気に斬る。技ごとに、止めの時の太刀の向きを変える
-（1 右の真横・2 左肩の上で立てる・3 相手へ水平・チャージは体の後ろへ隠して左の掌を見せる・乱舞は正面に真っすぐ立てる）。
+（1 右の真横・2 左肩の上で立てる・3 相手へ水平・チャージは左の肩を相手へ向けて背中まで回す・乱舞は正面に真っすぐ立てる）。
 秒は Config.luau の Kata 節の型から読む。足の運び fumi の書き方は hito_tezukuri.py と同じ。
 """
 
@@ -10,11 +11,10 @@ import math
 
 import hakaru
 import sekishusai as moto
-from hito_fumikomi import SUSUMI
 from hito_kanaoni import Kamae, MenSolver, Sho
 from rig import add, frame_from, norm, qrot, qslerp
 from solve import Curve, K, Weapon
-from stance import P
+from stance import P, Stance
 
 C = moto.CHUDAN
 
@@ -40,20 +40,11 @@ class TenohiraSolver(MenSolver):
 
 
 class Hira(Sho):
-    """左の掌の向きと、2 度の踏み込みを書ける Sho。hira は (秒, 重み, 指の角度) の並び、utsu2 は 2 つ目の判定の秒"""
+    """左の掌の向きを書ける Sho。hira は (秒, 重み, 指の角度) の並び"""
 
-    def __init__(self, *args, hira=None, utsu2=None, **kw):
-        self.utsu2 = utsu2
+    def __init__(self, *args, hira=None, **kw):
         super().__init__(*args, **kw)
         self.hira = [Curve([(k[0], k[i]) for k in hira]) for i in (1, 2)] if hira else None
-
-    def susumi(self, t):
-        out = 0.0
-        for u in (self.utsu, self.utsu2):
-            if u is not None:
-                t0, t1 = u + SUSUMI[0], u + SUSUMI[1]
-                out += self.fumikomi * self.stud * max(0.0, min(1.0, (t - t0) / (t1 - t0)))
-        return out
 
     def channels_at(self, t):
         c = super().channels_at(t)
@@ -81,26 +72,37 @@ MARO_NUKE = P(C, rfx=-8, rfz=-12, rfy=-34, lfx=6, lfz=10, lfp=0, gy=-56, gr=36, 
 TSUKI_TAME = P(C, rfx=-8, rfz=-14, rfy=-34, lfx=6, lfz=10, lfp=0, gy=-64, gr=26, gh=92, ty=4, tp=-1, tr=-84, lw=0, lhx=6, lhy=-6, lhz=34, relb=78, lelb=30, hyaw=-38, cyaw=-44, hy=-16, hz=-8, hpitch=2, cpitch=2, hdyaw=6)
 TSUKI_UTSU = P(C, rfx=-2, rfz=26, lfx=0, lfz=-14, lfp=34, lfy=24, gy=-4, gr=62, gh=98, ty=0, tp=0, tr=-84, lw=0, lhx=24, lhy=-6, lhz=-24, relb=40, lelb=40, hyaw=34, cyaw=46, hy=-18, hz=12, hpitch=8, cpitch=6, hdyaw=0)
 
-# ===== チャージ 無刀取り =====
-def hidarite(sugata, hidari, ue, mae):
-    """左の手首を、左肩の付け根から見て、体の正面を基準に左へ hidari・上へ ue・前へ mae の所へ置く（lhx・lhz は胸のひねりと一緒に回るので戻す）"""
-    a = math.radians(sugata["hyaw"] + sugata["cyaw"])
-    return P(sugata, lhx=hidari * math.cos(a) - mae * math.sin(a), lhy=ue, lhz=hidari * math.sin(a) + mae * math.cos(a))
+# ===== チャージ 大回転 =====
+# 操作の石舟斎の C4（sekishusai.py の "C4"）の姿をそのまま使い、秒と足の運びだけを敵将の型に合わせる。秒は (C4 のキーの番号, 型の秒)。
+# 1 沈んで捻った所・2 刃が正面を通る所（当たり）・3〜4 一周・5 回り過ぎて勢いを受ける所
+DAI_BYO = {1: 0.42, 2: 1.30, 3: 1.40, 4: 1.53, 5: 1.66}
+
+# 左手の道筋。離した手の所を動かす間に前腕のねじれが半周をまたぐと、1 コマで裏返る。握っている間（lw が 1）に構えの所から広げる所へ替え、
+# 戻りは体の左の外を通す
+HIDARI_KAMAE = {k: MUGYO[k] for k in ("lhx", "lhy", "lhz")}
+HIDARI_HIRAKI = {k: moto.HIRAKI[k] for k in ("lhx", "lhy", "lhz")}
+HIDARI_SOTO = dict(lhx=28.0, lhy=-13.0, lhz=6.0)
 
 
-# 太刀を腰の後ろへ隠し、左の掌を胸の高さで前へ見せる
-MUTO_MISERU = hidarite(P(C, gy=-82.0, gr=27.0, gh=72.0, ty=-150.0, tp=-7.0, tr=90.0, lw=0.0, relb=60.0, lelb=34.0, hyaw=-16.0, cyaw=-20.0, hy=-14.0, hz=-3.0, hpitch=4.0, cpitch=2.0, hdyaw=0.0, hdpitch=-2.0), -5.0, -5.0, 29.0)
-MUTO_SHIZUMU = hidarite(P(MUTO_MISERU, hy=-22.0, hz=-5.0, hyaw=-18.0, cyaw=-22.0), -5.0, -5.0, 30.0)
-# 左の肘を引く（来る合図）
-MUTO_HIKU = hidarite(P(MUTO_MISERU, hyaw=-8.0, cyaw=-4.0, hy=-24.0, hz=-7.0, cpitch=4.0), 6.0, -11.0, 17.0)
-MUTO_NOBASU = hidarite(P(MUTO_HIKU, hyaw=-14.0, cyaw=-14.0, hy=-20.0, hz=3.0), 2.0, -2.0, 27.0)
-# 掴む
-MUTO_TSUKAMU = hidarite(P(MUTO_MISERU, hyaw=-20.0, cyaw=-24.0, hy=-17.0, hz=9.0, hpitch=8.0, cpitch=8.0), 2.0, 1.0, 32.0)
-# 左の腰へ引き落とす
-MUTO_OTOSU = hidarite(P(MUTO_MISERU, gy=-64.0, gr=34.0, relb=25.0, ty=-134.0, hyaw=8.0, cyaw=10.0, hy=-23.0, hz=-2.0, hpitch=6.0, cpitch=10.0, lelb=30.0), 9.0, -22.0, 12.0)
-MUTO_KAESU = hidarite(P(MUTO_OTOSU, gy=-74.0, gr=31.0, relb=40.0, ty=-146.0, hyaw=-8.0, cyaw=-8.0, hy=-22.0, hz=5.0), 4.0, -13.0, 20.0)
-# 左の掌底
-MUTO_SHOTEI = hidarite(P(MUTO_MISERU, gy=-88.0, gr=28.0, ty=-160.0, tp=-3.0, hyaw=-34.0, cyaw=-40.0, hy=-19.0, hz=13.0, hpitch=8.0, cpitch=8.0, hdyaw=0.0, lelb=24.0), -5.0, -2.0, 32.0)
+def daikaiten_keys(h):
+    c4 = next(c for c in moto.charge(Stance(h.rig)) if c.name == "C4").keys
+    sugata = {ban: c4[ban][1] for ban in DAI_BYO}
+    # 溜めは左の肩越しに相手を見る
+    tame = P(sugata[1], **HIDARI_KAMAE, hdyaw=52.0, hdpitch=-4.0)
+    nokoru = sugata[5]
+    return [
+        K(0.0, MUGYO),
+        K(0.16, P(tame, spin=-34.0, gy=-50.0, gr=36.0, gh=64.0, ty=-84.0, tp=-7.0, tr=46.0, lw=0.5, hy=-15.0, hpitch=5.0, cpitch=6.0, croll=-3.0, hdyaw=20.0)),
+        K(DAI_BYO[1], tame),
+        K(1.00, P(tame, **HIDARI_HIRAKI, spin=-98.0, ty=-117.0, hy=-28.0, hdyaw=58.0)),
+        K(1.22, P(tame, **HIDARI_HIRAKI, lw=0.0, spin=-44.0, gy=-16.0, gr=52.0, gh=77.0, ty=-82.0, tp=-2.0, hy=-24.0, hdyaw=26.0, hdpitch=0.0)),
+        *(K(DAI_BYO[ban], sugata[ban]) for ban in (2, 3, 4, 5)),
+        K(1.80, P(nokoru, spin=396.0, hy=-27.0)),
+        K(2.10, P(nokoru, spin=393.0, hy=-25.0)),
+        K(2.42, P(MUGYO, spin=368.0, gy=-22.0, gr=42.0, gh=68.0, ty=-36.0, tp=-7.0, tr=44.0, **HIDARI_SOTO, hy=-13.0, hyaw=-4.0, cyaw=-2.0, cpitch=6.0)),
+        K(2.80, P(MUGYO, spin=360.0)),
+    ]
+
 
 # ===== 大典太乱舞 =====
 RAN_TATSU = P(C, rfx=-4, rfz=0, rfy=-14, lfx=4, lfz=0, lfp=0, lfy=14, gy=-4, gr=34, gh=88, ty=0, tp=90, tr=70, relb=40, lelb=40, hy=-2, hyaw=0, cyaw=0, hdpitch=2)
@@ -176,31 +178,17 @@ def sekishusai(h):
         hira=[(0.0, 0.0, 20.0), (0.25, 0.0, 20.0), (0.40, 1.0, 20.0), (0.64, 1.0, 20.0), (0.78, 0.0, 0.0)],
         memo="3 段目（片手突き）。太刀を右の胸の横へ水平に引き、離した左手を切っ先の下へ差し出して止まり、右足で飛び込んで片手で突き抜く。突いた形のまま残り、静かに下げる",
     )
-    muto = Hira(
-        "SekishusaiMutodori",
-        [
-            K(0.0, MUGYO),
-            K(0.34, MUTO_MISERU),
-            K(0.92, MUTO_SHIZUMU),
-            K(1.06, MUTO_HIKU),
-            K(1.14, MUTO_NOBASU),
-            K(1.20, MUTO_TSUKAMU),
-            K(1.38, MUTO_OTOSU),
-            K(1.45, MUTO_KAESU),
-            K(1.50, MUTO_SHOTEI),
-            K(1.58, P(MUTO_SHOTEI, hyaw=-37.0, cyaw=-44.0, hz=15.0, hy=-20.0)),
-            K(2.05, P(MUTO_SHOTEI, hz=12.0, hy=-18.0)),
-            K(2.45, P(MUGYO, gy=-76.0, gr=28.0, gh=64.0, ty=-96.0, tp=-7.0, tr=40.0, hy=-9.0, hz=4.0, hyaw=-20.0, cyaw=-24.0, lhx=12.0, lhy=-16.0, lhz=24.0)),
-            K(3.0, MUGYO),
-        ],
+    dai = Sho(
+        "SekishusaiDaikaiten",
+        daikaiten_keys(h),
         solver, st,
+        # 沈みながら足を開き、左足で支えて右足を前へ運んで当て、低く両足を入れ替えて、左足・右足の順に着く
         {
-            "l": [(1.00, 1.185, 0.50, -1.00, 0.22, 8.0), (1.44, 1.66, 0.50, -0.62, 0.12, 16.0), (2.48, 2.72, *L_KAMAE, 0.16, 0.0)],
-            "r": [(1.13, 1.30, -0.50, -2.05, 0.14, -20.0), (1.34, 1.49, -0.52, 0.60, 0.22, -6.0), (2.12, 2.38, *R_KAMAE, 0.16, -22.0)],
+            "l": [(0.02, 0.20, 0.50, 0.42, 0.12, -40.0), (1.26, 1.48, 0.46, -0.26, 0.20, 345.0, 0.3), (2.14, 2.36, *L_KAMAE, 0.16, 360.0)],
+            "r": [(0.16, 0.38, -0.56, -0.46, 0.16, -84.0), (1.10, 1.27, -0.10, 0.46, 0.18, 70.0), (1.35, 1.56, -0.42, 0.56, 0.18, 340.0), (2.40, 2.64, *R_KAMAE, 0.16, 338.0)],
         },
-        hira=[(0.0, 0.0, 40.0), (0.34, 1.0, 70.0), (0.92, 1.0, 70.0), (1.06, 1.0, 55.0), (1.20, 1.0, 25.0), (1.38, 1.0, 5.0), (1.50, 1.0, 72.0), (2.05, 1.0, 72.0), (2.45, 0.0, 30.0)],
-        utsu2=1.5,
-        memo="チャージ（無刀取り）。太刀を腰の後ろへ隠し、左の掌を前へ見せて沈む。左手で払って掴み、左の腰へ引き落とし、入れ替わりに右足を踏んで左の掌底で打つ",
+        lag=moto.LAG,
+        memo="チャージ（大回転）。操作の石舟斎の C4 と同じ回転斬り。左の肩を相手へ向け、太刀を背中まで回して深く沈んで止まり、左手を離して片手で低く一周する。回り過ぎて止まり、静かに戻る",
     )
     ran = Sho(
         "SekishusaiOdentaRanbu",
@@ -230,4 +218,4 @@ def sekishusai(h):
         },
         memo="大典太乱舞。両足をそろえ、両手で太刀を正面に真っすぐ立てて止まる。沈みながら右の後ろへ引き、3 回まわって斬り刻み（回る腰と腕は MutoDoriController が書く）、左へ払い抜けて止まる。肩へ担いで一息つく",
     )
-    return [*out, uka, maro, tsuki, muto, ran]
+    return [*out, uka, maro, tsuki, dai, ran]

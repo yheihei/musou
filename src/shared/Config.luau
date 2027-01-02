@@ -11864,7 +11864,7 @@ local Config: Config = {
 				RanbuNashi = true,
 			},
 			-- 敵将の石舟斎の、銀白と石舟斎の色の青緑。操作の石舟斎（Sekishusai）の見た目には効かない。通常とチャージは筆を主役にし、体の
-			-- 光・輪を出さない。無刀取りは音も型の Oto だけ（ChargeOtoNashi）。大典太乱舞は光の刃が主役なので、乱舞の光も足さない
+			-- 光・輪を出さない。大回転は音も型の Oto だけ（ChargeOtoNashi。C4 と同じ音）。大典太乱舞は光の刃が主役なので、乱舞の光も足さない
 			KariSekishusaiIga = {
 				Iro = { { 245, 252, 255 }, { 120, 205, 212 } },
 				Tsuyosa = 1,
@@ -16616,11 +16616,12 @@ local Config: Config = {
 				},
 			},
 			-- 石舟斎（甲賀3 の五の砦の敵将。伊賀の剣士で、武器は太刀の大典太 Oodenta。操作キャラクターの石舟斎と同じ人物）。相手に先に打たせて
-			-- 受け流す剣士で、通常は 浮かし → 転 → 片手突き の 3 段、チャージは公式の忍術の無刀取り（素手で掴んで止め、掌底で飛ばす）、
+			-- 受け流す剣士で、通常は 浮かし → 転 → 片手突き の 3 段、チャージは操作の石舟斎の C4 と同じ大回転（片手で低く一周する）、
 			-- 大技は操作の石舟斎と同じ大典太乱舞。人物の動き（Ugoki。UgokiSekishusai.luau）は敵将だけの物で、操作の動き
-			-- （UgokiSekishusaiSosa.luau）とは別。技ごとに、止める時の太刀の向きが違う（1 右の真横・2 左の肩の上・3 相手へ水平・チャージは
-			-- 体の後ろへ隠す・乱舞は正面に立てる）。避け方は 横 → 後ろ → 横 と替わる。秒は動きに合わせて攻撃の速さで割らない（Tosoku）。
-			-- 当たりの形・威力・秒は仮の値
+			-- （UgokiSekishusaiSosa.luau）とは別（チャージの姿だけは、操作の C4 のキーから作る）。技ごとに、止める時の太刀の向きが違う
+			-- （1 右の真横・2 左の肩の上・3 相手へ水平・チャージは左の肩を相手へ向けて背中まで回す・乱舞は正面に立てる）。避け方は
+			-- 横 → 後ろ → 横 と替わり、チャージは円の外へ離れる。秒は動きに合わせて攻撃の速さで割らない（Tosoku）。当たりの形・威力・
+			-- 秒は仮の値
 			KariSekishusaiIga = {
 				-- 1 段目（浮かし）。下げていた太刀を右の真横へ引いて止め、右足で踏み込みながら下から真上へ斬り上げる。前の箱 8×4.5 と細いので、
 				-- 横へ外れて避ける
@@ -16769,80 +16770,55 @@ local Config: Config = {
 						},
 					},
 				},
-				-- チャージ（無刀取り。公式の忍術）。太刀を腰の後ろへ隠し、空いた左の掌を前へ見せて沈む。1.2 秒耐えた後、踏み込んで左手で掴み、
-				-- 0.3 秒後に左の掌底で吹き飛ばす。掴みは引き寄せの倍率（Oshi が負。おえんの絡め取りと同じ）だが、手前 4 で止まる決まりなので、
-				-- 近くの相手はその場に止まり、離れて当たった相手だけが寄る。踏み込みは 2 つの判定で 2 度。手を止めて横へ回るか、正面のガードで
-				-- 2 つとも防ぐ。打ち終えた後隙 1.4 秒が反撃の機会。12 秒に 1 回まで。敵のガードの反撃にも選ばれる
-				SekishusaiMutodori = {
+				-- チャージ（大回転）。操作の石舟斎の C4（Bukishu 節の Katana の ChargeKogeki の 4 段目）と同じ、片手で低く一周する回転斬り（本人
+				-- 2027-01-01「操作キャラの時のC4と同じ感じに」）。範囲（周り一周・半径 13）・筆の跡（WazaMitame 節の Katana の 4 段目）・放つ音は
+				-- C4 と同じ値で、敵将用に、背中を見せて沈む溜め 1.3 秒と後隙を足す。威力は将のチャージの物差し。その場で回る。溜めの間に円の外へ
+				-- 離れるか、正面のガードで防ぐ。打ち終えた後隙 1.4 秒が反撃の機会。12 秒に 1 回まで。敵のガードの反撃にも選ばれる
+				SekishusaiDaikaiten = {
 					Tosoku = true,
 					Enshutsu = {
 						Kind = "FudeSo",
-						Iro = { 43, 138, 150 },
-						Iro2 = { 44, 50, 74 },
+						Iro = { 238, 243, 250 },
+						Iro2 = { 80, 120, 190 },
 						Kazu = 0,
-						Nobi = 0.08,
-						Nokori = 0.2,
+						Nobi = 0.15,
+						Nokori = 0.22,
 						Gamen = 0,
 						GamenByo = 0,
-						Yure = 0.25,
+						Yure = 0.24,
 						So = {
 							{
 								Hit = 1,
 								Shu = "Fude",
 								Men = "Yoko",
-								Kara = 20,
-								Made = -45,
-								Katamuki = -25,
-								Takasa = 2.5,
-								Hankei = 3.4,
-								Haba = 0.9,
-								Hayame = 0.05,
-								Nobi = 0.1,
-								Nokori = 0.14,
-							},
-							{
-								Hit = 2,
-								Shu = "Obi",
-								Zenpo = 1,
-								Takasa = 2.4,
-								Hankei = 6.5,
-								Haba = 2.2,
-								Senko = 5,
+								Kara = 60,
+								Made = -300,
+								Takasa = 2.6,
+								Hankei = 11,
+								Haba = 2,
 								Hayame = 0.03,
-								Nobi = 0.07,
-								Nokori = 0.2,
+								Nobi = 0.15,
+								Nokori = 0.22,
 							},
 						},
 					},
-					Oto = {
-						Furi = { Sound = "KinkyuKaihi", Volume = 0.3 },
-						Saigo = { Sound = "ChargeKogeki", Volume = 0.5 },
-					},
+					Oto = { Furi = { Sound = "KatanaChargeKogeki", Volume = 0.6 }, Atari = { Sound = "KatanaHit" } },
 					Charge = true,
-					Maai = 7,
+					Maai = 10,
 					Weight = 3,
 					Machi = 12,
 					HajimeMachi = 6,
-					YobiDosa = 1.2,
-					Active = 0.4,
+					YobiDosa = 1.3,
+					Active = 0.1,
 					Recovery = 1.4,
-					Fumikomi = 1.6,
+					Fumikomi = 0,
 					Tsuibi = 25,
 					Taeru = true,
 					YochoNokoru = true,
 					Hits = {
 						{
-							Shape = { Kind = "Box", Range = 6, Width = 5 },
-							Power = 0.3,
-							Reaction = "Flinch",
-							Oshi = -8,
-							Tsuranuku = true,
-							Knockback = 0,
-						},
-						{
-							Shape = { Kind = "Box", Range = 6, Width = 5 },
-							Delay = 0.3,
-							Power = 1.3,
+							Shape = { Kind = "Sector", Radius = 13, Angle = 360 },
+							Power = 1.6,
 							Reaction = "Knockback",
 							Knockback = 55,
 							Futtobi = true,

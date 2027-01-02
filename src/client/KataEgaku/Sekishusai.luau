@@ -4,7 +4,7 @@
 --
 -- - MutoDori（大典太乱舞）: 操作の石舟斎の奥義と同じ仕組み（MutoDoriController）に、将の体と型の秒を渡して描く。輪郭の輪は予備動作の
 --   間に広がり、連斬の間は腰と腕の骨もそちらが書く
--- 通常 3 段と無刀取りの跡は型の So の筆（FudeSo）が描く
+-- 通常 3 段とチャージ（大回転）の跡は型の So の筆（FudeSo）が描く
 
 local KataEgakuDogu = require(script.Parent.Parent.KataEgakuDogu)
 local MutoDoriController = require(script.Parent.Parent.Controllers.MutoDoriController)

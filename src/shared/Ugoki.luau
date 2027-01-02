@@ -486,7 +486,7 @@ Ugoki.KATA = {
 	SekishusaiUkashi = "SekishusaiUkashi",
 	SekishusaiMarobashi = "SekishusaiMarobashi",
 	SekishusaiKatatezuki = "SekishusaiKatatezuki",
-	SekishusaiMutodori = "SekishusaiMutodori",
+	SekishusaiDaikaiten = "SekishusaiDaikaiten",
 	SekishusaiOdentaRanbu = "SekishusaiOdentaRanbu",
 	-- 伊賀1 の将の通常の 3 段（#689。棍棒の振りは金鬼のクリップの写しで、足だけ組み直した）とチャージ（#572）
 	AunHarai = "AunHarai",
