@@ -55,7 +55,7 @@
 | `Serifu.Koga3SotoJin` | 於兎 | 守りが少ない！ このまま行っちゃおう！ | There's hardly anyone guarding this! Let's keep going! |  |
 | `Serifu.Koga3Shinobi` | 令 | 門を閉じて！ ハヤテたちが戻るまで、ここは私が守るわ | Close the gates! Until Hayate and the others return, I will hold this castle. | 敵の令が言う |
 | `Serifu.Koga3Doko1` | 於兎 | ねえ、忍び込む穴って、どこー？ | Hey, that hole we sneak in through... where iiis it? | 「どこー？」の伸ばしを iiis で出す |
-| `Serifu.Koga3Doko2` | 宇迦 | 小川をたどって。狐たちが、洞穴を見つけたわ | Follow the stream. My foxes found a cave. | 直前の於兎への答え。狐たちは My foxes（serifu-koga2.md と同じ） |
+| `Serifu.Koga3Doko2` | 宇迦 | 小川をたどって。狐たちが、抜け穴を見つけたわ | Follow the stream. My foxes found a tunnel. | 直前の於兎への答え。狐たちは My foxes（serifu-koga2.md と同じ） |
 | `Serifu.Koga3MonAki` | 於兎 | 門が開いた！ みんな、攻め込めー！ | The gate's open! Everyone, chaaarge! | 「攻め込めー！」の伸ばしを chaaarge で出す |
 | `Serifu.Koga3Shion` | 紫苑 | こ、来ないでください…！ 令さまのところへは、行かせません…！ | P-please, stay back...! I will not let you reach Lady Rei...! | 令さまは Lady Rei（serifu-iga2.md と同じ） |
 | `Serifu.Koga3Yui` | 結 | 甲賀の人たちが、どうして…！ この先へは行かせないよ！ | Why would the people of Koga do this...!? You're not getting past me! |  |

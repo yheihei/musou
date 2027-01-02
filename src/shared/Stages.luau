@@ -121,6 +121,9 @@ export type Stage = {
 	-- 石垣と塀の間の壁を見せたままにする区画で使う（本人 2026-12-15「伊賀2,3 を伊賀4 ぐらいのクオリティのマップに。見た目の話」。
 	-- 帯は景色の地形の野と同じ。Iga3Chikei.luau・Iga2ShinChikei.luau）。省くと帯なし
 	michiShohekiKakusuHani: { { minZ: number, maxZ: number } }?,
+	-- 道の障壁の壁（柵と岩壁）を、見た目だけ低くする四角（MichiShoheki の四角の ID。当たりの高さと範囲の決まりはそのまま）。takasa は
+	-- 見た目の上の端の、地面からの高さ。塀の向こうの遠景を見せたい所で使う（#710。甲賀3 の七の砦から見る松明の列）。省くと無し
+	michiShohekiHikui: { takasa: number, shikaku: { string } }?,
 	-- 拠点の範囲に軍の色の板と、拠点の名前と耐久の名札を出すか（建物の無い区画で、拠点を見て分かるように）。
 	-- 名札は全部をいつも出さず、各自の画面で近くのものと注目しているものを選んで出す（LabelSentaku.luau）
 	kyotenBan: boolean?,
@@ -741,6 +744,16 @@ local definitions: { [string]: Stage } = {
 		koritsuNashi = true,
 		kyotenBan = true,
 		gundan = true,
+		-- 道沿いの塀（#710。本人 2027-01-02「城内に入った後、伊賀2では道に沿って塀があった」「基本的に道に沿って進めるようにしたい」）。
+		-- 範囲は拠点・道と、配置の欄 hiroba の平地。城の外と北の塀の裏は、伊賀2 と同じく岩壁を見せず、地形の土手と林で縁を見せる
+		-- （Koga3Chikei.dote）
+		michiShoheki = true,
+		michiShohekiKakusuHani = { { minZ = 440, maxZ = 1000 }, { minZ = -1000, maxZ = -474 } },
+		-- 七の砦と、その南の道からは、南の山の松明の列（Taigun.luau）を見せる。高い塀のままだと、砦の南半分で灯が塀に隠れる
+		michiShohekiHikui = {
+			takasa = 8,
+			shikaku = { "Kyoten:Toride7", "Michi:Toride7-Toride8:2", "Michi:Toride7-Toride8:3" },
+		},
 		-- 令は、倒れた時に黙って勝った後のシーンへつなぐ（#698。台本の 3 行は Serifu.luau の MUGON_NO_HITOKOTO）
 		mugon = { "KariReiIga" },
 	},

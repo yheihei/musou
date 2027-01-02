@@ -51,6 +51,7 @@ local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Chika = require(ReplicatedStorage.Shared.Chika)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(ReplicatedStorage.Shared.Ground)
 local Gun = require(ReplicatedStorage.Shared.Gun)
@@ -240,8 +241,19 @@ local function nyuryokuOf(id: string): (MichiShoheki.Nyuryoku?, number)
 	end
 	-- サーバーが置き、誰かが近づく物（兵器・罠の置物・ずれて出る将。Okiba.luau。#282）。拠点と道の中に無ければ足場で範囲へ入れる
 	local okimono: { MichiShoheki.NyuryokuChiten } = {}
+	local hiroba: { MichiShoheki.NyuryokuHiroba } = {}
 	local bounds = KukakuService.bounds(stage.kukaku)
 	if bounds then
+		-- 道の外へ広がる平地（配置の欄 hiroba。#710）
+		for _, item in Haichi.hirobaOf(id) do
+			table.insert(hiroba, {
+				id = item.id,
+				x = bounds.Position.X + item.x,
+				z = bounds.Position.Z + item.z,
+				sizeX = item.sizeX,
+				sizeZ = item.sizeZ,
+			})
+		end
 		local kyotenCenter: { [string]: Okiba.Point } = {}
 		for _, item in kyoten do
 			kyotenCenter[item.id] = { x = item.x, z = item.z }
@@ -269,6 +281,7 @@ local function nyuryokuOf(id: string): (MichiShoheki.Nyuryoku?, number)
 		taihi = taihi,
 		rakuseki = rakuseki,
 		okimono = okimono,
+		hiroba = hiroba,
 	},
 		yuka
 end
@@ -295,6 +308,8 @@ end
 -- 見えなくする（当たりは同じ。ステージの定義の michiShohekiKakusu。プレースの土手と柵が縁を見せる区画。狭めの岩は見せる）。
 -- kakusuZ は、岩壁だけを見えなくする帯（ワールドの z。ステージの定義の michiShohekiKakusuHani）。部品の両端が帯に入る岩壁を
 -- 見えなくし、木の柵と帯の外の岩壁は見せる。
+-- hikui は、壁を見た目だけ低くする四角（ステージの定義の michiShohekiHikui）。当たりの板と頂は見えなくし、同じ所に、当たりも光線も
+-- 受けない低い板と頂を置く。
 -- 壁の部品（MichiShoheki.kabeBuhinOf）は、切り立った板の上に、同じ太さの円柱の丸い頂を寝かせて載せる（上に平らな足場を残さない。
 -- #129 の PM判断 2026-10-22 11:45）。板は Shizumi だけ地面の下へ沈め、地面から面の高さまで立てる
 local function placeKabe(
@@ -302,7 +317,8 @@ local function placeKabe(
 	folder: Folder,
 	yuka: number,
 	kakusu: boolean,
-	kakusuZ: { { minZ: number, maxZ: number } }
+	kakusuZ: { { minZ: number, maxZ: number } },
+	hikui: { takasa: number, shikaku: { string } }?
 ): Current
 	local settei = Config.MichiShoheki
 	-- 地面を読む光線から、門の壁と扉（MonService が出撃のたびに Workspace.Mon へ置く。#159）を外す。門の壁の線に乗った
@@ -335,33 +351,38 @@ local function placeKabe(
 		local length = item.nagasa + TSUGIME + hajime + owari
 		local shift = (owari - hajime) / 2
 		local x, z = item.x + item.ux * shift, item.z + item.uz * shift
-		local center = Vector3.new(x, y - settei.Shizumi + (item.men + settei.Shizumi) / 2, z)
-		local name = `{item.kind}{item.bango}`
-		local part = newPart(
-			name,
-			Vector3.new(item.atsusa, item.men + settei.Shizumi, length),
-			CFrame.lookAt(center, center + along),
-			folder
-		)
-		-- 丸い頂。円柱の軸は部品の X の向きなので、X を壁の長さの向きに合わせ、軸を面の上の端の高さに置く
-		local cap = newPart(
-			`{name}Itadaki`,
-			Vector3.new(length, item.itadaki, item.itadaki),
-			CFrame.fromMatrix(Vector3.new(x, y + item.men, z), along, Vector3.yAxis),
-			folder,
-			Enum.PartType.Cylinder
-		)
-		if item.kind == "Saku" then
-			part.Material = Enum.Material.WoodPlanks
-			part.Color = SAKU_COLOR
-			cap.Material = Enum.Material.Wood
-			cap.Color = SAKU_ITADAKI_COLOR
-		else
-			part.Material = Enum.Material.Cobblestone
-			part.Color = IWA_COLORS[item.bango % #IWA_COLORS + 1]
-			cap.Material = Enum.Material.LeafyGrass
-			cap.Color = IWA_KUSA_COLORS[(item.bango * 7) % #IWA_KUSA_COLORS + 1]
+		-- 切り立った板と、その上の丸い頂を置く。men は板の面の高さ
+		local function oku(name: string, men: number): (Part, Part)
+			local center = Vector3.new(x, y - settei.Shizumi + (men + settei.Shizumi) / 2, z)
+			local part = newPart(
+				name,
+				Vector3.new(item.atsusa, men + settei.Shizumi, length),
+				CFrame.lookAt(center, center + along),
+				folder
+			)
+			-- 丸い頂。円柱の軸は部品の X の向きなので、X を壁の長さの向きに合わせ、軸を面の上の端の高さに置く
+			local cap = newPart(
+				`{name}Itadaki`,
+				Vector3.new(length, item.itadaki, item.itadaki),
+				CFrame.fromMatrix(Vector3.new(x, y + men, z), along, Vector3.yAxis),
+				folder,
+				Enum.PartType.Cylinder
+			)
+			if item.kind == "Saku" then
+				part.Material = Enum.Material.WoodPlanks
+				part.Color = SAKU_COLOR
+				cap.Material = Enum.Material.Wood
+				cap.Color = SAKU_ITADAKI_COLOR
+			else
+				part.Material = Enum.Material.Cobblestone
+				part.Color = IWA_COLORS[item.bango % #IWA_COLORS + 1]
+				cap.Material = Enum.Material.LeafyGrass
+				cap.Color = IWA_KUSA_COLORS[(item.bango * 7) % #IWA_KUSA_COLORS + 1]
+			end
+			return part, cap
 		end
+		local name = `{item.kind}{item.bango}`
+		local part, cap = oku(name, item.men)
 		local kakusuBuhin = kakusu
 		if not kakusuBuhin and item.kind ~= "Saku" then
 			local za, zb = z - item.uz * length / 2, z + item.uz * length / 2
@@ -370,6 +391,14 @@ local function placeKabe(
 					kakusuBuhin = true
 					break
 				end
+			end
+		end
+		if not kakusuBuhin and hikui and table.find(hikui.shikaku, item.shikaku) then
+			kakusuBuhin = true
+			local hikuiPart, hikuiCap = oku(`{name}Hikui`, hikui.takasa - item.itadaki / 2)
+			for _, mitame in { hikuiPart, hikuiCap } do
+				mitame.CanCollide = false
+				mitame.CanQuery = false
 			end
 		end
 		if kakusuBuhin then
@@ -478,7 +507,7 @@ local function build(id: string): string?
 			table.insert(kakusuZ, { minZ = bounds.Position.Z + obi.minZ, maxZ = bounds.Position.Z + obi.maxZ })
 		end
 	end
-	local placed = placeKabe(hani, folder, yuka, kakusu, kakusuZ)
+	local placed = placeKabe(hani, folder, yuka, kakusu, kakusuZ, if stage then stage.michiShohekiHikui else nil)
 	placed.stageId = id
 	folder.Parent = workspace
 	current = placed
@@ -819,7 +848,17 @@ function MichiShohekiService.noteFukki(
 	)
 end
 
--- 倒れていない出撃メンバーが範囲の外に FukkiMachi 秒いたら、範囲の中の一番近い点へ戻す
+-- ワールドの点が、出撃したステージの地下の通り道の中か（#710。範囲は地上の四角なので、地下にいる人は範囲の外に見える）
+local function chikaKa(position: Vector3): boolean
+	local id = StageService.getStage()
+	local stage = if id then Stages.get(id) else nil
+	local list = Haichi.chikaOf(id)
+	local bounds = if stage and #list > 0 then KukakuService.bounds(stage.kukaku) else nil
+	return bounds ~= nil
+		and Chika.nakaKa(list, position.X - bounds.Position.X, position.Y, position.Z - bounds.Position.Z)
+end
+
+-- 倒れていない出撃メンバーが範囲の外に FukkiMachi 秒いたら、範囲の中の一番近い点へ戻す（地下の通り道の中にいる人は除く）
 local function fukkiMembers()
 	local placed = current
 	if not placed or StageService.getPhase() ~= "Battle" then
@@ -843,7 +882,7 @@ local function fukkiMembers()
 			continue
 		end
 		local position = root.Position
-		if MichiShoheki.contains(placed.hani, position.X, position.Z, -settei.SotoYoyu) then
+		if MichiShoheki.contains(placed.hani, position.X, position.Z, -settei.SotoYoyu) or chikaKa(position) then
 			sotoSince[member] = nil
 			continue
 		end

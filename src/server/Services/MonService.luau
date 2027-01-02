@@ -11,7 +11,8 @@
 --   扉（<門 ID>Tobira）は口を塞ぐ 1 枚。どれも上が平らな板で、跳び越えられない高さ（Takasa）。両軍の個体も止める（衝突のグループは既定）
 -- - 扉の見た目は、配置の門の欄 mitame（Mon.mitameOf。#371）で決める。ステージ ID・門 ID では分けない
 --   - Ita: 閉じている間は当たり判定のある赤い板、開いている間は当たり判定の無い薄い緑の板
---   - Iwa: 閉じている間は当たり判定のある岩の色の板、開いたら見えなくする（#704 の洞穴の口。口の幅の全部を見せる）
+--   - Iwa: 閉じている間は当たり判定のある岩の色の板、開いたら見えなくする（#704。口の幅の全部を見せる）。
+--     崩れて積もった岩（Mon.iwaOf。#710）を重ねる
 --   - Monpi（既定）: 両開きの門扉（形は Mon.monpiOf、数値は Config.luau の Mon 節の Monpi）。閉じている間は当たりの扉を
 --     濃い木の板目にして扉板に見せ、扉 2 枚の飾りと閂を重ねる。開いている間は当たりの扉を消し、扉 2 枚（扉板と飾り）を
 --     B の側へ開いた姿に置き、閂を消す。門扉の部品は <門 ID>Monpi の Model にまとめ、全部、当たり・光線・接触なし。
@@ -42,7 +43,7 @@
 --   効果 Seiatsu で取らせた時も）に、段の番を待たずにその門だけを開ける（#691）。開けるのは出撃ごとに 1 回で、敵に取り返されても
 --   閉じない。段の効果 MonAkeru で先に開いていれば何もしない（音も changed も出ない）。後から段の効果で閉じた門は、同じ拠点を
 --   取り直しても開かない。書いていない門は今までどおり
--- - 配置の門に playerDake = true を書くと、開いてもプレイヤーだけが通れる（#694 の甲賀3 の水路の口）。口に、両軍の個体だけを止める
+-- - 配置の門に playerDake = true を書くと、開いてもプレイヤーだけが通れる（#694。甲賀3 の地下道）。口に、両軍の個体だけを止める
 --   見えない板（<門 ID>Kotai。CollisionGroups.SHOGAI_KOTAI）を置き、開閉によらず残す。隊と兵站線はつながりをたどり、この門の両端は
 --   結ばれていないので、口を抜けない（兵站線も止めない）。隊や付いてくる人物の道の計算には、開いていても塞がった門として渡す
 --   （kotaiFusagaruKa）。書いていない門は今までどおり
@@ -102,6 +103,8 @@ type Jotai = {
 	tobira: Part,
 	-- 門扉（見た目の種類が Monpi の門だけ。#371）
 	monpi: MonpiKumi?,
+	-- 積もった岩（見た目の種類が Iwa の門だけ。#710）
+	iwa: { BasePart }?,
 }
 
 -- 置いた門扉の部品 1 つ
@@ -135,7 +138,9 @@ type Current = {
 	-- 区画の中心（ワールド）
 	chushinX: number,
 	chushinZ: number,
+	-- 建てている門の、床の高さと扉の高さ（build の中だけで使う）
 	yuka: number,
+	takasa: number,
 	folder: Folder,
 	-- 配置の順
 	narabi: { Jotai },
@@ -161,10 +166,10 @@ local function colorOf(rgb: { number }): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 区画の中心からの四角 shikaku の板を、床 yuka から Takasa の高さまで立てる
+-- 区画の中心からの四角 shikaku の板を、床 yuka から takasa の高さまで立てる
 local function newPart(name: string, shikaku: Mon.Shikaku, placed: Current): Part
 	local settei = Config.Mon
-	local takasa = settei.Takasa + settei.Shizumi
+	local takasa = placed.takasa + settei.Shizumi
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Anchored = true
@@ -220,6 +225,9 @@ local function nuru(jotai: Jotai)
 		tobira.Transparency = if jotai.aki then 1 else 0
 		tobira.Material = Enum.Material.Slate
 		tobira.Color = colorOf(settei.IwaColor)
+		for _, part in jotai.iwa or {} do
+			part.Transparency = if jotai.aki then 1 else 0
+		end
 		return
 	end
 	tobira.Transparency = if jotai.aki then settei.TobiraAkiTransparency else 0
@@ -306,6 +314,31 @@ local function monpiWoKumu(ichi: Mon.Ichi, muki: number, placed: Current): Monpi
 	return kumi
 end
 
+-- 穴をふさぐ、崩れて積もった岩を置く（#710。当たり・光線・接触なし。通れなくするのは扉の板）
+local function iwaWoKumu(ichi: Mon.Ichi, placed: Current): { BasePart }
+	local list: { BasePart } = {}
+	local moto = Config.Mon.IwaColor
+	for index, iwa in Mon.iwaOf(ichi, placed.takasa) do
+		local part = Instance.new("Part")
+		part.Name = `{ichi.id}Iwa{index}`
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Size = Vector3.new(iwa.sizeX, iwa.sizeY, iwa.sizeZ)
+		part.CFrame = CFrame.new(placed.chushinX + iwa.x, placed.yuka + iwa.y, placed.chushinZ + iwa.z)
+			* CFrame.Angles(math.rad(iwa.kakudo[2]), math.rad(iwa.kakudo[1]), math.rad(iwa.kakudo[3]))
+		part.Material = Enum.Material.Slate
+		part.Color = colorOf({ moto[1] * iwa.koi, moto[2] * iwa.koi, moto[3] * iwa.koi })
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.Parent = placed.folder
+		table.insert(list, part)
+	end
+	return list
+end
+
 -- 見た目の種類ごとの組み方（Mon.MITAME。無い種類は当たりの扉だけ）
 local KUMU: { [string]: (ichi: Mon.Ichi, muki: number, placed: Current) -> MonpiKumi } = {
 	Monpi = monpiWoKumu,
@@ -367,7 +400,8 @@ local function build(stageId: string)
 	local stage = Stages.get(stageId)
 	local haichi = Haichi.get(stageId)
 	local mejirushi = if haichi then haichi.shikenMejirushi else nil
-	local list = if mejirushi then mejirushi.mon else nil
+	-- 地下の通り道の門（#710）も、地上の門と同じように建てて開け閉めする。地上の壁の分け方（Mon.kabeOf）には入れない
+	local list = if mejirushi then Haichi.monOf(mejirushi) else nil
 	if not stage or not mejirushi or not list or #list == 0 then
 		return
 	end
@@ -387,6 +421,7 @@ local function build(stageId: string)
 		chushinX = chushin.X,
 		chushinZ = chushin.Z,
 		yuka = 0,
+		takasa = Config.Mon.Takasa,
 		folder = folder,
 		narabi = {},
 		mon = {},
@@ -397,8 +432,9 @@ local function build(stageId: string)
 			continue
 		end
 		-- 床の高さは口の中心の地面。見つからなければ灰箱の床の高さ（0）
-		placed.yuka = Ground.heightAt(chushin.X + ichi.x, chushin.Z + ichi.z) or 0
-		local kabe = Mon.kabeOf(ichi, mejirushi, list)
+		placed.yuka = ichi.yuka or Ground.heightAt(chushin.X + ichi.x, chushin.Z + ichi.z) or 0
+		placed.takasa = ichi.takasa or Config.Mon.Takasa
+		local kabe = Mon.kabeOf(ichi, mejirushi, mejirushi.mon or {})
 		for index, shikaku in kabe do
 			local part = newPart(Mon.kabeNameOf(ichi, shikaku), shikaku, placed)
 			part.Color = colorOf(Config.Mon.KabeColor)
@@ -430,6 +466,7 @@ local function build(stageId: string)
 			kyotenSumi = false,
 			tobira = tobira,
 			monpi = if kumu then kumu(ichi, muki, placed) else nil,
+			iwa = if Mon.mitameOf(ichi) == "Iwa" then iwaWoKumu(ichi, placed) else nil,
 		}
 		nuru(jotai)
 		placed.mon[ichi.id] = jotai

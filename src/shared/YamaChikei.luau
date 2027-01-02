@@ -14,6 +14,7 @@
 -- - 区画の外: 縁の高さを平野の高さへ戻しながら、ステージの sotoOf の山並みを立ち上げる
 -- - 門の壁と外周の壁は、地形が高い所では埋まるか下が空く。道具が同じ所に見えない壁を置いて塞ぐ（kabeOf・sotoKabeOf）
 
+local Chika = require("./Chika")
 local Hayashi = require("./Hayashi")
 local Mon = require("./Mon")
 
@@ -128,6 +129,10 @@ export type Settei = {
 	zairyo: (x: number, z: number, h: number, katamuki: number, mizu: number?) -> string,
 	-- 木の種類（Hayashi.MoriDef の erabu）
 	erabu: (x: number, z: number, d: number, roll: number) -> string?,
+	-- 道と広場の縁の土手の高さ（ならした面から。#710）。e は歩く面からの距離。山肌と高い方を取る。省くと土手は無い
+	dote: ((x: number, z: number, e: number) -> number)?,
+	-- 地下の通り道（Haichi の欄 chika。地形を掘る時だけ使い、高さの図には入れない。#710）。省くと無し
+	CHIKA: { Chika.Ichi }?,
 }
 
 local nameraka = Hayashi.nameraka
@@ -766,6 +771,9 @@ function YamaChikei.new(S: Settei)
 			-- 山肌のうねりは大きな波だけ（細かい凹凸を足さない。面を粗くして描く三角を増やさない）
 			h += a * g + math.noise(x / 110, z / 110, 9.1) * (1.2 + 0.03 * a) * g
 		end
+		if S.dote and e > 0 then
+			h = math.max(h, s + S.dote(x, z, e))
+		end
 		if e > 2 then
 			local hanareru = nameraka(2, 10, e)
 			local dorui = U.doruiOf(x, z)
@@ -1131,6 +1139,8 @@ function YamaChikei.new(S: Settei)
 			yuka = function(_x: number, _z: number): boolean
 				return false
 			end,
+			chika = S.CHIKA,
+			chikaZure = zure,
 		}
 	end
 

@@ -16,7 +16,7 @@ local Koga3Shiro = require("./Koga3Shiro")
 
 local Koga3Jin = {}
 
-Koga3Jin.VERSION = "2027-01-01.1"
+Koga3Jin.VERSION = "2027-01-02.1"
 Koga3Jin.STAGE = "Koga3"
 Koga3Jin.FOLDER = "Jin"
 Koga3Jin.MARK = "Koga3Jin"
@@ -30,13 +30,12 @@ Koga3Jin.JIN_HONOO = 15
 -- 部品・明かり（炎を含む）・炎の数の上限（城と陣の合計）。炎は、段で燃える城の炎（ShiroEnjo.luau の Koga3）と合わせて
 -- ShiroEnjo.HONOO_MAX に収める
 Koga3Jin.BUHIN_MAX = 3000
-Koga3Jin.AKARI_MAX = 42
-Koga3Jin.HONOO_MAX = 32
+Koga3Jin.AKARI_MAX = 44
+Koga3Jin.HONOO_MAX = 30
 
--- 陣の物を置かない四角（区画の中心から）。甲賀の本陣の南の道と、水路の前後
+-- 陣の物を置かない四角（区画の中心から）。甲賀の本陣の南の道
 Koga3Jin.AKERU = {
 	{ x0 = -18, x1 = 18, z0 = 812, z1 = 960 },
-	{ x0 = -128, x1 = -102, z0 = 380, z1 = 500 },
 }
 -- 城の建物の、地面に立つ部品のまわりを空ける幅
 local TATEMONO_AKI = 2
@@ -181,11 +180,7 @@ function Koga3Jin.uchiwakeOf(kosei: Iga4Jin.Kosei, takasa: Iga4Jin.Takasa): Iga4
 		for _, mon in kosei.mon do
 			if buhin.group == `Kabe{mon.id}` then
 				uchiwake.kabe[mon.id] += 1
-			elseif
-				buhin.group == `Yaguramon{mon.id}`
-				or buhin.group == `MonAkari{mon.id}`
-				or buhin.group == `Suiro{mon.id}`
-			then
+			elseif buhin.group == `Yaguramon{mon.id}` or buhin.group == `MonAkari{mon.id}` then
 				uchiwake.mon[mon.id] += 1
 			end
 		end

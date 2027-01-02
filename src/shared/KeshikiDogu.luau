@@ -199,6 +199,7 @@ function KeshikiDogu.new(api: Api, settei: Settei)
 			takasa = def.takasa,
 			zairyo = def.zairyo,
 			yuka = def.yuka,
+			chika = def.chika,
 		}
 	end
 

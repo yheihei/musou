@@ -128,6 +128,8 @@ export type Kosei = {
 	-- サーバーが置き、誰かが近づく物の場所（兵器・罠の置物・拠点の中心からずれて出る将。Okiba.luau。道の障壁の足場になる。
 	-- #283。省くと無し。伊賀2 の構成には付けない）
 	okimono: { { id: string, x: number, z: number } }?,
+	-- 道の外へ広がる平地（配置の欄 hiroba。道の障壁の範囲に足す。#710。省くと無し）
+	hiroba: { { id: string, x: number, z: number, sizeX: number, sizeZ: number } }?,
 	-- 通路の中の小物を置かない四角（{ x0, x1, z0, z1 }。サーバーが出撃のたびに置く物の周りと大火計地域。#283。省くと無し）
 	sakeru: { { number } }?,
 	-- 拠点 ID から引く、開始時の軍（Mikatagun・Tekigun）と本陣か
@@ -2346,6 +2348,7 @@ local function kumiOf(kosei: Kosei, tane: number): Kumi
 			taihi = {},
 			rakuseki = {},
 			okimono = kosei.okimono,
+			hiroba = kosei.hiroba,
 		}),
 		sen = sen,
 		suji = suji,
@@ -3097,6 +3100,7 @@ local function kihonKoseiOf(haichi: any): Kosei?
 		mon = mejirushi.mon,
 		heitanTsunagari = haichi.heitanTsunagari or {},
 		shutsugeki = mejirushi.shutsugekiChiten,
+		hiroba = mejirushi.hiroba,
 		gun = gun,
 		honjin = honjin,
 	}

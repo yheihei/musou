@@ -116,7 +116,7 @@ local definitions: { [string]: string } = {
 	-- 甲賀2「岩爺の追撃」の段の目標（#656 の本文の文。船待ちの 3 段と関の 3 段は #678）。関の将は名乗らない（表示は「？？？」）ので、
 	-- 名を出さない
 	DankaiKoga3SotoJin = "城の外の陣を落とせ！",
-	DankaiKoga3Shinobi = "洞穴から忍び込んで、門を開けろ！",
+	DankaiKoga3Shinobi = "抜け穴から忍び込んで、門を開けろ！",
 	DankaiKoga3Sannomaru = "砦を攻め落とせ！",
 	DankaiKoga3Kakei = "城に火をかけろ！",
 	DankaiKoga3Ninomaru = "奥の門を開け！",
@@ -204,7 +204,7 @@ local definitions: { [string]: string } = {
 	Koga3SotoJin = "守りが少ない！ このまま行っちゃおう！",
 	Koga3Shinobi = "門を閉じて！ ハヤテたちが戻るまで、ここは私が守るわ",
 	Koga3Doko1 = "ねえ、忍び込む穴って、どこー？",
-	Koga3Doko2 = "小川をたどって。狐たちが、洞穴を見つけたわ",
+	Koga3Doko2 = "小川をたどって。狐たちが、抜け穴を見つけたわ",
 	Koga3MonAki = "門が開いた！ みんな、攻め込めー！",
 	Koga3Shion = "こ、来ないでください…！ 令さまのところへは、行かせません…！",
 	Koga3Yui = "甲賀の人たちが、どうして…！ この先へは行かせないよ！",

@@ -2,7 +2,7 @@
 -- 甲賀3「望まぬ進軍」（Koga3）の地形（Terrain）と林・小川の水面・見えない壁・遠景を、プレースに置く道具（#695）。中身は伊賀4 の
 -- 道具と共通の部品 src/shared/KeshikiDogu.luau（置く物の説明もそこ）で、甲賀3 の違い（範囲・高さの図・材質・木の種類の決め方・
 -- 小川・見えない壁・印の名前）は src/shared/Koga3Chikei.luau、遠景は Koga3Enkei.luau から読む。竹束は無い（数は 0）。門の壁と扉は
--- サーバーが出撃の時に置く。城の建物と水路の水は区画の道具（koga3_kukaku.luau）が置く。
+-- サーバーが出撃の時に置く。城の建物と、地下道の木枠・行灯は区画の道具（koga3_kukaku.luau）が置く。
 -- ゲームには入らない（Rojo の同期の外）。中身をそのまま流して使う。Lune から読むと、道具の関数の表を返す。
 --
 -- 使い方（編集中のプレース。Team Create では置いた物がそのままクラウドの保存に乗る）
@@ -17,7 +17,9 @@
 -- - MODE "chikei": 地形だけを描き直す。"buhin": Keshiki だけを置き直す
 -- - MODE "enkei": 遠景（区画の外の山並みの身代わりと下地。Koga3Enkei.luau）だけを置く。区画の Enkei が今の版なら何も
 --   しない。違う版なら前の物を ServerStorage.Koga3KeshikiHokan.<時刻> へ移す（消さない）。place も同じく遠景を置く
--- - MODE "remove": Keshiki を控えへ移し、この道具の描いた範囲の地形を消して印を外す（区画は平らな床へ戻る）
+-- - MODE "remove": Keshiki を控えへ移し、この道具の描いた範囲の地形を消して印を外す。
+--   区画は平らな床へ戻るが、地下道の箱の所（x -204〜-32・z 384〜540）は床が無く、落ちる。place か chikei で描き直すまで、
+--   甲賀3 に出撃しない。区画の道具を流し直しても埋まらない
 -- - DAN: 歩く面の段の高さへ掛ける倍率（nil は Koga3Chikei.DAN_BAIRITSU = 1）。甲賀3 は歩く面が全部同じ高さなので、変える
 --   用は無い
 -- - 保存せずに試すとき: TAMESHI を true にし、テストプレイのサーバーで、区画の道具の TAMESHI の place の後に流す（止めれば戻る）
@@ -32,7 +34,7 @@ local DAN: number? = nil
 -- テストプレイのサーバーで保存せずに試すときだけ true にする（編集中に true のままだと止まる）
 local TAMESHI = false
 
-local SETTEI = { stage = "Koga3", version = "2026-12-31.1" }
+local SETTEI = { stage = "Koga3", version = "2027-01-02.1" }
 
 -- Lune から読むときは game が無いので、Roblox の型と Instance を @lune/roblox から借りる
 local roblox = if game == nil then (require :: any)("@lune/roblox") else nil

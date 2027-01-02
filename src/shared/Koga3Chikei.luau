@@ -5,17 +5,22 @@
 --
 -- 伊賀2 と同じ城へ、南の野から攻め上がる。城の中と野は、全部同じ高さの平らな面
 -- - 城の中（z -470〜440）: 山は無い。地面の色は、門の線の間ごと（三の丸は土と砂、二の丸は砂、本丸は石畳）
--- - 野（z 440 より南）: 東西の縁に低い山。門の線の前から、小川が水路の口を通って南西へ流れる。流れをたどると、水路の口が見つかる
+-- - 野（z 440 より南）: 東西の縁に低い山。拠点と道（外の陣どうしの横の道を含む）と、道の脇の平地のほかは、土手と林（#710）。道の障壁
+--   （MichiShoheki）の見えない壁の外が、そのまま土手になる
+-- - 小川は、地下道の口のあるくぼ地の脇から湧き、くぼ地へ入る細い道の東を下って、前の陣の西の脇で終わる（#710）。道を横切らせない。前の陣から
+--   流れの脇をたどると、行き止まりに当たらずにくぼ地へ着く
+-- - 地下道（#710）: 配置の欄 chika のとおりに、地面の下を掘る（Chika.luau）。高さの図には入らない
 -- - 南の山: 甲賀の本陣のすぐ裏から立ち上がる尾根。段6a で松明の列が並ぶ所なので、七の砦から、城壁の上に見える高さがいる。
 --   真ん中に、岩爺が歩いてくる切り通しが 1 本ある
 -- - 北（z -480 より北）: 城の北の塀の裏からすぐ山。拠点も道も無い
 
+local Haichi = require("./Haichi")
 local Hayashi = require("./Hayashi")
 local YamaChikei = require("./YamaChikei")
 
 local Koga3Chikei = {}
 
-Koga3Chikei.VERSION = "2026-12-31.1"
+Koga3Chikei.VERSION = "2027-01-02.1"
 Koga3Chikei.STAGE = "Koga3"
 -- Terrain の Attribute（塗った印。範囲は印 + Chikei.HANI）
 Koga3Chikei.MARK = "Koga3KeshikiChikei"
@@ -71,7 +76,6 @@ local function mon(id: string, x: number, z: number, haba: number): YamaChikei.M
 	return { id = id, x = x, z = z, haba = haba, takasa = Koga3Chikei.HEIYA }
 end
 Koga3Chikei.MON = {
-	mon("SuiroMon", -115, 440, 14),
 	mon("NishiMon", -230, 440, 40),
 	mon("IchiMon", 0, 440, 40),
 	mon("HigashiMon", 230, 440, 40),
@@ -88,12 +92,13 @@ Koga3Chikei.OBI_HASHI = 40
 local function ten(x: number, z: number): { x: number, z: number, takasa: number }
 	return { x = x, z = z, takasa = Koga3Chikei.HEIYA }
 end
--- つながり（配置の構成の写し。水路は、拠点のつながりではないので書かない。外の陣どうしの横の道 2 本は、もとから平らな野の上を通るだけ
--- なので、地形の側には書かない。#704）
+-- つながり（配置の構成の写し。地下道は、拠点のつながりではないので書かない）
 Koga3Chikei.TSUNAGARI = {
 	{ a = "KogaJin", b = "NishiBayashi" },
 	{ a = "KogaJin", b = "MaeJin" },
 	{ a = "KogaJin", b = "HigashiNo" },
+	{ a = "NishiBayashi", b = "MaeJin" },
+	{ a = "MaeJin", b = "HigashiNo" },
 	{ a = "NishiBayashi", b = "NishiBan", mon = "NishiMon", keiyu = { ten(-230, 468) } },
 	{ a = "MaeJin", b = "Toride1", mon = "IchiMon" },
 	{ a = "HigashiNo", b = "HigashiBan", mon = "HigashiMon", keiyu = { ten(230, 468) } },
@@ -111,28 +116,35 @@ Koga3Chikei.TSUNAGARI = {
 	{ a = "Toride6", b = "Toride7" },
 } :: { YamaChikei.Tsunagari }
 
--- そのほかの平らな所。甲賀の本陣の南の、岩爺が歩いてくる切り通し（始まりのムービーの舞台）と、水路の口の前
+-- そのほかの平らな所は、配置の構成の平地（欄 hiroba。#710）。甲賀の本陣の南の Toori は、岩爺が歩いてくる切り通し（始まりのムービーの舞台）
+local mejirushi = Haichi.definitions.Koga3.shikenMejirushi :: Haichi.ShikenMejirushi
 Koga3Chikei.TOORI = { x0 = -20, x1 = 20, z0 = 846, z1 = 940 }
-Koga3Chikei.HIRABA = {
-	{ name = "Toori", x0 = -20, x1 = 20, z0 = 846, z1 = 940, takasa = Koga3Chikei.HEIYA },
-	{ name = "SuiroMae", x0 = -135, x1 = -95, z0 = 440, z1 = 486, takasa = Koga3Chikei.HEIYA },
-}
+Koga3Chikei.HIRABA = {} :: { { name: string, x0: number, x1: number, z0: number, z1: number, takasa: number } }
+for _, hiroba in mejirushi.hiroba or {} do
+	table.insert(Koga3Chikei.HIRABA, {
+		name = hiroba.id,
+		x0 = hiroba.x - hiroba.sizeX / 2,
+		x1 = hiroba.x + hiroba.sizeX / 2,
+		z0 = hiroba.z - hiroba.sizeZ / 2,
+		z1 = hiroba.z + hiroba.sizeZ / 2,
+		takasa = Koga3Chikei.HEIYA,
+	})
+end
+-- 地下道（配置の欄 chika）
+Koga3Chikei.CHIKA = mejirushi.chika or {}
 Koga3Chikei.FUCHI = {} :: { { YamaChikei.TomeTen } }
 Koga3Chikei.FUCHI_HANASU = 22
 
--- 小川（水路の口から出て、西の林と前の陣の間を南西へ流れ、西の縁の山あいへ消える）。欄の意味は YamaChikei.Sawa
+-- 小川（くぼ地の南の脇で湧き、くぼ地へ入る細い道の東を下り、西の林と前の陣の間の道の北に沿って、前の陣の西の脇で終わる）。道は横切らない。
+-- 流れは道と平地から 8 以上離す（離れないと水面を置かない。YamaChikei.sawaMizuOf）。欄の意味は YamaChikei.Sawa
 Koga3Chikei.SAWA = {
 	ten = {
-		{ x = -115, z = 490 },
-		{ x = -118, z = 520 },
-		{ x = -132, z = 566 },
-		{ x = -126, z = 616 },
-		{ x = -138, z = 668 },
-		{ x = -168, z = 716 },
-		{ x = -214, z = 748 },
-		{ x = -272, z = 772 },
-		{ x = -330, z = 806 },
-		{ x = -399, z = 830 },
+		{ x = -125, z = 557 },
+		{ x = -128, z = 574 },
+		{ x = -126, z = 589 },
+		{ x = -116, z = 598 },
+		{ x = -100, z = 601 },
+		{ x = -78, z = 602.5 },
 	},
 	soko = 3,
 	kishi = 9,
@@ -140,7 +152,7 @@ Koga3Chikei.SAWA = {
 	mizu = 0.9,
 	haba = 13,
 	atsumi = 0.4,
-	hani = { x0 = -math.huge, x1 = -80, z0 = 470, z1 = 900 },
+	hani = { x0 = -180, x1 = -40, z0 = 520, z1 = 640 },
 }
 
 -- 竹束と土塁（鉄砲の陰）は置かない（甲賀3 に鉄砲隊はいない）
@@ -238,7 +250,7 @@ Koga3Chikei.MIRU_KYORI = { chikai = 450, yomikomi = 1000 }
 -- 計算（共通の器 YamaChikei に、この表を設定として渡す。山の形・材質・木の種類の関数は下で入れる）
 
 local U = YamaChikei.new(Koga3Chikei :: any)
-local nameraka, mine, maru = Hayashi.nameraka, YamaChikei.mine, YamaChikei.maru
+local nameraka, mine = Hayashi.nameraka, YamaChikei.mine
 
 Koga3Chikei.naka = U.naka
 Koga3Chikei.kyori = U.kyori
@@ -286,12 +298,27 @@ function Koga3Chikei.yamaHaba(x: number, z: number): number
 	local zw = z + 24 * math.noise(x / 96, z / 130, 44.7)
 	-- 東西の縁の低い山（城壁の外の角までは立てない）
 	local a = 58 * mineKura * nameraka(300, 396, ax) * nameraka(462, 540, z)
-	-- 野の低い丘（拠点の間。道から離れた所だけに出る）
-	a = math.max(a, 13 * maru(x, z, 124, 706, 74), 11 * maru(x, z, 118, 540, 56))
 	-- 南の山
 	local minami = 116 * mineKura * nameraka(866, 985, zw)
 	a = math.max(a, minami * (0.12 + 0.88 * kiritooshi(x, z)))
 	return a * nameraka(12, 48, U.sawaKyori(x, z))
+end
+
+-- 野の、道と平地の縁の土手（#710。ならした面からの高さ）。道の障壁の見えない壁（通れる範囲の縁）のすぐ外から立ち上がり、肩から先は
+-- ゆるくうねる。形は伊賀2 の野の土手（ShiroChikei.doteOf）と同じ。門の線の前と小川の岸では低くする
+function Koga3Chikei.dote(x: number, z: number, e: number): number
+	if shiroKa(z) or z < 0 then
+		return 0
+	end
+	local s = e - 2 - 3 * nameraka(-0.3, 0.45, math.noise(x / 29, z / 29, 45.5))
+	if s <= 0 then
+		return 0
+	end
+	local takasa = 7.5 + math.noise(x / 37, z / 37, 43.1) * 2 + math.noise(x / 90, z / 90, 47.7) * 1.2
+	local katamuki = 1.5 + 0.6 * nameraka(-0.2, 0.3, math.noise(x / 70, z / 70, 41.7))
+	local h = math.min(s * katamuki, takasa) + 4 * nameraka(12, 44, e) * (0.5 + math.noise(x / 46, z / 46, 49.3))
+	local kishi = Koga3Chikei.SAWA.kishi
+	return h * nameraka(452, 468, z) * nameraka(kishi - 1, kishi + 10, U.sawaKyori(x, z))
 end
 
 ----------------------------------------------------------------------------------------------------------------------

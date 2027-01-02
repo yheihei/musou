@@ -409,8 +409,51 @@ function Mon.tobiraOf(mon: Kuchi): Shikaku
 end
 
 -- 門の見た目の種類（#371）。Monpi は両開きの門扉（Mon.monpiOf）、Ita は今までの板 1 枚（閉じて赤、開いて緑の透かし）、Iwa は穴を
--- ふさぐ岩（#704。開くと消えて、口の全部が見える。洞穴の口に使う）
+-- ふさぐ崩れた岩（#704 #710。iwaOf。開くと消えて、口の全部が見える。地下の通り道に使う）
 Mon.MITAME = { Monpi = true, Ita = true, Iwa = true }
+
+-- 穴をふさぐ、崩れて積もった岩 1 つ。x・z は区画の中心から、y は床からの中心の高さ、kakudo は回す角度（度。yaw・pitch・roll）、
+-- koi は色の濃さ（1 でそのまま）
+export type IwaBuhin = {
+	x: number,
+	y: number,
+	z: number,
+	sizeX: number,
+	sizeY: number,
+	sizeZ: number,
+	kakudo: { number },
+	koi: number,
+}
+
+-- 口の幅 haba・高さ takasa を、向きと大きさをばらした岩で埋める並び（当たりは扉の板が持つので、見た目だけ）。下の段ほど大きく、
+-- 壁の線の前後へはみ出す
+function Mon.iwaOf(mon: Kuchi, takasa: number): { IwaBuhin }
+	local result: { IwaBuhin } = {}
+	local kuchi, sen = Mon.kyokuOf(mon, mon.x, mon.z)
+	local dan = math.max(math.floor(takasa / 5 + 0.5), 1)
+	local retsu = math.max(math.floor(mon.haba / 5.5 + 0.5), 1)
+	local function mura(a: number, b: number, c: number): number
+		return math.noise(a * 1.37 + 0.31, b * 1.73 + 0.17, c * 7.3 + 0.41)
+	end
+	for d = 1, dan do
+		for r = 1, retsu do
+			local futosa = (1.5 - 0.3 * d / dan) * (1 + 0.5 * mura(d, r, 1))
+			local sou = kuchi - mon.haba / 2 + mon.haba * (r - 0.5 + 0.5 * (d % 2 - 0.5)) / retsu
+			local x, z = Mon.kukakuOf(mon, sou, sen + 2.4 * mura(d, r, 2))
+			table.insert(result, {
+				x = x,
+				y = takasa * (d - 0.5) / dan + 1.6 * mura(d, r, 3),
+				z = z,
+				sizeX = mon.haba / retsu * futosa,
+				sizeY = takasa / dan * futosa,
+				sizeZ = 7 * futosa,
+				kakudo = { 90 * mura(d, r, 4), 50 * mura(d, r, 5), 60 * mura(d, r, 6) },
+				koi = 1 + 0.5 * mura(d, r, 7),
+			})
+		end
+	end
+	return result
+end
 
 -- 門扉の部品をまとめる Model の名前（MonService が Workspace.Mon の下に置く。クライアントの MonEgakuController も同じ名前で探す）
 function Mon.monpiNameOf(id: string): string

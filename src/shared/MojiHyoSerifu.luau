@@ -837,8 +837,8 @@ local gyo: { { string } } = {
 	},
 	{
 		"Serifu.Koga3Doko2",
-		"小川をたどって。狐たちが、洞穴を見つけたわ",
-		"Follow the stream. My foxes found a cave.",
+		"小川をたどって。狐たちが、抜け穴を見つけたわ",
+		"Follow the stream. My foxes found a tunnel.",
 	},
 	{
 		"Serifu.Koga3MonAki",

@@ -12,8 +12,12 @@
 -- - 材質の色（SetMaterialColor）は Terrain 全体に効くので、どの区画も IRO の同じ表を使う
 -- - 区画どうしとロビーは 1024 以上離す（ADR 0006）。地形の範囲も区画の一部として測る（aida）
 --
+-- - 地下の通り道（Def の欄 chika。#710）: 箱の中を床より下まで岩で詰め、穴（Chika.anaOf）だけを空ける。高さの図は地面のまま
+--
 -- Roblox に依存する所（WriteVoxels・FillRegion・SetMaterialColor）は、呼ぶ側が Roblox の型を api で渡す
 -- （Iga2ShinShiroKumitate.kumu と同じ。Lune の検査から読めるように）
+
+local Chika = require("./Chika")
 
 local Chikei = {}
 
@@ -62,6 +66,9 @@ export type Def = {
 	zairyo: (x: number, z: number, h: number, katamuki: number, mizu: number?) -> string,
 	-- 床の上か（床の上では、床より下に描かず、高さ 1 未満は描かない）
 	yuka: (x: number, z: number) -> boolean,
+	-- 地下の通り道（省くと無し）。chikaZure は、面の高さのずれ（床を下げ、天井を上げる分。高さの図で引く値と同じ。省くと 0）
+	chika: { Chika.Ichi }?,
+	chikaZure: number?,
 }
 
 -- 1 つの塊の中身（Roblox に依存しない）。mats・occs は WriteVoxels と同じ [x][y][z] の並び
@@ -95,6 +102,16 @@ function Chikei.chunkListOf(hani: Hani): { { number } }
 	return list
 end
 
+-- 点 (x, z) を箱に含む地下の通り道
+local function chikaAt(def: Def, x: number, z: number): Chika.Ichi?
+	for _, ichi in def.chika or {} do
+		if Chika.hakoKa(ichi, x, z) then
+			return ichi
+		end
+	end
+	return nil
+end
+
 -- 1 つの塊（左上がローカルの lx・lz）の中身。地形のある列が無ければ nil
 function Chikei.chunkOf(def: Def, lx: number, lz: number): Kai?
 	local n = Chikei.CHUNK // 4
@@ -122,6 +139,12 @@ function Chikei.chunkOf(def: Def, lx: number, lz: number): Kai?
 		end
 	end
 	local y0 = if anyOutside then def.hani.soko else 0
+	for _, ichi in def.chika or {} do
+		local hako = ichi.hako
+		if hako.x0 < lx + Chikei.CHUNK and hako.x1 > lx and hako.z0 < lz + Chikei.CHUNK and hako.z1 > lz then
+			y0 = math.min(y0, hako.soko)
+		end
+	end
 	local y1 = math.ceil((top + 1) / 4) * 4
 	local layers = (y1 - y0) // 4
 	local mats: { { { string } } } = {}
@@ -150,12 +173,20 @@ function Chikei.chunkOf(def: Def, lx: number, lz: number): Kai?
 			if h > 0 or mizu or not inside then
 				filled += 1
 			end
+			-- 地下の通り道の箱の中は、箱の底から詰めて、穴の所だけを空ける
+			local ichi = chikaAt(def, x, z)
+			local zure = def.chikaZure or 0
+			local anaYuka: number?, anaTenjo, anaHiraki = nil, 0, 0
+			if ichi then
+				anaYuka, anaTenjo, anaHiraki = Chika.anaOf(ichi, x, z, h + zure)
+			end
+			local soko = if ichi then ichi.hako.soko elseif inside then 0 else def.hani.soko
 			for k = 1, layers do
 				local ya = y0 + (k - 1) * 4
 				local yb = ya + 4
 				local material = "Air"
 				local occ = 0
-				if inside and yb <= 0 then
+				if yb <= soko then
 					material = "Air"
 				elseif h >= yb then
 					occ = 1
@@ -166,6 +197,20 @@ function Chikei.chunkOf(def: Def, lx: number, lz: number): Kai?
 				elseif mizu and mizu > ya then
 					occ = math.min((mizu - ya) / 4, 1)
 					material = "Water"
+				end
+				if anaYuka and occ > 0 then
+					-- 穴と重なる分を引く（縁の列は、空いている割合だけ）
+					local yuka, tenjo = anaYuka - zure, anaTenjo + zure
+					local kasanari = math.max(math.min(ya + occ * 4, tenjo) - math.max(ya, yuka), 0) / 4
+					occ -= kasanari * anaHiraki
+					if occ < 0.02 then
+						material, occ = "Air", 0
+					elseif yuka > ya - 4 and yuka <= yb then
+						-- 床は踏み固めた土
+						material = if math.noise(x / 17, z / 17, 91.3) > 0.1 then "Mud" else "Ground"
+					elseif material ~= topMat then
+						material = if math.noise(x / 13, z / 13, 92.7) > 0 then "Rock" else "Slate"
+					end
 				end
 				if occ > 0 then
 					cells += 1
@@ -402,12 +447,12 @@ end
 -- 描く範囲の地形を空にする（ほかの区画の地形には触れない）。onStep は 24 塊ごとに (今, 全体) で呼ぶ
 function Chikei.kesu(api: Api, terrain: any, def: Def, onStep: (number, number) -> ())
 	local list = Chikei.chunkListOf(def.hani)
+	local soko = def.hani.soko
+	for _, ichi in def.chika or {} do
+		soko = math.min(soko, ichi.hako.soko)
+	end
 	for index, chunk in list do
-		terrain:FillRegion(
-			regionOf(api, def, chunk[1], chunk[2], def.hani.soko - 8, Chikei.UE),
-			4,
-			api.Enum.Material.Air
-		)
+		terrain:FillRegion(regionOf(api, def, chunk[1], chunk[2], soko - 8, Chikei.UE), 4, api.Enum.Material.Air)
 		if index % 24 == 0 then
 			onStep(index, #list)
 		end

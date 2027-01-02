@@ -927,18 +927,18 @@ local definitions: { [string]: Teigi } = {
 	-- 甲賀3「望まぬ進軍」（#694。配置は Haichi.luau の Koga3、図は docs/map/koga-3.md）
 	Koga3 = {
 		dan = {
-			-- 1 城の外: 外の陣 3 つを落とす → 水路の口が開く（プレイヤーだけが通れる）。岩爺と兵が前の陣へ進む
+			-- 1 城の外: 外の陣 3 つを落とす → 地下道の途中の岩が消える（プレイヤーだけが通れる。Haichi.luau の chika）。岩爺と兵が前の陣へ進む
 			{
 				id = "SotoJin",
 				mokuhyo = "DankaiKoga3SotoJin",
 				joken = { shurui = "Seiatsu", kyotenList = { "NishiBayashi", "MaeJin", "HigashiNo" } },
 				koka = {
-					{ shurui = "MonAkeru", mon = "SuiroMon" },
+					{ shurui = "MonAkeru", mon = "ChikaMon" },
 					{ shurui = "ShuryoIdo", gun = "Mikatagun", kyoten = "MaeJin" },
 					{ shurui = "TaiIdo", butai = { "MikataGanziHei" }, kyoten = "MaeJin" },
 				},
 			},
-			-- 2 忍び込み: 洞穴（水路の口）から入って、番所 2 つと一の砦のどれか 1 つを落とす。落とした所の門が開き（配置の門の欄 akuKyoten）、
+			-- 2 忍び込み: 地下道から入って、番所 2 つと一の砦のどれか 1 つを落とす。落とした所の門が開き（配置の門の欄 akuKyoten）、
 			-- 外の 4 隊が、そこから城へ攻め込む（配置の部隊の欄 matanai。本人 2027-01-01「とびら一個開いたらみんなそこから攻め込んで」。
 			-- #704）。岩爺は前の陣に残る（一の門がまだ閉じていることがある）
 			{

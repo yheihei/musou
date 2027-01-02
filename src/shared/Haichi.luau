@@ -8,6 +8,7 @@
 -- Roblox の API は使わない。
 
 local Characters = require("./Characters")
+local Chika = require("./Chika")
 local Config = require("./Config")
 local Gun = require("./Gun")
 local Heiki = require("./Heiki")
@@ -264,7 +265,7 @@ export type ShutsugekiIchi = { x: number, z: number, facing: number }
 -- akuKyoten は、味方軍の物になったらこの門が開く拠点（#691）。段の番を待たずに、その拠点を落とした時にその門だけが開く。
 -- 開くのは出撃ごとに 1 回で、敵に取り返されても閉じない。段の効果 MonAkeru と両方書いてもよい（先に起きた方で開き、後は何も
 -- しない）。省くと、段の効果と窓口だけで開け閉めする。
--- playerDake = true の門は、開いてもプレイヤーだけが通れる（#694 の水路の口）。両軍の個体の体は、開いた後も見えない板で止まる
+-- playerDake = true の門は、開いてもプレイヤーだけが通れる（#694。甲賀3 の地下道）。両軍の個体の体は、開いた後も見えない板で止まる
 -- （MonService）。隊と兵站線はつながりをたどるので、kyotenA と kyotenB は結ばず、壁の表（A）と裏（B）を決めるためだけに書く。
 -- tojiTomeru・akuKyoten は書けない（Mon.playerDakeProblems）。
 -- zoenMae = true の門は、閉じている間も、手前にいる将への増援を門の手前に出す（#694 の甲賀3 の抜け道の門・三の門）。たどれる
@@ -288,7 +289,16 @@ export type MonIchi = {
 	akuKyoten: string?, -- 味方軍の物になったら、この門が開く拠点（#691）。省くと拠点では開かない
 	playerDake: boolean?, -- 開いてもプレイヤーだけが通れる門か（#694）。省くと両軍の個体も通れる
 	zoenMae: boolean?, -- 閉じている間も、囲まれた将への増援を門の手前に出すか（#694）。省くと出さない
+	-- 床の高さ（ワールドの y）と、扉の高さ（#710 の地下の門）。省くと、口の真上から見た地面と Config.luau の Mon 節の Takasa
+	yuka: number?,
+	takasa: number?,
 }
+-- 地下の通り道（#710。計算は Chika.luau。掘るのは地形の道具）。mon は途中をふさぐ門で、地上の門の並び（mon）には入れない。プレイヤー
+-- だけが通れる門（playerDake）にし、床の高さ yuka と壁の範囲 kabeHani を書く。開けるのは段の効果 MonAkeru
+export type ChikaIchi = Chika.Ichi & { mon: MonIchi? }
+-- 道の障壁（MichiShoheki.luau）の範囲に足す平らな広場（#710。区画の中心からの真ん中と大きさ）。道か拠点に重ねて置く。2 本の道に
+-- 重ねると近道になる（MichiShoheki.chikamichiOf）
+export type HirobaIchi = { id: string, x: number, z: number, sizeX: number, sizeZ: number }
 -- 飛び道具の射線を遮る物（竹束・土塁。#402。Tobidogu.luau の Hako）。位置 (x, z) に、facing（北から時計回りの度）を
 -- 奥行きの向きにして、幅 sizeX・奥行き sizeZ の箱を置く（facing 0 なら東西に幅、南北に奥行き）
 export type SaegiriIchi = { id: string, x: number, z: number, sizeX: number, sizeZ: number, facing: number }
@@ -322,6 +332,10 @@ export type ShikenMejirushi = {
 	saegiri: { SaegiriIchi }?,
 	-- 渡れない川（#658）。無ければ置かない
 	kawa: { KawaIchi }?,
+	-- 道の障壁の範囲に足す広場（#710）。無ければ拠点と道だけ
+	hiroba: { HirobaIchi }?,
+	-- 地下の通り道（#710）。無ければ置かない
+	chika: { ChikaIchi }?,
 }
 
 -- プレースから読んだ落石地点の目印。Attribute の KyotenA・KyotenB が無ければ nil
@@ -363,6 +377,32 @@ function Haichi.kawaOf(stageId: string?): { KawaIchi }
 	local haichi = if stageId then Haichi.get(stageId) else nil
 	local mejirushi = if haichi then haichi.shikenMejirushi else nil
 	return if mejirushi then mejirushi.kawa or {} else {}
+end
+
+-- ステージ stageId の、道の障壁の範囲に足す平地（#710）。無いステージは空
+function Haichi.hirobaOf(stageId: string?): { HirobaIchi }
+	local haichi = if stageId then Haichi.get(stageId) else nil
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	return if mejirushi then mejirushi.hiroba or {} else {}
+end
+
+-- ステージ stageId の地下の通り道（#710）。無いステージは空
+function Haichi.chikaOf(stageId: string?): { ChikaIchi }
+	local haichi = if stageId then Haichi.get(stageId) else nil
+	local mejirushi = if haichi then haichi.shikenMejirushi else nil
+	return if mejirushi then mejirushi.chika or {} else {}
+end
+
+-- 目印 mejirushi の門の全部（地上の門の並びの後に、地下の通り道の門）。門を置く・開け閉めする側だけが使う。地上の道と壁の計算は
+-- mejirushi.mon を読む
+function Haichi.monOf(mejirushi: ShikenMejirushi): { MonIchi }
+	local list = table.clone(mejirushi.mon or {})
+	for _, chika in mejirushi.chika or {} do
+		if chika.mon then
+			table.insert(list, chika.mon)
+		end
+	end
+	return list
 end
 
 Haichi.hoshinList = { "Koryaku", "Boei", "Kyuen" } :: { Hoshin }
@@ -1210,7 +1250,7 @@ local definitions: { [string]: Haichi } = {
 				kyoten = "HigashiNo",
 				saikiSaki = { "HigashiNo", "Toride4", "Toride7" },
 			},
-			-- 番所 2 つは将なしの少ない守備だけ。水路から入った 1 人でも落とせる（2 人以上の加勢の上忍も置かない。拠点の kaseiNashi）
+			-- 番所 2 つは将なしの少ない守備だけ。地下道から入った 1 人でも落とせる（2 人以上の加勢の上忍も置かない。拠点の kaseiNashi）
 			{ id = "TekiNishiBan", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "NishiBan" },
 			{ id = "TekiHigashiBan", gun = "Tekigun", jonin = nil, hoshin = "Boei", kyoten = "HigashiBan" },
 			{
@@ -1525,6 +1565,61 @@ local definitions: { [string]: Haichi } = {
 				},
 				{ kyotenA = "Toride6", kyotenB = "Toride7", keiyuten = {} },
 			},
+			-- 道の外へ広がる平地（#710）。どれも 1 本の道か 1 つの拠点にだけ接し、近道にしない
+			hiroba = {
+				-- 甲賀の本陣の南の切り通し（始まりのシーンの舞台）
+				{ id = "Toori", x = 0, z = 893, sizeX = 40, sizeZ = 94 },
+				-- 一の門の前
+				{ id = "MonMae", x = 0, z = 495, sizeX = 90, sizeZ = 100 },
+				-- 前の陣と東の野の間の北
+				{ id = "HigashiHara", x = 130, z = 554, sizeX = 110, sizeZ = 132 },
+				-- 地下道の口のあるくぼ地と、そこへ入る細い道
+				{ id = "Kubochi", x = -130, z = 516, sizeX = 90, sizeZ = 60 },
+				{ id = "KubochiMichi", x = -152, z = 580, sizeX = 26, sizeZ = 80 },
+				-- 地下道の出口（城の中）
+				-- 出口の穴と、その東の平地。穴の北の平地は入れない（1 つの四角にすると、坂へ落ちた将が穴の北の壁へ歩き続ける）
+				{ id = "DeguchiAna", x = -126, z = 412, sizeX = 52, sizeZ = 26 },
+				{ id = "DeguchiMae", x = -91, z = 398, sizeX = 30, sizeZ = 58 },
+				-- 火をつける所の建物のまわり（HiTsuke.luau の燃える四角）
+				{ id = "HiNishi", x = -169, z = 74, sizeX = 42, sizeZ = 52 },
+				{ id = "HiNaka", x = 34, z = 181, sizeX = 36, sizeZ = 66 },
+				{ id = "HiHigashi", x = 296, z = 86, sizeX = 52, sizeZ = 92 },
+			},
+			-- 地下道（#710）。野のくぼ地から潜り、塀の下を通って、西の番所と一の砦の間へ出る。真上に拠点と道が来ない所を通す（敵は地上の
+			-- 範囲の外の相手を狙わない）。門は 1 段が済むと開く。両端の拠点は門の表と裏を決めるだけで、道は無い
+			chika = {
+				{
+					id = "Chikado",
+					ten = {
+						{ x = -135, y = 4, z = 512 },
+						{ x = -71, y = -27, z = 512 },
+						{ x = -58, y = -27, z = 500 },
+						{ x = -58, y = -27, z = 470 },
+						{ x = -100, y = -27, z = 452 },
+						{ x = -150, y = -27, z = 440 },
+						{ x = -176, y = -27, z = 420 },
+						{ x = -170, y = -27, z = 412 },
+						{ x = -106, y = 4, z = 412 },
+					},
+					haba = 18,
+					takasa = 16,
+					hako = { x0 = -204, x1 = -32, z0 = 384, z1 = 540, soko = -44 },
+					mon = {
+						id = "ChikaMon",
+						x = -58,
+						z = 485,
+						haba = 22,
+						kyotenA = "MaeJin",
+						kyotenB = "NishiBan",
+						aki = false,
+						kabeHani = { hajime = -69, owari = -47 },
+						playerDake = true,
+						mitame = "Iwa",
+						yuka = -27,
+						takasa = 18,
+					},
+				},
+			},
 			rakusekiChiten = {},
 			daikakeiChiiki = {},
 			-- 再出撃の拠点（段の欄 saishutsugeki）に使う地点。T1〜T3 は本陣、T4〜T6 は中の砦の中（南の口の側。北を向く）
@@ -1537,18 +1632,6 @@ local definitions: { [string]: Haichi } = {
 				{ id = "T6", kyoten = "NakaToride", x = 30, z = 135, facing = 0 },
 			},
 			mon = {
-				-- 水路の口（1 段が済むと開く）。プレイヤーだけが通れる（playerDake）。両端の拠点は壁の表と裏を決めるだけで、道は無い
-				{
-					id = "SuiroMon",
-					x = -115,
-					z = 440,
-					haba = 14,
-					kyotenA = "MaeJin",
-					kyotenB = "NishiBan",
-					aki = false,
-					playerDake = true,
-					mitame = "Iwa",
-				},
 				-- 三つの門（内側の拠点を落とした所から 1 つずつ開く。#691）
 				{
 					id = "NishiMon",
@@ -3597,6 +3680,37 @@ local function checkShikenMejirushi(haichi: Haichi, mejirushi: ShikenMejirushi, 
 				)
 			end
 		end
+	end
+	for _, hiroba in mejirushi.hiroba or {} do
+		if not inside(hiroba.x, hiroba.z, hiroba.sizeX, hiroba.sizeZ) then
+			table.insert(problems, `広場 {hiroba.id} が区画の範囲からはみ出す`)
+		end
+	end
+	-- 地下の通り道（#710）。途中の門は、地上の門の線の計算に入らないので、ここで別に確かめる
+	for _, chika in mejirushi.chika or {} do
+		local chikaProblems = Chika.problemsOf(chika, mejirushi.kukakuSizeX, mejirushi.kukakuSizeZ)
+		table.move(chikaProblems, 1, #chikaProblems, #problems + 1, problems)
+		local mon = chika.mon
+		if not mon then
+			continue
+		end
+		if monIds[mon.id] then
+			table.insert(problems, `門 {mon.id} が2つある`)
+		end
+		monIds[mon.id] = true
+		if not mon.playerDake or not mon.yuka or not mon.kabeHani then
+			table.insert(
+				problems,
+				`地下の道 {chika.id} の門 {mon.id} に、playerDake・yuka・kabeHani のどれかが無い`
+			)
+		end
+		if (Chika.kyoriOf(chika, mon.x, mon.z)) > 1 then
+			table.insert(problems, `門 {mon.id} が地下の道 {chika.id} の上に無い`)
+		end
+		local monProblems = Mon.playerDakeProblems(mon, haichi.kyoten, function(a: string, b: string): boolean
+			return defined[Haichi.pairKey(a, b)] == true
+		end)
+		table.move(monProblems, 1, #monProblems, #problems + 1, problems)
 	end
 	local rakuseki: { RakusekiMejirushi } = {}
 	for _, chiten in mejirushi.rakusekiChiten do

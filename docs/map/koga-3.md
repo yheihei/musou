@@ -1,14 +1,14 @@
 # 甲賀第3ステージ「望まぬ進軍」の配置図
 
 甲賀3（`Koga3`）の骨組み（#694）の図と表。決まったことは親 Issue #690 の本文が正。
-遊びの核は「入って、焼いて、追いつかれる前に討つ」。外の陣を落とし、洞穴（水路の口）から 1 人で忍び込んで門を内から 1 つ開け、そこから味方が攻め込み、城に火をかけ、本丸の令を倒す。本丸の門が開いた頃から、落とした拠点が南から順に取り返される。
+遊びの核は「入って、焼いて、追いつかれる前に討つ」。外の陣を落とし、地下道から 1 人で忍び込んで門を内から 1 つ開け、そこから味方が攻め込み、城に火をかけ、本丸の令を倒す。本丸の門が開いた頃から、落とした拠点が南から順に取り返される。
 
 段・城と景色・敵将の奥義・台詞・2 つのムービーまで入っている（2026-12-31）。出撃できるのは Studio でだけ。数値はどれも仮で、本人が遊んで決める。
 
 ## 今の持ち方
 
 - ステージの定義は `src/shared/Stages.luau` の `Koga3`。甲賀1・2 と同じ試験用（`shiken`・`shikenSentaku`）。本編入りは甲賀1〜4 をまとめて（#593）
-- 構成と位置は `src/shared/Haichi.luau` の `Koga3`（位置は `shikenMejirushi`。プレースに区画 `Workspace.Stages.Koga3` が無い間は、`kariKukaku` の (0, -21800) を中心に灰箱が立つ。z -22800〜-20800 で、甲賀2 の区画の北）
+- 構成と位置は `src/shared/Haichi.luau` の `Koga3`（位置は `shikenMejirushi`。プレースに区画 `Workspace.Stages.Koga3` が無い間は、`kariKukaku` の (0, -21800) を中心に灰箱が立つ。z -22800〜-20800 で、甲賀2 の区画の北）。灰箱には地下道の穴が無いので、2 段から先へは歩いて進めない。灰箱で先を見る時は、窓口の `SetMon NishiMon true` などで門を開ける
 - 火をつける所は `src/shared/HiTsuke.luau` の `Koga3`（#702）
 - 段の表は `src/shared/Dankai.luau` の `Koga3`、目標の文は `DankaiKoga3…`（`Serifu.luau` と `MojiHyoHud.luau`）
 - 始まりのシーンは `src/shared/EventScenes.luau` の `Koga3Start`（#701）。場所は甲賀の本陣の南の道（z 815〜890）で、カメラと役者の目印は `Haichi.luau` の `eventScene`。13 カット目まで城を写さない
@@ -30,7 +30,8 @@ z    70 │        ▲西の物見櫓                          東の長屋▲ �
 z   100 │ [三の砦] ──────── [中の砦] ──────── [四の砦]          │  x -230・0・230
 z   186 │   紫苑              結  ▲二重櫓       餡音            │
 z   350 │ [西の番所] ───── [一の砦] ───── [東の番所]            │  x -230・0・230
-z   440 │══ 西の門 ══ 水路 ══ 一の門 ═══════════ 東の門 ════════│  x -230・-115・0・230
+z   440 │══ 西の門 ═════════ 一の門 ═══════════ 東の門 ════════│  x -230・0・230
+z   512 │        ▼地下道の口                                    │  x -135（城の中の出口は -106, 412）
 z   620 │ [西の林]         [前の陣]         [東の野]            │  x -240・0・240
 z   770 │                 出撃地点                              │
 z   800 │               [甲賀の本陣] 岩爺                       │  (0, 800)
@@ -40,29 +41,32 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 ## 区画と景色（#695）
 
-プレースに置いてある（区画は 2027-01-01、地形と林は 2026-12-31。区画の版は `Koga3Jin.VERSION`）。
+プレースに置いてある（2027-01-02。区画の版は `Koga3Jin.VERSION`、地形と林は `Koga3Chikei.VERSION`）。
 
 - 世界の (0, -21800)、東西 800 × 南北 2000。甲賀2 の地形（北の端 z -18980）とは、地形どうしで 1284 離れる（下限は 1024）
-- 置く順は、区画（`tools/place/koga3_kukaku.luau`）→ 地形と林（`tools/place/koga3_keshiki.luau`）。地形の道具は、区画が無いと止まる。区画を先に置く時の「地形の印が無い」の WARN は、地形を描けば消える。どちらも `MODE` は check / place / remove で、`TAMESHI = true` ならテストプレイのサーバーに置いて試せる（止めれば消える）
+- 置く順は、区画（`tools/place/koga3_kukaku.luau`）→ 地形と林（`tools/place/koga3_keshiki.luau`）。地形の道具は、区画が無いと止まる。区画を先に置く時の「地形の印が無い」の WARN は、地形を描けば消える。**前の版から替える時は逆で、地形と林（`Terrain` の Attribute `Koga3KeshikiJotai` が done になるまで待つ）→ 区画**。区画を先に流すと、地形の版が違うので STOP する。区画が前の版のままだと、1 枚の床が地下道の坂をふさぐ。どちらも `MODE` は check / place / remove で、`TAMESHI = true` ならテストプレイのサーバーに置いて試せる（止めれば消える）
 - 前の版は、区画が `ServerStorage.Koga3KukakuHokan`、林が `ServerStorage.Koga3KeshikiHokan` へ移る。地形は控えが無い（表から描き直す）
-- 部品 約 2960（上限 3000）・明かり 41・炎 31。伊賀2 の城は 3058・65・51。林は別に 300 本（1353 部品）
+- 部品 約 2910（上限 3000）・明かり 44・炎 29。伊賀2 の城は 3058・65・51。林は別に 300 本（1353 部品）
 
 ### 城と陣
 
 城は `src/shared/Koga3Shiro.luau`、陣を足して 1 つにまとめるのは `src/shared/Koga3Jin.luau`。城は伊賀2 と同じ場所・同じ形（作り手は `Iga2ShinShiro.dogu`）で、燃える前の姿。
 
-- 伊賀2 と違う所: 南の門の線に、水路の洞穴のある岩山、z 0 の西は開かない門でなく八の砦への門、z -470 は門の無い塀。松は、道・拠点・火をつける所に掛かる物と、七の砦から南の山を隠す 2 本を外した
-- 水路の口: 塀をまたぐ岩山の洞穴（`Koga3Shiro.IWA`。本人 2027-01-01「洞穴みたいなのにして欲しい」。#704）。幅 14、天井の下 16 以上、天井のある奥行き約 18。中から小川が流れ出るので、小川をたどると見つかる。篝火 2 つは岩山の手前（x -128・-102、z 473）
+- 伊賀2 と違う所: z 0 の西は開かない門でなく八の砦への門、z -470 は門の無い塀。松は、道・拠点・火をつける所に掛かる物と、七の砦から南の山を隠す 2 本を外した
+- 地下道の木枠と行灯 5 つ、両方の口の岩とやぶは `Koga3Shiro.CHIKADO`・`IWA`。野の口の外には灯を置かず、奥の行灯の明かりだけが漏れる（本人 2027-01-02「洞穴がバレバレすぎる」。#710）
 - 城の中の道と拠点の広場には、当たりのある物を置かない（道の真ん中から 21 以上あける。道の半分は 20）
 - 旗と陣幕は、拠点の所属の色と、軍のクランの紋に替わる（敵は伊賀、取ると甲賀）
 - 甲賀の本陣は、南の辺の真ん中を空ける。岩爺が山の切り通しから歩いてくる道。ここから南を向くと山だけが見え、城は入らない
 
 ### 地形
 
-形は `src/shared/Koga3Chikei.luau`、計算は共通の器 `YamaChikei.luau`。歩く面は全部 4 の高さで平ら。
+形は `src/shared/Koga3Chikei.luau`、計算は共通の器 `YamaChikei.luau`。歩く面は、地下道のほかは全部 4 の高さで平ら。
 
-- 南の山: 甲賀の本陣のすぐ裏から立ち上がる尾根（高さ 195〜234）。七の砦の目の高さから、灯は仰角 6.8 度、城の南の塀の屋根は 3〜4 度。**山か塀の高さ、七の砦の南の物を変えたら、灯が見えるかを見直す**
-- 見えない壁（`TASU_KABE`）: 北の塀と、門の線の石垣の上。門と水路のほかから城へ入れない
+- 南の山: 甲賀の本陣のすぐ裏から立ち上がる尾根（高さ 195〜234）。七の砦の目の高さから、灯は仰角 6.8 度、城の南の塀の屋根は 3〜4 度。**山か塀の高さ、七の砦の南の物を変えたら、灯が見えるかを見直す**。七の砦の柵と、抜け道の門からの道の石垣は、ステージの欄 `michiShohekiHikui` で見た目だけ 8 に下げる（当たりは高いまま）。高いままだと、砦の南半分から灯の 4〜7 割が隠れる
+- 野の縁（#710）: 拠点・道・平地のすぐ外から、高さ 7.5 前後の土手（`Koga3Chikei.dote`）が立ち上がり、その上に林。通れる範囲の見えない壁と同じ線
+- 小川: 地下道の口のあるくぼ地の脇から湧き、くぼ地へ入る細い道のすぐ東を下り、西の林と前の陣の間の道の北に沿って、前の陣の西の脇で終わる。宇迦の台詞「小川をたどって」のとおり、流れの脇をたどると行き止まりなしでくぼ地に着く。**道を横切らせない**（横切ると、道の縁で流れが切れ、正しくたどった人が見えない壁に当たる）
+- 地下道の見た目: 岩肌に木枠と行灯。城の石垣の真下だけ石組み（`Koga3Shiro.ISHIGUMI`）にして、城の下をくぐったことを見せる。岩の塊は面しか描かれないので、カメラが岩に寄っても空が抜けて見えないよう、岩の色の板で包む（`TSUTSUMI`）
+- 見えない壁（`TASU_KABE`）: 北の塀と、門の線の石垣の上。門と地下道のほかから城へ入れない
 - 遠景は `src/shared/Koga3Enkei.luau`。南の山の稜線の身代わりを、松明の列のすぐ後ろに置く。1024 より先の地形が端末に無い時に、灯だけが宙に浮かないようにするため
 
 ### 南の松明（`Taigun.luau` の `Koga3`）
@@ -136,15 +140,30 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 - 伊賀2 の兵站だけのつながり 2 本（一→八、三→八）は入れない
 - 五の砦と八の砦を結ぶ道は #690 の道に無いので入れていない
-- 外の陣どうしの横の 2 本（#704）は、隊が本陣まで戻らずに、開いた門へ回るための道。平らな野の上なので、地形の表 `Koga3Chikei.TSUNAGARI` には書かない
+- 外の陣どうしの横の 2 本（#704）は、隊が本陣まで戻らずに、開いた門へ回るための道
+
+## 通れる範囲（#710）
+
+拠点と道（幅 40）と、次の平地（`hiroba`）だけを歩ける。ステージの欄 `michiShoheki = true`。城の中は伊賀2 と同じ塀、城の外は見えない壁と土手で縁が分かる。
+
+| ID | 中心 (x, z) | 大きさ | 役 |
+|---|---|---|---|
+| `Toori` | 0, 893 | 40 × 94 | 甲賀の本陣の南の切り通し（始まりのシーン） |
+| `MonMae` | 0, 495 | 90 × 100 | 一の門の前の広場 |
+| `HigashiHara` | 130, 554 | 110 × 132 | 前の陣と東の野の間の平地 |
+| `Kubochi`・`KubochiMichi` | -130, 516 / -152, 580 | 90 × 60 / 26 × 80 | 地下道の口のあるくぼ地と、そこへ入る細い道 |
+| `DeguchiAna`・`DeguchiMae` | -126, 412 / -91, 398 | 52 × 26 / 30 × 58 | 地下道の城の中の出口と、その東の平地。1 つの四角にすると、坂へ落ちた将が穴の北の壁へ歩き続ける |
+| `HiNishi`・`HiNaka`・`HiHigashi` | -169, 74 / 34, 181 / 296, 86 | 42 × 52 / 36 × 66 / 52 × 92 | 火をつける所の建物のまわり |
+
+- 平地は、1 本の道か 1 つの拠点にだけ接する。2 本の道に接すると近道になる
+- 平地を足したら、地形（`Koga3Chikei.HIRABA`）も同じ表から平らになる。描き直しがいる
 
 ## 門（`mon`）
 
-どれも `aki = false`。水路のほかは `haba = 40`・`tojiTomeru = { "Mikatagun", "Tekigun" }`。
+どれも `aki = false`・`haba = 40`・`tojiTomeru = { "Mikatagun", "Tekigun" }`。地下道の途中の門 `ChikaMon` は、この並びでなく欄 `chika` に書く（下の「地下道」）。
 
 | ID | 位置 (x, z) | `kyotenA`・`kyotenB` | 開く時 | 書く欄 |
 |---|---|---|---|---|
-| `SuiroMon` 水路の口 | -115, 440 | `MaeJin`・`NishiBan` | 1 段の効果 | `haba = 14`・`playerDake = true`・`mitame = "Iwa"`（下の「水路の口」） |
 | `NishiMon` 西の門 | -230, 440 | `NishiBayashi`・`NishiBan` | 西の番所を取った時 | `akuKyoten = "NishiBan"`（#691） |
 | `IchiMon` 一の門 | 0, 440 | `MaeJin`・`Toride1` | 一の砦を取った時 | `akuKyoten = "Toride1"` |
 | `HigashiMon` 東の門 | 230, 440 | `HigashiNo`・`HigashiBan` | 東の番所を取った時 | `akuKyoten = "HigashiBan"` |
@@ -215,8 +234,8 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 
 | 段 | ID | 目標の文 | 済む条件 `joken` | 効果 `koka`（この順に書く） |
 |---|---|---|---|---|
-| 1 | `SotoJin` | 城の外の陣を落とせ！ | `Seiatsu { NishiBayashi, MaeJin, HigashiNo }` | `MonAkeru SuiroMon`、`ShuryoIdo Mikatagun → MaeJin`、`TaiIdo { MikataGanziHei } → MaeJin` |
-| 2 | `Shinobi` | 洞穴から忍び込んで、門を開けろ！ | `Seiatsu { NishiBan, Toride1, HigashiBan }`・`kazu = 1` | なし（門は `akuKyoten` が開ける） |
+| 1 | `SotoJin` | 城の外の陣を落とせ！ | `Seiatsu { NishiBayashi, MaeJin, HigashiNo }` | `MonAkeru ChikaMon`、`ShuryoIdo Mikatagun → MaeJin`、`TaiIdo { MikataGanziHei } → MaeJin` |
+| 2 | `Shinobi` | 抜け穴から忍び込んで、門を開けろ！ | `Seiatsu { NishiBan, Toride1, HigashiBan }`・`kazu = 1` | なし（門は `akuKyoten` が開ける） |
 | 3 | `Sannomaru` | 砦を攻め落とせ！ | `Seiatsu { Toride1, Toride3, NakaToride, Toride4 }` | `ShuryoIdo Mikatagun → NakaToride`、`TaiIdo { MikataGanziHei } → NakaToride`、`Shutsugen { TekiHi1, TekiHi2, TekiHi3 }` |
 | 4 | `Kakei` | 城に火をかけろ！ | `HiTsuke { HiNishi, HiNaka, HiHigashi }`・`joninList` 火をつける所の将 3 人 | `MonAkeru HachiMon`、`MonAkeru NiMon`、`Ugokidasu { TekiKanaOni }`、`TaiIdo { MikataKonga } → NakaToride`（`hashiru`） |
 | 5 | `Ninomaru` | 奥の門を開け！ | `Seiatsu { Toride8, Toride5 }`・`kazu = 1` | `MonAkeru NukeMon`、`MonAkeru SanMon`、`TaiIdo { MikataOto } → Toride5`（`sensen = { Toride5, Toride6, Toride7 }`）、`TaiIdo { MikataUka, MikataIzuna } → Toride8`（`sensen = { Toride8, Toride7 }`。2 つとも `hashiru`・`torikiru`）、下の取り返し 1〜3 |
@@ -310,18 +329,17 @@ z   800 │               [甲賀の本陣] 岩爺                       │  (0
 - 金鬼と石舟斎は専用の型（#703・#708）。体は操作キャラと同じ物。金遁・大典太乱舞は操作キャラの奥義と同じ描き手（`KintonController`・`MutoDoriController`）で描く。最後の一撃に重ねる筆の層（`Config.WazaMitame.Ougi` の `Shime`）は操作キャラだけに出る
 - 移動と攻撃の速さは `Config.Stats.HitoHayasaOnaji` の 4 行で、味方の時と同じにする
 
-ステージの定義の、ほかの欄: `displayName = "望まぬ進軍"`、`shoriRiyu = "Result.Reason.Koga3"`、`clan = "Koga"`、`order = 0`、`next = nil`、`tekigun = "Iga"`、`shuryo = { mikatagun = "KariGanziKo", tekigun = "KariReiIga" }`、`npcs` は首領のほかの 23 人、`kukaku = "Koga3"`、`eyecatch = "DuskGate"`、`eventScenes = { start = "Koga3Start", victory = "Koga3Kachi" }`、`koritsuNashi`・`kyotenBan`・`gundan` は `true`。`tekigunFuseru`・`tekiSaikiNashi`・`rengo`・`michiShoheki` は書かない。
+ステージの定義の、ほかの欄: `displayName = "望まぬ進軍"`、`shoriRiyu = "Result.Reason.Koga3"`、`clan = "Koga"`、`order = 0`、`next = nil`、`tekigun = "Iga"`、`shuryo = { mikatagun = "KariGanziKo", tekigun = "KariReiIga" }`、`npcs` は首領のほかの 23 人、`kukaku = "Koga3"`、`eyecatch = "DuskGate"`、`eventScenes = { start = "Koga3Start", victory = "Koga3Kachi" }`、`koritsuNashi`・`kyotenBan`・`gundan` は `true`。`michiShoheki = true`（上の「通れる範囲」）。`tekigunFuseru`・`tekiSaikiNashi`・`rengo` は書かない。
 
-## 水路の口（門の欄 `playerDake`）
+## 地下道（#710）
 
-プレイヤーだけが通れる門。決まりは [`../sekkei-memo/stage-kyoten.md`](../sekkei-memo/stage-kyoten.md)。
+野のくぼ地から潜り、塀の下を通って、西の番所と一の砦の間へ出る。本人 2027-01-02「地下に潜ってしばらく行くと城内に入れるみたいにしたい」。プレイヤーだけが通れる。配置の欄は `chika`、計算は `src/shared/Chika.luau`、決まりは [`../sekkei-memo/stage-kyoten.md`](../sekkei-memo/stage-kyoten.md)。
 
-- 両端の拠点 `MaeJin`・`NishiBan` は、扉の表と裏を決めるためだけに書く。2 つの拠点の間に道は無く、味方の隊・敵の隊・兵站線は通らない
-- 閉じている間は岩でふさがっていて、開くと岩が消える（門の見た目の種類 `Iwa`。`Mon.MITAME`）。門扉だと、開いた扉が口の幅の 3 分の 2 を隠す
-- 岩には当たりが無い。両脇の台 `Dai` にだけ、出撃の時に見えない当たりが付く（口の真ん中から左右 8.5〜26.5、北 13〜南 22。東は南 19.5 まで）
-- 開いた後も、両軍の個体だけを止める見えない板が口に残る（`MonService`。部品の名前は `SuiroMonKotai`）
-- 開けるのは 1 段の `MonAkeru`。閉じる効果は無いので、開いたら出撃の終わりまで開いている
-- 城の中で倒れた人は、番所を 1 つも取っていない間は城の外の拠点から出て、開いたままの水路へ歩いて戻る。番所を取ると、そこも再出撃の候補に入る。1 人の出撃では、倒れたら負けなので関わらない
+- 道のり約 316（走って 15 秒前後）。幅 18、高さ 16、床は y -27（地面は 4）。両端の坂の約 41 は、上が開いた掘り割り
+- 道の点は (-135, 512) → (-71, 512) → (-58, 500) → (-58, 470) → (-100, 452) → (-150, 440) → (-176, 420) → (-170, 412) → (-106, 412)。拠点と道の真下は通さない
+- 途中の (-58, 485) に、崩れた岩（門 `ChikaMon`。`playerDake`・`mitame = "Iwa"`）。1 段の `MonAkeru` で消え、出撃の終わりまで開いている
+- 両端の拠点 `MaeJin`・`NishiBan` は、岩の表と裏を決めるためだけに書く。味方の隊・敵の隊・兵站線は通らない
+- 城の中で倒れた人は、番所を 1 つも取っていない間は城の外の拠点から出て、開いたままの地下道へ歩いて戻る。番所を取ると、そこも再出撃の候補に入る。1 人の出撃では、倒れたら負けなので関わらない
 
 ## 勝った後のシーン（#699）
 

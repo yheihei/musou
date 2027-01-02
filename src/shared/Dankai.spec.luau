@@ -279,7 +279,7 @@ test("どのステージの段の表・配置・追手・強敵にも、検査�
 		local haichi = Haichi.get(stageId)
 		local mejirushi = if haichi then haichi.shikenMejirushi else nil
 		local result: { [string]: boolean } = {}
-		for _, mon in if mejirushi then mejirushi.mon or {} else {} do
+		for _, mon in if mejirushi then Haichi.monOf(mejirushi) else {} do
 			result[mon.id] = true
 		end
 		return result

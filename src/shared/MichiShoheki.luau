@@ -64,8 +64,9 @@ local Config = require("./Config")
 
 export type Point = { x: number, z: number }
 
+-- Hiroba は道か拠点に重ねて範囲を広げる平地（#710。配置の欄 hiroba）。
 -- Fusagi は範囲の四角ではなく、aruku に渡す越えられない四角（落石の岩の並び。RakusekiService が作る）
-export type ShikakuKind = "Kyoten" | "Michi" | "Ashiba" | "Tsuro" | "Sebame" | "Fusagi"
+export type ShikakuKind = "Kyoten" | "Michi" | "Ashiba" | "Tsuro" | "Hiroba" | "Sebame" | "Fusagi"
 
 -- 向きのある四角。中心 (x, z)、長さの向き (ux, uz)（長さ 1）、その向きの半分の長さ hu、
 -- 直角な向き (-uz, ux) の半分の長さ hv
@@ -149,6 +150,7 @@ export type NyuryokuKyoten = {
 }
 export type NyuryokuTsunagari = { kyotenA: string, kyotenB: string, keiyuten: { Point } }
 export type NyuryokuChiten = { id: string, x: number, z: number }
+export type NyuryokuHiroba = { id: string, x: number, z: number, sizeX: number, sizeZ: number }
 export type NyuryokuRakuseki = { id: string, kyotenA: string, kyotenB: string, x: number, z: number }
 export type Nyuryoku = {
 	kyoten: { NyuryokuKyoten },
@@ -159,6 +161,8 @@ export type Nyuryoku = {
 	-- サーバーが置き、誰かが近づく物の場所（兵器・罠の置物・拠点の中心からずれて出る将。Okiba.luau。#282）。拠点と道の
 	-- 縁から OKIMONO_FUCHI 内側に無い物は、退避地点と同じ足場で範囲へ入れる。省くと無し
 	okimono: { NyuryokuChiten }?,
+	-- 道か拠点に重ねて範囲を広げる平地（#710。東西南北の向き）。省くと無し
+	hiroba: { NyuryokuHiroba }?,
 }
 
 -- 範囲の大きさを決める値（Config.luau の MichiShoheki 節の一部）
@@ -800,6 +804,19 @@ function MichiShoheki.build(nyuryoku: Nyuryoku, settei: Settei?): TsukoHani
 	end
 	-- 足場。出撃地点はまとめて1つ（地点を囲む東西南北の向きの四角を AshibaYoyu だけ広げる）、退避地点と、拠点と道の中に無い置物（okimono）は1つずつ。
 	-- 拠点と道（と先につないだ足場）に重ならなければ、一番近い拠点か道の四角へ通路でつなぐ
+	for _, hiroba in nyuryoku.hiroba or {} do
+		table.insert(hani.shikaku, {
+			id = `Hiroba:{hiroba.id}`,
+			kind = "Hiroba",
+			x = hiroba.x,
+			z = hiroba.z,
+			ux = 1,
+			uz = 0,
+			hu = hiroba.sizeX / 2,
+			hv = hiroba.sizeZ / 2,
+			ref = hiroba.id,
+		})
+	end
 	local omo = table.clone(hani.shikaku)
 	local ashibaList: { { ref: string, x: number, z: number, hx: number, hz: number } } = {}
 	if #nyuryoku.shutsugeki > 0 then

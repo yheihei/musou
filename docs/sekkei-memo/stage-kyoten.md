@@ -100,9 +100,16 @@
   - 開くのは出撃ごとに 1 回。敵に取り返されても閉じない。段の効果 `MonAkeru` と両方書いてもよく、先に起きた方で開く。後から `MonShimeru` で閉じた門は、同じ拠点を取り直しても開かない
   - 開始時から味方軍の拠点は書けない（`Haichi.validate`）
   - 窓口は `SetMonKyoten <門 ID> <拠点 ID>`（この出撃の間だけ仮に付ける）と、`DumpMon` の `akuKyoten`・`kyotenSumi`（もう落としたか）
-- プレイヤーだけが通れる門（#694。配置の門 `mon` の省ける欄 `playerDake = true`。甲賀3 の水路の口）: 閉じている間はほかの門と同じで、開いても両軍の個体は通れない。口に、個体だけを止める見えない板（衝突のグループ `CollisionGroups.SHOGAI_KOTAI`）を開閉によらず残す
+- プレイヤーだけが通れる門（#694。配置の門 `mon` の省ける欄 `playerDake = true`。甲賀3 の地下道）: 閉じている間はほかの門と同じで、開いても両軍の個体は通れない。口に、個体だけを止める見えない板（衝突のグループ `CollisionGroups.SHOGAI_KOTAI`）を開閉によらず残す
   - 隊と兵站線はつながりをたどるので、両端の拠点 `kyotenA`・`kyotenB` は結ばない。壁の表と裏を決めるためだけに書く。結んである拠点の間・構成に無い拠点・`tojiTomeru`・`akuKyoten` は `Haichi.validate`（`Mon.playerDakeProblems`）が受け付けない
   - 個体の道の計算（付いてくる人物・無限の追手）には、開いていても塞がった門として渡す（`MonService.kotaiFusagaruKa`）。行き来する将の跳び越えと、総攻撃の隊が開ける門（`MonService.tojitaOf`）には入れない
+- 道の外へ広がる平地（#710。配置の目印の省ける欄 `hiroba = { { id, x, z, sizeX, sizeZ } }`）: 道の障壁（`michiShoheki`）の通れる範囲に、四角を足す。`MichiShoheki.build` の種類 `Hiroba` で、縁は道と同じ岩壁。城の部品の表（`Iga2ShinShiro.dogu.kumiOf`）も同じ欄を読む
+- 地下の通り道（#710。配置の目印の省ける欄 `chika`。型は `Haichi.ChikaIchi`、計算は `src/shared/Chika.luau`）: 床の点をつないだ穴を、地面の下の地形に掘る
+  - 穴は景色の道具（`KeshikiDogu` → `Chikei.chunkOf` の欄 `chika`）が描く。箱 `hako` の中を底まで岩で詰め、穴だけを空ける。天井の上の土が `Chika.YANE_MIN` より薄くなる浅い所は、上の開いた掘り割りになる。高さの図（`takasa`）は地面のまま
+  - 区画の床は、箱の所を空けた当たりのある板 `Yuka1`… に分ける（`KukakuDogu`）。`Floor` は位置の目安として、見えず当たらない形で残す。地形を描く前は、箱の所に足場が無い
+  - 道の障壁の範囲は地上の四角なので、地下にいる人は範囲の外に見える。`MichiShohekiService` は、穴の中にいる人（`Chika.nakaKa`）を地上へ戻さない。敵は範囲の外の相手を狙わないので、地下までは追わない。真上に拠点と道が来ない所を通す
+  - 途中の門は `chika` の中の `mon` に書く（`playerDake`・床の高さ `yuka`・`kabeHani`。高さは `takasa`）。門を置く `MonService` だけが `Haichi.monOf` で地上の門と合わせて読む。見た目 `Iwa` は、崩れて積もった岩（`Mon.iwaOf`）で、開くと消える
+  - 誤りは `Haichi.validate`（`Chika.problemsOf`）が見つける
 - 段の途中で出て、その場にとどまる隊（#694。部隊の `machi` と `mochiba` を両方書く。甲賀3 の火をつける所の隊）: 段の効果 `Shutsugen` で、担当の拠点の中心から `deruZure` ずれた所に出て、そこを持ち場にする。効果 `Ugokidasu` で動き出すのは、`mochiba` だけの隊と同じ
   - 再起した将は、効果を待たずに動き出す（`HoshinService.saikiUgokidasu`）。再起先の拠点から、門の向こうになった持ち場へ戻ろうとしないため。その後に合流・再編で作る隊も将と動く。将が倒れた時に残った隊は、効果 `Ugokidasu` まで持ち場で待つ（閉じた門の向こうへ引き始めない）。`mochiba` だけの隊の将は、再起しても持ち場へ戻る
   - 窓口は `DumpHoshin`。部隊ごとの `mochiba`（待っていれば `Machi`、動き出していれば `Ugoita`）と、一覧 `mochiba` の `shoSaki`（将だけが先に動き出した）

@@ -21,6 +21,7 @@
 --
 -- 流し方（MODE・TAMESHI・DAN・控え）は道具の頭の説明を見る。返す文字と Attribute の値は ASCII だけ
 
+local Chika = require("./Chika")
 local Mon = require("./Mon")
 
 local KukakuDogu = {}
@@ -350,6 +351,26 @@ function KukakuDogu.new(api: Api, settei: Settei)
 		yuka.TopSurface = Enum.SurfaceType.Smooth
 		yuka.BottomSurface = Enum.SurfaceType.Smooth
 		yuka.Parent = kukaku
+		-- 地下の通り道のある区画（#710）: 位置と大きさの目安に使う Floor は残し、当たりは箱の所を空けて分けた板に持たせる。箱の中の
+		-- 足場は地形（<ステージ>Chikei）だけになる
+		local chikaList = mejirushi.chika or {}
+		if #chikaList > 0 then
+			yuka.Transparency = 1
+			yuka.CanCollide = false
+			yuka.CanQuery = false
+			yuka.CanTouch = false
+			yuka.CastShadow = false
+			for index, item in Chika.yukaOf(chikaList, sizeX, sizeZ) do
+				local ita = yuka:Clone()
+				ita.Name = `Yuka{index}`
+				ita.Transparency = 0
+				ita.CanCollide = true
+				ita.CanQuery = true
+				ita.Size = Vector3.new(item.sizeX, atsumi, item.sizeZ)
+				ita.CFrame = CFrame.new(chushin.x + item.x, -atsumi / 2, chushin.z + item.z)
+				ita.Parent = kukaku
+			end
+		end
 
 		-- 外周の壁。床の縁の内側に、門の壁と同じ高さ・厚み・色で 4 枚
 		local mon = env.mon :: { Takasa: number, Atsusa: number, KabeColor: { number } }
