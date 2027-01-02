@@ -1142,7 +1142,8 @@ local definitions: { [string]: Haichi } = {
 			-- 拠点兵は、先に書いた MikataHonjin のまま。#707）
 			{ id = "MikataGanziHei", gun = "Mikatagun", jonin = nil, hoshin = "Boei", kyoten = "KogaJin" },
 			-- 味方の 4 隊。待たずに攻める（matanai。#704）: 三つの門のどれか 1 つが開けば、4 隊ともそこから城へ入る。自分の戦線の
-			-- 拠点を落とし終えたら、残りの拠点へ加勢する。倒れた将は、落とした拠点のうち一番奥から戻る
+			-- 拠点を落とし終えたら、残りの拠点へ加勢する（5 段の後の 3 隊は、並びの砦を順に取り切る。段の効果 TaiIdo の torikiru。#709）。
+			-- 倒れた将は、落とした拠点のうち一番奥から戻る
 			{
 				id = "MikataOto",
 				gun = "Mikatagun",

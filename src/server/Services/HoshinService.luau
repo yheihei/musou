@@ -178,6 +178,8 @@ type Yusen = {
 	chokko: boolean?,
 	-- 着いたら放して、この並びを新しい戦線にして攻めさせる（段の効果 TaiIdo の欄 sensen。#669）。省くと着いてとどまる
 	tsugi: { string }?,
+	-- 放した後、並び tsugi を順に取り切らせるか（段の効果 TaiIdo の欄 torikiru。#709）。放す時に Entry の torikiru へ移す
+	torikiru: boolean?,
 	-- 行き先の範囲に入るまで、隊と下忍の個体を、率いる将の歩く速さで進めるか（段の効果 TaiIdo の欄 hashiru。#682。hashiruAteru）
 	hashiru: boolean?,
 }
@@ -212,6 +214,8 @@ type Entry = {
 	sensenMon: { [string]: string }?,
 	-- 戦線の攻める先へたどれない間も、待たずに攻めるか（配置の matanai。#704）
 	matanai: boolean?,
+	-- 戦線の並びを順に取り切る隊か（Hoshin の torikiru。#709）。段の効果 TaiIdo で向かわせ、着いて放した隊だけが持つ
+	torikiru: boolean?,
 	-- 壊しに行く攻城兵器の ID（配置の heiki。#244）。再編や増援の合流で作り直した部隊も同じ兵器を狙う
 	heiki: string?,
 	-- 持ち場で待つ部隊の持ち場（配置の mochiba。#367）。書いていない部隊は nil
@@ -590,9 +594,16 @@ end
 -- 動き出す。再編や増援の合流で作り直した部隊と、部隊を失った上忍も同じ表を引くので、一緒に向かう。目的地の差し替え（窮地で
 -- 囲まれた将など）は外さず、外れた時に向かう。sensen を渡すと、着いた時に放し、その並びを新しい戦線にして自力で攻めさせる
 -- （#669。tsuitaraHanasu。元の戦線には戻さない。通り過ぎた拠点へ引き返すため）。部隊を失った上忍が自分の軍の拠点へ向かう間は、相手がいても足を止めない
--- （shirizokuKa）。hashiru が true なら、着くまで隊と下忍の個体を、率いる将の歩く速さで進める（#682。hashiruAteru）。方針で動かす
--- 部隊でないか、拠点が出撃したステージに無ければ false
-function HoshinService.mukawaseru(butaiId: string, kyotenId: string, sensen: { string }?, hashiru: boolean?): boolean
+-- （shirizokuKa）。hashiru が true なら、着くまで隊と下忍の個体を、率いる将の歩く速さで進める（#682。hashiruAteru）。torikiru が true
+-- なら、放した後は並び sensen を順に取り切る（#709。Hoshin の torikiru。sensen を渡さなければ効かない）。方針で動かす部隊でないか、
+-- 拠点が出撃したステージに無ければ false
+function HoshinService.mukawaseru(
+	butaiId: string,
+	kyotenId: string,
+	sensen: { string }?,
+	hashiru: boolean?,
+	torikiru: boolean?
+): boolean
 	local entry = entries[butaiId]
 	if not entry or not KyotenService.get(kyotenId) then
 		return false
@@ -606,11 +617,13 @@ function HoshinService.mukawaseru(butaiId: string, kyotenId: string, sensen: { s
 		tokko = true,
 		mukau = true,
 		tsugi = if sensen and #sensen > 0 then sensen else nil,
+		torikiru = if torikiru then true else nil,
 		hashiru = if hashiru then true else nil,
 	}
 	-- 前の戦線・壊しに行く兵器・行き来は使わない
 	entry.sensen = nil
 	entry.sensenMon = nil
+	entry.torikiru = nil
 	entry.heiki = nil
 	entry.ikiki = nil
 	local mochiba = entry.mochiba
@@ -638,6 +651,7 @@ local function tsuitaraHanasu(entry: Entry?, position: Butai.Point)
 	end
 	entry.yusen = nil
 	entry.sensen = tsugi
+	entry.torikiru = yusen.torikiru
 	for id, other in entries do
 		if other == entry then
 			decisions[id] = nil
@@ -1575,6 +1589,7 @@ local function thinkJonin(
 						sensen = entry.sensen,
 						sensenTojita = sensenTojitaOf(entry),
 						matanai = entry.matanai,
+						torikiru = entry.torikiru,
 						mochiba = mochibaInputOf(entry),
 						mochibaKyoten = mochibaKyotenInputOf(entry),
 						michizoi = michizoiOf(entry),
@@ -1714,6 +1729,7 @@ local function butaiInputOf(butai: Butai.Butai, entry: Entry): (Hoshin.Butai, bo
 		sensen = entry.sensen,
 		sensenTojita = sensenTojitaOf(entry),
 		matanai = entry.matanai,
+		torikiru = entry.torikiru,
 		monMae = monMaeInputOf(butai, entry),
 		mochiba = mochibaInputOf(entry, butai.id),
 		mochibaKyoten = mochibaKyotenInputOf(entry, butai.id),
@@ -2760,6 +2776,8 @@ local function describe(): { [string]: any }
 				then { x = round(decision.okimono.x), z = round(decision.okimono.z) }
 				else nil,
 			sensen = if entry then entry.sensen else nil,
+			-- 戦線の並びを順に取り切る隊か（#709。段の効果 TaiIdo で向かわせ、着いて放した後だけ）
+			torikiru = if entry then entry.torikiru else nil,
 			sensenIma = if input then Hoshin.sensenImaOf(input, kyotenList, tsunagariList) else nil,
 			-- 戦線の部隊に渡した段の目標の将（#274。姿を現した将の ID）
 			shoMokuhyo = if input and input.shoMokuhyo
@@ -2954,7 +2972,7 @@ local function registerDebugCommands()
 		"方針で動く部隊ごとの方針・担当の拠点・優先の攻略目標 yusen と外した理由 yusenKaijo（Shozoku 相手の軍の拠点でなくなった・"
 			.. "KeiroNashi たどれない・Fumei 拠点が無い。外していなければ無い。#117）・戦線の攻める先の並び sensen と、今の位置から測った"
 			.. "攻める先 sensenIma.saki（並びの中で、まだ自分の軍の拠点でない最初の拠点）・そこへたどれるか sensenIma.tadoreru・"
-			.. "たどれない間に待つ拠点 sensenIma.machi（並びの無い部隊には無い。#243）・"
+			.. "たどれない間に待つ拠点 sensenIma.machi（並びの無い部隊には無い。#243）・並びを順に取り切る隊か torikiru（#709）・"
 			.. "持ち場で待つ部隊（#367）の様子 mochiba（Machi 待っている・Ugoita 動き出した）と、待つ間の持ち場 mochibaIchi・"
 			.. "持ち場までの距離 mochibaKyori、配置の持ち場で待つ部隊の一覧 mochiba（部隊 butai・jotai・持ち場 x, z・"
 			.. "動き出してからの秒 ugoitaByo・再起した将だけが先に動き出し、残った隊は待っているか shoSaki。部隊が残っていなくても出す）・"

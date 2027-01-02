@@ -95,6 +95,8 @@
 --   | TaiIdo | 隊 butai を拠点 kyoten へ向かわせ、着いたらとどまらせる（#657。HoshinService.mukawaseru。どちらの軍の隊にも使える）。 |
 --   |        | 道の途中では交戦せずに通り抜ける。okure を書くと、その秒だけ待って出発する。後の TaiIdo で行き先を替えられる。 |
 --   |        | hashiru が true なら、着くまで隊と兵を、率いる将の歩く速さで進める（#682。省くと部隊の速さ） |
+--   |        | sensen を書くと、着いた後はその並びを自力で攻める（#669）。torikiru も書くと、並びを順に取り切り、 |
+--   |        | 取り切ったら並びの一番後ろの拠点にとどまる（#709） |
 --   | ShuryoIdo | 軍 gun の首領を拠点 kyoten へ歩かせ、着いたらそこにとどまらせる（#657。ShuryoIdoService が setKokaUke で受ける）。 |
 --   |           | 負けの決まりは変えない。chokko が true なら、着くまで途中で戦わずに歩く（#682） |
 --   | HashiOchi | 区画の橋を okure 秒の後に爆ぜさせて落とす（#666。HashiService が setKokaUke で受ける）。橋の上と手前の岸に |
@@ -329,6 +331,9 @@ export type Koka = {
 	wariai: number?,
 	-- TaiIdo: 着いたら放して、この拠点の並びを新しい戦線にして攻めさせる（#669）。省くと着いてとどまる
 	sensen: { string }?,
+	-- TaiIdo: true なら、着いて放した後、並び sensen を順に取り切る（#709。sensen と一緒に書く。Hoshin の torikiru）。並びに取って
+	-- いない拠点が残る間は、段の目標の将が近くても先に拠点を落とし、全部取ったら、並びの外へ攻めに出ずに一番後ろの拠点にとどまる
+	torikiru: boolean?,
 	-- TaiIdo: true なら、行き先に着くまで、隊と出ている下忍の個体を、率いる将の歩く速さで進める（#682。本人 2026-12-27「一緒に
 	-- 逃げる感じを出したい」。HoshinService の hashiruAteru）。着いたらふだんの速さへ戻す。省くと部隊の速さ（Butai 節の Speed）のまま
 	hashiru: boolean?,
@@ -976,7 +981,8 @@ local definitions: { [string]: Teigi } = {
 				},
 			},
 			-- 5 二の丸: 八の砦か五の砦を落とす → 抜け道の門と三の門が開く。コンガとハヤテの台詞のあと、外の陣が 西 → 東 → 前 の順に伊賀へ
-			-- 戻り、戻った所に 1 隊ずつ出る。於兎・宇迦・イズナは、取り返しより先に七の砦へ向ける（南へ引き返さない）
+			-- 戻り、戻った所に 1 隊ずつ出る。取り返しより先に、於兎は東の 五 → 六 → 七の砦、宇迦とイズナは西の 八 → 七の砦を、順に落とし
+			-- ながら進ませる（#709。途中の砦を素通りせず、南へも引き返さない）
 			{
 				id = "Ninomaru",
 				mokuhyo = "DankaiKoga3Ninomaru",
@@ -987,9 +993,19 @@ local definitions: { [string]: Teigi } = {
 					{ shurui = "MonAkeru", mon = "SanMon" },
 					{
 						shurui = "TaiIdo",
-						butai = { "MikataOto", "MikataUka", "MikataIzuna" },
-						kyoten = "Toride7",
+						butai = { "MikataOto" },
+						kyoten = "Toride5",
+						sensen = { "Toride5", "Toride6", "Toride7" },
 						hashiru = true,
+						torikiru = true,
+					},
+					{
+						shurui = "TaiIdo",
+						butai = { "MikataUka", "MikataIzuna" },
+						kyoten = "Toride8",
+						sensen = { "Toride8", "Toride7" },
+						hashiru = true,
+						torikiru = true,
 					},
 					-- コンガの行（SenkyoSerifu.luau の Koga3Taimatsu）の直後に続ける。ハヤテは戦場にいないので、声だけの行
 					{
@@ -3831,6 +3847,12 @@ function Dankai.check(
 					table.insert(
 						problems,
 						`{stageId} の段 {dan.id} の将の歩く速さで進む欄（hashiru）は、隊を向かわせる効果にだけ書く`
+					)
+				end
+				if koka.torikiru and (koka.shurui ~= "TaiIdo" or #(koka.sensen or {}) == 0) then
+					table.insert(
+						problems,
+						`{stageId} の段 {dan.id} の並びを取り切る欄（torikiru）は、隊を向かわせる効果に、戦線（sensen）と一緒に書く`
 					)
 				end
 				if koka.chokko and koka.shurui ~= "ShuryoIdo" then

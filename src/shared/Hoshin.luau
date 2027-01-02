@@ -319,6 +319,10 @@ export type Butai = {
 	-- 待たずに攻める部隊か（配置の matanai。#704）。true なら、戦線の攻める先へたどれない間、待つ拠点へ下がる前に、並びに無い
 	-- 拠点も入れて、道のりが一番近い相手の拠点を攻める（decide）。省くと今までどおり
 	matanai: boolean?,
+	-- 戦線の並びを順に取り切る部隊か（段の効果 TaiIdo の欄 torikiru。#709）。true なら、並びに自分の軍の物でない拠点が残る間は
+	-- 段の目標の将（shoMokuhyo）へ向かわず、先に拠点を落とす。全部取ったら、matanai でも並びの外へ攻めに出ず、並びの一番後ろの
+	-- 拠点にとどまる（decide）。省くと今までどおり
+	torikiru: boolean?,
 	-- 閉じた門の手前（待たずに攻める部隊 matanai にだけ渡す。#705）。攻められる相手の拠点が無い間、待つ拠点でなく、先の拠点を塞ぐ門の
 	-- 手前で開くのを待つ（MonMae.erabu）。省くか空なら、今までどおり待つ拠点で待つ
 	monMae: { MonMae.Mae }?,
@@ -488,6 +492,8 @@ export type TankiHoshin = {
 	sensen: { string }?,
 	sensenTojita: { [string]: boolean }?,
 	matanai: boolean?,
+	-- 戦線の並びを順に取り切る部隊か（Butai の torikiru。#709）
+	torikiru: boolean?,
 	mochiba: Point?,
 	mochibaKyoten: string?,
 	-- 道に沿って進む部隊の、道の上とみなす離れの上限（Butai の michizoi。#682）
@@ -785,6 +791,29 @@ local function closest(kyotenList: { Kyoten }, reach: { [string]: Reach }, accep
 		if entry and accept(kyoten) and entry.distance < bestDistance then
 			best = kyoten.id
 			bestDistance = entry.distance
+		end
+	end
+	return best
+end
+
+-- 並びを順に取り切る部隊（torikiru。#709）が、拠点 mezasu へたどれない間に先に落とす相手の拠点。今の位置からの道のりと、そこから mezasu
+-- までの道のり（拠点の持ち主を見ない）の和が一番短い物を、accept が true の拠点から選ぶ（一番近い拠点で選ぶと、行き先と逆の拠点へ
+-- 引き返すことがある）
+local function michiAkeOf(
+	kyotenList: { Kyoten },
+	tsunagariList: { Tsunagari },
+	reach: { [string]: Reach },
+	gun: Gun.Gun,
+	mezasu: string,
+	accept: (Kyoten) -> boolean
+): string?
+	local saki = Hoshin.reach(kyotenList, tsunagariList, gun, mezasu, true)
+	local best: string? = nil
+	local bestDistance = math.huge
+	for _, kyoten in kyotenList do
+		local koko, soko = reach[kyoten.id], saki[kyoten.id]
+		if koko and soko and accept(kyoten) and koko.distance + soko.distance < bestDistance then
+			best, bestDistance = kyoten.id, koko.distance + soko.distance
 		end
 	end
 	return best
@@ -2011,8 +2040,16 @@ function Hoshin.decide(
 	-- 優先の攻略目標を外した理由（外した判断にだけ添える。下の担当の拠点へ戻る判断にも添える）
 	local yusenKaijo: YusenKaijo? = nil
 	local sensen = Hoshin.sensenOf(butai, kyotenList, reach)
-	-- 戦線の今の拠点の近くに段の目標の将が姿を現していれば、その将へ向かう（#274）
-	local sho = Hoshin.shoMokuhyoOf(butai, sensen, byId, p)
+	-- 並びを順に取り切る部隊（torikiru。#709）が、並びの拠点を取り残しているか（nokori）、全部取ったか（torikitta）
+	local nokori = butai.torikiru == true and sensen ~= nil and sensen.saki ~= nil
+	local torikitta = butai.torikiru == true and sensen ~= nil and sensen.saki == nil
+	-- その部隊が目指す並びの拠点（取り残した先か、全部取ったら一番後ろ）
+	local mezasu: string? = nil
+	if butai.torikiru and sensen and butai.sensen then
+		mezasu = sensen.saki or butai.sensen[#butai.sensen]
+	end
+	-- 戦線の今の拠点の近くに段の目標の将が姿を現していれば、その将へ向かう（#274）。取り残している間は、先に拠点を落とす（#709）
+	local sho = if nokori then nil else Hoshin.shoMokuhyoOf(butai, sensen, byId, p)
 	if sho then
 		return sho
 	end
@@ -2030,12 +2067,18 @@ function Hoshin.decide(
 			return toward(reach, saki, "Koryaku")
 		end
 		-- 待たずに攻める部隊（matanai。#704）は、ほかの戦線の拠点も入れて、道のりが一番近い相手の拠点を攻める。閉じた拠点
-		-- （sensenTojita）は開くまで攻めない。たどれる相手の拠点が無い間だけ、下の拠点で待つ
-		if butai.matanai then
+		-- （sensenTojita）は開くまで攻めない。たどれる相手の拠点が無い間だけ、下の拠点で待つ。並びを取り切る部隊（torikiru。#709）は、
+		-- 並びの拠点へたどれない間は、そこへの道をふさぐ拠点を落とす。取り切って、並びの一番後ろへたどれる間は、取り返された後ろの
+		-- 拠点へ引き返さず、下の拠点にとどまる
+		if butai.matanai and not (torikitta and mezasu and reach[mezasu]) then
 			local tojita = butai.sensenTojita
-			local target = closest(kyotenList, reach, function(kyoten)
+			local function semeru(kyoten: Kyoten): boolean
 				return kyoten.gun == opponent and not (tojita ~= nil and tojita[kyoten.id])
-			end)
+			end
+			local target = if mezasu
+				then michiAkeOf(kyotenList, tsunagariList, reach, butai.gun, mezasu, semeru)
+				else nil
+			target = target or closest(kyotenList, reach, semeru)
 			if target then
 				return toward(reach, target, "Koryaku")
 			end
@@ -2043,7 +2086,7 @@ function Hoshin.decide(
 			-- 待つ拠点に着けば段の目標の将へ向かう間は、先に待つ拠点へ戻る
 			local mon = MonMae.erabu(butai.monMae, saki, reach)
 			local machi = if sensen.machi then byId[sensen.machi] else nil
-			if mon and machi and butai.shoMokuhyo then
+			if mon and machi and butai.shoMokuhyo and not nokori then
 				local tsuitara = table.clone(butai)
 				tsuitara.position = { x = machi.x, z = machi.z }
 				if Hoshin.shoMokuhyoOf(tsuitara, sensen, byId, p) then
@@ -2686,6 +2729,7 @@ function Hoshin.decideTanki(
 		walker.sensen = hoshin.sensen
 		walker.sensenTojita = hoshin.sensenTojita
 		walker.matanai = hoshin.matanai
+		walker.torikiru = hoshin.torikiru
 	end
 	if mode == "Zoen" then
 		local decision = Hoshin.decide(walker, kyotenList, tsunagariList, tekiList, p)
